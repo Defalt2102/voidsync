@@ -10,7 +10,7 @@ import type { Attachment, Conversation, Friend, Message, Social, Suggested } fro
 const MAX_GROUP = 50
 /** Artwork can be shared from the sites the blocks show, and from nowhere else. */
 const art = z.object({
-  src: z.string().max(500).regex(/^(https:\/\/cdn\.donmai\.us\/|\/api\/pixiv\/image\?u=|\/api\/demo\/art\/)[^\s"'\\]*$/, 'That artwork can’t be shared.'),
+  src: z.string().max(500).regex(/^(https:\/\/(cdn\.donmai\.us|i\.pximg\.net)\/|\/api\/demo\/art\/)[^\s"'\\]*$/, 'That artwork can’t be shared.'),
   link: z.string().max(500).regex(/^https:\/\/(danbooru\.donmai\.us|www\.pixiv\.net)\//, 'That artwork can’t be shared.'),
   title: z.string().max(300), w: z.number().int().min(1).max(50_000), h: z.number().int().min(1).max(50_000),
 })
@@ -177,7 +177,7 @@ export function social(db: DB, hub: Hub, claim: (file: string, userId: number, c
     const message = toMessage(db.prepare('INSERT INTO messages (conversation_id, user_id, body, attachment, created) VALUES (?, ?, ?, ?, ?) RETURNING *')
       .get(c.id, me, body, attachment && JSON.stringify(attachment), Date.now()))
     db.prepare('UPDATE members SET last_read = ? WHERE conversation_id = ? AND user_id = ?').run(message.id, c.id, me)
-    const { theme: _t, discord: _d, ...from } = req.user
+    const { theme: _t, discord: _d, seen: _s, ...from } = req.user
     hub.send(members, { t: 'message', message, from })
     res.status(201).json(message)
   })

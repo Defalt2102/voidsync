@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ImageUp, LogOut, X } from 'lucide-react'
 import type { FollowSource } from '../../../shared/types.ts'
-import { api, errorText, get } from '../lib/api.ts'
+import { api, errorText } from '../lib/api.ts'
+import { pixivArtist, youtubeChannel } from '../lib/feeds.ts'
 import { prepareAvatar, upload } from '../lib/upload.ts'
 import { suggestTags } from '../lib/tags.ts'
 import { toggleFollow, useLibrary } from '../state/library.ts'
@@ -21,7 +22,7 @@ const sources: Record<FollowSource, { name: string; what: string; placeholder: s
   pixiv: { name: 'Pixiv', what: 'Artists, by profile link or ID', placeholder: 'pixiv.net/users/…', find: async raw => {
     const id = raw.match(/users\/(\d+)/)?.[1] ?? raw.match(/^\s*(\d+)\s*$/)?.[1]
     if (!id) throw new Error('Paste a Pixiv profile link or its numeric ID.')
-    return { value: id, label: (await get<{ name: string }>(`/pixiv/artist/${id}`)).name }
+    return { value: id, label: await pixivArtist(id) }
   } },
   twitter: { name: 'X / Twitter', what: 'Accounts', placeholder: '@name', find: async raw => {
     const h = raw.trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\/(\w{1,15})|^@?(\w{1,15})$/)
@@ -32,7 +33,7 @@ const sources: Record<FollowSource, { name: string; what: string; placeholder: s
     const id = raw.match(/(UC[\w-]{22})/)?.[1]
     if (id) return { value: id, label: id }
     const handle = raw.trim().match(/@([^/?\s]+)/)?.[1] ?? raw.trim()
-    const c = await get<{ id: string; name: string }>(`/youtube/channel/${encodeURIComponent(handle)}`)
+    const c = await youtubeChannel(handle)
     return { value: c.id, label: c.name }
   } },
 }

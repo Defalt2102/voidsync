@@ -1,16 +1,16 @@
-import type { Art, Page } from '../../shared/types.ts'
-import { HttpError } from '../http.ts'
-import { fetchImage } from './image.ts'
+import type { Art, Page } from '../shared/types.ts'
+import { HttpError } from '../shared/error.ts'
+import { keys } from './keys.ts'
 import { byDate, cached, gather, getJson, uniqueBy } from './upstream.ts'
 
 const BASE = 'https://www.pixiv.net'
 const IMG = 'https://i.pximg.net'
 
-const headers = () => ({
+export const headers = () => ({
   Referer: `${BASE}/`,
   'User-Agent': 'Mozilla/5.0 (compatible; VoidSync/1.0)',
   'Accept-Language': 'en',
-  ...(process.env.PIXIV_SESSION ? { Cookie: `PHPSESSID=${process.env.PIXIV_SESSION}` } : {}),
+  ...(keys.pixivSession ? { Cookie: `PHPSESSID=${keys.pixivSession}` } : {}),
 })
 async function ajax(path: string) {
   const r = await getJson('Pixiv', BASE + path, headers())
@@ -18,16 +18,13 @@ async function ajax(path: string) {
   return r.body
 }
 
-/** Pixiv's images only load with a pixiv.net referrer, so they go through our proxy. */
-const proxied = (url: string) => `/api/pixiv/image?u=${encodeURIComponent(url)}`
-
 /** Listings only link square crops. The uncropped versions follow from the same path. */
 export function images(url: string) {
   const id = url.match(/\/img\/(\d{4}(?:\/\d\d){5}\/.+?)_(?:square|custom|master)1200/)?.[1]
-  if (!id) return { thumb: proxied(url), full: proxied(url) }
+  if (!id) return { thumb: url, full: url }
   return {
-    thumb: proxied(`${IMG}/c/540x540_70/img-master/img/${id}_master1200.jpg`),
-    full: proxied(`${IMG}/img-master/img/${id}_master1200.jpg`),
+    thumb: `${IMG}/c/540x540_70/img-master/img/${id}_master1200.jpg`,
+    full: `${IMG}/img-master/img/${id}_master1200.jpg`,
   }
 }
 
@@ -101,5 +98,3 @@ export async function byArtists(ids: string[], o: PixivOptions): Promise<Page<Ar
 
 export const artistName = (id: string) => cached(`pixiv-name:${id}`, 24 * 3600_000, async () =>
   (await ajax(`/ajax/user/${id}?full=0&lang=en`)).name as string)
-
-export const image = (u: string) => fetchImage('Pixiv', IMG, u, headers())

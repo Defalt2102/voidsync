@@ -1,6 +1,10 @@
 /** Fetches an image for the browser, from one fixed host only. */
-import { HttpError } from '../http.ts'
-import { request } from './upstream.ts'
+import { HttpError } from './http.ts'
+import { headers } from '../sources/pixiv.ts'
+import { request } from '../sources/upstream.ts'
+
+export const danbooruImage = (u: string) => fetchImage('Danbooru', 'https://cdn.donmai.us', u, { Referer: 'https://danbooru.donmai.us/' })
+export const pixivImage = (u: string) => fetchImage('Pixiv', 'https://i.pximg.net', u, headers())
 
 export async function fetchImage(name: string, origin: string, u: string, headers?: Record<string, string>) {
   let url: URL

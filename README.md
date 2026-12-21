@@ -24,7 +24,7 @@ npm start        # http://localhost:3000
 
 - **A blank, dotted canvas** to fill with blocks. Double-click where you want a block, or drag one out of the menu. Move blocks by their header, resize them at the edges, pan and zoom anywhere. Scroll to zoom, drag the background to move around. *Tidy up* packs everything neatly.
 - **The void.** Blocks come out of the black hole at the bottom. Drop one back in to remove it.
-- **Ten blocks:** Danbooru, Pixiv, X / Twitter, VTuber streams, VTuber news, video player, chat, collection, note and clock. Add any of them more than once, each with its own settings, name and colour.
+- **Ten blocks:** Danbooru, Pixiv, X / Twitter, VTuber streams, news, video player, chat, collection, note and clock. Add any of them more than once, each with its own settings, name and colour.
 - **Follow** Danbooru tags and artists, Pixiv artists, X accounts and YouTube channels.
 - **Chat** with friends in private or group chats, with presence, typing and unread counts. Share images, videos, artwork and GIFs, upload a profile picture, and link Discord to show your banner and find people you know.
 - **Everything is live.** New posts, messages and layout changes reach every open tab and device by themselves.
@@ -34,19 +34,27 @@ npm start        # http://localhost:3000
 
 ## Sources
 
-Copy `.env.example` to `.env` to add keys. All of them are optional.
+Feeds load from each person's own browser and connection. The server never contacts these sites. Most of them don't let web pages read them, so VoidSync comes with a **companion**, a small extension for Chrome, Edge, Brave and Opera.
 
-| Source | Without a key | With a key |
+1. In VoidSync, open your profile, choose *Set up* next to Companion, download it and unpack it.
+2. Open `chrome://extensions`, turn on *Developer mode*, choose *Load unpacked* and pick the `voidsync-companion` folder.
+3. Go back to VoidSync and click the companion's icon in the toolbar.
+
+The companion only answers pages you connect this way. With your sign-ins it reads a short, fixed list of addresses ([background.js](extension/background.js)); articles are read without any sign-in. Connect only VoidSync servers you trust.
+
+| Source | Without an account | With your account |
 | --- | --- | --- |
-| Danbooru | Works | Higher limits |
-| Pixiv | Rankings, tags, artists | Sturdier access |
-| X / Twitter | X's own embedded timelines, which X sometimes leaves blank | `X_BEARER_TOKEN` (paid) or `X_RSS_TEMPLATE` gives a real merged feed |
-| VTuber streams | Recent uploads from YouTube | `HOLODEX_API_KEY` (free) adds live and upcoming streams |
-| VTuber news | Google News and Reddit | |
+| Danbooru | Works | Name and API key: higher limits |
+| Pixiv | Rankings, tags, artists | Sign in on pixiv.net in the same browser |
+| X / Twitter | Posts from X's embedded timelines, checked every 15 minutes | Sign in on x.com, or add an API token (paid) for faster updates and hashtags |
+| VTuber streams | Recent uploads from YouTube | Holodex key (free): live and upcoming streams |
+| News | Google News and Reddit | |
 
-These sites don't push updates to others, so the server checks each watched feed every 30 seconds to 2 minutes, once for all viewers, and pushes what's new straight to the browser. With an X token, frequent checks can add to your X bill.
+Keys are added in the profile and stay in that browser. These sites don't push updates to others, so each open page checks its feeds every 30 seconds to 3 minutes while it's visible.
 
-Pixiv and YouTube uploads use the sites' public but undocumented or limited interfaces, which can change. Sensitive posts are off by default. Danbooru blocks can also show explicit posts after an age confirmation; Pixiv blocks never show R-18 works.
+Pixiv, YouTube uploads and X's timelines use public but undocumented or limited interfaces, which can change. Sensitive posts are off by default. Danbooru blocks can also show explicit posts after an age confirmation; Pixiv blocks never show R-18 works.
+
+**Phones and other browsers** can't use the companion. If your users need them, set `SERVER_FEEDS=1`: the server then loads the feeds for everyone, from its own address and with the keys in `.env`.
 
 ## GIFs and Discord
 

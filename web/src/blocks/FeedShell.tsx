@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowUp } from 'lucide-react'
+import { NEEDS_COMPANION } from '../lib/feeds.ts'
+import { useUI } from '../state/ui.ts'
 import type { Feed } from '../lib/useFeed.ts'
 import './feed.css'
 
@@ -11,6 +13,7 @@ export function FeedShell({ feed, empty, children, tall }: { feed: Feed<any>; em
     <>
       <div className="scroll feed" ref={scroller} tabIndex={-1}>
         {loading ? <div className={`skeleton ${tall ? 'tall' : ''}`} aria-label="Loading">{Array.from({ length: 6 }, (_, i) => <i key={i} />)}</div>
+          : error === NEEDS_COMPANION ? <div className="state"><p>This block loads straight from your browser, which takes the VoidSync companion.</p><p className="dim">It’s a small extension you add once.</p><button className="btn primary" onClick={() => useUI.setState({ panel: 'profile' })}>Set it up</button></div>
           : error ? <div className="state"><p>{error}</p><p className="dim">New items appear here by themselves once it’s back.</p><button className="btn" onClick={() => void reload()}>Try now</button></div>
           : !items.length ? <div className="state">{empty}</div>
           : <>{page?.notice && <p className="notice">{page.notice}</p>}{children}</>}

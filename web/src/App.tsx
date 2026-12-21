@@ -7,7 +7,9 @@ import { SidePanel } from './components/SidePanel.tsx'
 import { Sky } from './components/Sky.tsx'
 import { Toasts } from './components/Toasts.tsx'
 import { TopBar } from './components/TopBar.tsx'
+import { Viewer } from './components/Viewer.tsx'
 import { VoidDock } from './components/VoidDock.tsx'
+import { WhatsNew } from './components/WhatsNew.tsx'
 import { errorText } from './lib/api.ts'
 import { loadBoard } from './state/board.ts'
 import { loadGifs } from './state/gifs.ts'
@@ -36,7 +38,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      {id ? <><Canvas /><TopBar /><VoidDock /><SidePanel /><Lightbox /></> : ready ? <><Sky /><AuthScreen /></> : error && (
+      {id ? <><Canvas /><TopBar /><VoidDock /><SidePanel /><Lightbox /><Viewer /><WhatsNew /></> : ready ? <><Sky /><AuthScreen /></> : error && (
         <main className="offline"><p>{error}</p><button className="btn primary" onClick={() => void boot()}>Try again</button></main>
       )}
       <Toasts />

@@ -92,7 +92,7 @@ export function openDb(path: string): DB {
     const has = new Set((db.prepare(`PRAGMA table_info(${table})`).all() as any[]).map(c => c.name))
     for (const [name, type] of Object.entries(columns)) if (!has.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
   }
-  add('users', { avatar: 'TEXT', discord_id: 'TEXT', discord_name: 'TEXT', discord_banner: 'TEXT', discord_accent: 'INTEGER', discord_refresh: 'TEXT', discord_synced: 'INTEGER' })
+  add('users', { seen_version: 'TEXT', avatar: 'TEXT', discord_id: 'TEXT', discord_name: 'TEXT', discord_banner: 'TEXT', discord_accent: 'INTEGER', discord_refresh: 'TEXT', discord_synced: 'INTEGER' })
   add('messages', { attachment: 'TEXT' })
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_discord ON users(discord_id)')
   return db

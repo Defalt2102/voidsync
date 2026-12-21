@@ -9,9 +9,9 @@ export interface User {
   banner: string | null
 }
 /** `discord` is the name on the linked Discord account. */
-export interface Me extends User { theme: Theme; discord: string | null }
+export interface Me extends User { theme: Theme; discord: string | null; /** The version whose release notes were last read. */ seen: string | null }
 /** What the server can do, and the limits the browser should know. */
-export interface Features { demo: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number }
+export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number }
 
 export interface Art {
   key: string
@@ -33,7 +33,11 @@ export interface Tweet {
   id: string; handle: string; name: string; avatar?: string; text: string
   createdAt: string; media: string[]; url: string; likes?: number; reposts?: number
 }
-export interface NewsItem { id: string; title: string; url: string; source: string; createdAt: string }
+export interface NewsItem { id: string; title: string; url: string; source: string; createdAt: string
+  image?: string
+  /** The full text, where the feed already has it. */
+  html?: string
+}
 export interface Stream {
   id: string; title: string; channel: string; channelId: string; avatar?: string; thumb: string
   status: 'live' | 'upcoming' | 'video'; start: string; viewers?: number

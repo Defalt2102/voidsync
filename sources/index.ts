@@ -1,12 +1,11 @@
 /**
- * The feed registry. A feed is addressed as "kind?query" by both HTTP and the
+ * The feed registry. A feed is addressed as "kind?query" by both loading and the
  * live watcher. To add a source: write a module, add an entry here.
  */
 import { z } from 'zod'
-import type { FeedKind, Page } from '../../shared/types.ts'
-import { parse } from '../http.ts'
+import type { FeedKind, Page } from '../shared/types.ts'
+import { parse } from '../shared/error.ts'
 import * as danbooru from './danbooru.ts'
-import * as demo from './demo.ts'
 import { news } from './news.ts'
 import * as pixiv from './pixiv.ts'
 import { streams } from './streams.ts'
@@ -25,7 +24,7 @@ const page = z.coerce.number().int().min(1).max(100).default(1)
 const empty: Page<never> = { items: [], next: null }
 
 /** `every` is how often a watched feed is checked for news, in ms. */
-interface Def<Q> { every: number; query: z.ZodType<Q>; load: (q: Q) => Promise<Page<unknown>>; demo: (q: Q) => Page<unknown> }
+interface Def<Q> { every: number; query: z.ZodType<Q>; load: (q: Q) => Promise<Page<unknown>> }
 const define = <Q>(d: Def<Q>) => d
 
 const registry: Record<FeedKind, Def<any>> = {
@@ -36,7 +35,6 @@ const registry: Record<FeedKind, Def<any>> = {
       hide: csv(/^[^\s,]+$/, 100, 'isn’t a single tag.'), sensitive: flag, explicit: flag, page,
     }),
     load: q => danbooru.posts({ queries: q.q, hide: q.hide, sensitive: q.sensitive, explicit: q.explicit, page: q.page }),
-    demo: q => demo.art('danbooru', q.q.join(), q.page),
   }),
   pixiv: define({
     every: 120_000,
@@ -46,19 +44,16 @@ const registry: Record<FeedKind, Def<any>> = {
       q: csv(/^[^,]{1,80}$/, 25, 'is too long.'), sensitive: flag, ai: flag, page,
     }).refine(q => q.mode !== 'artists' || q.q.every(id => /^\d{1,12}$/.test(id)), 'Pixiv artists are followed by their numeric ID.'),
     load: async q => (q.mode === 'ranking' ? pixiv.ranking(q.ranking, q) : !q.q.length ? empty : q.mode === 'tags' ? pixiv.byTags(q.q, q) : pixiv.byArtists(q.q, q)),
-    demo: q => demo.art('pixiv', q.mode + q.ranking + q.q.join(), q.page),
   }),
   twitter: define({
     every: 120_000,
     query: z.object({ q: csv(/^(\w{1,15}|#[\p{L}\p{N}_]{1,60})$/u, 25, 'isn’t an account name or hashtag.') }),
     load: async q => (q.q.length ? tweets(q.q) : { ...empty, mode: 'feed' }),
-    demo: q => demo.tweets(q.q),
   }),
   news: define({
     every: 120_000,
     query: z.object({ topics: csv(/^[^,]{2,60}$/, 8, 'is too short or too long.'), subs: csv(/^\w{2,30}$/, 8, 'isn’t a subreddit name.') }),
     load: q => news(q.topics, q.subs),
-    demo: () => demo.news(),
   }),
   streams: define({
     every: 30_000,
@@ -67,17 +62,17 @@ const registry: Record<FeedKind, Def<any>> = {
       channels: csv(/^UC[\w-]{22}$/, 60, 'isn’t a YouTube channel ID.'),
     }),
     load: q => streams(q),
-    demo: () => demo.streams(),
   }),
 }
 
 export type Feeds = (address: string) => { every: number; load: () => Promise<Page<unknown>> } | null
 
-export const createFeeds = (isDemo: boolean): Feeds => address => {
+/** `sample` replaces every source with generated data. */
+export const createFeeds = (sample?: Record<FeedKind, (q: any) => Page<unknown>>): Feeds => address => {
   const i = address.indexOf('?')
   const kind = i < 0 ? address : address.slice(0, i)
   if (!Object.hasOwn(registry, kind)) return null
   const def = registry[kind as FeedKind]
   const q = parse(def.query, Object.fromEntries(new URLSearchParams(i < 0 ? '' : address.slice(i + 1))))
-  return { every: def.every, load: async () => (isDemo ? def.demo(q) : def.load(q)) }
+  return { every: def.every, load: async () => (sample ? sample[kind as FeedKind](q) : def.load(q)) }
 }

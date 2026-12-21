@@ -7,7 +7,7 @@ export const meta: Record<BlockType, Meta> = {
   pixiv: { name: 'Pixiv', blurb: 'Rankings, tags and artists', w: 456, h: 576, minW: 240, minH: 240, config: { mode: 'ranking', ranking: 'daily', tags: [], size: 'm' } },
   twitter: { name: 'X / Twitter', blurb: 'Accounts and hashtags', w: 384, h: 576, minW: 288, minH: 240, config: { mode: 'custom', watch: ['hololive_En', 'NIJISANJI_World'] } },
   streams: { name: 'VTuber streams', blurb: 'Live, upcoming and new videos', w: 432, h: 480, minW: 264, minH: 216, config: { mode: 'all', org: '' } },
-  news: { name: 'VTuber news', blurb: 'Headlines and community posts', w: 408, h: 432, minW: 264, minH: 192, config: { topics: ['VTuber'], subs: ['VirtualYoutubers', 'Hololive'] } },
+  news: { name: 'News', blurb: 'Headlines and community posts', w: 408, h: 432, minW: 264, minH: 192, config: { topics: ['VTuber'], subs: ['VirtualYoutubers', 'Hololive'] } },
   video: { name: 'Video player', blurb: 'YouTube, Twitch, Niconico, files', w: 600, h: 432, minW: 288, minH: 240, config: { url: '', queue: [] } },
   chat: { name: 'Chat', blurb: 'Friends, private and group chats', w: 480, h: 528, minW: 288, minH: 264, config: {} },
   saved: { name: 'Collection', blurb: 'Every artwork you saved', w: 456, h: 480, minW: 240, minH: 216, config: { size: 'm' } },

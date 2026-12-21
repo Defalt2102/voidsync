@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Page } from '../../../shared/types.ts'
-import { errorText, get } from './api.ts'
-import { watchFeed } from './live.ts'
+import { errorText } from './api.ts'
+import { loadFeed, useEpoch, watchFeed } from './feeds.ts'
 
 interface State<T> { items: T[]; next: number | null; page?: Page<T>; loading: boolean; error?: string; waiting: T[] }
 const start = { items: [], next: null, loading: true, waiting: [] }
@@ -12,6 +12,7 @@ const MAX_ITEMS = 600
  * their own while the reader is at the top, and wait behind a pill otherwise.
  */
 export function useFeed<T>(address: string | null, keyOf: (t: T) => string, replace = false) {
+  const epoch = useEpoch(s => s.n)
   const [state, set] = useState<State<T>>(start)
   const scroller = useRef<HTMLDivElement>(null)
   const run = useRef(0)
@@ -36,7 +37,7 @@ export function useFeed<T>(address: string | null, keyOf: (t: T) => string, repl
     if (!address) return set({ ...start, loading: false })
     set(start)
     try {
-      const page = await get<Page<T>>(`/feed/${address}`)
+      const page = await loadFeed<T>(address)
       if (mine === run.current) merge(page)
     } catch (e) {
       if (mine === run.current) set({ ...start, loading: false, error: errorText(e) })
@@ -48,14 +49,14 @@ export function useFeed<T>(address: string | null, keyOf: (t: T) => string, repl
     if (!address) return
     const stop = watchFeed(address, merge)
     return () => { run.current++; stop() }
-  }, [address, load, merge])
+  }, [address, load, merge, epoch])
 
   const more = useCallback(async () => {
     if (!address || busy.current || !state.next || state.items.length >= MAX_ITEMS) return
     busy.current = true
     const mine = run.current
     try {
-      const page = await get<Page<T>>(`/feed/${address}&page=${state.next}`)
+      const page = await loadFeed<T>(`${address}&page=${state.next}`)
       if (mine !== run.current) return
       set(s => {
         const known = new Set([...s.items, ...s.waiting].map(key.current))

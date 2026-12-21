@@ -4,7 +4,7 @@ import { compact, relative, useNow } from '../lib/time.ts'
 import { address, useFeed } from '../lib/useFeed.ts'
 import { playVideo } from '../state/board.ts'
 import { useFollowValues, useLibrary } from '../state/library.ts'
-import { useSession } from '../state/session.ts'
+import { useHolodex } from '../state/keys.ts'
 import { useUI } from '../state/ui.ts'
 import { FeedShell } from './FeedShell.tsx'
 import type { BlockProps } from './registry.ts'
@@ -17,9 +17,9 @@ const groups = [['live', 'Live now'], ['upcoming', 'Upcoming'], ['video', 'Lates
 
 export function View({ config }: BlockProps) {
   const follows = useFollowValues('youtube'), loaded = useLibrary(s => s.loaded)
-  const { holodex, demo } = useSession(s => s.features)
+  const holodex = useHolodex()
   const following = config.mode === 'following'
-  const channels = following ? follows.split(',').filter(Boolean).slice(-60) : holodex || demo ? [] : POPULAR
+  const channels = following ? follows.split(',').filter(Boolean).slice(-60) : holodex ? [] : POPULAR
   const feed = useFeed<Stream>(following && (!loaded || !channels.length) ? null : address('streams', { org: following ? '' : config.org, channels }), keyOf, true)
   const now = useNow()
   return (
@@ -46,11 +46,11 @@ export function View({ config }: BlockProps) {
 }
 
 export function Settings({ config, setConfig }: BlockProps) {
-  const { holodex, demo } = useSession(s => s.features)
+  const holodex = useHolodex()
   return <>
     <Segmented label="Show" value={config.mode} onChange={mode => setConfig({ mode })} options={[['all', 'Everyone'], ['following', 'Following']]} />
-    {config.mode === 'all' && (holodex || demo) && <label className="field"><span className="label">Agency</span>
+    {config.mode === 'all' && holodex && <label className="field"><span className="label">Agency</span>
       <select value={config.org} onChange={e => setConfig({ org: e.target.value })}><option value="">All VTubers</option>{['Hololive', 'Nijisanji', 'VSpo', 'Phase Connect', 'Independents'].map(o => <option key={o}>{o}</option>)}</select></label>}
-    {!holodex && !demo && <p className="dim">This server has no Holodex key, so only recent videos are shown. A free key adds live and upcoming streams.</p>}
+    {!holodex && <p className="dim">Only recent videos are shown. A free Holodex key, added in your profile, brings live and upcoming streams.</p>}
   </>
 }

@@ -7,7 +7,7 @@ import { z } from 'zod'
 import type { DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
 import type { Hub } from './hub.ts'
-import { fetchImage } from './sources/image.ts'
+import { fetchImage } from './image.ts'
 import { findUser, toMe } from './users.ts'
 import type { Me } from '../shared/types.ts'
 

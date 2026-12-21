@@ -1,6 +1,7 @@
 /** Streams: Holodex with a key, YouTube upload feeds without. */
-import type { Page, Stream } from '../../shared/types.ts'
-import { HttpError } from '../http.ts'
+import type { Page, Stream } from '../shared/types.ts'
+import { HttpError } from '../shared/error.ts'
+import { keys } from './keys.ts'
 import { cached, gather, getJson, getText, uniqueBy } from './upstream.ts'
 import { iso, list, stripHtml, text, xml } from './xml.ts'
 
@@ -21,14 +22,14 @@ export function parseYoutube(body: string): Stream[] {
 const holodex = (params: Record<string, string>) => {
   const qs = new URLSearchParams(params).toString()
   return cached(`holodex:${qs}`, 25_000, async () =>
-    parseHolodex(await getJson('Holodex', `https://holodex.net/api/v2/live?${qs}`, { 'X-APIKEY': process.env.HOLODEX_API_KEY! })))
+    parseHolodex(await getJson('Holodex', `https://holodex.net/api/v2/live?${qs}`, { 'X-APIKEY': keys.holodex! })))
 }
 const uploads = (channels: string[]) => gather(channels, id =>
   cached(`yt:${id}`, 170_000, async () => parseYoutube(await getText('YouTube', `https://www.youtube.com/feeds/videos.xml?channel_id=${id}`))))
 
 export async function streams(o: { org: string; channels: string[] }): Promise<Page<Stream>> {
   let live: Stream[] = []
-  if (process.env.HOLODEX_API_KEY) {
+  if (keys.holodex) {
     const all = await holodex({ status: 'live,upcoming', type: 'stream', max_upcoming_hours: '48', limit: '100', ...(o.org ? { org: o.org } : {}) })
     live = o.channels.length ? all.filter(s => o.channels.includes(s.channelId)) : all
     live.sort((a, b) => Number(b.status === 'live') - Number(a.status === 'live') ||

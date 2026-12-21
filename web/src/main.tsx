@@ -7,6 +7,7 @@ import './styles/auth.css'
 import './styles/overlays.css'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
+import './state/keys.ts'
 import { boot } from './state/session.ts'
 
 void boot()

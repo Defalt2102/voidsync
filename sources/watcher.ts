@@ -3,20 +3,21 @@
  * Each distinct feed is polled once, however many people watch it, and not at
  * all while nobody does.
  */
-import type { WebSocket } from 'ws'
 import type { ServerEvent } from '../shared/types.ts'
-import type { Feeds } from './sources/index.ts'
+import type { Feeds } from './index.ts'
 
-interface Watch { clients: Set<WebSocket>; timer?: NodeJS.Timeout; signature?: string; last?: string }
+/** A connection on the server, or the page itself in the browser. */
+export interface Client { send: (data: string) => void }
+interface Watch { clients: Set<Client>; timer?: ReturnType<typeof setTimeout>; signature?: string; last?: string }
 
 export class Watcher {
   private watches = new Map<string, Watch>()
-  private byClient = new Map<WebSocket, Set<string>>()
+  private byClient = new Map<Client, Set<string>>()
   private feeds: Feeds
   constructor(feeds: Feeds) { this.feeds = feeds }
 
   /** Replaces the set of feeds a connection watches. */
-  set(ws: WebSocket, wanted: string[]) {
+  set(ws: Client, wanted: string[]) {
     const next = new Set(wanted)
     const before = this.byClient.get(ws) ?? new Set()
     for (const key of before) if (!next.has(key)) this.remove(ws, key)
@@ -25,7 +26,7 @@ export class Watcher {
     for (const key of next) if (!before.has(key)) this.add(ws, key)
   }
 
-  private add(ws: WebSocket, key: string) {
+  private add(ws: Client, key: string) {
     let w = this.watches.get(key)
     if (!w) {
       this.watches.set(key, (w = { clients: new Set() }))
@@ -37,7 +38,7 @@ export class Watcher {
     }
   }
 
-  private remove(ws: WebSocket, key: string) {
+  private remove(ws: Client, key: string) {
     const w = this.watches.get(key)
     if (!w) return
     w.clients.delete(ws)
@@ -61,6 +62,10 @@ export class Watcher {
       }
     } catch { every *= 2 /* The upstream is struggling. The block already shows why. */ }
     // Jitter keeps many feeds from hitting one site in the same instant.
-    if (w.clients.size) w.timer = setTimeout(() => this.poll(key, w), every * (0.9 + Math.random() * 0.2)).unref()
+    if (w.clients.size) {
+      w.timer = setTimeout(() => this.poll(key, w), every * (0.9 + Math.random() * 0.2))
+      // Browsers return a number here.
+      if (typeof w.timer === 'object') w.timer.unref()
+    }
   }
 }

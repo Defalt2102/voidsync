@@ -5,7 +5,7 @@ import type { ClientEvent, ServerEvent } from '../shared/types.ts'
 import { sessionFrom } from './auth.ts'
 import type { DB } from './db.ts'
 import { sameOrigin } from './http.ts'
-import type { Watcher } from './watcher.ts'
+import type { Watcher } from '../sources/watcher.ts'
 
 /** Live connections, grouped by user. */
 export class Hub {

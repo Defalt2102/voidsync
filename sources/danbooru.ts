@@ -1,5 +1,5 @@
-import type { Art, Page } from '../../shared/types.ts'
-import { fetchImage } from './image.ts'
+import type { Art, Page } from '../shared/types.ts'
+import { keys } from './keys.ts'
 import { byDate, cached, gather, getJson, uniqueBy } from './upstream.ts'
 
 const BASE = 'https://danbooru.donmai.us'
@@ -12,7 +12,7 @@ const pretty = (tag: string) => tag.replace(/_/g, ' ')
 function endpoint(path: string, params: Record<string, string>) {
   const url = new URL(path, BASE)
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v)
-  const { DANBOORU_LOGIN: login, DANBOORU_API_KEY: key } = process.env
+  const { danbooruLogin: login, danbooruKey: key } = keys
   if (login && key) { url.searchParams.set('login', login); url.searchParams.set('api_key', key) }
   return url
 }
@@ -57,8 +57,6 @@ export async function posts({ queries, hide, sensitive, explicit, page }: Danboo
     notice: failed.length ? `Couldn’t load: ${failed.join(', ')}` : undefined,
   }
 }
-
-export const image = (u: string) => fetchImage('Danbooru', 'https://cdn.donmai.us', u, { Referer: `${BASE}/` })
 
 export interface TagHit { value: string; count: number; kind: string }
 const KINDS: Record<number, string> = { 0: 'tag', 1: 'artist', 3: 'series', 4: 'character', 5: 'meta' }

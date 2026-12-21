@@ -13,16 +13,23 @@ import { gifs } from './gifs.ts'
 import { csrfGuard, HttpError } from './http.ts'
 import { Hub } from './hub.ts'
 import { social } from './social.ts'
-import { createFeeds } from './sources/index.ts'
-import { sources } from './sources/routes.ts'
+import { samples } from './demo.ts'
+import { feedRoutes } from './feeds.ts'
+import { createFeeds } from '../sources/index.ts'
+import { keys } from '../sources/keys.ts'
 import { contactIds } from './users.ts'
-import { Watcher } from './watcher.ts'
+import { Watcher } from '../sources/watcher.ts'
 import type { Me } from '../shared/types.ts'
 
-export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: boolean }) {
+export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: boolean; serverFeeds?: boolean }) {
   const db = openDb(o.dbPath)
-  const feeds = createFeeds(!!o.demo)
-  const watcher = new Watcher(feeds)
+  // Browsers load feeds themselves, unless this server was told to.
+  const feeds = o.demo ? createFeeds(samples) : o.serverFeeds ? createFeeds() : null
+  if (o.serverFeeds) {
+    const e = process.env
+    Object.assign(keys, { danbooruLogin: e.DANBOORU_LOGIN, danbooruKey: e.DANBOORU_API_KEY, pixivSession: e.PIXIV_SESSION, holodex: e.HOLODEX_API_KEY, xToken: e.X_BEARER_TOKEN, xRss: e.X_RSS_TEMPLATE })
+  }
+  const watcher = new Watcher(feeds ?? (() => null))
   const hub = new Hub(db, watcher)
   const app = express()
   if (o.trustProxy) app.set('trust proxy', 1)
@@ -37,7 +44,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
         imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
         mediaSrc: ["'self'", 'blob:', 'https:'],
         fontSrc: ["'self'", 'data:'],
-        connectSrc: ["'self'", 'ws:', 'wss:', 'https://api.klipy.com'],
+        connectSrc: ["'self'", 'ws:', 'wss:', 'https://api.klipy.com', 'https://danbooru.donmai.us'],
         frameSrc: ['https://www.youtube-nocookie.com', 'https://player.twitch.tv', 'https://clips.twitch.tv', 'https://player.vimeo.com', 'https://embed.nicovideo.jp', 'https://syndication.twitter.com', 'https://platform.twitter.com'],
         objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"],
       },
@@ -57,7 +64,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   })
   const api = express.Router()
   api.use(csrfGuard, express.json({ limit: '300kb' }), router)
-  api.use(requireUser, board(db, hub), uploads.router, social(db, hub, uploads.claim), gifs(db, hub), discord(db, hub, changed).router, sources(feeds, !!o.demo))
+  api.use(requireUser, board(db, hub), uploads.router, social(db, hub, uploads.claim), gifs(db, hub), discord(db, hub, changed).router, feedRoutes(feeds, !!o.demo))
   api.use(() => { throw new HttpError(404, 'There’s nothing at this address.') })
   app.use('/api', api)
 

@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "VoidSync companion",
+  "description": "Lets your VoidSync page load feeds from your own browser, with your own sign-ins.",
+  "version": "1.0.0",
+  "minimum_chrome_version": "116",
+  "icons": { "128": "icon.png" },
+  "action": { "default_title": "Connect this page to VoidSync", "default_icon": "icon.png" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["activeTab", "scripting", "storage", "declarativeNetRequestWithHostAccess"],
+  "host_permissions": [
+    "https://danbooru.donmai.us/*", "https://cdn.donmai.us/*", "https://www.pixiv.net/*", "https://i.pximg.net/*",
+    "https://syndication.twitter.com/*", "https://api.x.com/*", "https://www.youtube.com/*", "https://holodex.net/*",
+    "https://news.google.com/*", "https://www.reddit.com/*"
+  ],
+  "optional_host_permissions": ["http://*/*", "https://*/*"]
+}

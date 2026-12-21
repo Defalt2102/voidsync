@@ -59,7 +59,7 @@ export function disconnect() {
 }
 export function onLive(fn: Handler) { handlers.add(fn); return () => { handlers.delete(fn) } }
 export function onReconnect(fn: () => void) { reconnects.add(fn); return () => { reconnects.delete(fn) } }
-export function watchFeed(feed: string, fn: (p: Page<any>) => void) {
+export function watchServerFeed(feed: string, fn: (p: Page<any>) => void) {
   const set = feeds.get(feed) ?? new Set()
   feeds.set(feed, set.add(fn))
   watchChanged()

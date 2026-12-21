@@ -1,20 +1,25 @@
-/** HTTP routes for feeds, lookups and proxied images. */
+/** Feeds, lookups and images, for demo data or when SERVER_FEEDS is on. Normally browsers load these themselves. */
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { Router } from 'express'
 import { z } from 'zod'
-import { discordReady } from '../discord.ts'
-import { maxUpload } from '../files.ts'
-import { HttpError, parse } from '../http.ts'
-import { autocomplete, image as danbooruImage } from './danbooru.ts'
+import { discordReady } from './discord.ts'
+import { maxUpload } from './files.ts'
+import { HttpError, parse } from './http.ts'
+import { autocomplete } from '../sources/danbooru.ts'
+import { danbooruImage, pixivImage } from './image.ts'
 import * as demo from './demo.ts'
-import type { Features } from '../../shared/types.ts'
-import type { Feeds } from './index.ts'
-import * as pixiv from './pixiv.ts'
-import { resolveChannel } from './streams.ts'
+import type { Features } from '../shared/types.ts'
+import type { Feeds } from '../sources/index.ts'
+import * as pixiv from '../sources/pixiv.ts'
+import { resolveChannel } from '../sources/streams.ts'
 
-export function sources(feeds: Feeds, isDemo: boolean) {
+export function feedRoutes(feeds: Feeds | null, isDemo: boolean) {
   const r = Router()
+  r.get('/features', (_req, res) => { res.json({
+    demo: isDemo, serverFeeds: !!feeds && !isDemo, holodex: !!process.env.HOLODEX_API_KEY, discord: discordReady(), klipyKey: process.env.KLIPY_API_KEY || null, maxUpload: maxUpload(),
+  } satisfies Features) })
+  if (!feeds) return r
 
   r.get('/feed/:kind', async (req, res) => {
     const feed = feeds(`${req.params.kind}${req.url.slice(req.path.length)}`)
@@ -31,7 +36,7 @@ export function sources(feeds: Feeds, isDemo: boolean) {
     const id = parse(z.string().regex(/^\d{1,12}$/, 'Paste a Pixiv profile link or its numeric ID.'), req.params.id)
     res.json({ id, name: isDemo ? `Artist ${id}` : await pixiv.artistName(id) })
   })
-  for (const [path, load] of [['/pixiv/image', pixiv.image], ['/danbooru/image', danbooruImage]] as const) r.get(path, async (req, res) => {
+  for (const [path, load] of [['/pixiv/image', pixivImage], ['/danbooru/image', danbooruImage]] as const) r.get(path, async (req, res) => {
     const img = await load(parse(z.string().max(500), req.query.u))
     res.set({ 'Content-Type': img.type, 'Cache-Control': 'private, max-age=604800, immutable' })
     // A closed tab mid-download is not an error worth reporting.
@@ -42,9 +47,6 @@ export function sources(feeds: Feeds, isDemo: boolean) {
     const handle = parse(z.string().regex(/^[\p{L}\p{N}._-]{2,40}$/u, 'Paste a YouTube channel link or @handle.'), req.params.handle)
     res.json(isDemo ? { id: 'UC1DCedRgGHBdm81E1llLhOQ', name: handle } : await resolveChannel(handle))
   })
-  r.get('/features', (_req, res) => { res.json({
-    demo: isDemo, holodex: !!process.env.HOLODEX_API_KEY, discord: discordReady(), klipyKey: process.env.KLIPY_API_KEY || null, maxUpload: maxUpload(),
-  } satisfies Features) })
 
   if (isDemo) r.get('/demo/art/:file', (req, res) => {
     const m = req.params.file.match(/^(\d+)-(\d{2,4})x(\d{2,4})\.svg$/)

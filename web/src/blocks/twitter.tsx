@@ -45,12 +45,12 @@ function Embeds({ handles }: { handles: string[] }) {
   const theme = useSession(s => s.theme)
   const [picked, pick] = useState('')
   const h = handles.includes(picked) ? picked : handles[0]
-  if (!h) return <div className="state"><p>Hashtags need an X API token on the server.</p><p className="dim">Accounts work without one.</p></div>
+  if (!h) return <div className="state"><p>Hashtags need an X API token.</p><p className="dim">Accounts work without one.</p></div>
   return (
     <div className="embeds">
       <div className="tabs" role="tablist">{handles.map(x => <button key={x} role="tab" aria-selected={x === h} onClick={() => pick(x)}>@{x}</button>)}</div>
       <iframe key={h + theme} title={`Posts by @${h}`} loading="lazy" src={`https://syndication.twitter.com/srv/timeline-profile/screen-name/${h}?theme=${theme}&dnt=true&hideHeader=true&transparent=true`} />
-      <p className="dim">Blank? X sometimes hides timelines from visitors. <a href={`https://x.com/${h}`} target="_blank" rel="noreferrer">Open @{h} on X</a></p>
+      <p className="dim">Blank or limited? <button className="link" onClick={() => useUI.setState({ panel: 'profile' })}>Connect X in your profile</button> or <a href={`https://x.com/${h}`} target="_blank" rel="noreferrer">open @{h} on X</a></p>
     </div>
   )
 }

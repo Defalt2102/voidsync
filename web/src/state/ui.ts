@@ -1,7 +1,14 @@
 import { create } from 'zustand'
 import { whenStatus } from '../lib/live.ts'
+import type { Playable } from '../lib/video.ts'
 import type { Art } from '../../../shared/types.ts'
 
+/** What the overlay shows. `url` is where it lives outside. */
+export type View = { url: string } & (
+  | { kind: 'article'; title?: string; source?: string; html?: string }
+  | { kind: 'video'; video: Playable }
+  | { kind: 'tweet'; id: string }
+  | { kind: 'image'; src: string; title: string })
 export interface Toast { id: number; text: string; action?: { label: string; run: () => void } }
 interface UI {
   online: boolean
@@ -13,8 +20,11 @@ interface UI {
   /** A block is being dragged; `over` when it hangs above the void. */
   drag: { over: boolean } | null
   lightbox: { items: Art[]; index: number } | null
+  viewer: View | null
+  /** The release notes were asked for. */
+  notes: boolean
 }
-export const useUI = create<UI>(() => ({ online: true, toasts: [], panel: null, voidOpen: false, spot: null, drag: null, lightbox: null }))
+export const useUI = create<UI>(() => ({ online: true, toasts: [], panel: null, voidOpen: false, spot: null, drag: null, lightbox: null, viewer: null, notes: false }))
 whenStatus(online => useUI.setState({ online }))
 
 let n = 0

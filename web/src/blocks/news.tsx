@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import type { NewsItem } from '../../../shared/types.ts'
 import { ListInput } from '../components/ui.tsx'
+import { openInside, show } from '../lib/inside.ts'
 import { relative, useNow } from '../lib/time.ts'
 import { address, useFeed } from '../lib/useFeed.ts'
 import { FeedShell } from './FeedShell.tsx'
@@ -16,8 +17,10 @@ export function View({ config }: BlockProps) {
     <FeedShell feed={feed} empty={<p>{any ? 'No headlines in the last two weeks.' : 'Add a topic or subreddit in the block settings.'}</p>}>
       <AnimatePresence initial={false}>
         {feed.items.map(n => (
-          <motion.a key={n.id} className="headline" href={n.url} target="_blank" rel="noreferrer" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
-            <b>{n.title}</b><small>{n.source}<time>{relative(n.createdAt, now)}</time></small>
+          <motion.a key={n.id} className="headline" href={n.url} target="_blank" rel="noreferrer"
+            onClick={e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); if (n.html) show({ kind: 'article', ...n }); else openInside(n.url, n) }} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
+            {n.image && <img src={n.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => e.currentTarget.remove()} />}
+            <span><b>{n.title}</b><small>{n.source}<time>{relative(n.createdAt, now)}</time></small></span>
           </motion.a>
         ))}
       </AnimatePresence>

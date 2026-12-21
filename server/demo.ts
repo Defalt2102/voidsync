@@ -1,5 +1,5 @@
 /** Generated sample data for DEMO=1. All names are invented. */
-import type { Art, NewsItem, Page, Source, Stream, Tweet, TweetPage } from '../../shared/types.ts'
+import type { Art, FeedKind, NewsItem, Page, Source, Stream, Tweet, TweetPage } from '../shared/types.ts'
 
 function rng(seed: string) {
   let h = 2166136261
@@ -76,7 +76,8 @@ export function tweets(watch: string[]): TweetPage {
 
 export function news(): Page<NewsItem> {
   const titles = ['Sample headline: virtual idol group announces a planetarium concert', 'Sample headline: new talents debut this weekend', 'Sample headline: fan art contest opens for summer entries', 'Sample headline: 3D showcase draws a record crowd', 'Sample headline: indie VTuber releases first original song', 'Sample headline: collab café returns to Akihabara', 'Sample headline: motion capture kit gets cheaper', 'Sample headline: charity relay stream passes its goal']
-  return { demo: true, next: null, items: titles.map((title, i) => ({ id: `n${i}`, title, url: 'https://news.google.com/', source: pick(rng(title), ['Sample Daily', 'Orbit Press', 'r/sample']), createdAt: ago(i * 140 + 12) })) }
+  return { demo: true, next: null, items: titles.map((title, i) => ({ id: `n${i}`, title, url: 'https://example.com/', image: `/api/demo/art/${i + 40}-600x400.svg`,
+    html: `<img src="/api/demo/art/${i + 40}-600x400.svg" alt=""><p>This is a sample article. In real use, the text and pictures of the story you clicked appear here, without the menus, ads and pop-ups around them.</p><p>Links inside an article open here too.</p>`, source: pick(rng(title), ['Sample Daily', 'Orbit Press', 'r/sample']), createdAt: ago(i * 140 + 12) })) }
 }
 
 export function streams(): Page<Stream> {
@@ -88,3 +89,8 @@ export function streams(): Page<Stream> {
   })) }
 }
 export const tagHits = (q: string) => [...ARTISTS.map(value => ({ value, count: 120, kind: 'artist' })), ...TAGS.map(value => ({ value, count: 52000, kind: 'tag' })), { value: 'virtual_youtuber', count: 410000, kind: 'tag' }].filter(t => t.value.includes(q)).slice(0, 8)
+
+export const samples: Record<FeedKind, (q: any) => Page<unknown>> = {
+  danbooru: q => art('danbooru', q.q.join(), q.page), pixiv: q => art('pixiv', q.mode + q.ranking + q.q.join(), q.page),
+  twitter: q => tweets(q.q), news: () => news(), streams: () => streams(),
+}

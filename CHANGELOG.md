@@ -1,5 +1,16 @@
 # Release notes
 
+## 1.5.0
+
+- **Feeds now load from your own browser and connection**, no longer from the VoidSync server, which only handles accounts, boards, chat and friends
+- **New: the VoidSync companion**, a small extension for Chrome, Edge, Brave and Opera. Danbooru, Pixiv, X, YouTube and news need it. Set it up in your profile
+- Use your own accounts: sign in to Pixiv and X in your browser, or add a Danbooru, Holodex or X API key in your profile. Keys stay in your browser
+- X is asked far less often and remembers posts it already loaded, to stay under its rate limit. Posts from all accounts appear in one list
+- "VTuber news" is now "News". Click a headline to read the article with its pictures right here
+- Links, X posts, videos and shared pictures open inside VoidSync. Sites that can't be shown here open in a small window
+- What's new in VoidSync now appears once after an update, and any time from your profile
+- For servers whose users can't install the companion, such as on phones: `SERVER_FEEDS=1` brings back loading through the server
+
 ## 1.4.0
 
 - Picking a chat puts the cursor in the message box

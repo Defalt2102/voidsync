@@ -7,7 +7,7 @@ export const toUser = (r: any): User => ({
   avatar: r.avatar ? `/api/files/${r.avatar}` : null,
   banner: r.discord_banner ? `/api/users/${r.id}/banner?v=${r.discord_banner}` : r.discord_accent != null ? `#${r.discord_accent.toString(16).padStart(6, '0')}` : null,
 })
-export const toMe = (r: any): Me => ({ ...toUser(r), theme: r.theme, discord: r.discord_name })
+export const toMe = (r: any): Me => ({ ...toUser(r), theme: r.theme, discord: r.discord_name, seen: r.seen_version })
 export const findUser = (db: DB, id: number) => db.prepare('SELECT * FROM users WHERE id = ?').get(id) as any
 
 /** Friends, open requests, and everyone sharing a chat. */

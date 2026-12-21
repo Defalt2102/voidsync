@@ -6,8 +6,13 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | --- | --- |
 | One block | `web/src/blocks/<type>.tsx` (exports `View`, `Settings`) and its `.css`. Chat's parts are in `blocks/chat/`. |
 | Block names, sizes, defaults | `web/src/blocks/meta.ts` |
-| One source | `server/sources/<name>.ts` |
-| Feed parameters, poll intervals | `server/sources/index.ts` |
+| One source | `sources/<name>.ts` (runs in the browser, or on the server with `SERVER_FEEDS`) |
+| Feed parameters, poll intervals | `sources/index.ts` |
+| How the browser loads feeds, images | `web/src/lib/feeds.ts`, `remoteImage.ts` |
+| Browser extension / the page's side of it | `extension/` / `web/src/lib/companion.ts` |
+| Overlay for articles, posts, videos | `web/src/lib/inside.ts`, `web/src/components/Viewer.tsx`, `web/src/lib/article.ts` |
+| What's new after an update | `web/src/components/WhatsNew.tsx`, `web/src/lib/notes.ts` (reads `CHANGELOG.md`) |
+| Keys for other accounts | `web/src/state/keys.ts`, `web/src/components/Accounts.tsx` |
 | Dragging, resizing, spawn and void animations | `web/src/components/BlockFrame.tsx` |
 | Camera, tidy, board sync | `web/src/state/board.ts` |
 | Block menu, dragging out of it | `web/src/components/VoidDock.tsx` |
@@ -24,19 +29,23 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Accounts, cookies | `server/auth.ts`, `web/src/state/session.ts` |
 
 **New block:** add the type to `shared/types.ts` and `server/board.ts`, an entry in `blocks/meta.ts` and `blocks/registry.ts`, and one file in `blocks/`.
-**New source:** add the kind to `FeedKind`, a module in `server/sources/`, and an entry in `sources/index.ts`. Live updates then work by themselves.
+**New source:** add the kind to `FeedKind`, a module in `sources/`, an entry in `sources/index.ts`, a sample in `server/demo.ts`, and its address in `extension/background.js` and `manifest.json`. Live updates then work by themselves.
 
 ## Rules
 
 - Everything is live. A write goes over HTTP, then `hub.send` tells the user's other tabs (`ServerEvent` in `shared/types.ts`). Never add a refresh button.
-- `server/watcher.ts` polls each distinct feed once for all viewers and pushes changes. Blocks use `useFeed`, which subscribes.
+- **Everything happens inside VoidSync.** Show content here, in a block or the viewer. Where a site can't be shown, open a small window with `openWindow`. Never a new tab. Links with `target="_blank"` are caught by `lib/inside.ts`.
+- **Feeds load from the user's own browser and IP.** The server does accounts, boards, chat and friends. It only loads feeds for `DEMO` or `SERVER_FEEDS=1`.
+- Files in `sources/` run in browsers too: no Node modules, no `process.env`. Keys come from `sources/keys.ts`.
+- The extension reads fixed addresses only, checks which page asks, and never hands over cookies. Articles are fetched without sign-ins. Keep it that way.
+- `sources/watcher.ts` polls each distinct feed once and pushes changes. Blocks use `useFeed`, which subscribes.
 - The camera and drags write to the DOM directly, not through React state.
 - The server runs TypeScript without a build step: no enums, no parameter properties, `.ts` in imports, `import type` for types.
 - KLIPY is called from the browser only, never through the server or a cache. Its terms require it.
-- The server never fetches an address supplied by a user, except images on `i.pximg.net` and `cdn.donmai.us` (`server/sources/image.ts`).
+- The server never fetches an address supplied by a user, except images on `i.pximg.net` and `cdn.donmai.us` (`server/image.ts`), and those only with `SERVER_FEEDS`.
 
 Check with `npm run typecheck`, `npm test`, `npm run build`. `npm run demo` runs without outside sources.
 
 ## Releasing
 
-The version in `package.json` decides. Run `npm version patch|minor|major --no-git-tag-version`, add a `## <version>` section at the top of `CHANGELOG.md`, and push to `main`. `.github/workflows/release.yml` runs the checks, then tags and publishes. A push without a new version only runs the checks.
+The version in `package.json` decides. Run `npm version patch|minor|major --no-git-tag-version`, add a `## <version>` section at the top of `CHANGELOG.md` (users see it in the app: one line per point, only `**bold**` and code marks), and push to `main`. `.github/workflows/release.yml` runs the checks, then tags and publishes. A push without a new version only runs the checks.

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { Router, type NextFunction, type Request, type Response } from 'express'
@@ -51,6 +52,7 @@ const profile = z.object({
   displayName: z.string().trim().min(1, 'Your display name can’t be empty.').max(32, 'Keep your display name under 32 characters.').optional(),
   hue: z.number().int().min(0).max(359).optional(),
   theme: z.enum(['dark', 'light']).optional(),
+  seen: z.string().regex(/^\d{1,4}\.\d{1,4}\.\d{1,4}$/).optional(),
 })
 
 export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me: Me, seenByOthers: boolean) => void }) {
@@ -81,14 +83,16 @@ export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me:
     next()
   }
 
+  // Someone new has nothing to catch up on.
+  const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version as string
   router.post('/auth/register', async (req, res) => {
     const { username, password } = parse(credentials, req.body)
     limitRegister(req.ip ?? '')
     const pass = await hashPassword(password)
     if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) throw new HttpError(409, 'That username is taken.')
     const row = db.prepare(
-      'INSERT INTO users (username, display_name, hue, pass, created) VALUES (?, ?, ?, ?, ?) RETURNING *',
-    ).get(username, username, randomInt(360), pass, Date.now()) as any
+      'INSERT INTO users (username, display_name, hue, pass, created, seen_version) VALUES (?, ?, ?, ?, ?, ?) RETURNING *',
+    ).get(username, username, randomInt(360), pass, Date.now(), VERSION) as any
     start(req, res, row.id)
     res.status(201).json(toMe(row))
   })
@@ -118,7 +122,7 @@ export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me:
   router.patch('/me', requireUser, (req, res) => {
     const p = parse(profile, req.body)
     const m = { ...req.user, ...p }
-    db.prepare('UPDATE users SET display_name = ?, hue = ?, theme = ? WHERE id = ?').run(m.displayName, m.hue, m.theme, m.id)
+    db.prepare('UPDATE users SET display_name = ?, hue = ?, theme = ?, seen_version = ? WHERE id = ?').run(m.displayName, m.hue, m.theme, m.seen, m.id)
     on.change(m, p.displayName !== undefined || p.hue !== undefined)
     res.json(m)
   })

@@ -94,3 +94,4 @@ button.person:hover, .person.on { background: var(--raised) }
 .add-friend > * { min-width: 0 }
 .add-friend .row { width: 100% }
 .add-friend .row > input { width: 0 }
+.shared > button:not(.fav) { display: block; width: 100%; height: 100% }
