@@ -1,0 +1,71 @@
+/** The one WebSocket. Reconnects by itself and re-announces what this tab watches. */
+import type { ClientEvent, Page, ServerEvent } from '../../../shared/types.ts'
+
+type Handler = (e: ServerEvent) => void
+const handlers = new Set<Handler>()
+const reconnects = new Set<() => void>()
+const feeds = new Map<string, Set<(p: Page<any>) => void>>()
+let onStatus = (_online: boolean) => {}
+export const whenStatus = (fn: typeof onStatus) => { onStatus = fn }
+let ws: WebSocket | null = null
+let wanted = false
+let tries = 0
+let opened = false
+let timer = 0
+let announce = 0
+
+const send = (e: ClientEvent) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(e)) }
+export const sendLive = send
+
+function watchChanged() {
+  clearTimeout(announce)
+  announce = window.setTimeout(() => send({ t: 'watch', feeds: [...feeds.keys()] }), 50)
+}
+
+function open() {
+  if (!wanted || ws) return
+  const socket = (ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`))
+  socket.onopen = () => {
+    tries = 0
+    onStatus(true)
+    watchChanged()
+    // Anything may have changed while we were away.
+    if (opened) reconnects.forEach(fn => fn())
+    opened = true
+  }
+  socket.onmessage = m => {
+    const e = JSON.parse(m.data) as ServerEvent
+    if (e.t === 'feed') feeds.get(e.feed)?.forEach(fn => fn(e.page))
+    else handlers.forEach(fn => fn(e))
+  }
+  socket.onclose = () => {
+    if (ws !== socket) return
+    ws = null
+    if (tries > 1) onStatus(false)
+    clearTimeout(timer)
+    timer = window.setTimeout(open, Math.min(15_000, 400 * 2 ** tries++) * (0.7 + Math.random() * 0.6))
+  }
+}
+window.addEventListener('online', () => { clearTimeout(timer); open() })
+
+export function connect() { wanted = true; open() }
+export function disconnect() {
+  wanted = false; opened = false; tries = 0
+  onStatus(true)
+  clearTimeout(timer)
+  const s = ws
+  ws = null
+  s?.close()
+}
+export function onLive(fn: Handler) { handlers.add(fn); return () => { handlers.delete(fn) } }
+export function onReconnect(fn: () => void) { reconnects.add(fn); return () => { reconnects.delete(fn) } }
+export function watchFeed(feed: string, fn: (p: Page<any>) => void) {
+  const set = feeds.get(feed) ?? new Set()
+  feeds.set(feed, set.add(fn))
+  watchChanged()
+  return () => {
+    set.delete(fn)
+    if (!set.size && feeds.get(feed) === set) feeds.delete(feed)
+    watchChanged()
+  }
+}

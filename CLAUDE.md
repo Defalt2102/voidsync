@@ -1,0 +1,29 @@
+# VoidSync: where things are
+
+Read only the files for the part you're changing. UI text is English, plain and sentence case.
+
+| To change | Read |
+| --- | --- |
+| One block | `web/src/blocks/<type>.tsx` (exports `View`, `Settings`) and its `.css`. Chat's parts are in `blocks/chat/`. |
+| Block names, sizes, defaults | `web/src/blocks/meta.ts` |
+| One source | `server/sources/<name>.ts` |
+| Feed parameters, poll intervals | `server/sources/index.ts` |
+| Dragging, resizing, spawn and void animations | `web/src/components/BlockFrame.tsx` |
+| Camera, tidy, board sync | `web/src/state/board.ts` |
+| Pan, zoom, empty state | `web/src/components/Canvas.tsx` |
+| Colours, buttons, inputs | `web/src/styles/base.css` |
+| Friends, chats (server / client) | `server/social.ts` / `web/src/state/social.ts` |
+| Accounts, cookies | `server/auth.ts`, `web/src/state/session.ts` |
+
+**New block:** add the type to `shared/types.ts` and `server/board.ts`, an entry in `blocks/meta.ts` and `blocks/registry.ts`, and one file in `blocks/`.
+**New source:** add the kind to `FeedKind`, a module in `server/sources/`, and an entry in `sources/index.ts`. Live updates then work by themselves.
+
+## Rules
+
+- Everything is live. A write goes over HTTP, then `hub.send` tells the user's other tabs (`ServerEvent` in `shared/types.ts`). Never add a refresh button.
+- `server/watcher.ts` polls each distinct feed once for all viewers and pushes changes. Blocks use `useFeed`, which subscribes.
+- The camera and drags write to the DOM directly, not through React state.
+- The server runs TypeScript without a build step: no enums, no parameter properties, `.ts` in imports, `import type` for types.
+- The server never fetches an address supplied by a user, except `i.pximg.net` images.
+
+Check with `npm run typecheck`, `npm test`, `npm run build`. `npm run demo` runs without outside sources.

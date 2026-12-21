@@ -1,0 +1,176 @@
+import { memo, Suspense, useCallback, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
+import { AnimatePresence } from 'motion/react'
+import { Settings2 } from 'lucide-react'
+import { meta } from '../blocks/meta.ts'
+import { registry } from '../blocks/registry.ts'
+import { ripple } from '../lib/starfield.ts'
+import { camera, flyTo, GRID, isStacked, raise, removeBlock, setCamera, snap, toWorld, updateBlock, updateConfig, useBoard, type Rect } from '../state/board.ts'
+import { useUI } from '../state/ui.ts'
+import { BlockSettings } from './BlockSettings.tsx'
+import { Boundary } from './Boundary.tsx'
+import { IconButton } from './ui.tsx'
+
+const place = (x: number, y: number) => `translate(${x}px,${y}px)`
+const voidCenter = () => {
+  const r = document.getElementById('void')!.getBoundingClientRect()
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2, reach: r.width * 0.95 }
+}
+function ghost(r: Rect | null) {
+  const el = document.getElementById('ghost')!
+  el.classList.toggle('on', !!r)
+  if (r) Object.assign(el.style, { transform: place(r.x, r.y), width: `${r.w}px`, height: `${r.h}px` })
+}
+export const accents: Record<string, number> = { violet: 300, orchid: 335, rose: 12, ember: 60, teal: 185, azure: 250 }
+
+export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
+  const block = useBoard(s => s.blocks[id])
+  const settings = useBoard(s => s.settings === id)
+  const el = useRef<HTMLElement>(null)
+  const stop = useRef<(() => void) | null>(null)
+
+  // New blocks climb out of the void.
+  useLayoutEffect(() => {
+    const { spawned, blocks } = useBoard.getState()
+    if (!spawned.delete(id)) return
+    const b = blocks[id], node = el.current!
+    if (isStacked() || matchMedia('(prefers-reduced-motion: reduce)').matches) return void node.animate({ opacity: [0, 1] }, 250)
+    const v = voidCenter(), at = toWorld(v.x, v.y)
+    const delay = Math.random() * 180
+    node.animate([
+      { transform: `${place(at.x - b.w / 2, at.y - b.h / 2)} rotate(-24deg) scale(0)`, opacity: 0 },
+      { opacity: 1, offset: 0.25 },
+      { transform: `${place(b.x, b.y)} rotate(0deg) scale(1)`, opacity: 1 },
+    ], { duration: 720, delay, fill: 'backwards', easing: 'cubic-bezier(.2,1.15,.35,1)' })
+    setTimeout(() => ripple(v.x, v.y, 0.6), delay)
+  }, [id])
+  useLayoutEffect(() => () => stop.current?.(), [])
+
+  const setConfig = useCallback((c: Record<string, unknown>) => updateConfig(id, c), [id])
+
+  function grab(e: PointerEvent, edges: { x: number; y: number } | null) {
+    if (e.button || isStacked() || (e.target as Element).closest('button')) return
+    e.preventDefault()
+    const node = el.current!
+    node.querySelector<HTMLElement>('.block-head')!.focus({ preventScroll: true })
+    raise(id)
+    const b = useBoard.getState().blocks[id]
+    const from = toWorld(e.clientX, e.clientY)
+    const m = meta[b.type]
+    const pointer = { x: e.clientX, y: e.clientY }
+    // Tilting and shrinking happen around the spot that was grabbed.
+    const hold = { x: from.x - b.x, y: from.y - b.y }
+    node.style.setProperty('--hold', `${hold.x}px ${hold.y}px`)
+    let now: Rect = { x: b.x, y: b.y, w: b.w, h: b.h }
+    let started = false, over = false, raf = 0, tilt = 0, lastX = b.x
+
+    const tick = () => {
+      raf = requestAnimationFrame(tick)
+      if (!over && !edges) {
+        // Near the rim of the screen, the canvas moves along.
+        const push = (p: number, max: number, rim: number) => (p < rim ? 1 : p > max - rim ? -1 : 0) * 9
+        const px = push(pointer.x, innerWidth, 28), py = push(pointer.y, innerHeight, 14)
+        if (px || py) setCamera({ x: camera.x + px, y: camera.y + py })
+      }
+      const at = toWorld(pointer.x, pointer.y), dx = at.x - from.x, dy = at.y - from.y
+      if (edges) {
+        now = { ...now, w: Math.max(m.minW, b.w + dx * edges.x), h: Math.max(m.minH, b.h + dy * edges.y) }
+        Object.assign(node.style, { width: `${now.w}px`, height: `${now.h}px` })
+        return ghost({ ...now, w: Math.max(m.minW, snap(now.w)), h: Math.max(m.minH, snap(now.h)) })
+      }
+      now = { ...now, x: b.x + dx, y: b.y + dy }
+      const v = voidCenter(), near = Math.hypot(pointer.x - v.x, pointer.y - v.y) < v.reach
+      if (near !== over) { over = near; useUI.setState({ drag: { over } }); node.classList.toggle('doomed', over) }
+      tilt += (Math.max(-7, Math.min(7, (now.x - lastX) * 0.35)) - tilt) * 0.18
+      lastX = now.x
+      node.style.transform = place(now.x, now.y)
+      node.style.setProperty('--tilt', `${tilt.toFixed(2)}deg`)
+      ghost(over ? null : { ...now, x: snap(now.x), y: snap(now.y) })
+    }
+    const move = (ev: globalThis.PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return
+      pointer.x = ev.clientX; pointer.y = ev.clientY
+      if (started || Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4) return
+      started = true
+      node.classList.add(edges ? 'resizing' : 'dragging')
+      document.body.classList.add('moving')
+      if (!edges) useUI.setState({ drag: { over: false }, voidOpen: false })
+      tick()
+    }
+    const end = (ev?: Event) => {
+      if (ev && (ev as globalThis.PointerEvent).pointerId !== undefined && (ev as globalThis.PointerEvent).pointerId !== e.pointerId) return
+      stop.current = null
+      cancelAnimationFrame(raf)
+      removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end)
+      node.classList.remove('dragging', 'resizing', 'doomed')
+      document.body.classList.remove('moving')
+      ghost(null)
+      if (!started) return
+      useUI.setState({ drag: null })
+      // Continue from where the shrunken block is seen.
+      if (over) return swallow({ ...now, x: now.x + (hold.x - b.w / 2) * 0.65, y: now.y + (hold.y - b.h / 2) * 0.65 }, 0.35)
+      const done = edges
+        ? { w: Math.max(m.minW, snap(now.w)), h: Math.max(m.minH, snap(now.h)) }
+        : { x: snap(now.x), y: snap(now.y) }
+      // Written directly too: React skips the DOM when the block lands where it started.
+      const f = { ...b, ...done }
+      Object.assign(node.style, { transform: place(f.x, f.y), width: `${f.w}px`, height: `${f.h}px` })
+      updateBlock(id, done, true)
+      const r = { x: (f.x + f.w / 2) * camera.s + camera.x, y: (f.y + f.h / 2) * camera.s + camera.y }
+      ripple(r.x, r.y)
+    }
+    stop.current = () => end()
+    addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end)
+  }
+
+  function swallow(from: Rect, scale = 1) {
+    const node = el.current
+    if (!node || isStacked()) return removeBlock(id)
+    const v = voidCenter(), at = toWorld(v.x, v.y)
+    node.style.pointerEvents = 'none'
+    node.animate([
+      { transform: `${place(from.x, from.y)} rotate(0deg) scale(${scale})`, opacity: 1 },
+      { transform: `${place(at.x - from.w / 2, at.y - from.h / 2)} rotate(200deg) scale(.1,.22)`, opacity: 1, offset: 0.7 },
+      { transform: `${place(at.x - from.w / 2, at.y - from.h / 2)} rotate(340deg) scale(0)`, opacity: 0 },
+    ], { duration: 460, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' }).onfinish = () => { removeBlock(id); ripple(v.x, v.y, 1.6) }
+  }
+
+  if (!block) return null
+  const { icon: Icon, View } = registry[block.type]
+  const title = block.title || meta[block.type].name
+
+  function keys(e: KeyboardEvent) {
+    if (e.target !== e.currentTarget) return
+    const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[e.key]
+    const m = meta[block.type]
+    if (d && e.shiftKey) updateBlock(id, { w: Math.max(m.minW, block.w + d[0] * GRID), h: Math.max(m.minH, block.h + d[1] * GRID) })
+    else if (d) updateBlock(id, { x: block.x + d[0] * GRID, y: block.y + d[1] * GRID })
+    else if (e.key === 'Delete' || e.key === 'Backspace') swallow(block)
+    else if (e.key === 'Enter') useBoard.setState({ settings: id })
+    else return
+    e.preventDefault()
+  }
+
+  return (
+    <article ref={el} className={`block block-${block.type}`} data-block={id} aria-label={title}
+      style={{ transform: place(block.x, block.y), width: block.w, height: block.h, zIndex: block.z, order: Math.round(block.y / 200) * 1000 + Math.round(block.x / 24), ...(block.accent && { '--hue': accents[block.accent] }) } as any}
+      onPointerDownCapture={() => raise(id)}>
+      <div className="shell">
+        <header className="block-head" tabIndex={0} onPointerDown={e => grab(e, null)} onKeyDown={keys}
+          onDoubleClick={e => { if (!(e.target as Element).closest('button')) flyTo(block) }}
+          aria-label={`${title}. Arrow keys move, Shift and arrow keys resize, Delete removes.`}>
+          <Icon size={16} /><h2>{title}</h2>
+          <IconButton label={settings ? 'Close settings' : 'Block settings'} aria-expanded={settings} onClick={() => useBoard.setState({ settings: settings ? null : id })}><Settings2 size={16} /></IconButton>
+        </header>
+        <div className="block-body">
+          <Boundary>
+            <Suspense fallback={null}><View block={block} config={block.config} setConfig={setConfig} /></Suspense>
+            <AnimatePresence>{settings && <BlockSettings key="s" block={block} setConfig={setConfig} onRemove={() => swallow(block)} />}</AnimatePresence>
+          </Boundary>
+        </div>
+      </div>
+      <i className="grip e" onPointerDown={e => grab(e, { x: 1, y: 0 })} />
+      <i className="grip s" onPointerDown={e => grab(e, { x: 0, y: 1 })} />
+      <i className="grip se" onPointerDown={e => grab(e, { x: 1, y: 1 })} />
+    </article>
+  )
+})

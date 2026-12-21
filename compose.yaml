@@ -1,0 +1,10 @@
+services:
+  voidsync:
+    build: .
+    ports: ["3000:3000"]
+    env_file: [{ path: .env, required: false }]
+    environment: { DATA_DIR: /data, PORT: 3000 }
+    volumes: [voidsync:/data]
+    restart: unless-stopped
+volumes:
+  voidsync:

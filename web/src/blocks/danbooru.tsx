@@ -1,0 +1,40 @@
+import type { Art } from '../../../shared/types.ts'
+import { ListInput, Segmented, Toggle } from '../components/ui.tsx'
+import { suggestTags } from '../lib/tags.ts'
+import { address, useFeed } from '../lib/useFeed.ts'
+import { useFollowValues, useLibrary } from '../state/library.ts'
+import { useUI } from '../state/ui.ts'
+import { ArtWall, sizes } from './ArtWall.tsx'
+import { FeedShell } from './FeedShell.tsx'
+import type { BlockProps } from './registry.ts'
+
+const MAX = 40
+const keyOf = (a: Art) => a.key
+export function View({ config }: BlockProps) {
+  const follows = useFollowValues('danbooru'), loaded = useLibrary(s => s.loaded)
+  const following = config.mode === 'following'
+  const tags = following ? follows.split(',').filter(Boolean).slice(-MAX) : config.tags
+  const feed = useFeed<Art>(following && (!loaded || !tags.length) ? null : address('danbooru', { q: tags, hide: config.hide, sensitive: config.sensitive }), keyOf)
+  return (
+    <FeedShell feed={feed} tall empty={following && !tags.length
+      ? <><p>You don’t follow any tags yet.</p><button className="btn primary" onClick={() => useUI.setState({ panel: 'follows' })}>Follow artists and tags</button></>
+      : <p>Nothing matches. Remove a hidden tag or try another one in the block settings.</p>}>
+      <ArtWall items={feed.items} size={config.size} scroller={feed.scroller} onEnd={feed.more} />
+    </FeedShell>
+  )
+}
+
+const cleanTag = (raw: string) => {
+  const parts = raw.trim().toLowerCase().split(/\s+/)
+  return parts.length > 2 ? { error: 'Up to two tags per entry. Write spaces inside a tag as underscores.' } : parts.join(' ')
+}
+const pretty = (t: string) => t.replace(/ /g, ' + ').replace(/_/g, ' ')
+export function Settings({ config, setConfig }: BlockProps) {
+  return <>
+    <Segmented label="Show" value={config.mode} onChange={mode => setConfig({ mode })} options={[['following', 'Following'], ['tags', 'Chosen tags']]} />
+    {config.mode === 'tags' && <ListInput label="Tags" items={config.tags} display={pretty} placeholder="hatsune_miku" suggest={suggestTags} clean={cleanTag} onChange={tags => setConfig({ tags })} />}
+    <ListInput label="Hide posts with" items={config.hide} display={pretty} placeholder="spider" suggest={suggestTags} clean={r => r.trim().toLowerCase().replace(/\s+/g, '_')} onChange={hide => setConfig({ hide })} />
+    <div className="field"><span className="label">Image size</span><Segmented label="Image size" value={config.size} options={sizes} onChange={size => setConfig({ size })} /></div>
+    <Toggle label="Include sensitive posts" hint="Swimwear and similar. Explicit posts never appear." on={!!config.sensitive} onChange={sensitive => setConfig({ sensitive })} />
+  </>
+}

@@ -1,0 +1,32 @@
+import { Suspense } from 'react'
+import { motion } from 'motion/react'
+import { Check, Trash2 } from 'lucide-react'
+import type { Block } from '../../../shared/types.ts'
+import { meta } from '../blocks/meta.ts'
+import { registry } from '../blocks/registry.ts'
+import { updateBlock, useBoard } from '../state/board.ts'
+import { accents } from './BlockFrame.tsx'
+import { spring } from './ui.tsx'
+
+export function BlockSettings({ block, setConfig, onRemove }: { block: Block; setConfig: (c: Record<string, unknown>) => void; onRemove: () => void }) {
+  const { Settings } = registry[block.type]
+  const close = () => useBoard.setState({ settings: null })
+  return (
+    <motion.section className="block-settings" aria-label="Block settings" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={spring}
+      onKeyDown={e => { if (e.key === 'Escape') close() }}>
+      <div className="scroll pad">
+        <Suspense fallback={null}><Settings block={block} config={block.config} setConfig={setConfig} /></Suspense>
+        <label className="field"><span className="label">Block name</span>
+          <input value={block.title ?? ''} maxLength={60} placeholder={meta[block.type].name} onChange={e => updateBlock(block.id, { title: e.target.value || undefined })} /></label>
+        <div className="field"><span className="label">Colour</span>
+          <div className="swatches" role="radiogroup" aria-label="Colour">
+            {Object.entries(accents).map(([name, hue]) => (
+              <button key={name} type="button" role="radio" aria-checked={(block.accent ?? 'violet') === name} aria-label={name} title={name} style={{ '--hue': hue } as any}
+                onClick={() => updateBlock(block.id, { accent: name })}>{(block.accent ?? 'violet') === name && <Check size={14} />}</button>
+            ))}
+          </div></div>
+      </div>
+      <footer><button className="btn danger" onClick={() => { close(); onRemove() }}><Trash2 size={15} />Remove</button><button className="btn primary" onClick={close}>Done</button></footer>
+    </motion.section>
+  )
+}

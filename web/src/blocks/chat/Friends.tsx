@@ -1,0 +1,49 @@
+import { useState, type FormEvent } from 'react'
+import { Check, MessageCircle, UserMinus, X } from 'lucide-react'
+import type { User } from '../../../../shared/types.ts'
+import { Avatar, IconButton } from '../../components/ui.tsx'
+import { api, errorText } from '../../lib/api.ts'
+import { openDm, useSocial } from '../../state/social.ts'
+import { toast } from '../../state/ui.ts'
+
+const attempt = (p: Promise<unknown>) => p.catch(e => toast(errorText(e)))
+
+export function Friends({ onOpen }: { onOpen: (id: number) => void }) {
+  const { friends, incoming, outgoing } = useSocial()
+  const [name, setName] = useState('')
+  const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null)
+  const [leaving, setLeaving] = useState<number | null>(null)
+
+  async function add(e: FormEvent) {
+    e.preventDefault()
+    try {
+      const { accepted } = await api<{ accepted: boolean }>('POST', '/friends', { username: name })
+      setNote({ text: accepted ? `You and ${name} are friends now.` : `Request sent to ${name}.` })
+      setName('')
+    } catch (err) { setNote({ text: errorText(err), bad: true }) }
+  }
+  const row = (u: User, online: boolean | undefined, line: string, actions: React.ReactNode) => (
+    <div className="person" key={u.id}><Avatar user={u} online={online} /><span className="grow"><b>{u.displayName}</b><small>{line}</small></span>{actions}</div>
+  )
+  const remove = (u: User) => attempt(api('DELETE', `/friends/${u.id}`))
+  const message = (u: User) => openDm(u.id).then(onOpen, e => toast(errorText(e)))
+
+  return (
+    <div className="scroll">
+      <form className="add-friend" onSubmit={add}>
+        <div className="row"><input value={name} onChange={e => { setName(e.target.value); setNote(null) }} placeholder="Add by username" aria-label="Friend’s username" autoComplete="off" autoCapitalize="none" spellCheck={false} />
+          <button className="btn primary" disabled={!name.trim()}>Add</button></div>
+        {note && <p className={note.bad ? 'error' : 'dim'} role="status">{note.text}</p>}
+      </form>
+      {incoming.map(u => row(u, undefined, 'wants to be friends', <>
+        <IconButton className="yes" label={`Accept ${u.displayName}`} onClick={() => attempt(api('POST', `/friends/${u.id}/accept`))}><Check size={17} /></IconButton>
+        <IconButton label={`Decline ${u.displayName}`} onClick={() => remove(u)}><X size={17} /></IconButton></>))}
+      {[...friends].sort((a, b) => Number(b.online) - Number(a.online) || a.displayName.localeCompare(b.displayName)).map(u => row(u, u.online, leaving === u.id ? 'Remove this friend?' : u.online ? 'Online' : `@${u.username}`, leaving === u.id
+        ? <><button className="btn danger" onClick={() => { setLeaving(null); void remove(u) }}>Remove</button><button className="btn" onClick={() => setLeaving(null)}>Keep</button></>
+        : <><IconButton label={`Message ${u.displayName}`} onClick={() => void message(u)}><MessageCircle size={17} /></IconButton>
+          <IconButton label={`Remove ${u.displayName}`} onClick={() => setLeaving(u.id)}><UserMinus size={16} /></IconButton></>))}
+      {outgoing.map(u => row(u, undefined, 'Request sent', <IconButton label={`Cancel request to ${u.displayName}`} onClick={() => remove(u)}><X size={17} /></IconButton>))}
+      {!friends.length && !incoming.length && !outgoing.length && <div className="state"><p className="dim">Ask a friend for their username and add them above.</p></div>}
+    </div>
+  )
+}

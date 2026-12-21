@@ -1,0 +1,90 @@
+import { DatabaseSync } from 'node:sqlite'
+import { mkdirSync } from 'node:fs'
+import { dirname } from 'node:path'
+
+export type DB = DatabaseSync
+
+export function openDb(path: string): DB {
+  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
+  const db = new DatabaseSync(path)
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA foreign_keys = ON;
+    PRAGMA busy_timeout = 4000;
+
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY,
+      username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      display_name TEXT NOT NULL,
+      hue INTEGER NOT NULL,
+      pass TEXT NOT NULL,
+      theme TEXT NOT NULL DEFAULT 'dark',
+      created INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS sessions (
+      hash TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS blocks (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      id TEXT NOT NULL, data TEXT NOT NULL,
+      PRIMARY KEY (user_id, id)
+    );
+    CREATE TABLE IF NOT EXISTS follows (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      source TEXT NOT NULL, value TEXT NOT NULL, label TEXT NOT NULL,
+      created INTEGER NOT NULL,
+      PRIMARY KEY (user_id, source, value)
+    );
+    CREATE TABLE IF NOT EXISTS saves (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      key TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL,
+      PRIMARY KEY (user_id, key)
+    );
+    CREATE TABLE IF NOT EXISTS friendships (
+      requester INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      addressee INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      accepted INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (requester, addressee)
+    );
+    CREATE INDEX IF NOT EXISTS friendships_addressee ON friendships(addressee);
+    CREATE TABLE IF NOT EXISTS conversations (
+      id INTEGER PRIMARY KEY,
+      type TEXT NOT NULL,
+      name TEXT,
+      owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      dm_key TEXT UNIQUE,
+      created INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS members (
+      conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      last_read INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (conversation_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS members_user ON members(user_id);
+    CREATE TABLE IF NOT EXISTS messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      body TEXT NOT NULL,
+      created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS messages_conversation ON messages(conversation_id, id);
+  `)
+  return db
+}
+
+/** Runs fn in a transaction. fn must be synchronous. */
+export function tx<T>(db: DB, fn: () => T): T {
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const out = fn()
+    db.exec('COMMIT')
+    return out
+  } catch (e) {
+    db.exec('ROLLBACK')
+    throw e
+  }
+}

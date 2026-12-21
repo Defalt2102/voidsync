@@ -1,0 +1,5 @@
+.headline { display: block; padding: 12px 16px; border-bottom: 1px solid var(--line); color: inherit; overflow: hidden; transition: background .2s, padding .35s var(--spring) }
+.headline:hover { background: var(--raised); padding-left: 22px }
+.headline b { display: block; font-weight: 550; line-height: 1.35; text-wrap: pretty; overflow-wrap: anywhere }
+.headline small { display: flex; gap: 10px; margin-top: 4px; color: var(--dim); font-size: 12.5px }
+.headline time { margin-left: auto; white-space: nowrap }

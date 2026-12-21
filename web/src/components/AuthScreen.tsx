@@ -1,0 +1,43 @@
+import { useState, type FormEvent } from 'react'
+import { motion } from 'motion/react'
+import { Moon, Sun } from 'lucide-react'
+import { errorText } from '../lib/api.ts'
+import { signIn, toggleTheme, useSession } from '../state/session.ts'
+import { IconButton, Segmented, spring } from './ui.tsx'
+import { Void } from './Void.tsx'
+
+export function AuthScreen() {
+  const theme = useSession(s => s.theme)
+  const [mode, setMode] = useState<'login' | 'register'>('register')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const f = new FormData(e.currentTarget)
+    setBusy(true); setError('')
+    try { await signIn(mode, String(f.get('username')), String(f.get('password'))) } catch (err) { setError(errorText(err)); setBusy(false) }
+  }
+  return (
+    <main className={`auth ${busy ? 'entering' : ''}`}>
+      <IconButton className="auth-theme" label={theme === 'dark' ? 'Use light mode' : 'Use dark mode'} onClick={e => toggleTheme(e.currentTarget.getBoundingClientRect())}>
+        {theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}
+      </IconButton>
+      <motion.div className="auth-hero" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}>
+        <Void />
+        <h1>VoidSync</h1>
+        <p>Danbooru, Pixiv, X, VTubers and your friends, live on one endless canvas.</p>
+      </motion.div>
+      <motion.form className="auth-card" onSubmit={submit} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: 0.25 }}>
+        <Segmented label="Account" value={mode} onChange={m => { setMode(m); setError('') }} options={[['register', 'Create account'], ['login', 'Sign in']]} />
+        <label className="field"><span className="label">Username</span>
+          <input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={20} /></label>
+        <label className="field"><span className="label">Password</span>
+          <input name="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={mode === 'register' ? 8 : undefined} />
+          {mode === 'register' && <small>At least 8 characters. There’s no password reset, so keep it safe.</small>}</label>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="btn primary big" disabled={busy}>{mode === 'login' ? 'Sign in' : 'Create account'}</button>
+      </motion.form>
+    </main>
+  )
+}

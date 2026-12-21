@@ -1,0 +1,102 @@
+:root {
+  --void: #0c0716; --surface: #171026; --raised: #231938; --line: #30244a;
+  --ink: #efe9fb; --dim: #a99cc9; --ember: #ffb56b; --bad: #ff8b9a;
+  --hue: 300; --al: .72; --ac: .17; --accent-ink: #160830;
+  --shadow: 0 1px 0 #ffffff0d inset, 0 18px 50px -12px #000c;
+  --display: 'Dela Gothic One', 'Onest Variable', sans-serif;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  --spring: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+  color-scheme: dark;
+}
+[data-theme=light] {
+  --void: #ebe5f6; --surface: #fcfaff; --raised: #f0eafa; --line: #dbd0ee;
+  --ink: #1e1236; --dim: #655680; --ember: #a84a08; --bad: #b3203a;
+  --al: .5; --ac: .22; --accent-ink: #fff;
+  --shadow: 0 1px 0 #fff inset, 0 18px 44px -16px #4b2a8a4d;
+  color-scheme: light;
+}
+/* Resolved per element, so a block that sets --hue recolours everything inside. */
+*, ::before, ::after { box-sizing: border-box; --accent: oklch(var(--al) var(--ac) var(--hue)) }
+* { margin: 0; padding: 0 }
+html, body, #root { height: 100%; overflow: hidden }
+body { background: var(--void); color: var(--ink); font: 400 15px/1.5 'Onest Variable', 'Hiragino Sans', 'Noto Sans JP', sans-serif; -webkit-font-smoothing: antialiased }
+button, input, textarea, select { font: inherit; color: inherit }
+button { background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent }
+button:disabled { cursor: default }
+a { color: var(--accent); text-decoration: none }
+ul, ol { list-style: none }
+img { display: block }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+::selection { background: var(--accent); color: var(--accent-ink) }
+* { scrollbar-width: thin; scrollbar-color: var(--line) transparent }
+
+.dim { color: var(--dim) }
+.error { color: var(--bad); font-size: 13.5px }
+.row { display: flex; gap: 8px; align-items: center }
+.scroll { height: 100%; overflow-y: auto; overflow-x: hidden }
+.pad { padding: 18px; display: flex; flex-direction: column; gap: 18px }
+.state { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; text-wrap: balance }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 14px; border-radius: 11px; background: var(--raised); border: 1px solid var(--line); font-weight: 550; font-size: 14px; white-space: nowrap; color: var(--ink); transition: background .2s, border-color .2s, transform .35s var(--spring), opacity .2s }
+.btn:hover:not(:disabled) { border-color: var(--accent) }
+.btn:active:not(:disabled), .icon-btn:active { transform: scale(.93) }
+.btn:disabled { opacity: .5 }
+.btn.primary { background: var(--accent); border-color: transparent; color: var(--accent-ink) }
+.btn.primary:hover:not(:disabled) { background: color-mix(in oklch, var(--accent) 86%, var(--ink)) }
+.btn.ghost { background: none; border-color: transparent }
+.btn.ghost:hover { background: var(--raised) }
+.btn.danger { color: var(--bad) }
+.btn.big { padding: 12px 20px; font-size: 15.5px; border-radius: 13px }
+.icon-btn { position: relative; width: 34px; height: 34px; flex: none; border-radius: 10px; display: grid; place-items: center; color: var(--dim); transition: background .2s, color .2s, transform .35s var(--spring) }
+.icon-btn:hover { background: var(--raised); color: var(--ink) }
+
+input:not([type=range]), textarea, select { background: var(--raised); border: 1px solid var(--line); border-radius: 11px; padding: 8px 12px; outline: none; transition: border-color .2s, box-shadow .2s; width: 100% }
+.row > input, form > input { width: auto }
+input:not([type=range]):focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent) }
+::placeholder { color: var(--dim); opacity: .85 }
+.field { display: flex; flex-direction: column; gap: 7px }
+.field small { color: var(--dim); font-size: 12.5px }
+.label { font-weight: 600; font-size: 13.5px }
+
+.avatar { position: relative; flex: none; display: inline-grid; place-items: center; border-radius: 50%; background: oklch(.62 .17 var(--h)); color: #fff; font-weight: 700; line-height: 1 }
+.avatar > i { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; background: var(--dim); border: 2px solid var(--surface); transition: background .3s }
+.avatar > i.on { background: #45d483 }
+.badge { min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px; background: var(--ember); color: #2a1300; font-size: 11.5px; font-weight: 750; line-height: 19px; text-align: center; animation: pop .5s var(--spring) }
+[data-theme=light] .badge { color: #fff }
+@keyframes pop { from { transform: scale(0) } }
+
+.segmented { display: flex; background: var(--raised); border-radius: 12px; padding: 3px }
+.segmented button { position: relative; flex: 1; padding: 7px 10px; border-radius: 9px; font-weight: 550; font-size: 13.5px; color: var(--dim); white-space: nowrap; transition: color .2s }
+.segmented button[aria-checked=true] { color: var(--accent-ink) }
+.segmented span:last-child { position: relative }
+.seg-thumb { position: absolute; inset: 0; background: var(--accent); border-radius: 9px }
+.toggle { display: flex; justify-content: space-between; align-items: center; gap: 14px; text-align: left; font-weight: 550; font-size: 14px }
+.toggle small { display: block; font-weight: 400; color: var(--dim); font-size: 12.5px }
+.toggle i { flex: none; width: 42px; height: 25px; border-radius: 99px; background: var(--line); position: relative; transition: background .25s }
+.toggle i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 19px; height: 19px; border-radius: 50%; background: #fff; transition: transform .45s var(--spring) }
+.toggle[aria-checked=true] i { background: var(--accent) }
+.toggle[aria-checked=true] i::after { transform: translateX(17px) }
+
+.chips, .tags { display: flex; flex-wrap: wrap; gap: 6px }
+.chips li { display: flex; align-items: center; gap: 4px; padding: 4px 5px 4px 11px; border-radius: 99px; font-size: 13.5px; background: color-mix(in srgb, var(--accent) 17%, var(--surface)); overflow-wrap: anywhere }
+.chips button { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--dim) }
+.chips button:hover { background: var(--line); color: var(--ink) }
+.suggest { position: relative }
+.suggest input { flex: 1; min-width: 0 }
+.hits { position: absolute; inset: calc(100% + 5px) 0 auto; z-index: 5; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; animation: drop .25s var(--ease) }
+@keyframes drop { from { opacity: 0; transform: translateY(-8px) } }
+.hits button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 12px; text-align: left; font-size: 14px }
+.hits small { color: var(--dim); white-space: nowrap }
+.hits li:is(:hover, [aria-selected=true]) { background: var(--raised) }
+.tabs { display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid var(--line); flex: none }
+.tabs > button[role=tab] { display: flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 9px; font-weight: 550; font-size: 13.5px; color: var(--dim); white-space: nowrap; transition: .2s }
+.tabs > button[aria-selected=true] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent) }
+
+/* The theme switch washes over the page from the button. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal }
+::view-transition-new(root) { animation: wash .75s var(--ease) }
+@keyframes wash { from { clip-path: circle(0 at var(--tx) var(--ty)) } to { clip-path: circle(150vmax at var(--tx) var(--ty)) } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important }
+}

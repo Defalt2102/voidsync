@@ -1,0 +1,127 @@
+import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { motion } from 'motion/react'
+import { X } from 'lucide-react'
+import type { User } from '../../../shared/types.ts'
+
+export const spring = { type: 'spring', stiffness: 420, damping: 32 } as const
+
+export function IconButton({ label, children, className = '', ...rest }: { label: string; children: ReactNode } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button type="button" className={`icon-btn ${className}`} aria-label={label} title={label} {...rest}>{children}</button>
+}
+
+export function Avatar({ user, online, size = 34 }: { user: Pick<User, 'displayName' | 'hue'>; online?: boolean; size?: number }) {
+  return (
+    <span className="avatar" style={{ '--h': user.hue, width: size, height: size, fontSize: size * 0.42 } as any} aria-hidden>
+      {[...user.displayName][0]?.toUpperCase()}
+      {online !== undefined && <i className={online ? 'on' : ''} />}
+    </span>
+  )
+}
+
+export function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, ReactNode][]; onChange: (v: T) => void }) {
+  return (
+    <div className="segmented" role="radiogroup" aria-label={label}>
+      {options.map(([v, text]) => (
+        <button key={v} type="button" role="radio" aria-checked={v === value} onClick={() => onChange(v)}>
+          {v === value && <motion.span layoutId={`seg-${label}`} className="seg-thumb" transition={spring} />}
+          <span>{text}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function Toggle({ label, hint, on, onChange }: { label: string; hint?: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button type="button" className="toggle" role="switch" aria-checked={on} onClick={() => onChange(!on)}>
+      <span>{label}{hint && <small>{hint}</small>}</span><i />
+    </button>
+  )
+}
+
+export interface Suggestion { value: string; detail?: string }
+
+/** A list you type into. `clean` turns raw input into an entry, or explains why it can't. */
+export function ListInput({ label, items, placeholder, clean, suggest, display = v => v, onChange }: {
+  label: string; items: string[]; placeholder: string
+  clean?: (raw: string) => string | { error: string }
+  suggest?: (q: string) => Promise<Suggestion[]>
+  display?: (v: string) => string
+  onChange: (items: string[]) => void
+}) {
+  const [error, setError] = useState('')
+  const add = (raw: string) => {
+    const v = clean ? clean(raw) : raw.trim()
+    if (typeof v !== 'string') { setError(v.error); return false }
+    if (v && !items.includes(v)) onChange([...items, v])
+    return true
+  }
+  return (
+    <div className="field">
+      <span className="label">{label}</span>
+      <SuggestInput label={label} placeholder={placeholder} suggest={suggest} onAdd={add} onType={() => setError('')} />
+      {error && <p className="error" role="alert">{error}</p>}
+      {items.length > 0 && (
+        <ul className="chips">
+          {items.map(v => (
+            <motion.li key={v} layout initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring}>
+              {display(v)}<button type="button" aria-label={`Remove ${display(v)}`} onClick={() => onChange(items.filter(x => x !== v))}><X size={13} /></button>
+            </motion.li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** Text input with optional live suggestions. onAdd returns true once the entry was taken. */
+export function SuggestInput({ label, placeholder, suggest, onAdd, onType, busy }: {
+  label: string; placeholder: string; suggest?: (q: string) => Promise<Suggestion[]>
+  onAdd: (raw: string) => boolean | Promise<boolean>; onType?: () => void; busy?: boolean
+}) {
+  const [text, setText] = useState('')
+  const [hits, setHits] = useState<Suggestion[]>([])
+  const [active, setActive] = useState(-1)
+  const [latest] = useState({ n: 0, timer: 0 })
+
+  const close = () => { latest.n++; clearTimeout(latest.timer); setHits([]); setActive(-1) }
+  const type = (v: string) => {
+    setText(v); onType?.(); setActive(-1)
+    clearTimeout(latest.timer)
+    const mine = ++latest.n
+    if (!suggest || v.trim().length < 2) return setHits([])
+    latest.timer = window.setTimeout(() => {
+      suggest(v.trim()).then(h => { if (mine === latest.n) setHits(h) }).catch(() => { /* suggestions are a bonus */ })
+    }, 140)
+  }
+  const add = async (v: string) => {
+    if (!v.trim()) return
+    close()
+    if (await onAdd(v)) setText('')
+  }
+  return (
+    <div className="suggest" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) close() }}>
+      <div className="row">
+        <input value={text} placeholder={placeholder} aria-label={label} autoComplete="off" spellCheck={false}
+          role={suggest && 'combobox'} aria-expanded={suggest ? hits.length > 0 : undefined}
+          onChange={e => type(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void add(hits[active]?.value ?? text) }
+            else if (e.key === 'ArrowDown' && hits.length) { e.preventDefault(); setActive((active + 1) % hits.length) }
+            else if (e.key === 'ArrowUp' && hits.length) { e.preventDefault(); setActive((active - 1 + hits.length) % hits.length) }
+            else if (e.key === 'Escape' && hits.length) { e.stopPropagation(); close() }
+          }} />
+        <button type="button" className="btn" disabled={busy || !text.trim()} onClick={() => void add(text)}>Add</button>
+      </div>
+      {hits.length > 0 && (
+        <ul className="hits" role="listbox">
+          {hits.map((h, i) => (
+            <li key={h.value} role="option" aria-selected={i === active}>
+              <button type="button" tabIndex={-1} onMouseDown={e => e.preventDefault()} onClick={() => void add(h.value)}><span>{h.value.replace(/_/g, ' ')}</span><small>{h.detail}</small></button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}

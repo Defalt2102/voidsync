@@ -1,0 +1,119 @@
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowLeft, ChevronDown, SendHorizontal } from 'lucide-react'
+import type { Conversation } from '../../../../shared/types.ts'
+import { Avatar, IconButton } from '../../components/ui.tsx'
+import { api, errorText } from '../../lib/api.ts'
+import { sendLive } from '../../lib/live.ts'
+import { useSession } from '../../state/session.ts'
+import { loadOlder, openThread, sendMessage, titleOf, useSocial } from '../../state/social.ts'
+import { toast } from '../../state/ui.ts'
+import { PickFriends } from './PickFriends.tsx'
+
+const linkify = (s: string): ReactNode[] => s.split(/(https?:\/\/[^\s<>"]+)/).map((p, i) =>
+  i % 2 ? <a key={i} href={p} target="_blank" rel="noreferrer nofollow">{p}</a> : p)
+const dayOf = (t: number) => new Date(t).toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })
+
+export function Thread({ chat, onBack, onLeft }: { chat: Conversation; onBack?: () => void; onLeft: () => void }) {
+  const me = useSession(s => s.me)!
+  const thread = useSocial(s => s.threads[chat.id]), typing = useSocial(s => s.typing[chat.id]), friends = useSocial(s => s.friends)
+  const [text, setText] = useState('')
+  const [info, setInfo] = useState(false)
+  const list = useRef<HTMLDivElement>(null)
+  const stick = useRef(true)
+  const loading = useRef(false)
+  const height = useRef(0)
+  const messages = thread?.messages ?? []
+  const first = messages[0]?.id, last = messages.at(-1)?.id
+  const people = new Map(chat.members.map(m => [m.id, m]))
+  const other = chat.type === 'dm' ? chat.members.find(m => m.id !== me.id) : undefined
+  const readOnly = !!other && !friends.some(f => f.id === other.id)
+  const writers = Object.entries(typing ?? {}).filter(([, t]) => t > Date.now()).map(([id]) => people.get(+id)?.displayName).filter(Boolean)
+
+  useEffect(() => openThread(chat.id), [chat.id])
+  useLayoutEffect(() => {
+    const el = list.current!
+    // Older messages load above without moving what's being read.
+    if (stick.current) el.scrollTop = el.scrollHeight
+    else if (loading.current) el.scrollTop += el.scrollHeight - height.current
+    loading.current = false
+  }, [first, last, writers.length, info])
+
+  async function scroll() {
+    const el = list.current!
+    stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
+    if (el.scrollTop > 80 || loading.current || !thread || thread.done || !messages.length) return
+    loading.current = true
+    height.current = el.scrollHeight
+    await loadOlder(chat.id)
+  }
+  async function send() {
+    const body = text.trim()
+    if (!body) return
+    setText('')
+    stick.current = true
+    try { await sendMessage(chat.id, body) } catch (e) { setText(t => t || body); toast(errorText(e)) }
+  }
+
+  return (
+    <div className="thread">
+      <header>
+        {onBack && <IconButton label="Back to chats" onClick={onBack}><ArrowLeft size={18} /></IconButton>}
+        {other && <Avatar user={other} online={friends.find(f => f.id === other.id)?.online ?? false} size={28} />}
+        <b>{titleOf(chat, me.id)}</b>
+        {chat.type === 'group' && <button className={`btn ghost ${info ? 'open' : ''}`} aria-expanded={info} onClick={() => setInfo(!info)}>{chat.members.length} members<ChevronDown size={15} /></button>}
+      </header>
+      {info && <GroupInfo chat={chat} onLeft={onLeft} />}
+      <div className="scroll messages" ref={list} onScroll={() => void scroll()} role="log" aria-label="Messages">
+        {thread?.done && !messages.length && <div className="state"><p className="dim">Nothing here yet. Say hello.</p></div>}
+        {messages.map((m, i) => {
+          const prev = messages[i - 1], mine = m.userId === me.id
+          const day = dayOf(m.createdAt) !== (prev && dayOf(prev.createdAt))
+          const lead = day || prev.userId !== m.userId || m.createdAt - prev.createdAt > 5 * 60_000
+          const who = people.get(m.userId) ?? { displayName: 'Former member', hue: 0 }
+          return (
+            <Fragment key={m.id}>
+              {day && <p className="day">{dayOf(m.createdAt)}</p>}
+              <div className={`msg ${mine ? 'mine' : ''} ${lead ? 'lead' : ''}`}>
+                {!mine && chat.type === 'group' && (lead ? <Avatar user={who} size={26} /> : <i className="pad-avatar" />)}
+                <div>{!mine && lead && chat.type === 'group' && <small>{who.displayName}</small>}
+                  <p title={new Date(m.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}>{linkify(m.body)}</p></div>
+              </div>
+            </Fragment>
+          )
+        })}
+        {writers.length > 0 && <p className="typing"><i /><i /><i />{writers.length > 2 ? 'Several people are' : `${writers.join(' and ')} ${writers.length > 1 ? 'are' : 'is'}`} typing</p>}
+      </div>
+      {readOnly ? <p className="readonly dim">You’re not friends anymore, so this chat is read-only.</p> : (
+        <form className="composer" onSubmit={e => { e.preventDefault(); void send() }}>
+          <textarea rows={1} value={text} maxLength={2000} placeholder="Message" aria-label="Message"
+            onChange={e => { setText(e.target.value); if (e.target.value) sendLive({ t: 'typing', conversationId: chat.id }) }}
+            onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send() } }} />
+          <button className="send" aria-label="Send" disabled={!text.trim()}><SendHorizontal size={18} /></button>
+        </form>
+      )}
+    </div>
+  )
+}
+
+function GroupInfo({ chat, onLeft }: { chat: Conversation; onLeft: () => void }) {
+  const me = useSession(s => s.me)!
+  const all = useSocial(s => s.friends)
+  const friends = all.filter(f => !chat.members.some(m => m.id === f.id))
+  const [picked, pick] = useState<number[]>([])
+  const [name, setName] = useState(chat.name ?? '')
+  const [sure, setSure] = useState(false)
+  const run = async (p: Promise<unknown>, then?: () => void) => { try { await p; then?.() } catch (e) { toast(errorText(e)) } }
+  return (
+    <div className="scroll group-info">
+      {chat.ownerId === me.id && (
+        <form className="row" onSubmit={e => { e.preventDefault(); void run(api('PATCH', `/conversations/${chat.id}`, { name })) }}>
+          <input value={name} maxLength={50} aria-label="Group name" onChange={e => setName(e.target.value)} /><button className="btn" disabled={!name.trim() || name.trim() === chat.name}>Rename</button></form>
+      )}
+      {chat.members.map(m => <div className="person" key={m.id}><Avatar user={m} size={28} /><span className="grow"><b>{m.displayName}{m.id === me.id && ' (you)'}</b></span>{m.id === chat.ownerId && <small className="dim">Owner</small>}</div>)}
+      {friends.length > 0 && <><span className="label">Add friends</span><PickFriends friends={friends} picked={picked} onChange={pick} />
+        {picked.length > 0 && <button className="btn primary" onClick={() => void run(api('POST', `/conversations/${chat.id}/members`, { members: picked }), () => pick([]))}>Add {picked.length} to group</button>}</>}
+      {sure ? <div className="row"><button className="btn danger" onClick={() => void run(api('POST', `/conversations/${chat.id}/leave`), onLeft)}>Leave for good</button><button className="btn" onClick={() => setSure(false)}>Stay</button></div>
+        : <button className="btn" onClick={() => setSure(true)}>Leave group</button>}
+    </div>
+  )
+}

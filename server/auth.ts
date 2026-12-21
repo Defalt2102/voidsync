@@ -1,0 +1,128 @@
+import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto'
+import { promisify } from 'node:util'
+import { Router, type NextFunction, type Request, type Response } from 'express'
+import { z } from 'zod'
+import type { DB } from './db.ts'
+import { HttpError, parse, rateLimiter } from './http.ts'
+import type { Me } from '../shared/types.ts'
+
+const COOKIE = 'voidsync_session'
+const TTL = 30 * 24 * 3600_000
+const scryptAsync = promisify(scrypt) as (p: string, s: Buffer, n: number) => Promise<Buffer>
+const sha = (s: string) => createHash('sha256').update(s).digest('hex')
+
+async function hashPassword(password: string) {
+  const salt = randomBytes(16)
+  return `${salt.toString('hex')}:${(await scryptAsync(password, salt, 64)).toString('hex')}`
+}
+async function checkPassword(password: string, stored: string) {
+  const [salt, hash] = stored.split(':')
+  return timingSafeEqual(await scryptAsync(password, Buffer.from(salt, 'hex'), 64), Buffer.from(hash, 'hex'))
+}
+/** Compared against when a username is unknown, so both cases take the same time. */
+const decoy = hashPassword(randomBytes(12).toString('hex'))
+
+function readCookie(header = '') {
+  for (const part of header.split(';')) {
+    const i = part.indexOf('=')
+    if (part.slice(0, i).trim() === COOKIE) return part.slice(i + 1).trim()
+  }
+}
+
+export const toMe = (r: any): Me => ({ id: r.id, username: r.username, displayName: r.display_name, hue: r.hue, theme: r.theme })
+
+/** Finds the signed-in user behind a Cookie header. Used by both HTTP and WebSocket. */
+export function sessionFrom(db: DB, cookieHeader?: string) {
+  const token = readCookie(cookieHeader)
+  if (!token) return null
+  const hash = sha(token)
+  const row = db.prepare(
+    'SELECT u.*, s.expires FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?',
+  ).get(hash, Date.now()) as any
+  return row ? { user: toMe(row), hash, token, expires: row.expires as number } : null
+}
+
+const credentials = z.object({
+  username: z.string({ error: 'Enter a username.' }).trim()
+    .regex(/^[A-Za-z0-9_]{3,20}$/, 'Usernames are 3 to 20 letters, numbers or underscores.'),
+  password: z.string({ error: 'Enter a password.' })
+    .min(8, 'Passwords need at least 8 characters.').max(200, 'That password is too long.'),
+})
+const profile = z.object({
+  displayName: z.string().trim().min(1, 'Your display name can’t be empty.').max(32, 'Keep your display name under 32 characters.').optional(),
+  hue: z.number().int().min(0).max(359).optional(),
+  theme: z.enum(['dark', 'light']).optional(),
+})
+
+export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me: Me) => void }) {
+  const router = Router()
+  const limitLogin = rateLimiter(10, 15 * 60_000, 'Too many attempts. Wait 15 minutes and try again.')
+  const limitRegister = rateLimiter(10, 3600_000, 'Too many new accounts from this address. Try again in an hour.')
+
+  const setCookie = (req: Request, res: Response, token: string) =>
+    res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: TTL, path: '/' })
+
+  function start(req: Request, res: Response, userId: number) {
+    const token = randomBytes(32).toString('base64url')
+    db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now())
+    db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').run(sha(token), userId, Date.now() + TTL)
+    setCookie(req, res, token)
+  }
+
+  const requireUser = (req: Request, res: Response, next: NextFunction) => {
+    const s = sessionFrom(db, req.headers.cookie)
+    if (!s) throw new HttpError(401, 'Sign in to continue.')
+    // Sliding expiry: active people stay signed in.
+    if (s.expires - Date.now() < TTL / 2) {
+      db.prepare('UPDATE sessions SET expires = ? WHERE hash = ?').run(Date.now() + TTL, s.hash)
+      setCookie(req, res, s.token)
+    }
+    req.user = s.user
+    req.sessionHash = s.hash
+    next()
+  }
+
+  router.post('/auth/register', async (req, res) => {
+    const { username, password } = parse(credentials, req.body)
+    limitRegister(req.ip ?? '')
+    const pass = await hashPassword(password)
+    if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) throw new HttpError(409, 'That username is taken.')
+    const row = db.prepare(
+      'INSERT INTO users (username, display_name, hue, pass, created) VALUES (?, ?, ?, ?, ?) RETURNING *',
+    ).get(username, username, randomInt(360), pass, Date.now()) as any
+    start(req, res, row.id)
+    res.status(201).json(toMe(row))
+  })
+
+  router.post('/auth/login', async (req, res) => {
+    const { username, password } = parse(z.object({ username: z.string().max(100), password: z.string().max(200) }), req.body)
+    limitLogin(`${req.ip}|${username.toLowerCase()}`)
+    const row = db.prepare('SELECT * FROM users WHERE username = ?').get(username.trim()) as any
+    const ok = await checkPassword(password, row?.pass ?? (await decoy))
+    if (!row || !ok) throw new HttpError(401, 'Username or password is wrong.')
+    start(req, res, row.id)
+    res.json(toMe(row))
+  })
+
+  router.post('/auth/logout', (req, res) => {
+    const s = sessionFrom(db, req.headers.cookie)
+    if (s) {
+      db.prepare('DELETE FROM sessions WHERE hash = ?').run(s.hash)
+      on.signOut(s.hash)
+    }
+    res.clearCookie(COOKIE, { path: '/' }).status(204).end()
+  })
+
+  // 200 with null rather than 401: being signed out is a normal state on first load.
+  router.get('/me', (req, res) => { res.json(sessionFrom(db, req.headers.cookie)?.user ?? null) })
+
+  router.patch('/me', requireUser, (req, res) => {
+    const p = parse(profile, req.body)
+    const m = { ...req.user, ...p }
+    db.prepare('UPDATE users SET display_name = ?, hue = ?, theme = ? WHERE id = ?').run(m.displayName, m.hue, m.theme, m.id)
+    on.change(m)
+    res.json(m)
+  })
+
+  return { router, requireUser }
+}

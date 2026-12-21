@@ -1,0 +1,64 @@
+import { create } from 'zustand'
+import { flushSync } from 'react-dom'
+import type { Me, Theme } from '../../../shared/types.ts'
+import { api, errorText, get, whenSignedOut } from '../lib/api.ts'
+import { connect, disconnect, onLive } from '../lib/live.ts'
+import { toast } from './ui.ts'
+
+interface Session { me: Me | null; ready: boolean; error?: string; features: { demo: boolean; holodex: boolean }; theme: Theme }
+export const useSession = create<Session>(() => ({
+  me: null, ready: false, features: { demo: false, holodex: false },
+  theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
+}))
+
+function paint(theme: Theme) {
+  document.documentElement.dataset.theme = theme
+  try { localStorage.setItem('voidsync-theme', theme) } catch { /* private mode */ }
+  useSession.setState({ theme })
+}
+
+async function enter(me: Me) {
+  paint(me.theme)
+  const features = await get<Session['features']>('/features').catch(() => useSession.getState().features)
+  useSession.setState({ me, ready: true, error: undefined, features })
+  connect()
+}
+function leave() { disconnect(); useSession.setState({ me: null, ready: true }) }
+whenSignedOut(leave)
+
+export async function boot() {
+  useSession.setState({ error: undefined })
+  try { const me = await get<Me | null>('/me'); if (me) await enter(me); else leave() } catch (e) { useSession.setState({ error: errorText(e) }) }
+}
+export async function signIn(mode: 'login' | 'register', username: string, password: string) {
+  const me = await api<Me>('POST', `/auth/${mode}`, { username, password })
+  // A new account keeps the theme picked on the sign-in screen.
+  if (mode === 'register') me.theme = (await api<Me>('PATCH', '/me', { theme: useSession.getState().theme })).theme
+  await enter(me)
+}
+export async function signOut() {
+  try { await api('POST', '/auth/logout'); leave() } catch (e) { toast(errorText(e)) }
+}
+export async function updateMe(patch: Partial<Me>) {
+  const before = useSession.getState().me!
+  useSession.setState({ me: { ...before, ...patch } })
+  try { await api('PATCH', '/me', patch) } catch (e) { useSession.setState({ me: before }); toast(errorText(e)) }
+}
+
+/** The new theme spreads out from the button that was pressed. */
+export function toggleTheme(from: DOMRect) {
+  const next: Theme = useSession.getState().theme === 'dark' ? 'light' : 'dark'
+  const root = document.documentElement
+  root.style.setProperty('--tx', `${from.x + from.width / 2}px`)
+  root.style.setProperty('--ty', `${from.y + from.height / 2}px`)
+  const apply = () => flushSync(() => paint(next))
+  if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(apply)
+  else apply()
+  if (useSession.getState().me) void updateMe({ theme: next })
+}
+
+onLive(e => {
+  if (e.t !== 'me') return
+  useSession.setState({ me: e.me })
+  if (e.me.theme !== useSession.getState().theme) paint(e.me.theme)
+})

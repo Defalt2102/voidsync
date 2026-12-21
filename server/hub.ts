@@ -1,0 +1,86 @@
+/** WebSocket hub: every live update to a browser goes through here. */
+import type { IncomingMessage, Server } from 'node:http'
+import { WebSocketServer, type WebSocket } from 'ws'
+import type { ClientEvent, ServerEvent } from '../shared/types.ts'
+import { sessionFrom } from './auth.ts'
+import type { DB } from './db.ts'
+import { sameOrigin } from './http.ts'
+import type { Watcher } from './watcher.ts'
+
+/** Live connections, grouped by user. */
+export class Hub {
+  private sockets = new Map<number, Map<WebSocket, string>>()
+  private db: DB
+  private watcher: Watcher
+  constructor(db: DB, watcher: Watcher) { this.db = db; this.watcher = watcher }
+
+  online(id: number) { return this.sockets.has(id) }
+
+  send(ids: Iterable<number>, event: ServerEvent) {
+    const data = JSON.stringify(event)
+    for (const id of new Set(ids)) for (const ws of this.sockets.get(id)?.keys() ?? []) ws.send(data)
+  }
+
+  dropSession(hash: string) {
+    for (const group of this.sockets.values()) for (const [ws, h] of group) if (h === hash) ws.close(4001, 'signed out')
+  }
+
+  private presence(id: number, online: boolean) { this.send(friendIds(this.db, id), { t: 'presence', userId: id, online }) }
+
+  attach(server: Server) {
+    const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024, perMessageDeflate: { threshold: 2048 } })
+    server.on('upgrade', (req: IncomingMessage, socket, head) => {
+      // Vite's dev server has its own upgrade path; this server only knows /ws.
+      const session = req.url === '/ws' && sameOrigin(req.headers.origin, req.headers.host) ? sessionFrom(this.db, req.headers.cookie) : null
+      if (!session) return socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n')
+      wss.handleUpgrade(req, socket, head, ws => this.accept(ws, session.user.id, session.hash))
+    })
+    const beat = setInterval(() => {
+      for (const ws of wss.clients as Set<WebSocket & { dead?: boolean }>) {
+        if (ws.dead) { ws.terminate(); continue }
+        ws.dead = true
+        ws.ping()
+      }
+    }, 30_000)
+    beat.unref()
+  }
+
+  private accept(ws: WebSocket & { dead?: boolean }, id: number, hash: string) {
+    let group = this.sockets.get(id)
+    if (!group) {
+      this.sockets.set(id, (group = new Map()))
+      this.presence(id, true)
+    }
+    group.set(ws, hash)
+    ws.on('pong', () => { ws.dead = false })
+    ws.on('error', () => ws.terminate())
+    let lastTyping = 0
+    ws.on('message', raw => {
+      try {
+        const m = JSON.parse(String(raw)) as ClientEvent
+        if (m.t === 'watch' && Array.isArray(m.feeds)) return this.watcher.set(ws, m.feeds.filter(f => typeof f === 'string').slice(0, 60))
+        if (m.t !== 'typing' || !Number.isInteger(m.conversationId) || Date.now() - lastTyping < 800) return
+        lastTyping = Date.now()
+        const ids = memberIds(this.db, m.conversationId)
+        if (ids.includes(id)) this.send(ids.filter(x => x !== id), { t: 'typing', conversationId: m.conversationId, userId: id })
+      } catch { /* not a message we understand */ }
+    })
+    ws.on('close', () => {
+      this.watcher.set(ws, [])
+      group.delete(ws)
+      if (!group.size && this.sockets.get(id) === group) {
+        this.sockets.delete(id)
+        this.presence(id, false)
+      }
+    })
+  }
+}
+
+export function friendIds(db: DB, id: number): number[] {
+  return (db.prepare(`
+    SELECT addressee id FROM friendships WHERE requester = ? AND accepted = 1
+    UNION SELECT requester FROM friendships WHERE addressee = ? AND accepted = 1`).all(id, id) as any[]).map(r => r.id)
+}
+export function memberIds(db: DB, conversationId: number): number[] {
+  return (db.prepare('SELECT user_id FROM members WHERE conversation_id = ?').all(conversationId) as any[]).map(r => r.user_id)
+}

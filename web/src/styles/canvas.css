@@ -1,0 +1,70 @@
+.sky { position: fixed; inset: 0; overflow: hidden; z-index: -1; background: var(--void) }
+.sky canvas { position: absolute; width: 100%; height: 100% }
+.viewport { position: fixed; inset: 0; overflow: hidden; touch-action: none; cursor: grab }
+.viewport.panning { cursor: grabbing }
+.viewport.panning .block, body.moving .block:not(.dragging, .resizing) { pointer-events: none }
+.dots { position: absolute; inset: 0; background-image: radial-gradient(circle at 0 0, var(--dim) 1.2px, transparent 1.7px); opacity: 0; transition: opacity .35s; pointer-events: none }
+body.moving .dots { opacity: .38 }
+body.moving { user-select: none; -webkit-user-select: none }
+body.moving iframe { pointer-events: none }
+.world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0 }
+
+#ghost { position: absolute; border-radius: 18px; border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); opacity: 0; transition: transform .22s var(--ease), width .22s var(--ease), height .22s var(--ease), opacity .2s; pointer-events: none }
+#ghost.on { opacity: .8 }
+
+.block { position: absolute; left: 0; top: 0; cursor: default; touch-action: auto; transition: transform .6s var(--spring), width .45s var(--spring), height .45s var(--spring) }
+.block.dragging, .block.resizing { transition: none; will-change: transform; z-index: 99999 !important }
+.shell { height: 100%; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; transition: scale .4s var(--spring), border-color .25s, box-shadow .3s, border-radius .3s, opacity .3s }
+.block:hover .shell { border-color: color-mix(in srgb, var(--accent) 42%, var(--line)) }
+.block.dragging .shell { transform-origin: var(--hold, 50% 50%); rotate: var(--tilt, 0deg); scale: 1.025; border-color: var(--accent); box-shadow: 0 40px 80px -20px #000c, 0 0 0 1px var(--accent) }
+.block.doomed .shell { scale: .35; opacity: .8; border-radius: 48px }
+.block-head { display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 6px 0 15px; flex: none; cursor: grab; touch-action: none; border-bottom: 1px solid var(--line); border-radius: 17px 17px 0 0; outline-offset: -3px }
+.block.dragging .block-head { cursor: grabbing }
+.block-head > svg { color: var(--accent); flex: none }
+.block-head h2 { flex: 1; font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: none; -webkit-user-select: none }
+.block-head .icon-btn { opacity: .55; transition: opacity .2s, background .2s, rotate .5s var(--spring) }
+.block:is(:hover, :focus-within) .block-head .icon-btn { opacity: 1 }
+.block-head .icon-btn[aria-expanded=true] { rotate: 90deg; color: var(--accent) }
+.block-body { flex: 1; min-height: 0; position: relative; overflow: hidden; content-visibility: auto }
+.block-settings { position: absolute; inset: 0; z-index: 6; background: var(--surface); display: flex; flex-direction: column }
+.block-settings .scroll { flex: 1; height: auto }
+.block-settings footer { display: flex; justify-content: space-between; padding: 10px 14px; border-top: 1px solid var(--line) }
+.swatches { display: flex; gap: 9px }
+.swatches button { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; transition: transform .4s var(--spring) }
+.swatches button:hover, .swatches [aria-checked=true] { transform: scale(1.15) }
+
+.grip { position: absolute; touch-action: none }
+.grip.e { right: -6px; top: 20px; bottom: 20px; width: 12px; cursor: ew-resize }
+.grip.s { bottom: -6px; left: 20px; right: 20px; height: 12px; cursor: ns-resize }
+.grip.se { right: -7px; bottom: -7px; width: 26px; height: 26px; cursor: nwse-resize }
+.grip.se::after { content: ''; position: absolute; right: 7px; bottom: 7px; width: 17px; height: 17px; border: solid var(--accent); border-width: 0 3px 3px 0; border-radius: 0 0 17px 0; opacity: 0; scale: .5; transform-origin: 100% 100%; transition: .35s var(--spring) }
+.block:hover .grip.se::after, .block.resizing .grip.se::after { opacity: 1; scale: 1 }
+
+.empty { position: absolute; left: 50%; top: 42%; translate: -50% -50%; width: min(560px, 90vw); text-align: center; cursor: default }
+.empty h2 { font: 400 clamp(30px, 5vw, 50px)/1.15 var(--display); text-wrap: balance }
+.empty p { margin: 14px auto 26px; color: var(--dim); max-width: 42ch; font-size: 16.5px; text-wrap: pretty }
+.empty .row { justify-content: center; flex-wrap: wrap }
+
+.brand { position: fixed; left: 22px; top: 18px; z-index: 20; display: flex; align-items: center; gap: 12px; font: 400 21px/1 var(--display); pointer-events: none; text-shadow: 0 0 18px var(--void), 0 0 6px var(--void) }
+.brand em { font: 550 12.5px/1 'Onest Variable', sans-serif; padding: 6px 10px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); color: var(--ember); text-shadow: none; pointer-events: auto }
+.bar { position: fixed; z-index: 20; display: flex; align-items: center; gap: 2px; padding: 5px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow) }
+.bar.top { right: 16px; top: 14px }
+.bar.zoom { right: 16px; bottom: 16px }
+.bar .badge { position: absolute; right: -3px; top: -4px }
+.bar .percent { width: 44px; text-align: center; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums }
+.me { border-radius: 50%; margin-left: 5px; display: grid; transition: transform .4s var(--spring) }
+.me:hover { transform: scale(1.1) }
+
+/* Small screens: the same blocks as a simple scrolling column. */
+@media (max-width: 720px) {
+  .viewport { overflow-y: auto; touch-action: auto; cursor: default }
+  .world { position: static; width: auto; height: auto; transform: none !important; display: flex; flex-direction: column; gap: 14px; padding: 72px 12px 140px }
+  .dots, #ghost, .grip, .bar.zoom { display: none }
+  .block { position: relative; transform: none !important; width: 100% !important; max-height: 78vh; z-index: auto !important }
+  .block-head { touch-action: auto; cursor: default }
+  .brand { left: 14px }
+  .brand em:not(.warn) { display: none }
+  .bar.top { right: 10px; top: 8px }
+  .bar.top .btn span { display: none }
+  .bar.top .btn { padding: 8px 9px }
+}

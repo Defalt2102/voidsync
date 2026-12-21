@@ -1,0 +1,11 @@
+.player { height: 100%; display: flex; flex-direction: column }
+.player .screen { flex: 1; min-height: 0; background: #000; color: #efe9fb; --dim: #a497c6 }
+.player iframe, .player video { width: 100%; height: 100%; border: 0; display: block }
+.player form { display: flex; gap: 4px; padding: 8px; align-items: center }
+.player form input { flex: 1; min-width: 0 }
+.player > .error { padding: 0 12px 10px }
+.player ol { max-height: 34%; overflow: auto; border-top: 1px solid var(--line); flex: none }
+.player li { display: flex; align-items: center; padding-right: 8px }
+.player li > button:first-child { flex: 1; min-width: 0; text-align: left; padding: 7px 14px; font-size: 13.5px }
+.player li small { display: block; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.player li:hover { background: var(--raised) }
