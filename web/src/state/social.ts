@@ -4,6 +4,8 @@ import { create } from 'zustand'
 import type { Conversation, Friend, Message, Outgoing, Quote, Reaction, Social, User } from '../../../shared/types.ts'
 import { api, errorText, get } from '../lib/api.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
+import { showChat } from './board.ts'
+import { clearPing, ping } from './pings.ts'
 import { useSession } from './session.ts'
 import { toast } from './ui.ts'
 
@@ -34,7 +36,8 @@ const patch = (id: number, p: Partial<Conversation>) =>
 
 export async function markRead(id: number) {
   if (!useSocial.getState().conversations.find(c => c.id === id)?.unread) return
-  patch(id, { unread: 0 })
+  patch(id, { unread: 0, pings: 0 })
+  clearPing(id)
   await api('POST', `/conversations/${id}/read`).catch(() => {})
 }
 export function openThread(id: number) {
@@ -86,6 +89,11 @@ export async function createGroup(name: string, members: number[]) {
   await loadSocial()
   return id
 }
+/** Keeps a chat at the top of your list. */
+export async function setFavorite(id: number, favorite: boolean) {
+  patch(id, { favorite })
+  try { await api('PUT', `/conversations/${id}/favorite`, { on: favorite }) } catch (e) { patch(id, { favorite: !favorite }); toast(errorText(e)) }
+}
 export const titleOf = (c: Conversation, me: number) => c.name ?? c.members.find(m => m.id !== me)?.displayName ?? 'Deleted account'
 export const useUnread = () => useSocial(s => s.conversations.reduce((n, c) => n + c.unread, 0) + s.incoming.length)
 
@@ -97,9 +105,10 @@ function received(m: Message, from: User) {
   const s = useSocial.getState()
   if (s.threads[m.conversationId]) append(m.conversationId, [m])
   setTyping(m.conversationId, m.userId, 0)
-  const c = s.conversations.find(c => c.id === m.conversationId)
+  const c = s.conversations.find(c => c.id === m.conversationId), me = useSession.getState().me!.id
+  if (m.mentions.includes(me)) void ping(m, from, c, reading(m.conversationId), () => showChat(m.conversationId))
   if (!c) return refresh()
-  patch(c.id, { last: m, unread: mine ? 0 : c.unread + 1 })
+  patch(c.id, { last: m, unread: mine ? 0 : c.unread + 1, pings: mine ? 0 : c.pings + (m.mentions.includes(me) ? 1 : 0) })
   if (!mine && reading(c.id)) void markRead(c.id)
 }
 
@@ -107,7 +116,8 @@ onLive(e => {
   if (e.t === 'message') received(e.message, e.from)
   if (e.t === 'reactions') setReactions(e.conversationId, e.messageId, e.reactions)
   if (e.t === 'social') refresh()
-  if (e.t === 'read') patch(e.conversationId, { unread: 0 })
+  if (e.t === 'read') { patch(e.conversationId, { unread: 0, pings: 0 }); clearPing(e.conversationId) }
+  if (e.t === 'favorite') patch(e.conversationId, { favorite: e.on })
   if (e.t === 'presence') useSocial.setState(s => ({ friends: s.friends.map(f => (f.id === e.userId ? { ...f, online: e.online } : f)) }))
   if (e.t === 'typing') {
     setTyping(e.conversationId, e.userId, Date.now() + 3000)

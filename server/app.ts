@@ -15,7 +15,8 @@ import { Hub } from './hub.ts'
 import { lists } from './lists.ts'
 import { social } from './social.ts'
 import { samples } from './demo.ts'
-import { feedRoutes } from './feeds.ts'
+import { relay } from './relay.ts'
+import { feedRoutes, relaying } from './feeds.ts'
 import { createFeeds } from '../sources/index.ts'
 import { keys } from '../sources/keys.ts'
 import { contactIds } from './users.ts'
@@ -65,7 +66,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   })
   const api = express.Router()
   api.use(csrfGuard, express.json({ limit: '300kb' }), router)
-  api.use(requireUser, board(db, hub), uploads.router, social(db, hub, uploads.claim), gifs(db, hub), lists(db, hub), discord(db, hub, changed).router, feedRoutes(feeds, !!o.demo))
+  api.use(requireUser, board(db, hub), uploads.router, social(db, hub, uploads.claim), gifs(db, hub), lists(db, hub), discord(db, hub, changed).router, feedRoutes(feeds, !!o.demo), ...(relaying(feeds) ? [relay()] : []))
   api.use(() => { throw new HttpError(404, 'There’s nothing at this address.') })
   app.use('/api', api)
 

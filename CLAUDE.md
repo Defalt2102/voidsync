@@ -9,6 +9,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | One source | `sources/<name>.ts` (runs in the browser, or on the server with `SERVER_FEEDS`) |
 | Feed parameters, poll intervals | `sources/index.ts` |
 | How the browser loads feeds, images | `web/src/lib/feeds.ts`, `remoteImage.ts` |
+| Going around geo-blocks (server / client) | `server/relay.ts` / `web/src/lib/relay.ts` |
 | Browser extension / the page's side of it | `extension/` / `web/src/lib/companion.ts` |
 | Overlay for articles, posts, videos | `web/src/lib/inside.ts`, `web/src/components/Viewer.tsx`, `web/src/lib/article.ts` |
 | What's new after an update | `web/src/components/WhatsNew.tsx`, `web/src/lib/notes.ts` (reads `CHANGELOG.md`) |
@@ -27,7 +28,10 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Pan, pinch, empty state | `web/src/components/Canvas.tsx` |
 | Colours, buttons, inputs | `web/src/styles/base.css` |
 | Friends, chats (server / client) | `server/social.ts` / `web/src/state/social.ts` |
+| Chat list, favourites | `web/src/blocks/chat.tsx`, `chat/ChatRow.tsx` |
+| Pings: who's meant / sound, notifications / name list | `shared/mentions.ts` / `web/src/state/pings.ts`, `web/src/components/Pings.tsx` / `chat/Mentions.tsx` |
 | One message: replies, reactions | `web/src/blocks/chat/Message.tsx`, `Thread.tsx` (jumping to a reply), `server/social.ts` |
+| Collection and its folders (server / client) | `server/board.ts` / `web/src/state/library.ts`, `web/src/blocks/saved.tsx` |
 | Checklists (server / client) | `server/lists.ts` / `web/src/state/lists.ts`, `web/src/blocks/checklist.tsx` |
 | Emoji picker, floating things | `web/src/components/EmojiPicker.tsx`, `web/src/lib/emoji.json` (names from emojibase, MIT), `web/src/lib/popover.ts` |
 | Message box, uploads, GIF picker | `web/src/blocks/chat/Composer.tsx`, `GifPicker.tsx`, `web/src/lib/upload.ts`, `klipy.ts` |
@@ -45,7 +49,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 
 - Everything is live. A write goes over HTTP, then `hub.send` tells the user's other tabs (`ServerEvent` in `shared/types.ts`). Never add a refresh button.
 - **Everything happens inside VoidSync.** Show content here, in a block or the viewer. Where a site can't be shown, open a small window with `openWindow`. Never a new tab. Links with `target="_blank"` are caught by `lib/inside.ts`.
-- **Feeds load from the user's own browser and IP.** The server does accounts, boards, chat and friends. It only loads feeds for `DEMO` or `SERVER_FEEDS=1`.
+- **Feeds load from the user's own browser and IP.** The server does accounts, boards, chat and friends. It only loads feeds for `DEMO` or `SERVER_FEEDS=1`, and through `/api/relay` for people Danbooru or Pixiv is blocked for. Load those two with `reach` (`lib/relay.ts`), which tries directly first.
 - Files in `sources/` run in browsers too: no Node modules, no `process.env`. Keys come from `sources/keys.ts`.
 - The extension reads fixed addresses only, checks which page asks, and never hands cookies to a page. X's are only copied into a partitioned jar of the same browser. After changing it, raise its version in `manifest.json` (the guide then asks everyone to update, so do it only when needed), and `NEEDS` in `state/x.ts` if X blocks depend on it. Articles are fetched without sign-ins. Keep it that way.
 - `sources/watcher.ts` polls each distinct feed once and pushes changes. Blocks use `useFeed`, which subscribes.
@@ -54,10 +58,12 @@ Read only the files for the part you're changing. UI text is English, plain and 
 - The server runs TypeScript without a build step: no enums, no parameter properties, `.ts` in imports, `import type` for types.
 - Danbooru answers 403 to pictures inside other sites unless the referer is its own. Only the companion can set that, so without it `useWalled` (`remoteImage.ts`) explains instead of showing holes.
 - KLIPY is called from the browser only, never through the server or a cache. Its terms require it.
-- The server never fetches an address supplied by a user, except images on `i.pximg.net` and `cdn.donmai.us` (`server/image.ts`), and those only with `SERVER_FEEDS`.
+- The server never fetches an address supplied by a user, except images on `i.pximg.net` and `cdn.donmai.us` (`server/image.ts`), and the few fixed addresses in `server/relay.ts`. The relay never gets a key, cookie or sign-in.
 
 Check with `npm run typecheck`, `npm test`, `npm run build`. `npm run demo` runs without outside sources.
 
 ## Releasing
 
-The version in `package.json` decides. Run `npm version patch|minor|major --no-git-tag-version`, add a `## <version>` section at the top of `CHANGELOG.md` (users see it in the app: one line per point, only `**bold**` and code marks), and push to `main`. `.github/workflows/release.yml` runs the checks, then tags and publishes. A push without a new version only runs the checks.
+The version in `package.json` decides. Run `npm version patch|minor|major --no-git-tag-version`, add a `## <version>` section at the top of `CHANGELOG.md` (users see it in the app, see below), and push to `main`. `.github/workflows/release.yml` runs the checks, then tags and publishes. A push without a new version only runs the checks.
+
+Release notes are for skimming. Topics are `###` headings with `---` between them. A point starts with its bold gist and fits one line; details go below it, indented two spaces, one short thing each. Only `**bold**` and code marks work.

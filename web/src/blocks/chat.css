@@ -135,3 +135,26 @@ button.person:hover, .person.on { background: var(--raised) }
 .invite > span { flex: 1; min-width: 0 }
 .invite span > * { display: block; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .shared.invite > .btn { display: inline-flex; width: auto; height: auto; padding: 6px 13px }
+.chat-row { position: relative }
+.chat-kind { padding: 10px 14px 4px; font-size: 12px; font-weight: 600; color: var(--dim) }
+.chat-row + .chat-kind { margin-top: 6px; border-top: 1px solid var(--line) }
+.chat-row .star { position: absolute; right: 8px; top: 50%; translate: 0 -50%; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--raised); color: var(--dim); opacity: 0; transition: opacity .15s, color .2s, scale .35s var(--spring) }
+.chat-row:hover .star, .star:focus-visible { opacity: 1 }
+@media (hover: none) { .chat-row .star { display: none } }
+.star:hover { color: var(--ember) }
+.star:active { scale: .75 }
+.star[aria-pressed=true] { color: var(--ember) }
+.star[aria-pressed=true] svg { fill: currentColor }
+.mention { padding: 0 5px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 24%, transparent); font-weight: 600 }
+.msg.mine .mention { background: color-mix(in srgb, var(--accent-ink) 17%, transparent) }
+.mention.you { background: color-mix(in srgb, var(--ember) 34%, transparent) }
+.msg.to-me p { box-shadow: inset 3px 0 0 var(--ember) }
+.mentions { margin: 0 8px; padding: 5px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); position: absolute; z-index: 4; inset: auto 0 calc(100% - 4px); animation: drop .2s var(--ease) }
+.mentions li { display: flex; align-items: center; gap: 9px; padding: 6px 9px; border-radius: 10px; cursor: pointer; font-size: 14px }
+.mentions [aria-selected=true] { background: var(--raised) }
+.mentions b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.mentions span:last-child { color: var(--dim); font-size: 13px }
+.ping-offer { display: flex; align-items: center; gap: 9px; flex: none; padding: 7px 8px 7px 13px; border-bottom: 1px solid var(--line); font-size: 13px }
+.ping-offer > svg { flex: none; color: var(--ember) }
+.ping-offer span { flex: 1; min-width: 0 }
+.ping-offer .btn { flex: none; padding: 5px 11px; font-size: 13px }

@@ -72,6 +72,18 @@ test('board, follows and saves persist per user', async () => {
   assert.equal((await a.call('PUT', '/saves', art)).status, 204)
   assert.equal((await a.call('PUT', '/saves', { ...art, url: 'javascript:alert(1)' })).status, 400)
   assert.deepEqual((await a.call('GET', '/saves')).body, [art])
+  // Folders: your own only, and deleting one keeps what's inside.
+  const f = (await a.call('POST', '/folders', { name: ' Moons ' })).body, put = (u: typeof a, folder: number | null) => u.call('PUT', `/saves/${encodeURIComponent(art.key)}/folder`, { folder }).then(r => r.status)
+  assert.equal(f.name, 'Moons')
+  assert.deepEqual([await put(a, f.id), await put(b, f.id), await put(a, 999)], [204, 404, 404])
+  assert.deepEqual((await a.call('GET', '/folders')).body, { folders: [f], places: { [art.key]: f.id } })
+  assert.equal((await b.call('PATCH', `/folders/${f.id}`, { name: 'Mine' })).status, 404)
+  await b.call('DELETE', `/folders/${f.id}`)
+  assert.equal((await a.call('GET', '/folders')).body.folders.length, 1)
+  await a.call('PUT', '/saves', art)
+  assert.equal((await a.call('GET', '/folders')).body.places[art.key], f.id)
+  await a.call('DELETE', `/folders/${f.id}`)
+  assert.deepEqual([(await a.call('GET', '/folders')).body, (await a.call('GET', '/saves')).body], [{ folders: [], places: {} }, [art]])
 })
 
 test('friends, private chats and groups', async () => {
@@ -315,4 +327,24 @@ test('checklists: joining by code, live changes, owner rights', async () => {
   assert.equal((await b.call('GET', '/lists')).body[0].ownerId, b.id)
   await b.call('DELETE', `${at}/done`)
   assert.equal((await b.call('GET', '/lists')).body[0].items.length, 0)
+})
+
+test('chats: pings reach only who is meant, and favourites are your own', async () => {
+  const a = await signUp('ping_a'), b = await signUp('ping_b'), c = await signUp('ping_c')
+  for (const x of [b, c]) { await a.call('POST', '/friends', { username: x === b ? 'ping_b' : 'ping_c' }); await x.call('POST', `/friends/${a.id}/accept`) }
+  const { id } = (await a.call('POST', '/conversations', { type: 'group', name: 'G', members: [b.id, c.id] })).body
+  const say = async (body: string) => (await a.call('POST', `/conversations/${id}/messages`, { body })).body.mentions
+  assert.deepEqual(await say('hey @PING_B, look'), [b.id])
+  assert.deepEqual(await say('no@ping_b.com https://x.com/@ping_c @ping_bb @ping_a @csrf'), [])
+  const chat = async (u: typeof a) => (await u.call('GET', '/social')).body.conversations[0]
+  assert.deepEqual([(await chat(b)).unread, (await chat(b)).pings, (await chat(c)).pings], [2, 1, 0])
+  assert.equal((await b.call('PUT', `/conversations/${id}/favorite`, { on: true })).status, 204)
+  assert.deepEqual([(await chat(b)).favorite, (await chat(a)).favorite], [true, false])
+  await b.call('POST', `/conversations/${id}/read`)
+  assert.equal((await chat(b)).pings, 0)
+  assert.equal((await (await signUp('ping_d')).call('PUT', `/conversations/${id}/favorite`, { on: true })).status, 404)
+  // Someone added later joins with the usual defaults.
+  const d = await signUp('ping_e'); await a.call('POST', '/friends', { username: 'ping_e' }); await d.call('POST', `/friends/${a.id}/accept`)
+  assert.equal((await a.call('POST', `/conversations/${id}/members`, { members: [d.id] })).status, 204)
+  assert.deepEqual([(await chat(d)).unread, (await chat(d)).favorite], [0, false])
 })

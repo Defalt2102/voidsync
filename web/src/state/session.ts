@@ -7,7 +7,7 @@ import { toast, useUI } from './ui.ts'
 
 interface Session { me: Me | null; ready: boolean; error?: string; features: Features; theme: Theme }
 export const useSession = create<Session>(() => ({
-  me: null, ready: false, features: { demo: false, serverFeeds: false, holodex: false, discord: false, klipyKey: null, maxUpload: 50 * 1048576 },
+  me: null, ready: false, features: { demo: false, serverFeeds: false, holodex: false, discord: false, klipyKey: null, maxUpload: 50 * 1048576, relay: false },
   theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
 }))
 

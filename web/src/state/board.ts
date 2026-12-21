@@ -192,10 +192,13 @@ export function playVideo(url: string) {
   updateConfig(player.id, { url, play: true })
   flyTo(player)
 }
-export function showChat() {
-  const chat = Object.values(useBoard.getState().blocks).find(b => b.type === 'chat')
-  if (chat) flyTo(chat)
-  else addBlock('chat')
+/** With `open`, that conversation is shown in it. */
+export function showChat(open?: number) {
+  const all = Object.values(useBoard.getState().blocks).filter(b => b.type === 'chat')
+  const chat = all.find(b => open && b.config.open === open) ?? all[0]
+  if (!chat) return void addBlock('chat', open ? { open } : {})
+  if (open && chat.config.open !== open) updateConfig(chat.id, { open })
+  flyTo(chat)
 }
 
 /** Lays rectangles out without gaps, starting at 0, 0. */

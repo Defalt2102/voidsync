@@ -5,9 +5,9 @@
 import { create } from 'zustand'
 import type { SyntheticEvent } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { Copy, ExternalLink, FolderDown, Forward, Images, Link2, Maximize2, Star, StarOff, UserMinus, UserPlus } from 'lucide-react'
+import { Copy, ExternalLink, Folder, FolderDown, FolderMinus, FolderPlus, Forward, Images, Link2, Maximize2, Star, StarOff, UserMinus, UserPlus } from 'lucide-react'
 import type { Art, FollowSource, Outgoing } from '../../../shared/types.ts'
-import { toggleFollow, toggleSave, useLibrary } from '../state/library.ts'
+import { freeName, newFolder, putInFolder, toggleFollow, toggleSave, useLibrary } from '../state/library.ts'
 import { useSession } from '../state/session.ts'
 import { sendMessage, titleOf, useSocial, writable } from '../state/social.ts'
 import { openArt, toast } from '../state/ui.ts'
@@ -38,11 +38,20 @@ export function followItem(source: FollowSource, value: string, label: string): 
   const on = useLibrary.getState().follows.some(f => f.source === source && f.value === value)
   return { label: `${on ? 'Unfollow' : 'Follow'} ${label}`, icon: on ? UserMinus : UserPlus, run: () => toggleFollow({ source, value, label }) }
 }
+/** Puts an artwork in a folder, or takes it out. */
+function folderItem(art: Art): Item {
+  const { folders, places } = useLibrary.getState(), now = places[art.key]
+  return { label: now ? 'Move to another folder' : 'Put in a folder', icon: Folder, more: [
+    ...folders.filter(f => f.id !== now).map((f): Item => ({ label: f.name, icon: Folder, run: () => putInFolder(art, f.id) })),
+    { label: 'New folder', icon: FolderPlus, run: doing(async () => { const f = await newFolder(freeName()); await putInFolder(art, f.id); toast(`Put in “${f.name}”. Double-click its name in your collection to rename it.`) }) },
+    ...(now ? [{ label: 'Take out of the folder', icon: FolderMinus, run: () => putInFolder(art, null) }] : [])] }
+}
 export function artItems(art: Art, open?: () => void): Section[] {
   const saved = useLibrary.getState().saved.has(art.key), reachable = !!useCompanion.getState().version || !art.full.startsWith('https:')
   return [
     [open && { label: 'Open with tags', icon: Maximize2, run: open },
       { label: saved ? 'Remove from collection' : 'Save to collection', icon: saved ? StarOff : Star, run: () => toggleSave(art) },
+      folderItem(art),
       shareItem({ attachment: { art } }), followItem(art.source, art.artistKey, art.artist)],
     [reachable && { label: 'Download picture', icon: FolderDown, run: doing(() => savePicture(art.full, `${art.title} by ${art.artist}`)) },
       reachable && canCopyPictures() && { label: 'Copy picture', icon: Images, run: doing(() => copyPicture(art.full), 'Picture copied.') },

@@ -4,12 +4,13 @@
  */
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
-import { useCompanion, viaCompanion } from './companion.ts'
+import { reach, relayed, relayUrl, useBlocked } from './relay.ts'
+import { useCompanion } from './companion.ts'
 import { onServer } from './feeds.ts'
 
 const HOSTS = /^https:\/\/(cdn\.donmai\.us|i\.pximg\.net)\//
 /** Older saves point at the server's copy. */
-export const original = (url: string) => { const m = url.match(/^\/api\/(?:pixiv|danbooru)\/image\?u=(.+)$/); return m ? decodeURIComponent(m[1]) : url }
+export const original = (url: string) => { const m = url.match(/^\/api\/(?:(?:pixiv|danbooru)\/image|relay)\?u=(.+)$/); return m ? decodeURIComponent(m[1]) : url }
 /** Hosts that refused this browser, and when. For a while, images skip the direct attempt. */
 const turned = new Map<string, number>()
 const refused = { has: (host: string) => Date.now() - (turned.get(host) ?? -Infinity) < 60_000 }
@@ -36,7 +37,7 @@ async function inTurn<T>(job: () => Promise<T>): Promise<T> {
 }
 async function fetchCopy(url: string) {
   for (let i = 0; ; i++) {
-    const res = await viaCompanion(url).catch(() => null)
+    const res = await reach(url).catch(() => null)
     if (res?.ok) return URL.createObjectURL(await res.blob())
     // One hiccup shouldn't leave a hole in the wall. What's really gone stays gone.
     if (i === 2 || res?.status === 404) throw new Error('refused')
@@ -58,13 +59,16 @@ function first(url: string): string | undefined {
   const u = original(url), host = u.match(HOSTS)?.[1]
   if (!host) return u
   if (onServer()) return host === 'i.pximg.net' || refused.has(host) ? second(u) : u
+  if (relayed(u)) return relayUrl(u)
   return copies.get(u) ?? (refused.has(host) && useCompanion.getState().version ? undefined : u)
 }
 const second = (u: string) => (onServer() ? `/api/${u.includes('pximg') ? 'pixiv' : 'danbooru'}/image?u=${encodeURIComponent(u)}` : undefined)
 export const imageUrl = (url: string) => first(url) ?? ''
 
 export function useRemoteImage(url: string) {
-  const version = useCompanion(s => s.version)
+  const companion = useCompanion(s => s.version), blocked = useBlocked(s => (url.includes('donmai') ? s.Danbooru : url.includes('pximg') ? s.Pixiv : 0))
+  /** Which way pictures come. A change starts over. */
+  const version = companion && `${companion} ${blocked ?? 0}`
   const begin = () => ({ url, version, src: first(url), failed: false })
   const [state, set] = useState(begin)
   const now = state.url === url && state.version === version ? state : begin()

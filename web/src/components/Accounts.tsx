@@ -5,6 +5,7 @@ import type { Keys } from '../../../sources/keys.ts'
 import { api, errorText } from '../lib/api.ts'
 import { useCompanion, viaCompanion } from '../lib/companion.ts'
 import { sourcesChanged } from '../lib/feeds.ts'
+import { tryDirect, useBlocked } from '../lib/relay.ts'
 import { setKeys, useKeys } from '../state/keys.ts'
 import { useSession } from '../state/session.ts'
 import { toast, useUI } from '../state/ui.ts'
@@ -51,7 +52,7 @@ function Companion({ version }: { version: string | null }) {
 
 export function Accounts() {
   const discord = useSession(s => s.me!.discord), features = useSession(s => s.features)
-  const keys = useKeys(), version = useCompanion(s => s.version), x = useX(s => s.state)
+  const blocked = useBlocked(), keys = useKeys(), version = useCompanion(s => s.version), x = useX(s => s.state)
   const [busy, setBusy] = useState(false)
   async function run(job: () => Promise<unknown>) { setBusy(true); try { await job() } catch (e) { toast(errorText(e)) } finally { setBusy(false) } }
   const added = (name: string, text: string, clear: Keys) => <Row name={name} text={text}><button className="btn" onClick={() => setKeys(clear)}>Remove</button></Row>
@@ -67,6 +68,8 @@ export function Accounts() {
         <h3>Feeds</h3>
         <p className="dim">Feeds load from your own browser and connection. Sign-ins and keys stay in this browser and never reach the VoidSync server.</p>
         <Companion version={version} />
+        {version && features.relay && (['Danbooru', 'Pixiv'] as const).filter(s => (blocked[s] ?? 0) > Date.now()).map(s => (
+          <Row key={s} name={`${s} is blocked here`} text={`Your country or provider seems to block it, so it comes through your VoidSync server, without your ${s} account.`}><button className="btn" onClick={() => tryDirect(s)}>Try directly</button></Row>))}
         {version && <>
           <Row name="Pixiv" text="Sign in on pixiv.net in this browser. The companion uses that."><SignIn href="https://accounts.pixiv.net/login" /></Row>
           <Row name="X / Twitter" text={x === 'in' ? 'Signed in. X blocks show your real X feed.' : 'Sign in on x.com in this browser, and X blocks show your real X feed. X may object to being shown inside other apps, so this is at your own risk.'}>

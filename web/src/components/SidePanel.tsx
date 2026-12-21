@@ -9,6 +9,7 @@ import { toggleFollow, useLibrary } from '../state/library.ts'
 import { signOut, updateMe, useSession } from '../state/session.ts'
 import { useUI } from '../state/ui.ts'
 import { Accounts } from './Accounts.tsx'
+import { PingSettings } from './Pings.tsx'
 import { ProfilePicture } from './ProfilePicture.tsx'
 import { Avatar, bannerStyle, IconButton, spring, SuggestInput } from './ui.tsx'
 
@@ -85,6 +86,7 @@ function Profile() {
         <label className="field"><span className="label">Colour without a picture</span><input className="hue" type="range" min={0} max={359} value={hue} onChange={e => setHue(+e.target.value)} /></label>
         <button className="btn primary" disabled={!name.trim() || (name.trim() === me.displayName && hue === me.hue)}>Save profile</button>
       </form>
+      <PingSettings />
       <Accounts />
       <button className="btn" onClick={() => { useUI.setState({ panel: null }); void signOut() }}><LogOut size={16} />Sign out</button>
     </>

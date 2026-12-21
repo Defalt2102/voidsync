@@ -8,7 +8,8 @@ import { HttpError } from '../../../shared/error.ts'
 import type { Watcher } from '../../../sources/watcher.ts'
 import { useSession } from '../state/session.ts'
 import { get } from './api.ts'
-import { useCompanion, viaCompanion } from './companion.ts'
+import { useCompanion } from './companion.ts'
+import { reach, useBlocked } from './relay.ts'
 import { watchServerFeed } from './live.ts'
 
 export const NEEDS_COMPANION = 'This needs the VoidSync companion.'
@@ -25,7 +26,7 @@ async function start() {
     import('../../../sources/danbooru.ts'), import('../../../sources/pixiv.ts'), import('../../../sources/streams.ts'),
   ])
   up.setTransport(async (url, headers) => {
-    if (useCompanion.getState().version) return viaCompanion(url.href, headers)
+    if (useCompanion.getState().version) return reach(url.href, headers)
     // Danbooru is the one site that lets web pages read it.
     if (url.host === 'danbooru.donmai.us') try { return await fetch(url, { signal: AbortSignal.timeout(12_000) }) } catch { /* challenged by Cloudflare */ }
     throw new HttpError(428, NEEDS_COMPANION)
@@ -75,6 +76,9 @@ export async function sourcesChanged(set: (keys: Awaited<ReturnType<typeof start
   useEpoch.setState(e => ({ n: e.n + 1 }))
 }
 useCompanion.subscribe((c, p) => { if (c.version !== p.version && useSession.getState().me && !onServer()) void sourcesChanged(() => {}) })
+
+// A block was found or lifted: what failed before loads anew.
+useBlocked.subscribe(() => { if (useSession.getState().me && !onServer()) void sourcesChanged(() => {}) })
 
 export const findTags = async (q: string) => (onServer() ? get<{ value: string; count: number; kind: string }[]>(`/danbooru/tags?q=${encodeURIComponent(q)}`)
   : (await local()).danbooru.autocomplete(q.trim().toLowerCase().replace(/ /g, '_')))

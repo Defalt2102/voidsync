@@ -2,7 +2,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Paperclip, Reply, SendHorizontal, Smile, X } from 'lucide-react'
-import type { Art, Gif, Message, Outgoing } from '../../../../shared/types.ts'
+import type { Art, Gif, Message, Outgoing, User } from '../../../../shared/types.ts'
 import { EmojiPicker } from '../../components/EmojiPicker.tsx'
 import { IconButton, spring } from '../../components/ui.tsx'
 import { errorText } from '../../lib/api.ts'
@@ -15,6 +15,7 @@ import { prepare, upload } from '../../lib/upload.ts'
 import { useSession } from '../../state/session.ts'
 import { gist, sendMessage } from '../../state/social.ts'
 import { toast } from '../../state/ui.ts'
+import { matching, Mentions, typing } from './Mentions.tsx'
 import { GifPicker } from './GifPicker.tsx'
 
 export interface Handle { drop: (data: DataTransfer) => void; focus: () => void }
@@ -22,8 +23,8 @@ interface Item { key: number; preview: string; video: boolean; part: number; out
 let keys = 0
 const free = (i: Item) => { i.stop.abort(); if (i.preview.startsWith('blob:')) URL.revokeObjectURL(i.preview) }
 
-export function Composer({ chatId, focus, reply, replyName, onReply, onSent, ref }: {
-  chatId: number; focus: number; reply: Message | null; replyName: string | null; onReply: (m: Message | null) => void; onSent: () => void; ref: Ref<Handle>
+export function Composer({ chatId, people, focus, reply, replyName, onReply, onSent, ref }: {
+  chatId: number; people: User[]; focus: number; reply: Message | null; replyName: string | null; onReply: (m: Message | null) => void; onSent: () => void; ref: Ref<Handle>
 }) {
   const [emoji, setEmoji] = useState<Spot | null>(null)
   const [text, setText] = useState('')
@@ -73,12 +74,21 @@ export function Composer({ chatId, focus, reply, replyName, onReply, onSent, ref
     },
   }))
 
+  /** Who could be meant by the @ at the cursor. */
+  const [at, setAt] = useState<ReturnType<typeof typing>>(null), [active, setActive] = useState(0)
+  const names = at ? matching(people, at.q) : []
+  const look = () => { const el = box.current!, t = el.selectionStart === el.selectionEnd ? typing(el.value, el.selectionStart) : null; if (t?.at !== at?.at || t?.q !== at?.q) { setAt(t); setActive(0) } }
+  function mention(u: User) {
+    const el = box.current!, start = at!.at, end = el.selectionStart, next = start + u.username.length + 2
+    setText(t => `${t.slice(0, start)}@${u.username} ${t.slice(end).replace(/^ /, '')}`.slice(0, 2000)); setAt(null)
+    requestAnimationFrame(() => el.setSelectionRange(next, next))
+  }
   const waiting = items.some(i => !i.out)
   const ready = !waiting && !sending && (!!text.trim() || items.length > 0)
   async function send() {
     if (!ready) return
     const body = text.trim(), all = items, to = reply
-    onReply(null); setText(''); setSending(true); focusBox(); onSent()
+    onReply(null); setText(''); setAt(null); setSending(true); focusBox(); onSent()
     let said = false
     try {
       // One message per file. The text goes with the first.
@@ -103,6 +113,7 @@ export function Composer({ chatId, focus, reply, replyName, onReply, onSent, ref
       <AnimatePresence>{gifs && <GifPicker key="gifs" onPick={sendGif} onClose={() => { setGifs(false); focusBox() }} />}</AnimatePresence>
       {reply && <div className="replying"><Reply size={15} /><span><b>Replying to {replyName}</b> {gist(reply)}</span><IconButton label="Don’t reply" onClick={() => { onReply(null); focusBox() }}><X size={15} /></IconButton></div>}
       {emoji && <EmojiPicker at={emoji} onPick={insert} onClose={() => setEmoji(null)} />}
+      {names.length > 0 && <Mentions people={names} active={Math.min(active, names.length - 1)} onPick={mention} onPoint={setActive} />}
       {items.length > 0 && <ul className="pending"><AnimatePresence mode="popLayout">{items.map(i => (
         <motion.li key={i.key} layout initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={spring}>
           {i.video ? <video src={i.preview} muted preload="metadata" /> : <img src={i.preview} alt="" draggable={false} referrerPolicy="no-referrer" />}
@@ -114,10 +125,18 @@ export function Composer({ chatId, focus, reply, replyName, onReply, onSent, ref
         <button type="button" className={`gif-btn ${gifs ? 'on' : ''}`} aria-expanded={gifs} onClick={() => setGifs(!gifs)}>GIF</button>
         <IconButton label="Add an emoji" aria-expanded={!!emoji} onMouseDown={e => { e.preventDefault(); focusBox() }} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setEmoji(emoji ? null : { x: r.x, y: r.y - 380, by: e.currentTarget }) }}><Smile size={18} /></IconButton>
         <input ref={file} type="file" hidden multiple accept="image/png,image/jpeg,image/gif,image/webp,image/avif,video/mp4,video/webm,video/quicktime" onChange={e => { void add([...e.target.files!]); e.target.value = ''; focusBox() }} />
-        <textarea ref={box} rows={1} value={text} maxLength={2000} placeholder="Message" aria-label="Message"
-          onChange={e => { setText(e.target.value); if (e.target.value) sendLive({ t: 'typing', conversationId: chatId }) }}
+        <textarea ref={box} rows={1} value={text} maxLength={2000} placeholder="Message" aria-label="Message" aria-controls={names.length ? 'mentions' : undefined} aria-activedescendant={names.length ? `mention-${active}` : undefined}
+          onSelect={look} onBlur={() => setAt(null)}
+          onChange={e => { setText(e.target.value); look(); if (e.target.value) sendLive({ t: 'typing', conversationId: chatId }) }}
           onPaste={e => { if (e.clipboardData.files.length) { e.preventDefault(); void add([...e.clipboardData.files]) } }}
-          onKeyDown={e => { if (e.key === 'Escape' && reply) { e.stopPropagation(); onReply(null) } if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send() } }} />
+          onKeyDown={e => {
+            if (names.length && !e.nativeEvent.isComposing) {
+              const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
+              if (step) { e.preventDefault(); return setActive((active + step + names.length) % names.length) }
+              if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') { e.preventDefault(); return mention(names[active] ?? names[0]) }
+              if (e.key === 'Escape') { e.stopPropagation(); return setAt(null) }
+            }
+            if (e.key === 'Escape' && reply) { e.stopPropagation(); onReply(null) } if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send() } }} />
         <button className="send" aria-label="Send" disabled={!ready}><SendHorizontal size={18} /></button>
       </form>
     </div>

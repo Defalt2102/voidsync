@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { UsersRound, UserPlus } from 'lucide-react'
-import { spring, Avatar, IconButton } from '../components/ui.tsx'
-import { relative, useNow } from '../lib/time.ts'
-import { useSession } from '../state/session.ts'
-import { gist, titleOf, useSocial } from '../state/social.ts'
+import { IconButton } from '../components/ui.tsx'
+import { useNow } from '../lib/time.ts'
+import { useSocial } from '../state/social.ts'
+import { ChatRow } from './chat/ChatRow.tsx'
 import { Friends } from './chat/Friends.tsx'
 import { NewGroup } from './chat/NewGroup.tsx'
 import { Thread } from './chat/Thread.tsx'
@@ -17,7 +17,6 @@ export function View({ config, setConfig }: BlockProps) {
   const [wide, setWide] = useState(false)
   const [tab, setTab] = useState<Tab>('chats')
   const loaded = useSocial(s => s.loaded), conversations = useSocial(s => s.conversations), waiting = useSocial(s => s.incoming.length)
-  const me = useSession(s => s.me)!
   const now = useNow()
   useEffect(() => {
     const ro = new ResizeObserver(([e]) => setWide(e.contentRect.width >= 540))
@@ -28,6 +27,8 @@ export function View({ config, setConfig }: BlockProps) {
   const [focus, setFocus] = useState(0)
   const open = (id: number | null) => { setConfig({ open: id }); setFocus(n => (id ? n + 1 : 0)); if (id) setTab('chats') }
   const sorted = [...conversations].sort((a, b) => (b.last?.createdAt ?? Infinity) - (a.last?.createdAt ?? Infinity))
+  const stars = sorted.filter(c => c.favorite)
+  const groups: [string, typeof sorted][] = stars.length ? [['Favourites', stars], ['Other chats', sorted.filter(c => !c.favorite)]] : [['', sorted]]
 
   return (
     <div ref={root} className={`chat ${wide ? 'wide' : ''}`}>
@@ -42,16 +43,9 @@ export function View({ config, setConfig }: BlockProps) {
             <div className="scroll">
               {!sorted.length && <div className="state"><p>No chats yet.</p><button className="btn primary" onClick={() => setTab('friends')}><UserPlus size={16} />Add a friend</button></div>}
               <AnimatePresence initial={false}>
-                {sorted.map(c => {
-                  const other = c.members.find(m => m.id !== me.id)
-                  return (
-                    <motion.button key={c.id} layout="position" transition={spring} className={`person ${c.id === current?.id ? 'on' : ''}`} onClick={() => open(c.id)}>
-                      {c.type === 'group' ? <span className="avatar group"><UsersRound size={16} /></span> : <Avatar user={other ?? { displayName: '?', hue: 0, avatar: null }} />}
-                      <span className="grow"><b>{titleOf(c, me.id)}</b><small>{c.last ? `${c.last.userId === me.id ? 'You: ' : ''}${gist(c.last)}` : 'Say hello'}</small></span>
-                      {c.unread > 0 ? <b className="badge" key={c.unread}>{c.unread}</b> : c.last && <time>{relative(c.last.createdAt, now)}</time>}
-                    </motion.button>
-                  )
-                })}
+                {groups.map(([name, list]) => list.length > 0 && [
+                  name && <motion.h3 key={name} layout="position" className="chat-kind">{name}</motion.h3>,
+                  ...list.map(c => <ChatRow key={c.id} c={c} on={c.id === current?.id} now={now} onOpen={() => open(c.id)} />)])}
               </AnimatePresence>
             </div>
           )}

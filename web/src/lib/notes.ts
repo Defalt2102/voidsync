@@ -1,9 +1,18 @@
-/** Reads the release notes out of CHANGELOG.md. */
-export interface Release { version: string; items: string[] }
+/** Reads the release notes out of CHANGELOG.md. How to write them is explained in CLAUDE.md. */
+export interface Point { text: string; more: string[] }
+/** A titled part of a release. `title` is null for points above the first title. */
+export interface Part { title: string | null; points: Point[] }
+export interface Release { version: string; parts: Part[] }
 
-export const parseNotes = (md: string): Release[] => md.split(/^## /m).slice(1).map(part => {
-  const [version, ...lines] = part.split('\n')
-  return { version: version.trim(), items: lines.filter(l => l.startsWith('- ')).map(l => l.slice(2).trim()) }
+export const parseNotes = (md: string): Release[] => md.split(/^## /m).slice(1).map(section => {
+  const [version, ...lines] = section.split('\n'), parts: Part[] = [{ title: null, points: [] }]
+  for (const l of lines) {
+    const part = parts.at(-1)!, title = l.match(/^### (.+)/)?.[1], point = l.match(/^- (.+)/)?.[1], more = l.match(/^\s+- (.+)/)?.[1]
+    if (title) parts.push({ title: title.trim(), points: [] })
+    else if (point) part.points.push({ text: point.trim(), more: [] })
+    else if (more) part.points.at(-1)?.more.push(more.trim())
+  }
+  return { version: version.trim(), parts: parts.filter(p => p.points.length) }
 })
 export function newer(a: string, b: string): boolean {
   const x = a.split('.').map(Number), y = b.split('.').map(Number)

@@ -11,7 +11,7 @@ export interface User {
 /** `discord` is the name on the linked Discord account. */
 export interface Me extends User { theme: Theme; discord: string | null; /** The version whose release notes were last read. */ seen: string | null }
 /** What the server can do, and the limits the browser should know. */
-export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number }
+export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean }
 
 export interface Art {
   key: string
@@ -47,6 +47,10 @@ export interface Stream {
 export interface Page<T> { items: T[]; next: number | null; demo?: boolean; notice?: string }
 export interface TweetPage extends Page<Tweet> { mode: 'feed' | 'embed' }
 
+/** A folder of the collection. An artwork is in one at most. */
+export interface Folder { id: number; name: string }
+export interface Folders { folders: Folder[]; /** Folder ids by artwork key. */ places: Record<string, number> }
+
 export interface Follow { source: FollowSource; value: string; label: string }
 
 export type BlockType =
@@ -73,10 +77,14 @@ export type Outgoing = { file: string } | { gif: Gif } | { art: Art } | { list: 
 export interface Reaction { emoji: string; users: number[] }
 /** The message a reply answers, shortened. `kind` tells what was attached. */
 export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null }
-export interface Message { id: number; conversationId: number; userId: number; body: string; attachment: Attachment | null; createdAt: number; reply: Quote | null; reactions: Reaction[] }
+export interface Message { id: number; conversationId: number; userId: number; body: string; attachment: Attachment | null; createdAt: number; reply: Quote | null; reactions: Reaction[]; /** Who it pings. */ mentions: number[] }
 export interface Conversation {
   id: number; type: 'dm' | 'group'; name: string | null; ownerId: number | null
   members: User[]; last: Message | null; unread: number
+  /** How many of the unread messages ping you. */
+  pings: number
+  /** Only yours. Others don't see it. */
+  favorite: boolean
 }
 export interface Friend extends User { online: boolean }
 /** Someone else who linked Discord. */
@@ -99,11 +107,14 @@ export type ServerEvent =
   | { t: 'list-gone'; id: number }
   | { t: 'social' }
   | { t: 'read'; conversationId: number }
+  | { t: 'favorite'; conversationId: number; on: boolean }
   | { t: 'presence'; userId: number; online: boolean }
   | { t: 'typing'; conversationId: number; userId: number }
   | { t: 'board'; patch: BoardPatch; origin: string }
   | { t: 'follow'; follow: Follow; on: boolean }
   | { t: 'save'; key: string; art: Art | null }
+  | { t: 'folders'; folders: Folder[] }
+  | { t: 'place'; key: string; folder: number | null }
   | { t: 'gif'; id: string; gif: Gif | null }
   | { t: 'me'; me: Me }
   | { t: 'feed'; feed: string; page: Page<any> }

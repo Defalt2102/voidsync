@@ -21,7 +21,7 @@ export function TopBar() {
         {!online && <em className="warn" role="status">Reconnecting…</em>}</div>
       <nav className="bar top" aria-label="Main">
         <button className="btn ghost" onClick={() => toggle('follows')}><Heart size={17} /><span>Following</span></button>
-        <IconButton label={unread ? `Messages, ${unread} new` : 'Messages'} onClick={showChat}><MessageCircle size={18} />{unread > 0 && <b className="badge" key={unread}>{unread > 99 ? '99+' : unread}</b>}</IconButton>
+        <IconButton label={unread ? `Messages, ${unread} new` : 'Messages'} onClick={() => showChat()}><MessageCircle size={18} />{unread > 0 && <b className="badge" key={unread}>{unread > 99 ? '99+' : unread}</b>}</IconButton>
         <IconButton label={theme === 'dark' ? 'Use light mode' : 'Use dark mode'} onClick={e => toggleTheme(e.currentTarget.getBoundingClientRect())}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</IconButton>
         <button className="me" aria-label="Your profile" title="Your profile" onClick={() => toggle('profile')}><Avatar user={me} size={32} /></button>
       </nav>

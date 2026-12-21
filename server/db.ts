@@ -42,6 +42,12 @@ export function openDb(path: string): DB {
       key TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL,
       PRIMARY KEY (user_id, key)
     );
+    CREATE TABLE IF NOT EXISTS folders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS folders_user ON folders(user_id);
     CREATE TABLE IF NOT EXISTS friendships (
       requester INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       addressee INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -119,7 +125,9 @@ export function openDb(path: string): DB {
     for (const [name, type] of Object.entries(columns)) if (!has.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
   }
   add('users', { seen_version: 'TEXT', avatar: 'TEXT', discord_id: 'TEXT', discord_name: 'TEXT', discord_banner: 'TEXT', discord_accent: 'INTEGER', discord_refresh: 'TEXT', discord_synced: 'INTEGER' })
-  add('messages', { attachment: 'TEXT', reply_to: 'INTEGER' })
+  add('messages', { attachment: 'TEXT', reply_to: 'INTEGER', mentions: 'TEXT' })
+  add('saves', { folder: 'INTEGER REFERENCES folders(id) ON DELETE SET NULL' })
+  add('members', { favorite: 'INTEGER NOT NULL DEFAULT 0' })
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_discord ON users(discord_id)')
   return db
 }

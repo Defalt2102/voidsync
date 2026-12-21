@@ -1,5 +1,6 @@
 /** Saving and copying things to the person's own computer. */
-import { useCompanion, viaCompanion } from './companion.ts'
+import { reach } from './relay.ts'
+import { useCompanion } from './companion.ts'
 import { imageUrl, original } from './remoteImage.ts'
 
 export function save(blob: Blob, name: string) {
@@ -21,7 +22,7 @@ export async function copyText(text: string) {
 }
 export async function picture(url: string): Promise<Blob> {
   const u = original(url), failed = new Error('This picture couldn’t be loaded.')
-  const res = await (/^https:/.test(u) && useCompanion.getState().version ? viaCompanion(u) : fetch(imageUrl(u))).catch(() => { throw failed })
+  const res = await (/^https:/.test(u) && useCompanion.getState().version ? reach(u) : fetch(imageUrl(u))).catch(() => { throw failed })
   if (!res.ok) throw failed
   return res.blob()
 }

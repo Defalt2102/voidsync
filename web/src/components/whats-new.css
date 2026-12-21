@@ -6,8 +6,19 @@
 .notes header { display: flex; align-items: center; justify-content: space-between }
 .notes h2 { font: 400 24px/1.2 var(--display) }
 .notes .scroll { overflow-y: auto; min-height: 0; flex: 1 }
-.notes h3 { font-size: 14px; font-weight: 600; color: var(--accent); margin-bottom: 8px }
-.notes section + section { margin-top: 22px }
-.notes ul { display: grid; gap: 9px; padding-left: 18px; line-height: 1.5 }
+.notes details { border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--raised) 40%, transparent) }
+.notes details + details { margin-top: 8px }
+.notes summary { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 16px; cursor: pointer; list-style: none; transition: background .2s }
+.notes summary::-webkit-details-marker { display: none }
+.notes summary:hover { background: var(--raised) }
+.notes summary svg { flex: none; margin-left: auto; color: var(--dim); transition: rotate .35s var(--spring) }
+.notes [open] > summary svg { rotate: 180deg }
+.notes summary span { min-width: 0; color: var(--dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.notes [open] > summary span { visibility: hidden }
+.notes h3 { flex: none; font-size: 15px; font-weight: 650; color: var(--accent) }
+.notes details > section { margin: 0 16px; padding: 14px 0 16px; border-top: 1px solid var(--line) }
+.notes h4 { margin-bottom: 9px; font-size: 14px; font-weight: 650 }
+.notes ul { display: grid; gap: 7px; padding-left: 18px; line-height: 1.45; list-style: disc }
 .notes li::marker { color: var(--accent) }
+.notes ul ul { margin-top: 4px; gap: 3px; padding-left: 16px; list-style: '–  '; color: var(--dim); font-size: 14px }
 .notes code { padding: 1px 6px; border-radius: 6px; background: var(--raised); font-size: .88em }

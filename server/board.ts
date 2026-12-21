@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
-import type { BoardPatch } from '../shared/types.ts'
+import type { BoardPatch, Folder, Folders } from '../shared/types.ts'
 import { tx, type DB } from './db.ts'
 import { HttpError, parse } from './http.ts'
 import type { Hub } from './hub.ts'
@@ -83,13 +83,48 @@ export function board(db: DB, hub: Hub) {
     const a = parse(art, req.body)
     const { n } = db.prepare('SELECT count(*) n FROM saves WHERE user_id = ?').get(req.user.id) as any
     if (n >= 2000) throw new HttpError(400, 'Your collection is full (2,000 artworks). Remove some first.')
-    db.prepare('INSERT OR IGNORE INTO saves VALUES (?, ?, ?, ?)').run(req.user.id, a.key, JSON.stringify(a), Date.now())
+    db.prepare('INSERT OR IGNORE INTO saves (user_id, key, data, created) VALUES (?, ?, ?, ?)').run(req.user.id, a.key, JSON.stringify(a), Date.now())
     hub.send([req.user.id], { t: 'save', key: a.key, art: a })
     res.status(204).end()
   })
   r.delete('/saves/:key', (req, res) => {
     db.prepare('DELETE FROM saves WHERE user_id = ? AND key = ?').run(req.user.id, req.params.key)
     hub.send([req.user.id], { t: 'save', key: req.params.key, art: null })
+    res.status(204).end()
+  })
+
+  /* Folders of the collection */
+  const foldersOf = (me: number) => db.prepare('SELECT id, name FROM folders WHERE user_id = ? ORDER BY id').all(me) as unknown as Folder[]
+  const told = (me: number) => hub.send([me], { t: 'folders', folders: foldersOf(me) })
+  const folderBody = z.object({ name: z.string().trim().min(1, 'Give the folder a name.').max(40, 'Keep the name under 40 characters.') })
+  const folderGone = () => new HttpError(404, 'That folder doesn’t exist anymore.')
+  r.get('/folders', (req, res) => {
+    const rows = db.prepare('SELECT key, folder FROM saves WHERE user_id = ? AND folder IS NOT NULL').all(req.user.id) as any[]
+    res.json({ folders: foldersOf(req.user.id), places: Object.fromEntries(rows.map(x => [x.key, x.folder])) } satisfies Folders)
+  })
+  r.post('/folders', (req, res) => {
+    const me = req.user.id, { name } = parse(folderBody, req.body)
+    if (foldersOf(me).length >= 100) throw new HttpError(400, 'That’s the most folders a collection can have (100).')
+    const f = db.prepare('INSERT INTO folders (user_id, name) VALUES (?, ?) RETURNING id, name').get(me, name)
+    told(me)
+    res.status(201).json(f)
+  })
+  r.patch('/folders/:id', (req, res) => {
+    if (!db.prepare('UPDATE folders SET name = ? WHERE id = ? AND user_id = ?').run(parse(folderBody, req.body).name, Number(req.params.id), req.user.id).changes) throw folderGone()
+    told(req.user.id)
+    res.status(204).end()
+  })
+  // What's inside stays in the collection.
+  r.delete('/folders/:id', (req, res) => {
+    db.prepare('DELETE FROM folders WHERE id = ? AND user_id = ?').run(Number(req.params.id), req.user.id)
+    told(req.user.id)
+    res.status(204).end()
+  })
+  r.put('/saves/:key/folder', (req, res) => {
+    const me = req.user.id, { folder } = parse(z.object({ folder: z.number().int().positive().nullable() }), req.body)
+    if (folder && !foldersOf(me).some(f => f.id === folder)) throw folderGone()
+    if (!db.prepare('UPDATE saves SET folder = ? WHERE user_id = ? AND key = ?').run(folder, me, req.params.key).changes) throw new HttpError(404, 'That artwork isn’t in your collection.')
+    hub.send([me], { t: 'place', key: req.params.key, folder })
     res.status(204).end()
   })
   return r

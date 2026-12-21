@@ -7,6 +7,7 @@ import { art } from './board.ts'
 import { gif } from './gifs.ts'
 import { listFor } from './lists.ts'
 import { findUser, toUser } from './users.ts'
+import { mentioned } from '../shared/mentions.ts'
 import type { Attachment, Conversation, Friend, Message, Quote, Reaction, Social, Suggested } from '../shared/types.ts'
 
 const MAX_GROUP = 50
@@ -39,7 +40,7 @@ function toMessages(db: DB, rows: any[]): Message[] {
   }
   return rows.map(r => ({
     id: r.id, conversationId: r.conversation_id, userId: r.user_id, body: r.body, attachment: r.attachment ? JSON.parse(r.attachment) : null, createdAt: r.created,
-    reply: quotes.get(r.reply_to) ?? null, reactions: reactions.get(r.id) ?? [],
+    reply: quotes.get(r.reply_to) ?? null, reactions: reactions.get(r.id) ?? [], mentions: r.mentions ? JSON.parse(r.mentions) : [],
   }))
 }
 
@@ -78,14 +79,16 @@ export function social(db: DB, hub: Hub, claim: (file: string, userId: number, c
       ...toUser(findUser(db, id)), online: hub.online(id),
     }))
     const conversations = (db.prepare(`
-      SELECT c.*, m.last_read FROM conversations c JOIN members m ON m.conversation_id = c.id WHERE m.user_id = ?`).all(me) as any[])
+      SELECT c.*, m.last_read, m.favorite FROM conversations c JOIN members m ON m.conversation_id = c.id WHERE m.user_id = ?`).all(me) as any[])
       .map((c): Conversation => {
+        const { n, pings } = db.prepare(`SELECT count(*) n, count(CASE WHEN EXISTS (SELECT 1 FROM json_each(mentions) WHERE value = ?3) THEN 1 END) pings
+          FROM messages WHERE conversation_id = ?1 AND id > ?2 AND user_id != ?3`).get(c.id, c.last_read, me) as any
         const last = db.prepare('SELECT * FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 1').get(c.id)
         return {
           id: c.id, type: c.type, name: c.name, ownerId: c.owner_id,
           members: (db.prepare('SELECT u.* FROM members m JOIN users u ON u.id = m.user_id WHERE m.conversation_id = ?').all(c.id) as any[]).map(toUser),
           last: last ? toMessages(db, [last])[0] : null,
-          unread: (db.prepare('SELECT count(*) n FROM messages WHERE conversation_id = ? AND id > ? AND user_id != ?').get(c.id, c.last_read, me) as any).n,
+          unread: n, pings, favorite: !!c.favorite,
         }
       })
     // Only people who linked Discord see each other here.
@@ -172,7 +175,7 @@ export function social(db: DB, hub: Hub, claim: (file: string, userId: number, c
     const current = memberIds(db, c.id)
     if (new Set([...current, ...members]).size > MAX_GROUP) throw new HttpError(400, `Groups hold up to ${MAX_GROUP} people.`)
     // Newcomers start with a clean slate instead of a wall of unread messages.
-    const add = db.prepare(`INSERT OR IGNORE INTO members VALUES (?, ?, (SELECT coalesce(max(id), 0) FROM messages WHERE conversation_id = ?))`)
+    const add = db.prepare(`INSERT OR IGNORE INTO members (conversation_id, user_id, last_read) VALUES (?, ?, (SELECT coalesce(max(id), 0) FROM messages WHERE conversation_id = ?))`)
     tx(db, () => { for (const u of members) add.run(c.id, u, c.id) })
     hub.send([...current, ...members], { t: 'social' })
     res.status(204).end()
@@ -207,8 +210,9 @@ export function social(db: DB, hub: Hub, claim: (file: string, userId: number, c
     requireWritable(c, me, members)
     if (replyTo && !messageIn(c.id, replyTo)) throw new HttpError(404, 'The message you’re replying to is gone.')
     const attachment: Attachment | null = !a ? null : 'file' in a ? claim(a.file, me, c.id) : 'gif' in a ? { kind: 'gif', ...a.gif } : 'list' in a ? invite(a.list, me) : { kind: 'art', src: a.art.thumb, link: a.art.url, w: a.art.w, h: a.art.h, title: `${a.art.title} by ${a.art.artist}`.slice(0, 300), art: a.art }
-    const [message] = toMessages(db, [db.prepare('INSERT INTO messages (conversation_id, user_id, body, attachment, reply_to, created) VALUES (?, ?, ?, ?, ?, ?) RETURNING *')
-      .get(c.id, me, body, attachment && JSON.stringify(attachment), replyTo ?? null, Date.now())])
+    const pinged = mentioned(body, members.filter(id => id !== me).map(id => findUser(db, id)))
+    const [message] = toMessages(db, [db.prepare('INSERT INTO messages (conversation_id, user_id, body, attachment, reply_to, mentions, created) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *')
+      .get(c.id, me, body, attachment && JSON.stringify(attachment), replyTo ?? null, pinged.length ? JSON.stringify(pinged) : null, Date.now())])
     db.prepare('UPDATE members SET last_read = ? WHERE conversation_id = ? AND user_id = ?').run(message.id, c.id, me)
     const { theme: _t, discord: _d, seen: _s, ...from } = req.user
     hub.send(members, { t: 'message', message, from })
@@ -230,6 +234,12 @@ export function social(db: DB, hub: Hub, claim: (file: string, userId: number, c
       db.prepare('INSERT OR IGNORE INTO reactions VALUES (?, ?, ?)').run(id, me, e)
     } else db.prepare('DELETE FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = ?').run(id, me, e)
     hub.send(members, { t: 'reactions', conversationId: c.id, messageId: id, reactions: toMessages(db, [row])[0].reactions })
+    res.status(204).end()
+  })
+  r.put('/conversations/:id/favorite', (req, res) => {
+    const c = membership(idOf(req.params.id), req.user.id), { on } = parse(z.object({ on: z.boolean() }), req.body)
+    db.prepare('UPDATE members SET favorite = ? WHERE conversation_id = ? AND user_id = ?').run(on ? 1 : 0, c.id, req.user.id)
+    hub.send([req.user.id], { t: 'favorite', conversationId: c.id, on })
     res.status(204).end()
   })
   r.post('/conversations/:id/read', (req, res) => {

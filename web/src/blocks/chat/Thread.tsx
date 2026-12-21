@@ -1,13 +1,14 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react'
-import { ArrowLeft, ChevronDown } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Star } from 'lucide-react'
 import type { Conversation, Message as Msg } from '../../../../shared/types.ts'
 import { EmojiPicker } from '../../components/EmojiPicker.tsx'
+import { PingOffer } from '../../components/Pings.tsx'
 import { Avatar, bannerStyle, IconButton } from '../../components/ui.tsx'
 import { api, errorText } from '../../lib/api.ts'
 import { ART, NOTE } from '../../lib/drag.ts'
 import type { Spot } from '../../lib/popover.ts'
 import { useSession } from '../../state/session.ts'
-import { loadOlder, openThread, react, titleOf, useSocial } from '../../state/social.ts'
+import { loadOlder, openThread, react, setFavorite, titleOf, useSocial } from '../../state/social.ts'
 import { toast } from '../../state/ui.ts'
 import { Composer, type Handle } from './Composer.tsx'
 import { Message, type Actions } from './Message.tsx'
@@ -35,6 +36,8 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
   const [reply, setReply] = useState<Msg | null>(null), [picking, setPicking] = useState<{ m: Msg; at: Spot } | null>(null)
   const other = chat.type === 'dm' ? chat.members.find(m => m.id !== me.id) : undefined
   const readOnly = !!other && !friends.some(f => f.id === other.id)
+  const starred = chat.favorite ? 'Remove from favourites' : 'Add to favourites'
+  const others = useMemo(() => chat.members.filter(m => m.id !== me.id), [chat.members, me.id])
   const writers = Object.entries(typing ?? {}).filter(([, t]) => t > Date.now()).map(([id]) => people.get(+id)?.displayName).filter(Boolean)
 
   useEffect(() => openThread(chat.id), [chat.id])
@@ -82,9 +85,11 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
         {onBack && <IconButton label="Back to chats" onClick={onBack}><ArrowLeft size={18} /></IconButton>}
         {other && <Avatar user={other} online={friends.find(f => f.id === other.id)?.online ?? false} size={28} />}
         <b>{titleOf(chat, me.id)}</b>
+        <button className="icon-btn star" aria-pressed={chat.favorite} aria-label={starred} title={starred} onClick={() => void setFavorite(chat.id, !chat.favorite)}><Star size={17} /></button>
         {chat.type === 'group' && <button className={`btn ghost ${info ? 'open' : ''}`} aria-expanded={info} onClick={() => setInfo(!info)}>{chat.members.length} members<ChevronDown size={15} /></button>}
       </header>
       {info && <GroupInfo chat={chat} onLeft={onLeft} />}
+      <PingOffer />
       <div className="scroll messages" ref={list} onScroll={() => void scroll()} role="log" aria-label="Messages">
         {thread?.done && !messages.length && <div className="state"><p className="dim">Nothing here yet. Say hello.</p></div>}
         {messages.map((m, i) => {
@@ -101,7 +106,7 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
         {writers.length > 0 && <p className="typing"><i /><i /><i />{writers.length > 2 ? 'Several people are' : `${writers.join(' and ')} ${writers.length > 1 ? 'are' : 'is'}`} typing</p>}
       </div>
       {readOnly ? <p className="readonly dim">You’re not friends anymore, so this chat is read-only.</p> : (
-        <Composer ref={composer} chatId={chat.id} focus={focus} reply={reply} replyName={reply && (reply.userId === me.id ? 'yourself' : people.get(reply.userId)?.displayName ?? 'Former member')} onReply={setReply} onSent={() => { stick.current = true }} />
+        <Composer ref={composer} chatId={chat.id} people={others} focus={focus} reply={reply} replyName={reply && (reply.userId === me.id ? 'yourself' : people.get(reply.userId)?.displayName ?? 'Former member')} onReply={setReply} onSent={() => { stick.current = true }} />
       )}
       {picking && <EmojiPicker at={picking.at} onClose={() => setPicking(null)} onPick={e => {
         setPicking(null)
