@@ -16,7 +16,7 @@ export function TopBar() {
   const toggle = (panel: 'follows' | 'profile') => useUI.setState(s => ({ panel: s.panel === panel ? null : panel }))
   return (
     <>
-      <div className="brand"><span>VoidSync</span>
+      <div className="brand"><img src="/logo.svg" alt="" /><span>VoidSync</span>
         {demo && <em title="Everything in the feeds is generated">Demo data</em>}
         {!online && <em className="warn" role="status">Reconnecting…</em>}</div>
       <nav className="bar top" aria-label="Main">

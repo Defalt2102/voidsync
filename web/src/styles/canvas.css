@@ -43,6 +43,7 @@ body.moving iframe { pointer-events: none }
 .empty p { color: var(--dim); font-size: 16px; text-wrap: balance }
 
 .brand { position: fixed; left: 22px; top: 18px; z-index: 20; display: flex; align-items: center; gap: 12px; font: 400 21px/1 var(--display); pointer-events: none; text-shadow: 0 0 18px var(--void), 0 0 6px var(--void) }
+.brand img { width: 42px; height: 42px; margin: -11px -5px -11px -6px }
 .brand em { font: 550 12.5px/1 'Onest Variable', sans-serif; padding: 6px 10px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); color: var(--ember); text-shadow: none; pointer-events: auto }
 .bar { position: fixed; z-index: 20; display: flex; align-items: center; gap: 2px; padding: 5px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow) }
 .bar.top { right: 16px; top: 14px }

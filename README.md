@@ -1,3 +1,5 @@
+<img src="web/public/logo.svg" width="96" alt="">
+
 # VoidSync
 
 Danbooru, Pixiv, X, VTubers and your friends, live on one endless canvas.

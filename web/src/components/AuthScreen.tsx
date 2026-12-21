@@ -4,7 +4,6 @@ import { Moon, Sun } from 'lucide-react'
 import { errorText } from '../lib/api.ts'
 import { signIn, toggleTheme, useSession } from '../state/session.ts'
 import { IconButton, Segmented, spring } from './ui.tsx'
-import { Void } from './Void.tsx'
 
 export function AuthScreen() {
   const theme = useSession(s => s.theme)
@@ -24,7 +23,7 @@ export function AuthScreen() {
         {theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}
       </IconButton>
       <motion.div className="auth-hero" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}>
-        <Void />
+        <img className="auth-logo" src="/logo.svg" alt="" />
         <h1>VoidSync</h1>
         <p>Danbooru, Pixiv, X, VTubers and your friends, live on one endless canvas.</p>
       </motion.div>

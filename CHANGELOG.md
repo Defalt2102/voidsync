@@ -1,5 +1,9 @@
 # Release notes
 
+## 1.3.0
+
+- VoidSync now carries the VoidLink logo: in the browser tab, next to the name and on the sign-in screen
+
 ## 1.2.0
 
 - The scroll wheel now zooms the canvas around the cursor, smoothly and without Ctrl. Over a feed or chat it still scrolls that list. Shift and scroll moves the canvas sideways

@@ -1,8 +1,9 @@
 .auth { position: fixed; inset: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(300px, 390px); gap: 5vw; align-items: center; padding: 40px 8vw }
 .auth-theme { position: absolute; right: 22px; top: 20px }
 .auth-hero { position: relative }
-.auth-hero .void { --d: clamp(110px, 17vw, 230px); --spin: 14s; margin: 6vh 0 9vh 13%; transition: scale 1s var(--ease) }
-.entering .void { --spin: 2s; scale: 1.12 }
+.auth-logo { width: clamp(220px, 34vw, 460px); aspect-ratio: 1; margin: -5vh 0 -4vh -2%; animation: float 7s ease-in-out infinite alternate; transition: scale 1s var(--ease) }
+@keyframes float { from { translate: 0 -7px; rotate: -2deg } to { translate: 0 9px; rotate: 3deg } }
+.entering .auth-logo { scale: 1.12 }
 .auth h1 { font: 400 clamp(46px, 8vw, 112px)/.98 var(--display); letter-spacing: -.02em }
 .auth-hero p { margin-top: 18px; font-size: clamp(16px, 1.6vw, 20px); color: var(--dim); max-width: 36ch; text-wrap: pretty }
 .auth-card { display: flex; flex-direction: column; gap: 17px; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); z-index: 1 }
@@ -11,6 +12,6 @@
 @media (max-width: 860px) {
   .auth { grid-template-columns: minmax(0, 420px); justify-content: center; align-content: center; gap: 26px; padding: 36px 20px }
   .auth-hero { text-align: center }
-  .auth-hero .void { --d: 84px; margin: 46px auto 60px }
+  .auth-logo { width: 190px; margin: -14px auto -22px }
   .auth-hero p { margin: 10px auto 0 }
 }
