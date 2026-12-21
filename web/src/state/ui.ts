@@ -8,11 +8,13 @@ interface UI {
   toasts: Toast[]
   panel: 'follows' | 'profile' | null
   voidOpen: boolean
+  /** Where on the canvas the next block goes, after a double-click there. */
+  spot: { x: number; y: number } | null
   /** A block is being dragged; `over` when it hangs above the void. */
   drag: { over: boolean } | null
   lightbox: { items: Art[]; index: number } | null
 }
-export const useUI = create<UI>(() => ({ online: true, toasts: [], panel: null, voidOpen: false, drag: null, lightbox: null }))
+export const useUI = create<UI>(() => ({ online: true, toasts: [], panel: null, voidOpen: false, spot: null, drag: null, lightbox: null }))
 whenStatus(online => useUI.setState({ online }))
 
 let n = 0

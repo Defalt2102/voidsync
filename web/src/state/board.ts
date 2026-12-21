@@ -117,13 +117,18 @@ function freeSpot(w: number, h: number): Rect {
   return { x: cx, y: cy, w, h }
 }
 
+export const spotAt = (type: BlockType, at: { x: number; y: number }): Rect =>
+  ({ x: snap(at.x - meta[type].w / 2), y: snap(at.y - meta[type].h / 2), w: meta[type].w, h: meta[type].h })
+
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), b => b.toString(36)).join('')
-export function addBlock(type: BlockType, config: Record<string, unknown> = {}) {
+/** `at` is the middle of the new block, in canvas coordinates. Without it, the nearest free spot is used. */
+export function addBlock(type: BlockType, config: Record<string, unknown> = {}, at?: { x: number; y: number } | null) {
   const m = meta[type]
   if (Object.keys(useBoard.getState().blocks).length >= 60) { toast('A canvas holds up to 60 blocks. Drop one into the void first.'); return null }
-  const b: Block = { id: newId(), type, ...freeSpot(m.w, m.h), z: topZ() + 1, config: { ...structuredClone(m.config), ...config } }
+  const b: Block = { id: newId(), type, ...(at ? spotAt(type, at) : freeSpot(m.w, m.h)), z: topZ() + 1, config: { ...structuredClone(m.config), ...config } }
   insert([b])
   const v = viewRect()
+  if (at) return b.id
   if (b.x < v.x || b.y < v.y || b.x + b.w > v.x + v.w || b.y + b.h > v.y + v.h) setTimeout(() => flyTo(b), 60)
   return b.id
 }

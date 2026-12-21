@@ -10,6 +10,9 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Feed parameters, poll intervals | `server/sources/index.ts` |
 | Dragging, resizing, spawn and void animations | `web/src/components/BlockFrame.tsx` |
 | Camera, tidy, board sync | `web/src/state/board.ts` |
+| Block menu, dragging out of it | `web/src/components/VoidDock.tsx` |
+| Dotted background, ripples | `web/src/lib/dots.ts` |
+| Sign-in screen and its sky | `web/src/components/AuthScreen.tsx`, `web/src/lib/starfield.ts` |
 | Pan, zoom, empty state | `web/src/components/Canvas.tsx` |
 | Colours, buttons, inputs | `web/src/styles/base.css` |
 | Friends, chats (server / client) | `server/social.ts` / `web/src/state/social.ts` |

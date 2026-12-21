@@ -3,22 +3,17 @@ import { AnimatePresence } from 'motion/react'
 import { Settings2 } from 'lucide-react'
 import { meta } from '../blocks/meta.ts'
 import { registry } from '../blocks/registry.ts'
-import { ripple } from '../lib/starfield.ts'
+import { ripple } from '../lib/dots.ts'
+import { ghost, place } from '../lib/ghost.ts'
 import { camera, flyTo, GRID, isStacked, raise, removeBlock, setCamera, snap, toWorld, updateBlock, updateConfig, useBoard, type Rect } from '../state/board.ts'
 import { useUI } from '../state/ui.ts'
 import { BlockSettings } from './BlockSettings.tsx'
 import { Boundary } from './Boundary.tsx'
 import { IconButton } from './ui.tsx'
 
-const place = (x: number, y: number) => `translate(${x}px,${y}px)`
 const voidCenter = () => {
   const r = document.getElementById('void')!.getBoundingClientRect()
   return { x: r.x + r.width / 2, y: r.y + r.height / 2, reach: r.width * 0.95 }
-}
-function ghost(r: Rect | null) {
-  const el = document.getElementById('ghost')!
-  el.classList.toggle('on', !!r)
-  if (r) Object.assign(el.style, { transform: place(r.x, r.y), width: `${r.w}px`, height: `${r.h}px` })
 }
 export const accents: Record<string, number> = { violet: 300, orchid: 335, rose: 12, ember: 60, teal: 185, azure: 250 }
 

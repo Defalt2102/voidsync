@@ -1,9 +1,6 @@
-/** The sky behind the canvas. Stars drift with the camera, bend around the pointer and ripple when blocks land. */
-import { camera } from '../state/board.ts'
+/** The sky behind the sign-in screen. Stars twinkle and bend around the pointer. */
 
-interface Star { x: number; y: number; depth: number; r: number; phase: number; hue: number }
-const ripples: { x: number; y: number; t: number; power: number }[] = []
-export const ripple = (x: number, y: number, power = 1) => { ripples.push({ x, y, t: performance.now(), power }) }
+interface Star { x: number; y: number; r: number; phase: number; hue: number }
 
 /** Smooth noise, stretched into wisps. Drawn small once per theme and scaled up. */
 function paintNebula(el: HTMLCanvasElement, light: boolean) {
@@ -40,7 +37,7 @@ export function startStarfield(sky: HTMLCanvasElement, nebula: HTMLCanvasElement
   let w = 0, h = 0, raf = 0, light = false, last = ''
   let stars: Star[] = []
   let shooting = { t: 0, x: 0, y: 0, a: 0 }, nextShot = performance.now() + 5000
-  const mouse = { x: -999, y: -999 }, seen = { x: 0, y: 0 }
+  const mouse = { x: -999, y: -999 }
   let lastInput = 0, skip = false
 
   const resize = () => {
@@ -51,7 +48,7 @@ export function startStarfield(sky: HTMLCanvasElement, nebula: HTMLCanvasElement
     const count = Math.min(420, Math.round((w * h) / 4600))
     stars = Array.from({ length: count }, () => {
       const depth = Math.random() ** 2
-      return { x: Math.random(), y: Math.random(), depth: 0.04 + depth * 0.26, r: 0.45 + depth * 1.5, phase: Math.random() * 6.28, hue: Math.random() }
+      return { x: Math.random(), y: Math.random(), r: 0.45 + depth * 1.5, phase: Math.random() * 6.28, hue: Math.random() }
     })
     last = ''
   }
@@ -60,26 +57,18 @@ export function startStarfield(sky: HTMLCanvasElement, nebula: HTMLCanvasElement
   const draw = (now: number) => {
     raf = requestAnimationFrame(draw)
     // Twinkling alone looks the same at half the frame rate, and costs half as much.
-    const moving = ripples.length || now - lastInput < 400 || now - shooting.t < 900 || camera.x !== seen.x || camera.y !== seen.y
+    const moving = now - lastInput < 400 || now - shooting.t < 900
     if (!moving && (skip = !skip)) return
-    seen.x = camera.x; seen.y = camera.y
-    // Without motion there is only something to draw when the camera moved.
-    const state = `${camera.x}|${camera.y}|${light}`
+    // Without motion there is only something to draw after a resize or theme change.
+    const state = String(light)
     if (calm.matches) { if (state === last) return; last = state }
     g.clearRect(0, 0, w, h)
-    while (ripples.length && now - ripples[0].t > 1100) ripples.shift()
-    const mw = w + 40, mh = h + 40
     for (const s of stars) {
-      let x = ((((s.x * mw + camera.x * s.depth) % mw) + mw) % mw) - 20
-      let y = ((((s.y * mh + camera.y * s.depth) % mh) + mh) % mh) - 20
+      let x = s.x * w
+      let y = s.y * h
       if (!calm.matches) {
         const dx = x - mouse.x, dy = y - mouse.y, d2 = dx * dx + dy * dy
         if (d2 < 19600 && d2 > 1) { const d = Math.sqrt(d2), k = ((1 - d / 140) ** 2 * 22) / d; x += dx * k; y += dy * k }
-        for (const r of ripples) {
-          const age = (now - r.t) / 1100, rx = x - r.x, ry = y - r.y, d = Math.hypot(rx, ry) || 1
-          const off = d - age * 760
-          if (Math.abs(off) < 90) { const k = (Math.cos((off / 90) * 1.5708) * (1 - age) * 30 * r.power) / d; x += rx * k; y += ry * k }
-        }
       }
       g.globalAlpha = calm.matches ? 0.75 : 0.62 + Math.sin(now / 1100 + s.phase) * 0.3
       g.fillStyle = light ? (s.hue > 0.85 ? '#8a3ffc' : '#2a1a4a') : s.hue > 0.9 ? '#ffc58f' : s.hue > 0.6 ? '#c9a6ff' : '#f2ecff'

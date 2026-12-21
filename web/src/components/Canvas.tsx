@@ -1,19 +1,19 @@
 import { useEffect, useRef } from 'react'
 import { motion } from 'motion/react'
-import { addStarter, camera, fly, isStacked, onCamera, setCamera, useBoard, zoomAt } from '../state/board.ts'
+import { startDots } from '../lib/dots.ts'
+import { addStarter, camera, fly, isStacked, onCamera, setCamera, toWorld, useBoard, zoomAt } from '../state/board.ts'
 import { useUI } from '../state/ui.ts'
 import { BlockFrame } from './BlockFrame.tsx'
 
 export function Canvas() {
   const order = useBoard(s => s.order)
   const loaded = useBoard(s => s.loaded)
-  const view = useRef<HTMLDivElement>(null), world = useRef<HTMLDivElement>(null), dots = useRef<HTMLDivElement>(null)
+  const view = useRef<HTMLDivElement>(null), world = useRef<HTMLDivElement>(null), dots = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => onCamera(() => {
     world.current!.style.transform = `translate(${camera.x}px,${camera.y}px) scale(${camera.s})`
-    const step = 24 * camera.s * (camera.s < 0.5 ? 4 : 2)
-    Object.assign(dots.current!.style, { backgroundSize: `${step}px ${step}px`, backgroundPosition: `${camera.x}px ${camera.y}px` })
   }), [])
+  useEffect(() => startDots(dots.current!), [])
 
   useEffect(() => {
     const el = view.current!
@@ -64,7 +64,7 @@ export function Canvas() {
         fly({ s: camera.s, x: camera.x + velocity.x * 190, y: camera.y + velocity.y * 190 })
       }
     }
-    const open = (e: MouseEvent) => { if (!(e.target as Element).closest('.block, .empty')) useUI.setState({ voidOpen: true }) }
+    const open = (e: MouseEvent) => { if (!(e.target as Element).closest('.block, .empty') && !isStacked()) useUI.setState({ voidOpen: true, spot: toWorld(e.clientX, e.clientY) }) }
     el.addEventListener('wheel', wheel, { passive: false })
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
@@ -83,19 +83,15 @@ export function Canvas() {
 
   return (
     <main className="viewport" ref={view} aria-label="Your canvas">
-      <div className="dots" ref={dots} />
+      <canvas className="dots" ref={dots} aria-hidden />
       <div className="world" ref={world}>
         <div id="ghost" />
         {order.map(id => <BlockFrame key={id} id={id} />)}
       </div>
       {loaded && !order.length && (
         <motion.section className="empty" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-          <h2>This is your void.</h2>
-          <p>Fill it block by block, or begin with art, streams, news and chat already in place.</p>
-          <div className="row">
-            <button className="btn primary big" onClick={addStarter}>Use the starter layout</button>
-            <button className="btn big" onClick={() => useUI.setState({ voidOpen: true })}>Pick blocks myself</button>
-          </div>
+          <p>A blank canvas. Double-click anywhere, or open the void, to add a block.</p>
+          <button className="btn" onClick={addStarter}>Or use a starter layout</button>
         </motion.section>
       )}
     </main>
