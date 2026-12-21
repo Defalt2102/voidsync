@@ -30,3 +30,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 - The server never fetches an address supplied by a user, except `i.pximg.net` images.
 
 Check with `npm run typecheck`, `npm test`, `npm run build`. `npm run demo` runs without outside sources.
+
+## Releasing
+
+The version in `package.json` decides. Run `npm version patch|minor|major --no-git-tag-version`, add a `## <version>` section at the top of `CHANGELOG.md`, and push to `main`. `.github/workflows/release.yml` runs the checks, then tags and publishes. A push without a new version only runs the checks.
