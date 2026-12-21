@@ -1,22 +1,27 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeft, ChevronDown, SendHorizontal } from 'lucide-react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import { ArrowLeft, ChevronDown } from 'lucide-react'
 import type { Conversation } from '../../../../shared/types.ts'
-import { Avatar, IconButton } from '../../components/ui.tsx'
+import { Avatar, bannerStyle, IconButton } from '../../components/ui.tsx'
 import { api, errorText } from '../../lib/api.ts'
-import { sendLive } from '../../lib/live.ts'
 import { useSession } from '../../state/session.ts'
-import { loadOlder, openThread, sendMessage, titleOf, useSocial } from '../../state/social.ts'
+import { loadOlder, openThread, titleOf, useSocial } from '../../state/social.ts'
 import { toast } from '../../state/ui.ts'
+import { Attachment } from './Attachment.tsx'
+import { ART, Composer, type Handle } from './Composer.tsx'
 import { PickFriends } from './PickFriends.tsx'
 
 const linkify = (s: string): ReactNode[] => s.split(/(https?:\/\/[^\s<>"]+)/).map((p, i) =>
   i % 2 ? <a key={i} href={p} target="_blank" rel="noreferrer nofollow">{p}</a> : p)
 const dayOf = (t: number) => new Date(t).toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })
 
-export function Thread({ chat, onBack, onLeft }: { chat: Conversation; onBack?: () => void; onLeft: () => void }) {
+const accepts = (e: DragEvent) => ['Files', ART, 'text/uri-list'].some(t => e.dataTransfer.types.includes(t))
+
+/** `focus` counts up each time the person picks this chat, which puts the cursor in the message box. */
+export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; focus: number; onBack?: () => void; onLeft: () => void }) {
   const me = useSession(s => s.me)!
   const thread = useSocial(s => s.threads[chat.id]), typing = useSocial(s => s.typing[chat.id]), friends = useSocial(s => s.friends)
-  const [text, setText] = useState('')
+  const composer = useRef<Handle>(null)
+  const [over, setOver] = useState(false)
   const [info, setInfo] = useState(false)
   const list = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
@@ -46,17 +51,12 @@ export function Thread({ chat, onBack, onLeft }: { chat: Conversation; onBack?: 
     height.current = el.scrollHeight
     await loadOlder(chat.id)
   }
-  async function send() {
-    const body = text.trim()
-    if (!body) return
-    setText('')
-    stick.current = true
-    try { await sendMessage(chat.id, body) } catch (e) { setText(t => t || body); toast(errorText(e)) }
-  }
-
   return (
-    <div className="thread">
-      <header>
+    <div className="thread" onDragOver={e => { if (!readOnly && accepts(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true) } }}
+      onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) }}
+      onDrop={e => { setOver(false); if (!readOnly && accepts(e)) { e.preventDefault(); composer.current?.drop(e.dataTransfer) } }}>
+      {over && <div className="drop-here">Drop to share</div>}
+      <header className={other?.banner ? 'bannered' : ''} style={bannerStyle(other)}>
         {onBack && <IconButton label="Back to chats" onClick={onBack}><ArrowLeft size={18} /></IconButton>}
         {other && <Avatar user={other} online={friends.find(f => f.id === other.id)?.online ?? false} size={28} />}
         <b>{titleOf(chat, me.id)}</b>
@@ -69,14 +69,15 @@ export function Thread({ chat, onBack, onLeft }: { chat: Conversation; onBack?: 
           const prev = messages[i - 1], mine = m.userId === me.id
           const day = dayOf(m.createdAt) !== (prev && dayOf(prev.createdAt))
           const lead = day || prev.userId !== m.userId || m.createdAt - prev.createdAt > 5 * 60_000
-          const who = people.get(m.userId) ?? { displayName: 'Former member', hue: 0 }
+          const who = people.get(m.userId) ?? { displayName: 'Former member', hue: 0, avatar: null }
           return (
             <Fragment key={m.id}>
               {day && <p className="day">{dayOf(m.createdAt)}</p>}
               <div className={`msg ${mine ? 'mine' : ''} ${lead ? 'lead' : ''}`}>
                 {!mine && chat.type === 'group' && (lead ? <Avatar user={who} size={26} /> : <i className="pad-avatar" />)}
                 <div>{!mine && lead && chat.type === 'group' && <small>{who.displayName}</small>}
-                  <p title={new Date(m.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}>{linkify(m.body)}</p></div>
+                  {m.body && <p title={new Date(m.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}>{linkify(m.body)}</p>}
+                  {m.attachment && <Attachment a={m.attachment} />}</div>
               </div>
             </Fragment>
           )
@@ -84,12 +85,7 @@ export function Thread({ chat, onBack, onLeft }: { chat: Conversation; onBack?: 
         {writers.length > 0 && <p className="typing"><i /><i /><i />{writers.length > 2 ? 'Several people are' : `${writers.join(' and ')} ${writers.length > 1 ? 'are' : 'is'}`} typing</p>}
       </div>
       {readOnly ? <p className="readonly dim">You’re not friends anymore, so this chat is read-only.</p> : (
-        <form className="composer" onSubmit={e => { e.preventDefault(); void send() }}>
-          <textarea rows={1} value={text} maxLength={2000} placeholder="Message" aria-label="Message"
-            onChange={e => { setText(e.target.value); if (e.target.value) sendLive({ t: 'typing', conversationId: chat.id }) }}
-            onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send() } }} />
-          <button className="send" aria-label="Send" disabled={!text.trim()}><SendHorizontal size={18} /></button>
-        </form>
+        <Composer ref={composer} chatId={chat.id} focus={focus} onSent={() => { stick.current = true }} />
       )}
     </div>
   )

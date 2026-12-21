@@ -10,6 +10,7 @@ import { TopBar } from './components/TopBar.tsx'
 import { VoidDock } from './components/VoidDock.tsx'
 import { errorText } from './lib/api.ts'
 import { loadBoard } from './state/board.ts'
+import { loadGifs } from './state/gifs.ts'
 import { loadLibrary } from './state/library.ts'
 import { boot, useSession } from './state/session.ts'
 import { loadSocial, useUnread } from './state/social.ts'
@@ -23,8 +24,15 @@ export function App() {
   useEffect(() => {
     if (!id) return
     // Blocks can show up before the library and chats have arrived.
-    for (const load of [loadBoard, loadLibrary, loadSocial]) load().catch(e => toast(errorText(e)))
+    for (const load of [loadBoard, loadLibrary, loadSocial, loadGifs]) load().catch(e => toast(errorText(e)))
   }, [id])
+
+  // A file dropped beside a chat shouldn't replace the page.
+  useEffect(() => {
+    const keep = (e: DragEvent) => { if (!e.defaultPrevented && e.dataTransfer?.types.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'none' } }
+    addEventListener('dragover', keep); addEventListener('drop', keep)
+    return () => { removeEventListener('dragover', keep); removeEventListener('drop', keep) }
+  }, [])
 
   return (
     <MotionConfig reducedMotion="user">

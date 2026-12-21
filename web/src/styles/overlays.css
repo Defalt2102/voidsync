@@ -52,3 +52,9 @@ button.tag:active { transform: scale(.9) }
 .burst i:nth-child(2n) { background: #b57bff }
 @keyframes burst { 60% { opacity: 1 } to { transform: rotate(var(--a)) translateX(26px) scale(.2); opacity: 0 } }
 .tile .save { overflow: visible }
+.profile.bannered { background: linear-gradient(transparent 20%, color-mix(in srgb, var(--surface) 92%, transparent) 78%), var(--banner) center / cover; margin: -14px -14px 0; padding: 74px 18px 12px; border-radius: 14px }
+.accounts { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 16px }
+.accounts h3 { font-size: 15px; font-weight: 650 }
+.account { display: flex; align-items: center; gap: 12px }
+.account > span { flex: 1; min-width: 0; display: grid }
+.account small { color: var(--dim); font-size: 13px }

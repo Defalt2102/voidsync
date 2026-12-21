@@ -9,14 +9,18 @@ export function IconButton({ label, children, className = '', ...rest }: { label
   return <button type="button" className={`icon-btn ${className}`} aria-label={label} title={label} {...rest}>{children}</button>
 }
 
-export function Avatar({ user, online, size = 34 }: { user: Pick<User, 'displayName' | 'hue'>; online?: boolean; size?: number }) {
+export function Avatar({ user, online, size = 34 }: { user: Pick<User, 'displayName' | 'hue' | 'avatar'>; online?: boolean; size?: number }) {
   return (
     <span className="avatar" style={{ '--h': user.hue, width: size, height: size, fontSize: size * 0.42 } as any} aria-hidden>
       {[...user.displayName][0]?.toUpperCase()}
+      {user.avatar && <img src={user.avatar} alt="" draggable={false} />}
       {online !== undefined && <i className={online ? 'on' : ''} />}
     </span>
   )
 }
+
+/** Goes with the class `bannered`. */
+export const bannerStyle = (u?: Pick<User, 'banner'>): any => (u?.banner ? { '--banner': u.banner.startsWith('#') ? `linear-gradient(${u.banner}, ${u.banner})` : `url("${u.banner}")` } : undefined)
 
 export function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, ReactNode][]; onChange: (v: T) => void }) {
   return (

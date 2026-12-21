@@ -2,8 +2,16 @@ export type Source = 'danbooru' | 'pixiv'
 export type FollowSource = 'danbooru' | 'pixiv' | 'twitter' | 'youtube'
 export type Theme = 'dark' | 'light'
 
-export interface User { id: number; username: string; displayName: string; hue: number }
-export interface Me extends User { theme: Theme }
+export interface User {
+  id: number; username: string; displayName: string; hue: number
+  avatar: string | null
+  /** An image address or a #colour, from a linked Discord account. */
+  banner: string | null
+}
+/** `discord` is the name on the linked Discord account. */
+export interface Me extends User { theme: Theme; discord: string | null }
+/** What the server can do, and the limits the browser should know. */
+export interface Features { demo: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number }
 
 export interface Art {
   key: string
@@ -43,13 +51,22 @@ export interface Block {
   title?: string; accent?: string; config: Record<string, any>
 }
 
-export interface Message { id: number; conversationId: number; userId: number; body: string; createdAt: number }
+export interface Gif { id: string; title: string; src: string; thumb: string; w: number; h: number }
+export type Attachment =
+  | { kind: 'image' | 'video'; src: string; w: number; h: number; title: string }
+  | { kind: 'art'; src: string; w: number; h: number; title: string; link: string }
+  | ({ kind: 'gif' } & Gif)
+/** What the browser sends: an upload by its id, or a GIF or artwork as it is. */
+export type Outgoing = { file: string } | { gif: Gif } | { art: { src: string; w: number; h: number; title: string; link: string } }
+export interface Message { id: number; conversationId: number; userId: number; body: string; attachment: Attachment | null; createdAt: number }
 export interface Conversation {
   id: number; type: 'dm' | 'group'; name: string | null; ownerId: number | null
   members: User[]; last: Message | null; unread: number
 }
 export interface Friend extends User { online: boolean }
-export interface Social { friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[] }
+/** Someone else who linked Discord. */
+export interface Suggested extends User { mutual: number }
+export interface Social { suggested: Suggested[]; friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[] }
 
 export interface BoardPatch { upsert: Block[]; remove: string[] }
 export type FeedKind = 'danbooru' | 'pixiv' | 'twitter' | 'news' | 'streams'
@@ -64,6 +81,7 @@ export type ServerEvent =
   | { t: 'board'; patch: BoardPatch; origin: string }
   | { t: 'follow'; follow: Follow; on: boolean }
   | { t: 'save'; key: string; art: Art | null }
+  | { t: 'gif'; id: string; gif: Gif | null }
   | { t: 'me'; me: Me }
   | { t: 'feed'; feed: string; page: Page<any> }
 /** Sent from browser to server. */

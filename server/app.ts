@@ -1,17 +1,23 @@
-import { existsSync } from 'node:fs'
+import { existsSync, mkdtempSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import helmet from 'helmet'
 import { auth } from './auth.ts'
 import { board } from './board.ts'
 import { openDb } from './db.ts'
+import { discord } from './discord.ts'
+import { files } from './files.ts'
+import { gifs } from './gifs.ts'
 import { csrfGuard, HttpError } from './http.ts'
 import { Hub } from './hub.ts'
 import { social } from './social.ts'
 import { createFeeds } from './sources/index.ts'
 import { sources } from './sources/routes.ts'
+import { contactIds } from './users.ts'
 import { Watcher } from './watcher.ts'
+import type { Me } from '../shared/types.ts'
 
 export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: boolean }) {
   const db = openDb(o.dbPath)
@@ -28,10 +34,10 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
-        imgSrc: ["'self'", 'data:', 'https:'],
-        mediaSrc: ["'self'", 'https:'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+        mediaSrc: ["'self'", 'blob:', 'https:'],
         fontSrc: ["'self'", 'data:'],
-        connectSrc: ["'self'", 'ws:', 'wss:'],
+        connectSrc: ["'self'", 'ws:', 'wss:', 'https://api.klipy.com'],
         frameSrc: ['https://www.youtube-nocookie.com', 'https://player.twitch.tv', 'https://clips.twitch.tv', 'https://player.vimeo.com', 'https://embed.nicovideo.jp', 'https://syndication.twitter.com', 'https://platform.twitter.com'],
         objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"],
       },
@@ -42,13 +48,16 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
     strictTransportSecurity: false,
   }))
 
+  /** A new name, picture or banner shows up at once for everyone who knows this person. */
+  const changed = (me: Me) => { hub.send([me.id], { t: 'me', me }); hub.send([me.id, ...contactIds(db, me.id)], { t: 'social' }) }
+  const uploads = files(db, o.dbPath === ':memory:' ? mkdtempSync(join(tmpdir(), 'voidsync-')) : resolve(dirname(o.dbPath), 'files'), changed)
   const { router, requireUser } = auth(db, {
     signOut: hash => hub.dropSession(hash),
-    change: me => hub.send([me.id], { t: 'me', me }),
+    change: (me, seen) => (seen ? changed(me) : hub.send([me.id], { t: 'me', me })),
   })
   const api = express.Router()
   api.use(csrfGuard, express.json({ limit: '300kb' }), router)
-  api.use(requireUser, board(db, hub), social(db, hub), sources(feeds, !!o.demo))
+  api.use(requireUser, board(db, hub), uploads.router, social(db, hub, uploads.claim), gifs(db, hub), discord(db, hub, changed).router, sources(feeds, !!o.demo))
   api.use(() => { throw new HttpError(404, 'There’s nothing at this address.') })
   app.use('/api', api)
 

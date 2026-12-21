@@ -1,13 +1,13 @@
 import { create } from 'zustand'
 import { flushSync } from 'react-dom'
-import type { Me, Theme } from '../../../shared/types.ts'
+import type { Features, Me, Theme } from '../../../shared/types.ts'
 import { api, errorText, get, whenSignedOut } from '../lib/api.ts'
 import { connect, disconnect, onLive } from '../lib/live.ts'
-import { toast } from './ui.ts'
+import { toast, useUI } from './ui.ts'
 
-interface Session { me: Me | null; ready: boolean; error?: string; features: { demo: boolean; holodex: boolean }; theme: Theme }
+interface Session { me: Me | null; ready: boolean; error?: string; features: Features; theme: Theme }
 export const useSession = create<Session>(() => ({
-  me: null, ready: false, features: { demo: false, holodex: false },
+  me: null, ready: false, features: { demo: false, holodex: false, discord: false, klipyKey: null, maxUpload: 50 * 1048576 },
   theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
 }))
 
@@ -22,6 +22,19 @@ async function enter(me: Me) {
   const features = await get<Session['features']>('/features').catch(() => useSession.getState().features)
   useSession.setState({ me, ready: true, error: undefined, features })
   connect()
+  returned()
+}
+/** Back from Discord: say how it went. */
+const outcomes: Record<string, string> = {
+  linked: 'Discord is linked.', cancelled: 'Discord wasn’t linked.', taken: 'That Discord account is already linked to someone else here.',
+  expired: 'That took too long. Try linking Discord again.', failed: 'Discord didn’t confirm the link. Try again in a moment.',
+}
+function returned() {
+  const result = new URLSearchParams(location.search).get('discord')
+  if (!result) return
+  history.replaceState(null, '', '/')
+  if (outcomes[result]) toast(outcomes[result])
+  useUI.setState({ panel: 'profile' })
 }
 function leave() { disconnect(); useSession.setState({ me: null, ready: true }) }
 whenSignedOut(leave)

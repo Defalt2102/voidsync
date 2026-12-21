@@ -4,7 +4,7 @@ import { after, before, test } from 'node:test'
 import { WebSocket } from 'ws'
 import { createApp } from '../server/app.ts'
 
-const { server, db } = createApp({ dbPath: ':memory:', demo: true })
+const { server, db } = createApp({ dbPath: ':memory:', demo: true, trustProxy: true })
 let base = ''
 before(async () => {
   await new Promise<void>(r => server.listen(0, r))
@@ -26,9 +26,11 @@ function client() {
   }
   return { call, cookie: () => cookie }
 }
+let people = 0
 async function signUp(username: string) {
   const c = client()
-  const r = await c.call('POST', '/auth/register', { username, password: 'correct horse' })
+  // Every account from its own address, so the sign-up limit stays out of the way.
+  const r = await c.call('POST', '/auth/register', { username, password: 'correct horse' }, { 'x-forwarded-for': `10.0.0.${++people}` })
   assert.equal(r.status, 201)
   return { ...c, id: r.body.id as number, set: r.set! }
 }
@@ -141,4 +143,83 @@ test('changes and feeds arrive live on every open tab', async () => {
   assert.equal(feed.feed, 'danbooru?q=moon')
   assert.equal(feed.page.items.length, 24)
   ws.close()
+})
+
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkSPj/HwAEaQJq8p1KZQAAAABJRU5ErkJggg==', 'base64')
+type Client = Awaited<ReturnType<typeof signUp>>
+const raw = (c: Client, method: string, path: string, body?: Buffer | string) => fetch(`${base}/api${path}`, { method, body: body as any, headers: { cookie: c.cookie(), 'Content-Type': 'image/png' } })
+async function befriend(a: Client, b: Client) {
+  const name = async (c: Client) => (await c.call('GET', '/me')).body.username
+  await a.call('POST', '/friends', { username: await name(b) }); await b.call('POST', '/friends', { username: await name(a) })
+  return (await a.call('POST', '/conversations', { type: 'dm', userId: b.id })).body.id as number
+}
+
+test('shared files: only members see them, content decides the type, each is sent once', async () => {
+  const a = await signUp('file_a'), b = await signUp('file_b'), c = await signUp('file_c')
+  const chat = await befriend(a, b)
+  const up = await raw(a, 'POST', `/conversations/${chat}/files?w=1&h=1`, PNG)
+  assert.equal(up.status, 201)
+  const { id } = await up.json() as { id: string }
+  assert.equal((await raw(a, 'POST', `/conversations/${chat}/files?w=1&h=1`, '<svg onload=alert(1)>')).status, 415)
+  assert.equal((await raw(c, 'POST', `/conversations/${chat}/files?w=1&h=1`, PNG)).status, 404)
+  assert.equal((await b.call('POST', `/conversations/${chat}/messages`, { attachment: { file: id } })).status, 400)
+  const sent = await a.call('POST', `/conversations/${chat}/messages`, { attachment: { file: id } })
+  assert.equal(sent.body.attachment.kind, 'image')
+  assert.equal((await a.call('POST', `/conversations/${chat}/messages`, { attachment: { file: id } })).status, 400)
+  const seen = await raw(b, 'GET', `/files/${id}`)
+  assert.equal(seen.headers.get('content-type'), 'image/png')
+  assert.deepEqual(Buffer.from(await seen.arrayBuffer()), PNG)
+  assert.equal((await raw(c, 'GET', `/files/${id}`)).status, 404)
+})
+
+test('gifs and artwork only come from their own sites', async () => {
+  const a = await signUp('gif_a'), b = await signUp('gif_b')
+  const chat = await befriend(a, b)
+  const gif = { id: 'cat', title: 'Cat', src: 'https://static.klipy.com/a.webp', thumb: 'https://static.klipy.com/b.webp', w: 10, h: 10 }
+  const send = (attachment: object) => a.call('POST', `/conversations/${chat}/messages`, { attachment }).then(r => r.status)
+  assert.equal(await send({ gif }), 201)
+  assert.equal(await send({ gif: { ...gif, src: 'https://klipy.com.evil.example/a.webp' } }), 400)
+  assert.equal(await send({ art: { src: 'https://evil.example/a.jpg', link: 'https://danbooru.donmai.us/posts/1', title: '', w: 1, h: 1 } }), 400)
+  assert.equal((await a.call('PUT', '/gifs', gif)).status, 204)
+  assert.deepEqual((await a.call('GET', '/gifs')).body, [gif])
+  await a.call('DELETE', '/gifs/cat')
+  assert.deepEqual((await a.call('GET', '/gifs')).body, [])
+})
+
+test('avatars replace each other', async () => {
+  const a = await signUp('face_a'), b = await signUp('face_b')
+  const one = await (await raw(a, 'PUT', '/me/avatar', PNG)).json() as any
+  assert.equal((await raw(b, 'GET', one.avatar.slice(4))).status, 200)
+  const two = await (await raw(a, 'PUT', '/me/avatar', PNG)).json() as any
+  assert.notEqual(two.avatar, one.avatar)
+  assert.equal((await raw(b, 'GET', one.avatar.slice(4))).status, 404)
+  assert.equal((await (await raw(a, 'DELETE', '/me/avatar')).json() as any).avatar, null)
+})
+
+test('discord: linking needs the same session, gives a banner, and suggests other linked people', async t => {
+  process.env.DISCORD_CLIENT_ID = '1'; process.env.DISCORD_CLIENT_SECRET = 'x'
+  t.after(() => { delete process.env.DISCORD_CLIENT_ID; delete process.env.DISCORD_CLIENT_SECRET })
+  const real = globalThis.fetch
+  let who = '100001'
+  t.mock.method(globalThis, 'fetch', async (url: any, init: any) => {
+    const u = String(url)
+    if (u.endsWith('/oauth2/token')) return Response.json({ access_token: 'a', refresh_token: 'r' })
+    if (u.endsWith('/users/@me')) return Response.json({ id: who, username: `d${who}`, global_name: null, banner: who === '100001' ? 'a_0123456789abcdef' : null, accent_color: 0xff })
+    return real(url, init)
+  })
+  const a = await signUp('disc_a'), b = await signUp('disc_b'), c = await signUp('disc_c')
+  const state = async (x: Client) => new URL((await x.call('POST', '/discord/link')).body.url).searchParams.get('state')
+  const finish = async (x: Client, s: string | null) => (await real(`${base}/api/discord/callback?code=1&state=${s}`, { redirect: 'manual', headers: { cookie: x.cookie() } })).headers.get('location')
+  assert.equal(await finish(b, await state(a)), '/?discord=expired')
+  assert.equal(await finish(a, await state(a)), '/?discord=linked')
+  assert.equal(await finish(b, await state(b)), '/?discord=taken')
+  who = '100002'
+  assert.equal(await finish(b, await state(b)), '/?discord=linked')
+  const suggested = async (x: Client) => (await x.call('GET', '/social')).body.suggested.map((u: any) => u.username)
+  assert.deepEqual(await suggested(a), ['disc_b'])
+  assert.deepEqual(await suggested(c), [])
+  assert.equal((await a.call('GET', '/me')).body.banner, `/api/users/${a.id}/banner?v=a_0123456789abcdef`)
+  assert.equal((await b.call('GET', '/me')).body.banner, '#0000ff')
+  await b.call('DELETE', '/discord')
+  assert.deepEqual(await suggested(a), [])
 })

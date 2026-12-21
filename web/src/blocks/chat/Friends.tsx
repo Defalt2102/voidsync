@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Check, MessageCircle, UserMinus, X } from 'lucide-react'
+import { Check, MessageCircle, UserMinus, UserPlus, X } from 'lucide-react'
 import type { User } from '../../../../shared/types.ts'
-import { Avatar, IconButton } from '../../components/ui.tsx'
+import { Avatar, bannerStyle, IconButton } from '../../components/ui.tsx'
 import { api, errorText } from '../../lib/api.ts'
 import { openDm, useSocial } from '../../state/social.ts'
 import { toast } from '../../state/ui.ts'
@@ -9,7 +9,7 @@ import { toast } from '../../state/ui.ts'
 const attempt = (p: Promise<unknown>) => p.catch(e => toast(errorText(e)))
 
 export function Friends({ onOpen }: { onOpen: (id: number) => void }) {
-  const { friends, incoming, outgoing } = useSocial()
+  const { friends, incoming, outgoing, suggested } = useSocial()
   const [name, setName] = useState('')
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null)
   const [leaving, setLeaving] = useState<number | null>(null)
@@ -23,7 +23,7 @@ export function Friends({ onOpen }: { onOpen: (id: number) => void }) {
     } catch (err) { setNote({ text: errorText(err), bad: true }) }
   }
   const row = (u: User, online: boolean | undefined, line: string, actions: React.ReactNode) => (
-    <div className="person" key={u.id}><Avatar user={u} online={online} /><span className="grow"><b>{u.displayName}</b><small>{line}</small></span>{actions}</div>
+    <div className={`person ${u.banner ? 'bannered' : ''}`} style={bannerStyle(u)} key={u.id}><Avatar user={u} online={online} /><span className="grow"><b>{u.displayName}</b><small>{line}</small></span>{actions}</div>
   )
   const remove = (u: User) => attempt(api('DELETE', `/friends/${u.id}`))
   const message = (u: User) => openDm(u.id).then(onOpen, e => toast(errorText(e)))
@@ -43,7 +43,10 @@ export function Friends({ onOpen }: { onOpen: (id: number) => void }) {
         : <><IconButton label={`Message ${u.displayName}`} onClick={() => void message(u)}><MessageCircle size={17} /></IconButton>
           <IconButton label={`Remove ${u.displayName}`} onClick={() => setLeaving(u.id)}><UserMinus size={16} /></IconButton></>))}
       {outgoing.map(u => row(u, undefined, 'Request sent', <IconButton label={`Cancel request to ${u.displayName}`} onClick={() => remove(u)}><X size={17} /></IconButton>))}
-      {!friends.length && !incoming.length && !outgoing.length && <div className="state"><p className="dim">Ask a friend for their username and add them above.</p></div>}
+      {suggested.length > 0 && <h4 className="label people-title">Friends you might know</h4>}
+      {suggested.map(u => row(u, undefined, u.mutual ? `${u.mutual} friend${u.mutual > 1 ? 's' : ''} in common` : `@${u.username}`,
+        <IconButton label={`Add ${u.displayName}`} onClick={() => attempt(api('POST', '/friends', { username: u.username }))}><UserPlus size={17} /></IconButton>))}
+      {!friends.length && !incoming.length && !outgoing.length && !suggested.length && <div className="state"><p className="dim">Ask a friend for their username and add them above.</p></div>}
     </div>
   )
 }

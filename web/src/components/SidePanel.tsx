@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { LogOut, X } from 'lucide-react'
+import { ImageUp, LogOut, X } from 'lucide-react'
 import type { FollowSource } from '../../../shared/types.ts'
-import { errorText, get } from '../lib/api.ts'
+import { api, errorText, get } from '../lib/api.ts'
+import { prepareAvatar, upload } from '../lib/upload.ts'
 import { suggestTags } from '../lib/tags.ts'
 import { toggleFollow, useLibrary } from '../state/library.ts'
 import { signOut, updateMe, useSession } from '../state/session.ts'
-import { useUI } from '../state/ui.ts'
-import { Avatar, IconButton, spring, SuggestInput } from './ui.tsx'
+import { toast, useUI } from '../state/ui.ts'
+import { Accounts } from './Accounts.tsx'
+import { Avatar, bannerStyle, IconButton, spring, SuggestInput } from './ui.tsx'
 
 type Found = { value: string; label: string }
 /** Each source turns what people paste into something it can follow. */
@@ -71,16 +73,25 @@ function Profile() {
   const me = useSession(s => s.me)!
   const [name, setName] = useState(me.displayName)
   const [hue, setHue] = useState(me.hue)
+  const file = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  async function picture(job: () => Promise<unknown>) { setBusy(true); try { await job() } catch (e) { toast(errorText(e)) } finally { setBusy(false) } }
   useEffect(() => { setName(me.displayName); setHue(me.hue) }, [me.displayName, me.hue])
   return (
     <>
-      <div className="profile"><Avatar user={{ displayName: name || me.username, hue }} size={76} /><div><b>{me.displayName}</b><span className="dim">@{me.username}</span></div></div>
+      <div className={`profile ${me.banner ? 'bannered' : ''}`} style={bannerStyle(me)}><Avatar user={{ displayName: name || me.username, hue, avatar: me.avatar }} size={76} /><div><b>{me.displayName}</b><span className="dim">@{me.username}</span></div></div>
+      <div className="row">
+        <button className="btn" disabled={busy} onClick={() => file.current!.click()}><ImageUp size={16} />{me.avatar ? 'Change picture' : 'Upload a picture'}</button>
+        {me.avatar && <button className="btn ghost" disabled={busy} onClick={() => void picture(() => api('DELETE', '/me/avatar'))}>Remove picture</button>}
+        <input ref={file} type="file" hidden accept="image/*" onChange={e => { const f = e.target.files![0]; e.target.value = ''; if (f) void picture(async () => upload('PUT', '/me/avatar', await prepareAvatar(f))) }} />
+      </div>
       <p className="dim">Friends add you with your username.</p>
       <form className="field" onSubmit={e => { e.preventDefault(); void updateMe({ displayName: name.trim(), hue }) }}>
         <label className="field"><span className="label">Display name</span><input value={name} maxLength={32} required onChange={e => setName(e.target.value)} /></label>
-        <label className="field"><span className="label">Avatar colour</span><input className="hue" type="range" min={0} max={359} value={hue} onChange={e => setHue(+e.target.value)} /></label>
+        <label className="field"><span className="label">Colour without a picture</span><input className="hue" type="range" min={0} max={359} value={hue} onChange={e => setHue(+e.target.value)} /></label>
         <button className="btn primary" disabled={!name.trim() || (name.trim() === me.displayName && hue === me.hue)}>Save profile</button>
       </form>
+      <Accounts />
       <button className="btn" onClick={() => { useUI.setState({ panel: null }); void signOut() }}><LogOut size={16} />Sign out</button>
     </>
   )

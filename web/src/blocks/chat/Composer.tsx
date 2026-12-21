@@ -1,0 +1,108 @@
+/** The message box: text, GIFs, and files dropped, pasted or picked. */
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { Paperclip, SendHorizontal, X } from 'lucide-react'
+import type { Art, Gif, Outgoing } from '../../../../shared/types.ts'
+import { IconButton, spring } from '../../components/ui.tsx'
+import { errorText } from '../../lib/api.ts'
+import { gifSent } from '../../lib/klipy.ts'
+import { sendLive } from '../../lib/live.ts'
+import { prepare, upload } from '../../lib/upload.ts'
+import { useSession } from '../../state/session.ts'
+import { sendMessage } from '../../state/social.ts'
+import { toast } from '../../state/ui.ts'
+import { GifPicker } from './GifPicker.tsx'
+
+/** What artwork tiles put on the drag. */
+export const ART = 'application/x-voidsync-art'
+export interface Handle { drop: (data: DataTransfer) => void; focus: () => void }
+interface Item { key: number; preview: string; video: boolean; part: number; out?: Outgoing; stop: AbortController }
+let keys = 0
+const free = (i: Item) => { i.stop.abort(); if (i.preview.startsWith('blob:')) URL.revokeObjectURL(i.preview) }
+
+export function Composer({ chatId, focus, onSent, ref }: { chatId: number; focus: number; onSent: () => void; ref: Ref<Handle> }) {
+  const [text, setText] = useState('')
+  const [items, setItems] = useState<Item[]>([])
+  const [gifs, setGifs] = useState(false)
+  const [sending, setSending] = useState(false)
+  const box = useRef<HTMLTextAreaElement>(null), file = useRef<HTMLInputElement>(null)
+  const live = useRef(items)
+  live.current = items
+  const max = useSession(s => s.features.maxUpload)
+  const focusBox = () => box.current?.focus({ preventScroll: true })
+  useEffect(() => { if (focus) focusBox() }, [focus])
+  useEffect(() => () => live.current.forEach(free), [])
+
+  const patch = (key: number, p: Partial<Item>) => setItems(all => all.map(i => (i.key === key ? { ...i, ...p } : i)))
+  const remove = (key: number) => setItems(all => all.filter(i => { if (i.key === key) free(i); return i.key !== key }))
+  async function add(files: File[]) {
+    if (files.length + live.current.length > 10) toast('You can share up to 10 files at once.')
+    await Promise.all(files.slice(0, 10 - live.current.length).map(async f => {
+      try {
+        const r = await prepare(f)
+        if (r.blob.size > max) { URL.revokeObjectURL(r.preview); throw new Error(`“${f.name}” is too big. The limit is ${Math.floor(max / 1048576)} MB.`) }
+        const key = ++keys, stop = new AbortController()
+        setItems(all => [...all, { key, preview: r.preview, video: r.video, part: 0, stop }])
+        try {
+          const { id } = await upload<{ id: string }>('POST', `/conversations/${chatId}/files?w=${r.w}&h=${r.h}`, r.blob, part => patch(key, { part }), stop.signal)
+          patch(key, { part: 1, out: { file: id } })
+        } catch (e) { if (!stop.signal.aborted) { remove(key); throw e } }
+      } catch (e) { toast(errorText(e)) }
+    }))
+  }
+  useImperativeHandle(ref, () => ({
+    focus: focusBox,
+    drop(data) {
+      focusBox()
+      const art = data.getData(ART)
+      if (art) {
+        const a = JSON.parse(art) as Art
+        return setItems(all => [...all, { key: ++keys, preview: a.thumb, video: false, part: 1, stop: new AbortController(), out: { art: { src: a.thumb, w: a.w, h: a.h, title: `${a.title} by ${a.artist}`.slice(0, 300), link: a.url } } }].slice(0, 10))
+      }
+      if (data.files.length) return void add([...data.files])
+      const link = data.getData('text/uri-list') || data.getData('text/plain')
+      if (link) setText(t => (t ? `${t} ${link}` : link).slice(0, 2000))
+    },
+  }))
+
+  const waiting = items.some(i => !i.out)
+  const ready = !waiting && !sending && (!!text.trim() || items.length > 0)
+  async function send() {
+    if (!ready) return
+    const body = text.trim(), all = items
+    setText(''); setSending(true); focusBox(); onSent()
+    let said = false
+    try {
+      // One message per file. The text goes with the first.
+      if (!all.length) await sendMessage(chatId, body)
+      for (const i of all) { await sendMessage(chatId, said ? '' : body, i.out); said = true; remove(i.key) }
+    } catch (e) { if (!said) setText(t => t || body); toast(errorText(e)) } finally { setSending(false) }
+  }
+  function sendGif(g: Gif, q: string) {
+    setGifs(false); focusBox(); onSent()
+    const { id, title, src, thumb, w, h } = g
+    sendMessage(chatId, '', { gif: { id, title, src, thumb, w, h } }).then(() => gifSent(g, q), e => toast(errorText(e)))
+  }
+
+  return (
+    <div className="compose">
+      <AnimatePresence>{gifs && <GifPicker key="gifs" onPick={sendGif} onClose={() => { setGifs(false); focusBox() }} />}</AnimatePresence>
+      {items.length > 0 && <ul className="pending"><AnimatePresence mode="popLayout">{items.map(i => (
+        <motion.li key={i.key} layout initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={spring}>
+          {i.video ? <video src={i.preview} muted preload="metadata" /> : <img src={i.preview} alt="" draggable={false} referrerPolicy="no-referrer" />}
+          {!i.out && <progress value={i.part} aria-label="Uploading" />}
+          <button type="button" aria-label="Remove this file" onClick={() => remove(i.key)}><X size={13} /></button>
+        </motion.li>))}</AnimatePresence></ul>}
+      <form className="composer" onSubmit={e => { e.preventDefault(); void send() }}>
+        <IconButton label="Add an image or video" onClick={() => file.current!.click()}><Paperclip size={18} /></IconButton>
+        <button type="button" className={`gif-btn ${gifs ? 'on' : ''}`} aria-expanded={gifs} onClick={() => setGifs(!gifs)}>GIF</button>
+        <input ref={file} type="file" hidden multiple accept="image/png,image/jpeg,image/gif,image/webp,image/avif,video/mp4,video/webm,video/quicktime" onChange={e => { void add([...e.target.files!]); e.target.value = ''; focusBox() }} />
+        <textarea ref={box} rows={1} value={text} maxLength={2000} placeholder="Message" aria-label="Message"
+          onChange={e => { setText(e.target.value); if (e.target.value) sendLive({ t: 'typing', conversationId: chatId }) }}
+          onPaste={e => { if (e.clipboardData.files.length) { e.preventDefault(); void add([...e.clipboardData.files]) } }}
+          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send() } }} />
+        <button className="send" aria-label="Send" disabled={!ready}><SendHorizontal size={18} /></button>
+      </form>
+    </div>
+  )
+}

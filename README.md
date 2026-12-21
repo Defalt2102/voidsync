@@ -26,7 +26,7 @@ npm start        # http://localhost:3000
 - **The void.** Blocks come out of the black hole at the bottom. Drop one back in to remove it.
 - **Ten blocks:** Danbooru, Pixiv, X / Twitter, VTuber streams, VTuber news, video player, chat, collection, note and clock. Add any of them more than once, each with its own settings, name and colour.
 - **Follow** Danbooru tags and artists, Pixiv artists, X accounts and YouTube channels.
-- **Chat** with friends in private or group chats, with presence, typing and unread counts.
+- **Chat** with friends in private or group chats, with presence, typing and unread counts. Share images, videos, artwork and GIFs, upload a profile picture, and link Discord to show your banner and find people you know.
 - **Everything is live.** New posts, messages and layout changes reach every open tab and device by themselves.
 - Accounts with cookie sessions, dark and light mode, keyboard control, and a simple column layout on phones.
 
@@ -48,9 +48,16 @@ These sites don't push updates to others, so the server checks each watched feed
 
 Pixiv and YouTube uploads use the sites' public but undocumented or limited interfaces, which can change. Sensitive posts are off by default. Danbooru blocks can also show explicit posts after an age confirmation; Pixiv blocks never show R-18 works.
 
+## GIFs and Discord
+
+Both are optional and set up once per server, in `.env`.
+
+- **GIF search:** get a free key at [partner.klipy.com](https://partner.klipy.com) and set `KLIPY_API_KEY`. Browsers call KLIPY directly, as its terms require, so people signed in to your server can see the key.
+- **Discord:** create an application at [discord.com/developers/applications](https://discord.com/developers/applications). Under *OAuth2*, add the redirect `http://localhost:3000/api/discord/callback` (or your own address with the same ending), then set `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`. VoidSync only asks for the Discord name and banner. People who link Discord can see each other under "Friends you might know". Discord doesn't share real friends lists with apps it hasn't approved.
+
 ## Hosting
 
-VoidSync needs a server that keeps running; static hosting such as GitHub Pages can't run it. Put it behind HTTPS and set `TRUST_PROXY=1` when a reverse proxy sits in front, so session cookies are marked secure. Your proxy must allow WebSockets on `/ws`. All data is in one SQLite database in `DATA_DIR`; back up that folder. There is no password reset yet.
+VoidSync needs a server that keeps running; static hosting such as GitHub Pages can't run it. Put it behind HTTPS and set `TRUST_PROXY=1` when a reverse proxy sits in front, so session cookies are marked secure. Your proxy must allow WebSockets on `/ws`. The database and uploaded files are in `DATA_DIR`; back up that folder. Uploads are limited to `MAX_UPLOAD_MB` (50) each and 2 GB per person; your reverse proxy may have a lower limit of its own. There is no password reset yet.
 
 ## Develop
 

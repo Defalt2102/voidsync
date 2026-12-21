@@ -1,5 +1,15 @@
 # Release notes
 
+## 1.4.0
+
+- Picking a chat puts the cursor in the message box
+- Share images and videos in chats: drop them in, paste them, or use the paper clip. Artwork can be dragged from a Danbooru or Pixiv block straight into a chat
+- GIF picker with KLIPY search and favourites. Needs a free `KLIPY_API_KEY`
+- Upload your own profile picture
+- Link Discord to show your banner and find "Friends you might know". Needs `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`
+- New names, pictures and banners reach your friends at once
+- The button for adding a friend is no longer cut off in wide chat blocks
+
 ## 1.3.0
 
 - VoidSync now carries the VoidLink logo: in the browser tab, next to the name and on the sign-in screen

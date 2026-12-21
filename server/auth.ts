@@ -4,6 +4,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod'
 import type { DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
+import { toMe } from './users.ts'
 import type { Me } from '../shared/types.ts'
 
 const COOKIE = 'voidsync_session'
@@ -29,8 +30,6 @@ function readCookie(header = '') {
   }
 }
 
-export const toMe = (r: any): Me => ({ id: r.id, username: r.username, displayName: r.display_name, hue: r.hue, theme: r.theme })
-
 /** Finds the signed-in user behind a Cookie header. Used by both HTTP and WebSocket. */
 export function sessionFrom(db: DB, cookieHeader?: string) {
   const token = readCookie(cookieHeader)
@@ -54,7 +53,7 @@ const profile = z.object({
   theme: z.enum(['dark', 'light']).optional(),
 })
 
-export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me: Me) => void }) {
+export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me: Me, seenByOthers: boolean) => void }) {
   const router = Router()
   const limitLogin = rateLimiter(10, 15 * 60_000, 'Too many attempts. Wait 15 minutes and try again.')
   const limitRegister = rateLimiter(10, 3600_000, 'Too many new accounts from this address. Try again in an hour.')
@@ -120,7 +119,7 @@ export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me:
     const p = parse(profile, req.body)
     const m = { ...req.user, ...p }
     db.prepare('UPDATE users SET display_name = ?, hue = ?, theme = ? WHERE id = ?').run(m.displayName, m.hue, m.theme, m.id)
-    on.change(m)
+    on.change(m, p.displayName !== undefined || p.hue !== undefined)
     res.json(m)
   })
 

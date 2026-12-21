@@ -44,7 +44,8 @@ export function ArtWall({ items, size, scroller, onEnd }: { items: Art[]; size: 
   return (
     <div className="wall" style={{ height: layout.height }}>
       {layout.tiles.map((t, i) => t.y + t.h > view.top - 500 && t.y < view.top + view.height + 700 && (
-        <div className="tile" key={t.art.key} style={{ transform: `translate(${t.x}px,${t.y}px)`, width: t.w, height: t.h }}>
+        <div className="tile" key={t.art.key} style={{ transform: `translate(${t.x}px,${t.y}px)`, width: t.w, height: t.h }}
+          draggable onDragStart={e => { e.dataTransfer.setData('application/x-voidsync-art', JSON.stringify(t.art)); e.dataTransfer.effectAllowed = 'copy' }}>
           <button onClick={() => openArt(items, i)} aria-label={`${t.art.title} by ${t.art.artist}`}>
             <Thumb url={t.art.thumb} />
             <span className="caption"><b>{t.art.title}</b><small>{t.art.artist}</small></span>

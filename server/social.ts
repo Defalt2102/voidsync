@@ -3,13 +3,24 @@ import { z } from 'zod'
 import { tx, type DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
 import { friendIds, memberIds, type Hub } from './hub.ts'
-import type { Conversation, Friend, Message, Social, User } from '../shared/types.ts'
+import { gif } from './gifs.ts'
+import { findUser, toUser } from './users.ts'
+import type { Attachment, Conversation, Friend, Message, Social, Suggested } from '../shared/types.ts'
 
 const MAX_GROUP = 50
-const toUser = (r: any): User => ({ id: r.id, username: r.username, displayName: r.display_name, hue: r.hue })
-const toMessage = (r: any): Message => ({ id: r.id, conversationId: r.conversation_id, userId: r.user_id, body: r.body, createdAt: r.created })
+/** Artwork can be shared from the sites the blocks show, and from nowhere else. */
+const art = z.object({
+  src: z.string().max(500).regex(/^(https:\/\/cdn\.donmai\.us\/|\/api\/pixiv\/image\?u=|\/api\/demo\/art\/)[^\s"'\\]*$/, 'That artwork can’t be shared.'),
+  link: z.string().max(500).regex(/^https:\/\/(danbooru\.donmai\.us|www\.pixiv\.net)\//, 'That artwork can’t be shared.'),
+  title: z.string().max(300), w: z.number().int().min(1).max(50_000), h: z.number().int().min(1).max(50_000),
+})
+const outgoing = z.object({
+  body: z.string().trim().max(2000, 'Messages can be up to 2,000 characters.').default(''),
+  attachment: z.union([z.object({ file: z.string().max(40) }), z.object({ gif }), z.object({ art })]).optional(),
+}).refine(m => m.body || m.attachment, 'Write something first.')
+const toMessage = (r: any): Message => ({ id: r.id, conversationId: r.conversation_id, userId: r.user_id, body: r.body, attachment: r.attachment ? JSON.parse(r.attachment) : null, createdAt: r.created })
 
-export function social(db: DB, hub: Hub) {
+export function social(db: DB, hub: Hub, claim: (file: string, userId: number, conversationId: number) => Attachment) {
   const r = Router()
   const limitMessages = rateLimiter(15, 10_000, 'You’re sending messages very fast. Take a breath and try again.')
   const limitRequests = rateLimiter(30, 3600_000, 'That’s a lot of friend requests. Try again in an hour.')
@@ -32,7 +43,7 @@ export function social(db: DB, hub: Hub) {
     const me = req.user.id
     const people = (sql: string) => (db.prepare(sql).all(me) as any[]).map(toUser)
     const friends: Friend[] = friendIds(db, me).map(id => ({
-      ...toUser(db.prepare('SELECT * FROM users WHERE id = ?').get(id)), online: hub.online(id),
+      ...toUser(findUser(db, id)), online: hub.online(id),
     }))
     const conversations = (db.prepare(`
       SELECT c.*, m.last_read FROM conversations c JOIN members m ON m.conversation_id = c.id WHERE m.user_id = ?`).all(me) as any[])
@@ -45,8 +56,15 @@ export function social(db: DB, hub: Hub) {
           unread: (db.prepare('SELECT count(*) n FROM messages WHERE conversation_id = ? AND id > ? AND user_id != ?').get(c.id, c.last_read, me) as any).n,
         }
       })
+    // Only people who linked Discord see each other here.
+    const suggested = req.user.discord === null ? [] : (db.prepare(`
+      WITH pals AS (SELECT requester a, addressee b FROM friendships WHERE accepted = 1 UNION SELECT addressee, requester FROM friendships WHERE accepted = 1)
+      SELECT u.*, (SELECT count(*) FROM pals p JOIN pals q ON q.a = p.b AND q.b = u.id WHERE p.a = ?1) mutual FROM users u
+      WHERE u.discord_id IS NOT NULL AND u.id != ?1
+        AND NOT EXISTS (SELECT 1 FROM friendships f WHERE (f.requester = ?1 AND f.addressee = u.id) OR (f.requester = u.id AND f.addressee = ?1))
+      ORDER BY mutual DESC, u.created DESC LIMIT 30`).all(me) as any[]).map((u): Suggested => ({ ...toUser(u), mutual: u.mutual }))
     res.json({
-      friends, conversations,
+      friends, conversations, suggested,
       incoming: people('SELECT u.* FROM friendships f JOIN users u ON u.id = f.requester WHERE f.addressee = ? AND f.accepted = 0'),
       outgoing: people('SELECT u.* FROM friendships f JOIN users u ON u.id = f.addressee WHERE f.requester = ? AND f.accepted = 0'),
     } satisfies Social)
@@ -149,17 +167,17 @@ export function social(db: DB, hub: Hub) {
   r.post('/conversations/:id/messages', (req, res) => {
     const me = req.user.id
     const c = membership(idOf(req.params.id), me)
-    const { body } = parse(z.object({
-      body: z.string().trim().min(1, 'Write something first.').max(2000, 'Messages can be up to 2,000 characters.'),
-    }), req.body)
+    const { body, attachment: a } = parse(outgoing, req.body)
     limitMessages(String(me))
     const members = memberIds(db, c.id)
     if (c.type === 'dm' && !members.every(id => id === me || areFriends(me, id))) {
       throw new HttpError(403, 'You’re no longer friends, so this chat is read-only.')
     }
-    const message = toMessage(db.prepare('INSERT INTO messages (conversation_id, user_id, body, created) VALUES (?, ?, ?, ?) RETURNING *').get(c.id, me, body, Date.now()))
+    const attachment: Attachment | null = !a ? null : 'file' in a ? claim(a.file, me, c.id) : 'gif' in a ? { kind: 'gif', ...a.gif } : { kind: 'art', ...a.art }
+    const message = toMessage(db.prepare('INSERT INTO messages (conversation_id, user_id, body, attachment, created) VALUES (?, ?, ?, ?, ?) RETURNING *')
+      .get(c.id, me, body, attachment && JSON.stringify(attachment), Date.now()))
     db.prepare('UPDATE members SET last_read = ? WHERE conversation_id = ? AND user_id = ?').run(message.id, c.id, me)
-    const { theme: _, ...from } = req.user
+    const { theme: _t, discord: _d, ...from } = req.user
     hub.send(members, { t: 'message', message, from })
     res.status(201).json(message)
   })

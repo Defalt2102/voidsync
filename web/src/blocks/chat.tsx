@@ -4,7 +4,7 @@ import { UsersRound, UserPlus } from 'lucide-react'
 import { spring, Avatar, IconButton } from '../components/ui.tsx'
 import { relative, useNow } from '../lib/time.ts'
 import { useSession } from '../state/session.ts'
-import { titleOf, useSocial } from '../state/social.ts'
+import { gist, titleOf, useSocial } from '../state/social.ts'
 import { Friends } from './chat/Friends.tsx'
 import { NewGroup } from './chat/NewGroup.tsx'
 import { Thread } from './chat/Thread.tsx'
@@ -25,7 +25,8 @@ export function View({ config, setConfig }: BlockProps) {
     return () => ro.disconnect()
   }, [])
   const current = conversations.find(c => c.id === config.open)
-  const open = (id: number | null) => { setConfig({ open: id }); if (id) setTab('chats') }
+  const [focus, setFocus] = useState(0)
+  const open = (id: number | null) => { setConfig({ open: id }); setFocus(n => (id ? n + 1 : 0)); if (id) setTab('chats') }
   const sorted = [...conversations].sort((a, b) => (b.last?.createdAt ?? Infinity) - (a.last?.createdAt ?? Infinity))
 
   return (
@@ -45,8 +46,8 @@ export function View({ config, setConfig }: BlockProps) {
                   const other = c.members.find(m => m.id !== me.id)
                   return (
                     <motion.button key={c.id} layout="position" transition={spring} className={`person ${c.id === current?.id ? 'on' : ''}`} onClick={() => open(c.id)}>
-                      {c.type === 'group' ? <span className="avatar group"><UsersRound size={16} /></span> : <Avatar user={other ?? { displayName: '?', hue: 0 }} />}
-                      <span className="grow"><b>{titleOf(c, me.id)}</b><small>{c.last ? `${c.last.userId === me.id ? 'You: ' : ''}${c.last.body}` : 'Say hello'}</small></span>
+                      {c.type === 'group' ? <span className="avatar group"><UsersRound size={16} /></span> : <Avatar user={other ?? { displayName: '?', hue: 0, avatar: null }} />}
+                      <span className="grow"><b>{titleOf(c, me.id)}</b><small>{c.last ? `${c.last.userId === me.id ? 'You: ' : ''}${gist(c.last)}` : 'Say hello'}</small></span>
                       {c.unread > 0 ? <b className="badge" key={c.unread}>{c.unread}</b> : c.last && <time>{relative(c.last.createdAt, now)}</time>}
                     </motion.button>
                   )
@@ -56,7 +57,7 @@ export function View({ config, setConfig }: BlockProps) {
           )}
         </div>
       )}
-      {current ? <Thread key={current.id} chat={current} onBack={wide ? undefined : () => open(null)} onLeft={() => open(null)} />
+      {current ? <Thread key={current.id} chat={current} focus={focus} onBack={wide ? undefined : () => open(null)} onLeft={() => open(null)} />
         : wide && <div className="state"><p>Pick a chat, or start one from your friends list.</p></div>}
     </div>
   )

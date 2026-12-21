@@ -3,9 +3,12 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { Router } from 'express'
 import { z } from 'zod'
+import { discordReady } from '../discord.ts'
+import { maxUpload } from '../files.ts'
 import { HttpError, parse } from '../http.ts'
 import { autocomplete, image as danbooruImage } from './danbooru.ts'
 import * as demo from './demo.ts'
+import type { Features } from '../../shared/types.ts'
 import type { Feeds } from './index.ts'
 import * as pixiv from './pixiv.ts'
 import { resolveChannel } from './streams.ts'
@@ -39,7 +42,9 @@ export function sources(feeds: Feeds, isDemo: boolean) {
     const handle = parse(z.string().regex(/^[\p{L}\p{N}._-]{2,40}$/u, 'Paste a YouTube channel link or @handle.'), req.params.handle)
     res.json(isDemo ? { id: 'UC1DCedRgGHBdm81E1llLhOQ', name: handle } : await resolveChannel(handle))
   })
-  r.get('/features', (_req, res) => { res.json({ demo: isDemo, holodex: !!process.env.HOLODEX_API_KEY }) })
+  r.get('/features', (_req, res) => { res.json({
+    demo: isDemo, holodex: !!process.env.HOLODEX_API_KEY, discord: discordReady(), klipyKey: process.env.KLIPY_API_KEY || null, maxUpload: maxUpload(),
+  } satisfies Features) })
 
   if (isDemo) r.get('/demo/art/:file', (req, res) => {
     const m = req.params.file.match(/^(\d+)-(\d{2,4})x(\d{2,4})\.svg$/)

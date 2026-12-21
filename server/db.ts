@@ -72,7 +72,29 @@ export function openDb(path: string): DB {
       created INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS messages_conversation ON messages(conversation_id, id);
+    CREATE TABLE IF NOT EXISTS files (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      conversation_id INTEGER REFERENCES conversations(id) ON DELETE CASCADE,
+      type TEXT NOT NULL, size INTEGER NOT NULL, w INTEGER NOT NULL, h INTEGER NOT NULL,
+      used INTEGER NOT NULL DEFAULT 0,
+      created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS files_user ON files(user_id);
+    CREATE TABLE IF NOT EXISTS gifs (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      id TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL,
+      PRIMARY KEY (user_id, id)
+    );
   `)
+  // Columns added after 1.0. Older databases get them on the next start.
+  const add = (table: string, columns: Record<string, string>) => {
+    const has = new Set((db.prepare(`PRAGMA table_info(${table})`).all() as any[]).map(c => c.name))
+    for (const [name, type] of Object.entries(columns)) if (!has.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
+  }
+  add('users', { avatar: 'TEXT', discord_id: 'TEXT', discord_name: 'TEXT', discord_banner: 'TEXT', discord_accent: 'INTEGER', discord_refresh: 'TEXT', discord_synced: 'INTEGER' })
+  add('messages', { attachment: 'TEXT' })
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_discord ON users(discord_id)')
   return db
 }
 

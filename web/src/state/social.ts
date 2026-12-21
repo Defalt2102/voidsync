@@ -1,6 +1,6 @@
 /** Friends, chats, presence, typing. Everything here is driven by live events. */
 import { create } from 'zustand'
-import type { Conversation, Message, Social, User } from '../../../shared/types.ts'
+import type { Conversation, Message, Outgoing, Social, User } from '../../../shared/types.ts'
 import { api, errorText, get } from '../lib/api.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
 import { useSession } from './session.ts'
@@ -8,7 +8,7 @@ import { toast } from './ui.ts'
 
 interface Thread { messages: Message[]; done: boolean }
 interface State extends Social { loaded: boolean; threads: Record<number, Thread>; typing: Record<number, Record<number, number>> }
-const blank: State = { friends: [], incoming: [], outgoing: [], conversations: [], loaded: false, threads: {}, typing: {} }
+const blank: State = { suggested: [], friends: [], incoming: [], outgoing: [], conversations: [], loaded: false, threads: {}, typing: {} }
 export const useSocial = create<State>(() => blank)
 /** Conversations open on screen right now, so they never count as unread. */
 const open = new Map<number, number>()
@@ -49,7 +49,9 @@ export async function loadOlder(id: number) {
     append(id, older, older.length < 40)
   } catch (e) { toast(errorText(e)) }
 }
-export async function sendMessage(id: number, body: string) { append(id, [await api<Message>('POST', `/conversations/${id}/messages`, { body })]) }
+export async function sendMessage(id: number, body: string, attachment?: Outgoing) { append(id, [await api<Message>('POST', `/conversations/${id}/messages`, { body, attachment })]) }
+/** One line for the chat list. */
+export const gist = (m: Message) => m.body || { image: 'Image', video: 'Video', gif: 'GIF', art: 'Artwork' }[m.attachment?.kind ?? 'image']
 export async function openDm(userId: number) {
   const { id } = await api<{ id: number }>('POST', '/conversations', { type: 'dm', userId })
   await loadSocial()

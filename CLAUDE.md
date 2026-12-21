@@ -17,6 +17,10 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Pan, pinch, empty state | `web/src/components/Canvas.tsx` |
 | Colours, buttons, inputs | `web/src/styles/base.css` |
 | Friends, chats (server / client) | `server/social.ts` / `web/src/state/social.ts` |
+| Message box, uploads, GIF picker | `web/src/blocks/chat/Composer.tsx`, `GifPicker.tsx`, `web/src/lib/upload.ts`, `klipy.ts` |
+| Stored files, avatars / favourite GIFs | `server/files.ts` / `server/gifs.ts` |
+| Discord linking | `server/discord.ts`, `web/src/components/Accounts.tsx` |
+| What others see of a user | `server/users.ts` |
 | Accounts, cookies | `server/auth.ts`, `web/src/state/session.ts` |
 
 **New block:** add the type to `shared/types.ts` and `server/board.ts`, an entry in `blocks/meta.ts` and `blocks/registry.ts`, and one file in `blocks/`.
@@ -28,6 +32,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 - `server/watcher.ts` polls each distinct feed once for all viewers and pushes changes. Blocks use `useFeed`, which subscribes.
 - The camera and drags write to the DOM directly, not through React state.
 - The server runs TypeScript without a build step: no enums, no parameter properties, `.ts` in imports, `import type` for types.
+- KLIPY is called from the browser only, never through the server or a cache. Its terms require it.
 - The server never fetches an address supplied by a user, except images on `i.pximg.net` and `cdn.donmai.us` (`server/sources/image.ts`).
 
 Check with `npm run typecheck`, `npm test`, `npm run build`. `npm run demo` runs without outside sources.
