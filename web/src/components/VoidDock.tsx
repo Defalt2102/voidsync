@@ -46,7 +46,7 @@ export function VoidDock() {
         {open && (
           <motion.div className={`palette ${carrying ? 'carrying' : ''}`} role="menu" aria-label="Add a block" initial="hide" animate="show" exit="hide"
             variants={{ show: { opacity: 1, scale: 1, y: 0, transition: { type: 'spring', stiffness: 380, damping: 28, staggerChildren: 0.022 } }, hide: { opacity: 0, scale: 0.3, y: 120, transition: { duration: 0.2 } } }}>
-            {blockOrder.map(type => {
+            {blockOrder.filter(t => t !== 'group' || !isStacked()).map(type => {
               const { icon: Icon } = registry[type]
               return (
                 <motion.button key={type} role="menuitem" variants={{ show: { opacity: 1, y: 0, scale: 1 }, hide: { opacity: 0, y: 50, scale: 0.5 } }}

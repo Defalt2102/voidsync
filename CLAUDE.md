@@ -18,6 +18,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | The real X in a block | `web/src/blocks/twitter/Live.tsx`, `web/src/state/x.ts`, `extension/x-frame.js` (looks, links), `x-page.js` (new posts), `background.js` (sign-in) |
 | Keys for other accounts | `web/src/state/keys.ts`, `web/src/components/Accounts.tsx` |
 | Dragging, resizing, spawn and void animations | `web/src/components/BlockFrame.tsx` |
+| Groups: joining, moving, focus | `web/src/state/groups.ts`, `web/src/components/Mat.tsx`, `web/src/lib/mats.ts` (arithmetic) |
 | Camera, tidy, board sync | `web/src/state/board.ts` |
 | Block menu, dragging out of it | `web/src/components/VoidDock.tsx` |
 | Dotted background, ripples | `web/src/lib/dots.ts` |
@@ -48,6 +49,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 - Files in `sources/` run in browsers too: no Node modules, no `process.env`. Keys come from `sources/keys.ts`.
 - The extension reads fixed addresses only, checks which page asks, and never hands cookies to a page. X's are only copied into a partitioned jar of the same browser. After changing it, raise its version in `manifest.json` (the guide then asks everyone to update, so do it only when needed), and `NEEDS` in `state/x.ts` if X blocks depend on it. Articles are fetched without sign-ins. Keep it that way.
 - `sources/watcher.ts` polls each distinct feed once and pushes changes. Blocks use `useFeed`, which subscribes.
+- A group is a block of type `group`, drawn by `Mat.tsx`; blocks on it carry its id in `group`. Focus only changes where blocks are shown (`focus.rects`) and is never saved.
 - The camera and drags write to the DOM directly, not through React state.
 - The server runs TypeScript without a build step: no enums, no parameter properties, `.ts` in imports, `import type` for types.
 - Danbooru answers 403 to pictures inside other sites unless the referer is its own. Only the companion can set that, so without it `useWalled` (`remoteImage.ts`) explains instead of showing holes.

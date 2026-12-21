@@ -1,5 +1,13 @@
 # Release notes
 
+## 1.10.0
+
+- **Groups:** put a mat on your canvas and drag blocks onto it. Move the mat, and everything on it moves along. Drag a block off to take it out.
+- **Focus on a group:** its blocks spread evenly over your screen and everything else is dimmed. Press Escape or Leave focus, and everything is back where it was.
+- **Make one** from the void, by right-clicking a block, or by holding Shift and dragging across the canvas around some blocks.
+- Right-click a mat to tidy, rename, colour or ungroup it. Double-click its name to rename it.
+- Tidy up keeps groups together.
+
 ## 1.9.0
 
 - **The VTuber streams block is now the Streams block.** Add any YouTube, Twitch or Kick channel by its link, and see who's live, what's next and the newest videos. A click plays it in your video block. No Holodex key needed.

@@ -51,9 +51,13 @@ export interface Follow { source: FollowSource; value: string; label: string }
 
 export type BlockType =
   | 'danbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist'
+  /** A mat other blocks lie on. It's stored like a block, so it syncs like one. */
+  | 'group'
 export interface Block {
   id: string; type: BlockType; x: number; y: number; w: number; h: number; z: number
   title?: string; accent?: string; config: Record<string, any>
+  /** The group it's on. That one may be gone. */
+  group?: string
 }
 
 export interface Gif { id: string; title: string; src: string; thumb: string; w: number; h: number }

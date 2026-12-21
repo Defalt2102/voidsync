@@ -1,6 +1,6 @@
 /** Block type → icon and lazily loaded UI. To add a block: a file here, an entry here, an entry in meta.ts. */
 import { lazy, type ComponentType } from 'react'
-import { Clock, Image, Library, ListChecks, MessagesSquare, MonitorPlay, Newspaper, Palette, Radio, StickyNote, type LucideIcon } from 'lucide-react'
+import { Boxes, Clock, Image, Library, ListChecks, MessagesSquare, MonitorPlay, Newspaper, Palette, Radio, StickyNote, type LucideIcon } from 'lucide-react'
 import type { Block, BlockType } from '../../../shared/types.ts'
 import { XLogo } from './XLogo.tsx'
 
@@ -11,7 +11,10 @@ const load = (icon: LucideIcon | typeof XLogo, file: () => Promise<Module>) => (
   View: lazy(() => file().then(m => ({ default: m.View }))),
   Settings: lazy(() => file().then(m => ({ default: m.Settings }))),
 })
-export const registry: Record<BlockType, ReturnType<typeof load>> = {
+/** Everything but groups, which components/Mat.tsx draws. */
+export type ViewType = Exclude<BlockType, 'group'>
+export const registry: Record<ViewType, ReturnType<typeof load>> & { group: { icon: LucideIcon } } = {
+  group: { icon: Boxes },
   danbooru: load(Image, () => import('./danbooru.tsx')),
   pixiv: load(Palette, () => import('./pixiv.tsx')),
   twitter: load(XLogo, () => import('./twitter.tsx')),

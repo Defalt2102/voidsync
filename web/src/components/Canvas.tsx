@@ -8,19 +8,24 @@ import { startDots } from '../lib/dots.ts'
 import { wheelZoom } from '../lib/wheelZoom.ts'
 import { toggleTheme, useSession } from '../state/session.ts'
 import { addBlock, addStarter, camera, fit, fly, isStacked, onCamera, setCamera, tidy, toWorld, useBoard, zoomAt } from '../state/board.ts'
+import { drawGroup } from '../state/groups.ts'
 import { useUI } from '../state/ui.ts'
 import { BlockFrame } from './BlockFrame.tsx'
+import { Mat } from './Mat.tsx'
 
 /** Right-clicking the empty canvas. A new block lands where the click was. */
 function menu(e: MouseEvent) {
-  if ((e.target as Element).closest('.block')) return
+  if ((e.target as Element).closest('.block') || useBoard.getState().focus) return
   const at = toWorld(e.clientX, e.clientY), dark = useSession.getState().theme === 'dark', { clientX: x, clientY: y } = e
   offer(e,
-    [{ label: 'Add a block here', icon: Plus, more: blockOrder.map(t => ({ label: meta[t].name, icon: registry[t].icon as LucideIcon, run: () => addBlock(t, {}, at) })) }],
+    [{ label: 'Add a block here', icon: Plus, more: blockOrder.filter(t => t !== 'group' || !isStacked()).map(t => ({ label: meta[t].name, icon: registry[t].icon as LucideIcon, run: () => addBlock(t, {}, at) })) }],
     [{ label: 'Tidy up', icon: LayoutGrid, run: tidy }, { label: 'Show everything', icon: Maximize, run: fit }],
     [{ label: dark ? 'Use light mode' : 'Use dark mode', icon: dark ? Sun : Moon, run: () => toggleTheme(new DOMRect(x, y)) },
       { label: 'Your profile', icon: UserRound, run: () => useUI.setState({ panel: 'profile' }) }, { label: 'What’s new', icon: Sparkles, run: () => useUI.setState({ notes: true }) }])
 }
+
+/** What reacts to the pointer itself. Everywhere else, dragging moves the canvas. */
+const solid = '.block, .mat-head, .mat > .grip, .empty'
 
 export function Canvas() {
   const order = useBoard(s => s.order)
@@ -38,9 +43,10 @@ export function Canvas() {
     let velocity = { x: 0, y: 0, t: 0 }
 
     const down = (e: PointerEvent) => {
-      if (isStacked() || (e.target as Element).closest('.block, .empty') || e.button > 1) return
+      if (isStacked() || (e.target as Element).closest(solid) || e.button > 1 || useBoard.getState().focus) return
       useUI.setState({ voidOpen: false })
       ;(document.activeElement as HTMLElement | null)?.blur()
+      if (e.shiftKey && !e.button) return drawGroup(e)
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
       el.setPointerCapture(e.pointerId)
       velocity = { x: 0, y: 0, t: 0 }
@@ -71,7 +77,7 @@ export function Canvas() {
         fly({ s: camera.s, x: camera.x + velocity.x * 190, y: camera.y + velocity.y * 190 })
       }
     }
-    const open = (e: globalThis.MouseEvent) => { if (!(e.target as Element).closest('.block, .empty') && !isStacked()) useUI.setState({ voidOpen: true, spot: toWorld(e.clientX, e.clientY) }) }
+    const open = (e: globalThis.MouseEvent) => { if (!(e.target as Element).closest(solid) && !isStacked() && !useBoard.getState().focus) useUI.setState({ voidOpen: true, spot: toWorld(e.clientX, e.clientY) }) }
     const stopWheel = wheelZoom(el)
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
@@ -93,7 +99,7 @@ export function Canvas() {
       <canvas className="dots" ref={dots} aria-hidden />
       <div className="world" ref={world}>
         <div id="ghost" />
-        {order.map(id => <BlockFrame key={id} id={id} />)}
+        {order.map(id => useBoard.getState().blocks[id]?.type === 'group' ? <Mat key={id} id={id} /> : <BlockFrame key={id} id={id} />)}
       </div>
       {loaded && !order.length && (
         <motion.section className="empty" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>

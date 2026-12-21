@@ -1,12 +1,15 @@
 import { memo, Suspense, useCallback, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { CopyPlus, Focus, Settings2, Trash2 } from 'lucide-react'
+import { Boxes, CopyPlus, Focus, Plus, Settings2, Trash2, Ungroup } from 'lucide-react'
 import { meta } from '../blocks/meta.ts'
-import { registry } from '../blocks/registry.ts'
+import { registry, type ViewType } from '../blocks/registry.ts'
 import { ripple } from '../lib/dots.ts'
-import { offer } from '../lib/menu.ts'
+import type { Block } from '../../../shared/types.ts'
+import { matAt, middle } from '../lib/mats.ts'
+import { offer, type Item } from '../lib/menu.ts'
 import { ghost, place } from '../lib/ghost.ts'
-import { camera, duplicateBlock, flyTo, GRID, isStacked, raise, removeBlock, setCamera, snap, toWorld, updateBlock, updateConfig, useBoard, type Rect } from '../state/board.ts'
+import { camera, duplicateBlock, edgePan, flyTo, GRID, isStacked, raise, removeBlock, snap, toWorld, updateConfig, useBoard, type Rect } from '../state/board.ts'
+import { invite, nameOf, putOn, settle, takeOff, wrap } from '../state/groups.ts'
 import { useUI } from '../state/ui.ts'
 import { BlockSettings } from './BlockSettings.tsx'
 import { Boundary } from './Boundary.tsx'
@@ -18,9 +21,19 @@ const voidCenter = () => {
 }
 export const accents: Record<string, number> = { violet: 300, orchid: 335, rose: 12, ember: 60, teal: 185, azure: 250 }
 
+function groupItem(b: Block): Item | null {
+  const { blocks, focus } = useBoard.getState()
+  if (isStacked() || focus) return null
+  if (blocks[b.group ?? '']) return { label: 'Take out of the group', icon: Ungroup, run: () => takeOff(b.id) }
+  const mats = Object.values(blocks).filter(m => m.type === 'group').slice(0, 12)
+  return { label: 'Put in a group', icon: Boxes, more: [{ label: 'New group', icon: Plus, run: () => wrap(b.id) }, ...mats.map(m => ({ label: nameOf(m), run: () => putOn(b.id, m.id) }))] }
+}
+
 export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
   const block = useBoard(s => s.blocks[id])
   const settings = useBoard(s => s.settings === id)
+  /** Where it's shown while its group is in focus. */
+  const spot = useBoard(s => s.focus?.rects[id]), dim = useBoard(s => !!s.focus && !s.focus.rects[id])
   const el = useRef<HTMLElement>(null)
   const stop = useRef<(() => void) | null>(null)
 
@@ -44,7 +57,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
   const setConfig = useCallback((c: Record<string, unknown>) => updateConfig(id, c), [id])
 
   function grab(e: PointerEvent, edges: { x: number; y: number } | null) {
-    if (e.button || isStacked() || (e.target as Element).closest('button')) return
+    if (e.button || spot || isStacked() || (e.target as Element).closest('button')) return
     e.preventDefault()
     const node = el.current!
     node.querySelector<HTMLElement>('.block-head')!.focus({ preventScroll: true })
@@ -61,12 +74,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
 
     const tick = () => {
       raf = requestAnimationFrame(tick)
-      if (!over && !edges) {
-        // Near the rim of the screen, the canvas moves along.
-        const push = (p: number, max: number, rim: number) => (p < rim ? 1 : p > max - rim ? -1 : 0) * 9
-        const px = push(pointer.x, innerWidth, 28), py = push(pointer.y, innerHeight, 14)
-        if (px || py) setCamera({ x: camera.x + px, y: camera.y + py })
-      }
+      if (!over && !edges) edgePan(pointer)
       const at = toWorld(pointer.x, pointer.y), dx = at.x - from.x, dy = at.y - from.y
       if (edges) {
         now = { ...now, w: Math.max(m.minW, b.w + dx * edges.x), h: Math.max(m.minH, b.h + dy * edges.y) }
@@ -81,6 +89,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
       node.style.transform = place(now.x, now.y)
       node.style.setProperty('--tilt', `${tilt.toFixed(2)}deg`)
       ghost(over ? null : { ...now, x: snap(now.x), y: snap(now.y) })
+      invite(over ? undefined : matAt(useBoard.getState().blocks, middle(now), at)?.id)
     }
     const move = (ev: globalThis.PointerEvent) => {
       if (ev.pointerId !== e.pointerId) return
@@ -99,7 +108,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
       removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end)
       node.classList.remove('dragging', 'resizing', 'doomed')
       document.body.classList.remove('moving')
-      ghost(null)
+      ghost(null); invite()
       if (!started) return
       useUI.setState({ drag: null })
       // Continue from where the shrunken block is seen.
@@ -110,7 +119,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
       // Written directly too: React skips the DOM when the block lands where it started.
       const f = { ...b, ...done }
       Object.assign(node.style, { transform: place(f.x, f.y), width: `${f.w}px`, height: `${f.h}px` })
-      updateBlock(id, done, true)
+      settle(id, done, edges ? undefined : toWorld(pointer.x, pointer.y))
       const r = { x: (f.x + f.w / 2) * camera.s + camera.x, y: (f.y + f.h / 2) * camera.s + camera.y }
       ripple(r.x, r.y)
     }
@@ -131,28 +140,29 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
   }
 
   if (!block) return null
-  const { icon: Icon, View } = registry[block.type]
-  const title = block.title || meta[block.type].name
+  const { icon: Icon, View } = registry[block.type as ViewType]
+  const title = block.title || meta[block.type].name, shown = spot ?? block
 
   function keys(e: KeyboardEvent) {
     if (e.target !== e.currentTarget) return
     const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[e.key]
     const m = meta[block.type]
-    if (d && e.shiftKey) updateBlock(id, { w: Math.max(m.minW, block.w + d[0] * GRID), h: Math.max(m.minH, block.h + d[1] * GRID) })
-    else if (d) updateBlock(id, { x: block.x + d[0] * GRID, y: block.y + d[1] * GRID })
-    else if (e.key === 'Delete' || e.key === 'Backspace') swallow(block)
+    if (d && spot) return
+    if (d && e.shiftKey) settle(id, { w: Math.max(m.minW, block.w + d[0] * GRID), h: Math.max(m.minH, block.h + d[1] * GRID) })
+    else if (d) settle(id, { x: block.x + d[0] * GRID, y: block.y + d[1] * GRID })
+    else if (e.key === 'Delete' || e.key === 'Backspace') swallow(shown)
     else if (e.key === 'Enter') useBoard.setState({ settings: id })
     else return
     e.preventDefault()
   }
 
   return (
-    <article ref={el} className={`block block-${block.type}`} data-block={id} aria-label={title}
-      style={{ transform: place(block.x, block.y), width: block.w, height: block.h, zIndex: block.z, order: Math.round(block.y / 200) * 1000 + Math.round(block.x / 24), ...(block.accent && { '--hue': accents[block.accent] }) } as any}
+    <article ref={el} className={`block block-${block.type} ${dim ? 'dimmed' : ''}`} inert={dim} data-block={id} aria-label={title}
+      style={{ transform: place(shown.x, shown.y), width: shown.w, height: shown.h, zIndex: spot ? block.z + 2 : block.z, order: Math.round(block.y / 200) * 1000 + Math.round(block.x / 24), ...(block.accent && { '--hue': accents[block.accent] }) } as any}
       onPointerDownCapture={() => raise(id)}
       onContextMenu={e => offer(e, [
-        { label: 'Block settings', icon: Settings2, run: () => useBoard.setState({ settings: id }) }, { label: 'Zoom to this block', icon: Focus, run: () => flyTo(block) },
-        { label: 'Duplicate block', icon: CopyPlus, run: () => duplicateBlock(id) }, { label: 'Remove block', icon: Trash2, danger: true, run: () => swallow(block) }])}>
+        { label: 'Block settings', icon: Settings2, run: () => useBoard.setState({ settings: id }) }, !spot && { label: 'Zoom to this block', icon: Focus, run: () => flyTo(block) },
+        { label: 'Duplicate block', icon: CopyPlus, run: () => duplicateBlock(id) }, groupItem(block), { label: 'Remove block', icon: Trash2, danger: true, run: () => swallow(shown) }])}>
       <div className="shell">
         <header className="block-head" tabIndex={0} onPointerDown={e => grab(e, null)} onKeyDown={keys}
           onDoubleClick={e => { if (!(e.target as Element).closest('button')) flyTo(block) }}
@@ -163,7 +173,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
         <div className="block-body">
           <Boundary>
             <Suspense fallback={null}><View block={block} config={block.config} setConfig={setConfig} /></Suspense>
-            <AnimatePresence>{settings && <BlockSettings key="s" block={block} setConfig={setConfig} onRemove={() => swallow(block)} />}</AnimatePresence>
+            <AnimatePresence>{settings && <BlockSettings key="s" block={block} setConfig={setConfig} onRemove={() => swallow(shown)} />}</AnimatePresence>
           </Boundary>
         </div>
       </div>

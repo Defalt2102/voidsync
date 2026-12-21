@@ -8,10 +8,10 @@ body.moving *, .viewport.panning * { user-select: none; -webkit-user-select: non
 body.moving iframe { pointer-events: none }
 .world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0 }
 
-#ghost { position: absolute; border-radius: 18px; border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); opacity: 0; transition: transform .22s var(--ease), width .22s var(--ease), height .22s var(--ease), opacity .2s; pointer-events: none }
+#ghost { position: absolute; border-radius: 18px; border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); opacity: 0; z-index: 1; transition: transform .22s var(--ease), width .22s var(--ease), height .22s var(--ease), opacity .2s; pointer-events: none }
 #ghost.on { opacity: .8 }
 
-.block { position: absolute; left: 0; top: 0; cursor: default; touch-action: auto; transition: transform .6s var(--spring), width .45s var(--spring), height .45s var(--spring) }
+.block { position: absolute; left: 0; top: 0; cursor: default; touch-action: auto; transition: transform .6s var(--spring), width .45s var(--spring), height .45s var(--spring), opacity .4s }
 .block.dragging, .block.resizing { transition: none; will-change: transform; z-index: 99999 !important }
 .shell { height: 100%; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; transition: scale .4s var(--spring), border-color .25s, box-shadow .3s, border-radius .3s, opacity .3s }
 .block:hover .shell { border-color: color-mix(in srgb, var(--accent) 42%, var(--line)) }
@@ -24,7 +24,7 @@ body.moving iframe { pointer-events: none }
 .block-head .icon-btn { opacity: .55; transition: opacity .2s, background .2s, rotate .5s var(--spring) }
 .block:is(:hover, :focus-within) .block-head .icon-btn { opacity: 1 }
 .block-head .icon-btn[aria-expanded=true] { rotate: 90deg; color: var(--accent) }
-.block-body { flex: 1; min-height: 0; position: relative; overflow: hidden; content-visibility: auto }
+.block-body { flex: 1; min-height: 0; position: relative; overflow: clip; content-visibility: auto }
 .block-settings { position: absolute; inset: 0; z-index: 6; background: var(--surface); display: flex; flex-direction: column }
 .block-settings .scroll { flex: 1; height: auto }
 .block-settings footer { display: flex; justify-content: space-between; padding: 10px 14px; border-top: 1px solid var(--line) }

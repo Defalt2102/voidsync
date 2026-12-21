@@ -3,13 +3,13 @@ import { motion } from 'motion/react'
 import { Check, Trash2 } from 'lucide-react'
 import type { Block } from '../../../shared/types.ts'
 import { meta } from '../blocks/meta.ts'
-import { registry } from '../blocks/registry.ts'
+import { registry, type ViewType } from '../blocks/registry.ts'
 import { updateBlock, useBoard } from '../state/board.ts'
 import { accents } from './BlockFrame.tsx'
 import { spring } from './ui.tsx'
 
 export function BlockSettings({ block, setConfig, onRemove }: { block: Block; setConfig: (c: Record<string, unknown>) => void; onRemove: () => void }) {
-  const { Settings } = registry[block.type]
+  const { Settings } = registry[block.type as ViewType]
   const close = () => useBoard.setState({ settings: null })
   return (
     <motion.section className="block-settings" aria-label="Block settings" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={spring}

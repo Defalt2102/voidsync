@@ -1,0 +1,24 @@
+/* A desk mat: stitched along the edge, with its name printed on it. */
+.mat { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 26px; background: color-mix(in srgb, var(--accent) 9%, color-mix(in srgb, var(--surface) 72%, transparent)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 26%, var(--line)), 0 18px 50px -24px #0009; transition: transform .6s var(--spring), width .45s var(--spring), height .45s var(--spring), opacity .4s, background .25s, box-shadow .25s }
+.mat::before { content: ''; position: absolute; inset: 7px; border-radius: 20px; border: 1.5px dashed color-mix(in srgb, var(--accent) 34%, transparent); pointer-events: none; transition: border-color .25s }
+.mat.inviting { background: color-mix(in srgb, var(--accent) 20%, color-mix(in srgb, var(--surface) 72%, transparent)); box-shadow: 0 0 0 2px var(--accent), 0 0 60px -10px var(--accent) }
+.mat.inviting::before { border-color: var(--accent) }
+.mat-head { position: relative; height: 48px; display: flex; align-items: center; gap: 8px; padding: 6px 14px 0 24px; border-radius: 26px 26px 0 0; cursor: grab; touch-action: none; outline-offset: -4px }
+.mat-head h2 { flex: 1; font: 400 17px/1.2 var(--display); color: color-mix(in srgb, var(--accent) 55%, var(--ink)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.mat-head input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; margin-left: -11px; font: 400 17px/1.2 var(--display) }
+.mat-head .btn { padding: 5px 11px; font-size: 13px; flex: none }
+.mat > p { position: absolute; inset: 48px 24px 24px; display: grid; place-items: center; text-align: center; color: var(--dim); pointer-events: none; text-wrap: balance }
+.riding { transition: none !important; will-change: transform }
+.mat.riding .mat-head { cursor: grabbing }
+.mat:hover > .grip.se::after { opacity: 1; scale: 1 }
+
+/* Focus */
+.mat.focused { z-index: 1; background: color-mix(in srgb, var(--accent) 7%, color-mix(in srgb, var(--void) 78%, transparent)) }
+.mat.focused .mat-head { zoom: var(--unit); cursor: default }
+.block.dimmed, .mat.dimmed { opacity: .09; z-index: 0 !important; pointer-events: none }
+.focusing .grip { display: none }
+.focusing .block-head { cursor: default }
+.focusing .viewport { cursor: default }
+.dock, .bar.zoom { transition: opacity .3s, visibility .3s }
+.focusing :is(.dock, .bar.zoom) { opacity: 0; visibility: hidden }
+@media (max-width: 720px) { .mat { display: none } }
