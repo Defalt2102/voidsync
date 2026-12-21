@@ -21,6 +21,9 @@ export class Hub {
     for (const id of new Set(ids)) for (const ws of this.sockets.get(id)?.keys() ?? []) ws.send(data)
   }
 
+  /** To everyone who's here. */
+  all(event: ServerEvent) { this.send(this.sockets.keys(), event) }
+
   dropSession(hash: string) {
     for (const group of this.sockets.values()) for (const [ws, h] of group) if (h === hash) ws.close(4001, 'signed out')
   }

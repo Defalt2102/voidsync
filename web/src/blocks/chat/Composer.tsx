@@ -1,5 +1,6 @@
 /** The message box: text, GIFs, and files dropped, pasted or picked. */
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { flushSync } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { Paperclip, Reply, SendHorizontal, Smile, X } from 'lucide-react'
 import type { Art, Gif, Message, Outgoing, User } from '../../../../shared/types.ts'
@@ -15,7 +16,8 @@ import { prepare, upload } from '../../lib/upload.ts'
 import { useSession } from '../../state/session.ts'
 import { gist, sendMessage } from '../../state/social.ts'
 import { toast } from '../../state/ui.ts'
-import { matching, Mentions, typing } from './Mentions.tsx'
+import { encode, findEmotes, typed } from '../../state/emotes.ts'
+import { matching, Mentions, typing, type Choice } from './Mentions.tsx'
 import { GifPicker } from './GifPicker.tsx'
 
 export interface Handle { drop: (data: DataTransfer) => void; focus: () => void }
@@ -74,27 +76,29 @@ export function Composer({ chatId, people, focus, reply, replyName, onReply, onS
     },
   }))
 
-  /** Who could be meant by the @ at the cursor. */
+  /** Who or which emote could be meant at the cursor. */
   const [at, setAt] = useState<ReturnType<typeof typing>>(null), [active, setActive] = useState(0)
-  const names = at ? matching(people, at.q) : []
+  const names: Choice[] = !at ? [] : at.emote ? findEmotes(at.q, 6).map(emote => ({ emote })) : matching(people, at.q).map(user => ({ user }))
   const look = () => { const el = box.current!, t = el.selectionStart === el.selectionEnd ? typing(el.value, el.selectionStart) : null; if (t?.at !== at?.at || t?.q !== at?.q) { setAt(t); setActive(0) } }
-  function mention(u: User) {
-    const el = box.current!, start = at!.at, end = el.selectionStart, next = start + u.username.length + 2
-    setText(t => `${t.slice(0, start)}@${u.username} ${t.slice(end).replace(/^ /, '')}`.slice(0, 2000)); setAt(null)
-    requestAnimationFrame(() => el.setSelectionRange(next, next))
+  function mention(c: Choice) {
+    const word = 'user' in c ? `@${c.user.username}` : `:${c.emote.code}:`
+    const el = box.current!, start = at!.at, end = el.selectionStart, next = start + word.length + 1
+    // At once, so the next key lands behind it.
+    flushSync(() => { setText(t => `${t.slice(0, start)}${word} ${t.slice(end).replace(/^ /, '')}`.slice(0, 2000)); setAt(null) })
+    el.setSelectionRange(next, next)
   }
   const waiting = items.some(i => !i.out)
   const ready = !waiting && !sending && (!!text.trim() || items.length > 0)
   async function send() {
     if (!ready) return
-    const body = text.trim(), all = items, to = reply
+    const typedText = text.trim(), body = encode(typedText), all = items, to = reply
     onReply(null); setText(''); setAt(null); setSending(true); focusBox(); onSent()
     let said = false
     try {
       // One message per file. The text goes with the first.
       if (!all.length) await sendMessage(chatId, body, undefined, to?.id)
       for (const i of all) { await sendMessage(chatId, said ? '' : body, i.out, said ? undefined : to?.id); said = true; remove(i.key) }
-    } catch (e) { if (!said) { setText(t => t || body); onReply(to) } toast(errorText(e)) } finally { setSending(false) }
+    } catch (e) { if (!said) { setText(t => t || typedText); onReply(to) } toast(errorText(e)) } finally { setSending(false) }
   }
   function sendGif(g: Gif, q: string) {
     const to = reply
@@ -102,10 +106,11 @@ export function Composer({ chatId, people, focus, reply, replyName, onReply, onS
     const { id, title, src, thumb, w, h } = g
     sendMessage(chatId, '', { gif: { id, title, src, thumb, w, h } }, to?.id).then(() => gifSent(g, q), e => { onReply(to); toast(errorText(e)) })
   }
-  function insert(e: string) {
+  function insert(picked: string) {
+    const e = typed(picked)
     const el = box.current!, at = el.selectionStart + e.length
-    setText(t => (t.slice(0, el.selectionStart) + e + t.slice(el.selectionEnd)).slice(0, 2000))
-    requestAnimationFrame(() => el.setSelectionRange(at, at))
+    flushSync(() => setText(t => (t.slice(0, el.selectionStart) + e + t.slice(el.selectionEnd)).slice(0, 2000)))
+    el.setSelectionRange(at, at)
   }
 
   return (
@@ -113,7 +118,7 @@ export function Composer({ chatId, people, focus, reply, replyName, onReply, onS
       <AnimatePresence>{gifs && <GifPicker key="gifs" onPick={sendGif} onClose={() => { setGifs(false); focusBox() }} />}</AnimatePresence>
       {reply && <div className="replying"><Reply size={15} /><span><b>Replying to {replyName}</b> {gist(reply)}</span><IconButton label="Don’t reply" onClick={() => { onReply(null); focusBox() }}><X size={15} /></IconButton></div>}
       {emoji && <EmojiPicker at={emoji} onPick={insert} onClose={() => setEmoji(null)} />}
-      {names.length > 0 && <Mentions people={names} active={Math.min(active, names.length - 1)} onPick={mention} onPoint={setActive} />}
+      {names.length > 0 && <Mentions list={names} active={Math.min(active, names.length - 1)} onPick={mention} onPoint={setActive} />}
       {items.length > 0 && <ul className="pending"><AnimatePresence mode="popLayout">{items.map(i => (
         <motion.li key={i.key} layout initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={spring}>
           {i.video ? <video src={i.preview} muted preload="metadata" /> : <img src={i.preview} alt="" draggable={false} referrerPolicy="no-referrer" />}

@@ -38,6 +38,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Which links the streams block takes / live checks | `web/src/lib/channels.ts` / `sources/streams.ts` |
 | Profile picture: cropping, earlier ones | `web/src/components/AvatarCrop.tsx`, `ProfilePicture.tsx`, `web/src/lib/crop.ts` |
 | Stored files, avatars / favourite GIFs | `server/files.ts` / `server/gifs.ts` |
+| Emotes from Discord servers (server / client) | `server/emotes.ts` (bot connection), `shared/emotes.ts` (how they're written) / `web/src/state/emotes.ts`, `web/src/components/Emote.tsx` |
 | Discord linking | `server/discord.ts`, `web/src/components/Accounts.tsx` |
 | What others see of a user | `server/users.ts` |
 | Accounts, cookies | `server/auth.ts`, `web/src/state/session.ts` |

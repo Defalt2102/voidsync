@@ -1,5 +1,26 @@
 # Release notes
 
+## 1.12.0
+
+### Chat
+
+- **Emotes from Discord** in messages and reactions, for everyone here
+  - Find them in the emoji picker, or type `:` and the start of a name
+  - Animated ones move
+  - New emotes on Discord show up here at once
+
+---
+
+### Fixes
+
+- **Fast typing** right after picking a name or emoji no longer mixes up your text
+
+---
+
+### For server owners
+
+- **Choose the Discord server** by inviting a bot to it. Needs `DISCORD_BOT_TOKEN`, see the README
+
 ## 1.11.0
 
 ### Chat

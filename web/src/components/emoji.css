@@ -7,3 +7,11 @@
 .menu .emojis button { display: grid; place-items: center; height: 38px; padding: 0; font-size: 23px; line-height: 1; border-radius: 9px; transition: transform .25s var(--spring) }
 .menu .emojis button:hover { transform: scale(1.22) }
 .menu .emojis button:active { transform: scale(.9) }
+.emote { display: inline-block; width: auto; height: 1.55em; max-width: 5em; object-fit: contain; vertical-align: -.42em }
+.menu .emojis .emote { width: 28px; height: 28px; vertical-align: 0 }
+.reactions .emote { height: 1.35em; vertical-align: -.3em }
+.mentions .emote { width: 26px; height: 26px }
+.msg p.big, .msg.mine p.big { background: none; padding: 2px 0; box-shadow: none }
+.msg p.big .emote { height: 44px; max-width: 140px }
+.menu .emojis button { min-width: 0; overflow: hidden }
+.emojis .lost { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 10px }

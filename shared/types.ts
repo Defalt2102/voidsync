@@ -1,3 +1,5 @@
+import type { EmoteServer } from './emotes.ts'
+
 export type Source = 'danbooru' | 'pixiv'
 export type FollowSource = 'danbooru' | 'pixiv' | 'twitter' | 'youtube'
 export type Theme = 'dark' | 'light'
@@ -113,6 +115,7 @@ export type ServerEvent =
   | { t: 'board'; patch: BoardPatch; origin: string }
   | { t: 'follow'; follow: Follow; on: boolean }
   | { t: 'save'; key: string; art: Art | null }
+  | { t: 'emotes'; servers: EmoteServer[] }
   | { t: 'folders'; folders: Folder[] }
   | { t: 'place'; key: string; folder: number | null }
   | { t: 'gif'; id: string; gif: Gif | null }

@@ -8,6 +8,7 @@ import { auth } from './auth.ts'
 import { board } from './board.ts'
 import { openDb } from './db.ts'
 import { discord } from './discord.ts'
+import { emotes } from './emotes.ts'
 import { files } from './files.ts'
 import { gifs } from './gifs.ts'
 import { csrfGuard, HttpError } from './http.ts'
@@ -23,7 +24,7 @@ import { contactIds } from './users.ts'
 import { Watcher } from '../sources/watcher.ts'
 import type { Me } from '../shared/types.ts'
 
-export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: boolean; serverFeeds?: boolean }) {
+export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: boolean; serverFeeds?: boolean; discordGateway?: string }) {
   const db = openDb(o.dbPath)
   // Browsers load feeds themselves, unless this server was told to.
   const feeds = o.demo ? createFeeds(samples) : o.serverFeeds ? createFeeds() : null
@@ -64,9 +65,10 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
     signOut: hash => hub.dropSession(hash),
     change: (me, seen) => (seen ? changed(me) : hub.send([me.id], { t: 'me', me })),
   })
+  const emoji = emotes(hub, process.env.DISCORD_BOT_TOKEN, o.discordGateway)
   const api = express.Router()
   api.use(csrfGuard, express.json({ limit: '300kb' }), router)
-  api.use(requireUser, board(db, hub), uploads.router, social(db, hub, uploads.claim), gifs(db, hub), lists(db, hub), discord(db, hub, changed).router, feedRoutes(feeds, !!o.demo), ...(relaying(feeds) ? [relay()] : []))
+  api.use(requireUser, board(db, hub), uploads.router, social(db, hub, uploads.claim), gifs(db, hub), lists(db, hub), emoji.router, discord(db, hub, changed).router, feedRoutes(feeds, !!o.demo), ...(relaying(feeds) ? [relay()] : []))
   api.use(() => { throw new HttpError(404, 'There’s nothing at this address.') })
   app.use('/api', api)
 
@@ -86,5 +88,6 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
 
   const server = createServer(app)
   hub.attach(server)
+  server.on('close', emoji.stop)
   return { server, db }
 }

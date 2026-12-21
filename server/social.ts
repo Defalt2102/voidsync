@@ -7,6 +7,7 @@ import { art } from './board.ts'
 import { gif } from './gifs.ts'
 import { listFor } from './lists.ts'
 import { findUser, toUser } from './users.ts'
+import { inWords, isEmote } from '../shared/emotes.ts'
 import { mentioned } from '../shared/mentions.ts'
 import type { Attachment, Conversation, Friend, Message, Quote, Reaction, Social, Suggested } from '../shared/types.ts'
 
@@ -18,20 +19,21 @@ const shared = art.extend({
   thumb: picture, full: picture, w: size, h: size,
   url: z.string().max(500).regex(/^https:\/\/(danbooru\.donmai\.us|www\.pixiv\.net)\//, 'That artwork can’t be shared.'),
 })
+const TOO_LONG = 'Messages can be up to 2,000 characters.'
 const outgoing = z.object({
-  body: z.string().trim().max(2000, 'Messages can be up to 2,000 characters.').default(''),
+  body: z.string().trim().max(9000, TOO_LONG).refine(b => inWords(b).length <= 2000, TOO_LONG).default(''),
   attachment: z.union([z.object({ file: z.string().max(40) }), z.object({ gif }), z.object({ art: shared }), z.object({ list: z.number().int().positive() })]).optional(),
   replyTo: z.number().int().positive().optional(),
 }).refine(m => m.body || m.attachment, 'Write something first.')
 const oneEmoji = new RegExp('^\\p{RGI_Emoji}$', 'v')
-const emoji = z.string().max(40).regex(oneEmoji, 'That isn’t an emoji.')
+const emoji = z.string().max(64).refine(e => oneEmoji.test(e) || isEmote(e), 'That isn’t an emoji.')
 const MAX_REACTIONS = 20
 
 /** Rows with what belongs to them: the message they answer, and reactions. */
 function toMessages(db: DB, rows: any[]): Message[] {
   const among = (sql: string, ids: number[]) => (ids.length ? db.prepare(sql).all(JSON.stringify(ids)) as any[] : [])
   const quotes = new Map(among('SELECT * FROM messages WHERE id IN (SELECT value FROM json_each(?))', rows.map(r => r.reply_to).filter(Boolean)).map((q): [number, Quote] =>
-    [q.id, { id: q.id, userId: q.user_id, body: q.body.slice(0, 160), kind: q.attachment ? JSON.parse(q.attachment).kind : null }]))
+    [q.id, { id: q.id, userId: q.user_id, body: inWords(q.body).slice(0, 160), kind: q.attachment ? JSON.parse(q.attachment).kind : null }]))
   const reactions = new Map<number, Reaction[]>()
   for (const x of among('SELECT * FROM reactions WHERE message_id IN (SELECT value FROM json_each(?)) ORDER BY rowid', rows.map(r => r.id))) {
     const all = reactions.get(x.message_id) ?? [], same = all.find(r => r.emoji === x.emoji)

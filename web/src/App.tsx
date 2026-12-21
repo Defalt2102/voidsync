@@ -14,6 +14,7 @@ import { VoidDock } from './components/VoidDock.tsx'
 import { WhatsNew } from './components/WhatsNew.tsx'
 import { errorText } from './lib/api.ts'
 import { loadBoard } from './state/board.ts'
+import { loadEmotes } from './state/emotes.ts'
 import { loadGifs } from './state/gifs.ts'
 import { loadLibrary } from './state/library.ts'
 import { boot, useSession } from './state/session.ts'
@@ -28,7 +29,7 @@ export function App() {
   useEffect(() => {
     if (!id) return
     // Blocks can show up before the library and chats have arrived.
-    for (const load of [loadBoard, loadLibrary, loadSocial, loadGifs]) load().catch(e => toast(errorText(e)))
+    for (const load of [loadBoard, loadLibrary, loadSocial, loadGifs, loadEmotes]) load().catch(e => toast(errorText(e)))
   }, [id])
 
   // A file dropped beside a chat shouldn't replace the page.

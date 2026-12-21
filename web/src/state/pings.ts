@@ -1,6 +1,7 @@
 /** Pings: a sound and a notification of the computer, also while another tab or program is in front. */
 import { create } from 'zustand'
 import type { Conversation, Message, User } from '../../../shared/types.ts'
+import { inWords } from '../../../shared/emotes.ts'
 import { toast } from './ui.ts'
 
 /** Kept per browser, as the permission is. `asked` is when someone answered the offer to turn it on. */
@@ -71,7 +72,7 @@ export async function ping(m: Message, from: User, chat: Conversation | undefine
   if (s.popup && access() === 'granted') try {
     clearPing(m.conversationId)
     // The system plays its own sound unless ours was heard or sound is off.
-    const n = new Notification(title, { body: m.body.slice(0, 200), icon: from.avatar ?? '/logo.svg', tag: `ping-${m.id}`, requireInteraction: true, silent: heard || !s.sound })
+    const n = new Notification(title, { body: inWords(m.body).slice(0, 200), icon: from.avatar ?? '/logo.svg', tag: `ping-${m.id}`, requireInteraction: true, silent: heard || !s.sound })
     n.onclick = () => { window.focus(); n.close(); open() }
     shown.set(m.conversationId, n)
   } catch { /* phones only allow this in installed apps */ }

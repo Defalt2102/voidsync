@@ -72,6 +72,12 @@ Both are optional and set up once per server, in `.env`.
 
 - **GIF search:** get a free key at [partner.klipy.com](https://partner.klipy.com) and set `KLIPY_API_KEY`. Browsers call KLIPY directly, as its terms require, so people signed in to your server can see the key.
 - **Discord:** create an application at [discord.com/developers/applications](https://discord.com/developers/applications). Under *OAuth2*, add the redirect `http://localhost:3000/api/discord/callback` (or your own address with the same ending), then set `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`. VoidSync only asks for the Discord name and banner. People who link Discord can see each other under "Friends you might know". Discord doesn't share real friends lists with apps it hasn't approved.
+- **Emotes from your Discord server:** everyone on your VoidSync can use them in messages and reactions. You choose the server by inviting a bot to it:
+  1. Open your application at [discord.com/developers/applications](https://discord.com/developers/applications), or create one. Under *Bot*, press *Reset Token* and copy the token.
+  2. Set `DISCORD_BOT_TOKEN` in `.env` and restart VoidSync. Treat the token like a password.
+  3. The server log now shows an invite link. Open it and pick your server. You need the "Manage Server" permission there.
+
+  The bot needs no permissions and gets no messages. Invite it to more servers to add theirs. New, renamed and removed emotes show up at once.
 
 ## Hosting
 
