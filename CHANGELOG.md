@@ -1,5 +1,9 @@
 # Release notes
 
+## 1.1.1
+
+- Dragging with the mouse no longer selects text. Messages, posts and text fields can still be selected and copied
+
 ## 1.1.0
 
 - Danbooru images that a browser isn't allowed to load directly now come through your VoidSync server

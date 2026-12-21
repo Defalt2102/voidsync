@@ -4,7 +4,7 @@
 .viewport.panning { cursor: grabbing }
 .viewport.panning .block, body.moving .block:not(.dragging, .resizing) { pointer-events: none }
 .dots { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
-body.moving { user-select: none; -webkit-user-select: none }
+body.moving *, .viewport.panning * { user-select: none; -webkit-user-select: none }
 body.moving iframe { pointer-events: none }
 .world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0 }
 
@@ -20,7 +20,7 @@ body.moving iframe { pointer-events: none }
 .block-head { display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 6px 0 15px; flex: none; cursor: grab; touch-action: none; border-bottom: 1px solid var(--line); border-radius: 17px 17px 0 0; outline-offset: -3px }
 .block.dragging .block-head { cursor: grabbing }
 .block-head > svg { color: var(--accent); flex: none }
-.block-head h2 { flex: 1; font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: none; -webkit-user-select: none }
+.block-head h2 { flex: 1; font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .block-head .icon-btn { opacity: .55; transition: opacity .2s, background .2s, rotate .5s var(--spring) }
 .block:is(:hover, :focus-within) .block-head .icon-btn { opacity: 1 }
 .block-head .icon-btn[aria-expanded=true] { rotate: 90deg; color: var(--accent) }

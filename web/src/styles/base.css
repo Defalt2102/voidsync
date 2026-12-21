@@ -29,6 +29,10 @@ a { color: var(--accent); text-decoration: none }
 ul, ol { list-style: none }
 img { display: block }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+/* Dragging moves things here, so it never selects text. Only text worth copying can be selected. */
+body { user-select: none; -webkit-user-select: none }
+input, textarea, .msg p, .tweet .text, .details h2, .details .row > span, .error { user-select: text; -webkit-user-select: text }
+img { -webkit-user-drag: none }
 ::selection { background: var(--accent); color: var(--accent-ink) }
 * { scrollbar-width: thin; scrollbar-color: var(--line) transparent }
 
