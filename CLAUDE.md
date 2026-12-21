@@ -27,7 +27,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 - `server/watcher.ts` polls each distinct feed once for all viewers and pushes changes. Blocks use `useFeed`, which subscribes.
 - The camera and drags write to the DOM directly, not through React state.
 - The server runs TypeScript without a build step: no enums, no parameter properties, `.ts` in imports, `import type` for types.
-- The server never fetches an address supplied by a user, except `i.pximg.net` images.
+- The server never fetches an address supplied by a user, except images on `i.pximg.net` and `cdn.donmai.us` (`server/sources/image.ts`).
 
 Check with `npm run typecheck`, `npm test`, `npm run build`. `npm run demo` runs without outside sources.
 

@@ -1,6 +1,7 @@
 import type { Art, Page } from '../../shared/types.ts'
 import { HttpError } from '../http.ts'
-import { byDate, cached, gather, getJson, request, uniqueBy } from './upstream.ts'
+import { fetchImage } from './image.ts'
+import { byDate, cached, gather, getJson, uniqueBy } from './upstream.ts'
 
 const BASE = 'https://www.pixiv.net'
 const IMG = 'https://i.pximg.net'
@@ -101,15 +102,4 @@ export async function byArtists(ids: string[], o: PixivOptions): Promise<Page<Ar
 export const artistName = (id: string) => cached(`pixiv-name:${id}`, 24 * 3600_000, async () =>
   (await ajax(`/ajax/user/${id}?full=0&lang=en`)).name as string)
 
-export async function image(u: string) {
-  let url: URL
-  try { url = new URL(u) } catch { throw new HttpError(400, 'Not an image address.') }
-  if (url.origin !== IMG || url.username) throw new HttpError(400, 'Only Pixiv images are served here.')
-  const res = await request('Pixiv', url, headers())
-  const type = res.headers.get('content-type') ?? ''
-  if (!/^image\/(jpeg|png|gif|webp)$/.test(type)) {
-    await res.body?.cancel()
-    throw new HttpError(502, 'Pixiv sent something that isn’t an image.')
-  }
-  return { type, body: res.body! }
-}
+export const image = (u: string) => fetchImage('Pixiv', IMG, u, headers())

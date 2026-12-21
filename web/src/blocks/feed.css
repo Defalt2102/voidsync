@@ -9,6 +9,7 @@
 .tile .caption b, .tile .caption small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .tile .caption small { opacity: .8 }
 .tile .save { position: absolute; right: 6px; top: 6px; width: 34px; height: 34px; border-radius: 50%; background: #0c0716b8; color: #fff; opacity: 0; scale: .7; transition: .3s var(--spring) }
+.tile .broken { display: grid; place-items: center; height: 100%; padding: 8px; color: var(--dim); font-size: 13px }
 .tile:hover img.in { scale: 1.06 }
 .tile:is(:hover, :focus-within) .caption { opacity: 1; translate: 0 }
 .tile:is(:hover, :focus-within) .save, .tile .save.on { opacity: 1; scale: 1 }

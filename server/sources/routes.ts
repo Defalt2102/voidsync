@@ -4,7 +4,7 @@ import { pipeline } from 'node:stream/promises'
 import { Router } from 'express'
 import { z } from 'zod'
 import { HttpError, parse } from '../http.ts'
-import { autocomplete } from './danbooru.ts'
+import { autocomplete, image as danbooruImage } from './danbooru.ts'
 import * as demo from './demo.ts'
 import type { Feeds } from './index.ts'
 import * as pixiv from './pixiv.ts'
@@ -28,8 +28,8 @@ export function sources(feeds: Feeds, isDemo: boolean) {
     const id = parse(z.string().regex(/^\d{1,12}$/, 'Paste a Pixiv profile link or its numeric ID.'), req.params.id)
     res.json({ id, name: isDemo ? `Artist ${id}` : await pixiv.artistName(id) })
   })
-  r.get('/pixiv/image', async (req, res) => {
-    const img = await pixiv.image(parse(z.string().max(500), req.query.u))
+  for (const [path, load] of [['/pixiv/image', pixiv.image], ['/danbooru/image', danbooruImage]] as const) r.get(path, async (req, res) => {
+    const img = await load(parse(z.string().max(500), req.query.u))
     res.set({ 'Content-Type': img.type, 'Cache-Control': 'private, max-age=604800, immutable' })
     // A closed tab mid-download is not an error worth reporting.
     await pipeline(Readable.fromWeb(img.body as any), res).catch(() => {})

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type Ref } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react'
 import type { Art } from '../../../shared/types.ts'
+import { imageUrl, useRemoteImage } from '../lib/remoteImage.ts'
 import { toggleFollow, useFollowing } from '../state/library.ts'
 import { useUI } from '../state/ui.ts'
 import { SaveButton } from './SaveButton.tsx'
@@ -28,6 +29,16 @@ function Details({ art }: { art: Art }) {
   )
 }
 
+const slide = {
+  enter: (d: number) => ({ opacity: 0, x: d * 120, scale: 0.92 }), in: { opacity: 1, x: 0, scale: 1 },
+  leave: (d: number) => ({ opacity: 0, x: d * -120, scale: 0.92 }),
+}
+function Picture({ art, dir, ref }: { art: Art; dir: number; ref?: Ref<HTMLImageElement> }) {
+  const { src, onError } = useRemoteImage(art.full)
+  return <motion.img ref={ref} src={src} onError={onError} alt={art.title} referrerPolicy="no-referrer" style={{ aspectRatio: `${art.w}/${art.h}`, backgroundImage: `url("${imageUrl(art.thumb)}")` }}
+    custom={dir} variants={slide} initial="enter" animate="in" exit="leave" transition={spring} />
+}
+
 export function Lightbox() {
   const box = useUI(s => s.lightbox)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -45,7 +56,7 @@ export function Lightbox() {
     if (!open && d.open) d.close()
   }, [open])
   const next = box?.items[box.index + 1]
-  useEffect(() => { if (next) new Image().src = next.full }, [next])
+  useEffect(() => { if (next) new Image().src = imageUrl(next.full) }, [next])
   const art = box?.items[box.index]
   return (
     <dialog ref={dialog} className="lightbox" onClose={close} aria-label={art?.title}
@@ -54,9 +65,7 @@ export function Lightbox() {
       {art && box && <>
         <div className="stage">
           <AnimatePresence mode="popLayout" initial={false} custom={dir}>
-            <motion.img key={art.key} src={art.full} alt={art.title} referrerPolicy="no-referrer" style={{ aspectRatio: `${art.w}/${art.h}`, backgroundImage: `url("${art.thumb}")` }}
-              custom={dir} variants={{ enter: (d: number) => ({ opacity: 0, x: d * 120, scale: 0.92 }), in: { opacity: 1, x: 0, scale: 1 }, leave: (d: number) => ({ opacity: 0, x: d * -120, scale: 0.92 }) }}
-              initial="enter" animate="in" exit="leave" transition={spring} />
+            <Picture key={art.key} art={art} dir={dir} />
           </AnimatePresence>
           {box.index > 0 && <IconButton className="nav prev" label="Previous" onClick={() => go(-1)}><ChevronLeft /></IconButton>}
           {next && <IconButton className="nav next" label="Next" onClick={() => go(1)}><ChevronRight /></IconButton>}

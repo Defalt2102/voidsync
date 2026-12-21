@@ -1,5 +1,12 @@
 # Release notes
 
+## 1.1.0
+
+- Danbooru images that a browser isn't allowed to load directly now come through your VoidSync server
+- New switch in the Danbooru block: include explicit posts, after confirming you're 18 or older. Posts tagged as showing minors stay hidden
+- Hidden tags now also work on posts with very long tag lists
+- An image that can't be loaded says so instead of leaving a blank tile
+
 ## 1.0.0
 
 The first release of VoidSync: Danbooru, Pixiv, X, VTubers and your friends, live on one dotted canvas.

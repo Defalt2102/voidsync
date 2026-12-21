@@ -22,20 +22,20 @@ const post = (id: number, rating = 'g', tags = 'moon') => ({
 
 test('danbooru merges tags, drops duplicates, ratings and hidden tags', async () => {
   answer(u => (u.includes('tags=a&') ? [post(1), post(3, 'e'), post(4, 's')] : [post(1), post(2), post(5, 'g', 'spiders'), { id: 9, rating: 'g' }]))
-  const r = await danbooru.posts({ queries: ['a', 'b'], hide: ['spiders'], sensitive: false, page: 1 })
+  const r = await danbooru.posts({ queries: ['a', 'b'], hide: ['spiders'], sensitive: false, explicit: false, page: 1 })
   assert.deepEqual(r.items.map(i => i.key), ['danbooru:2', 'danbooru:1'])
   assert.equal(r.items[0].title, 'gawr gura')
-  const s = await danbooru.posts({ queries: ['a', 'b'], hide: [], sensitive: true, page: 1 })
+  const s = await danbooru.posts({ queries: ['a', 'b'], hide: [], sensitive: true, explicit: false, page: 1 })
   assert.ok(s.items.some(i => i.key === 'danbooru:4'))
   assert.ok(!s.items.some(i => i.key === 'danbooru:3'))
 })
 
 test('one failing tag does not empty the feed, all failing does', async () => {
   answer(u => (u.includes('tags=bad') ? new Response('', { status: 500 }) : [post(1)]))
-  const r = await danbooru.posts({ queries: ['fine', 'bad1'], hide: [], sensitive: false, page: 1 })
+  const r = await danbooru.posts({ queries: ['fine', 'bad1'], hide: [], sensitive: false, explicit: false, page: 1 })
   assert.equal(r.items.length, 1)
   assert.match(r.notice!, /bad1/)
-  await assert.rejects(danbooru.posts({ queries: ['bad2'], hide: [], sensitive: false, page: 1 }), /HTTP 500/)
+  await assert.rejects(danbooru.posts({ queries: ['bad2'], hide: [], sensitive: false, explicit: false, page: 1 }), /HTTP 500/)
 })
 
 test('pixiv rebuilds uncropped images and only proxies pixiv', async () => {
@@ -67,4 +67,19 @@ test('youtube, holodex and X answers are understood', () => {
   assert.deepEqual([h[0].channel, h[0].viewers], ['Name', 5])
   const x = parseTweets({ data: [{ id: '1', author_id: 'u', text: 'a &amp; b https://t.co/abc', created_at: '2026-01-05T10:00:00Z', attachments: { media_keys: ['m'] } }], includes: { users: [{ id: 'u', username: 'h', name: 'H' }], media: [{ media_key: 'm', url: 'https://pbs.twimg.com/1.jpg' }] } })
   assert.deepEqual([x[0].text, x[0].media.length, x[0].url], ['a & b', 1, 'https://x.com/h/status/1'])
+})
+
+test('explicit posts need the switch, and never include minors', async () => {
+  const long = Array.from({ length: 80 }, (_, i) => `t${i}`).join(' ')
+  answer(() => [post(1), post(2, 'q'), post(3, 'e'), post(4, 'e', `${long} loli`), post(5, 's', 'child'), post(6, 'e', `${long} spiders`)])
+  const run = (o: object) => danbooru.posts({ queries: ['x'], hide: ['spiders'], sensitive: true, explicit: false, page: 1, ...o }).then(r => r.items.map(i => i.key.slice(9)).sort().join())
+  assert.equal(await run({}), '1')
+  assert.equal(await run({ explicit: true }), '1,2,3')
+})
+
+test('danbooru images are only fetched from its image host', async () => {
+  const f = answer(() => new Response('x', { headers: { 'content-type': 'image/webp' } }))
+  assert.equal((await danbooru.image('https://cdn.donmai.us/720x720/a.webp')).type, 'image/webp')
+  for (const u of ['http://cdn.donmai.us/a', 'https://cdn.donmai.us.evil.com/a', 'http://127.0.0.1/']) await assert.rejects(danbooru.image(u))
+  assert.equal(f.mock.callCount(), 1)
 })

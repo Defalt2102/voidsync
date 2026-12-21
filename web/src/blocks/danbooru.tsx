@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { Art } from '../../../shared/types.ts'
 import { ListInput, Segmented, Toggle } from '../components/ui.tsx'
 import { suggestTags } from '../lib/tags.ts'
@@ -14,7 +15,7 @@ export function View({ config }: BlockProps) {
   const follows = useFollowValues('danbooru'), loaded = useLibrary(s => s.loaded)
   const following = config.mode === 'following'
   const tags = following ? follows.split(',').filter(Boolean).slice(-MAX) : config.tags
-  const feed = useFeed<Art>(following && (!loaded || !tags.length) ? null : address('danbooru', { q: tags, hide: config.hide, sensitive: config.sensitive }), keyOf)
+  const feed = useFeed<Art>(following && (!loaded || !tags.length) ? null : address('danbooru', { q: tags, hide: config.hide, sensitive: config.sensitive, explicit: config.explicit }), keyOf)
   return (
     <FeedShell feed={feed} tall empty={following && !tags.length
       ? <><p>You don’t follow any tags yet.</p><button className="btn primary" onClick={() => useUI.setState({ panel: 'follows' })}>Follow artists and tags</button></>
@@ -30,11 +31,17 @@ const cleanTag = (raw: string) => {
 }
 const pretty = (t: string) => t.replace(/ /g, ' + ').replace(/_/g, ' ')
 export function Settings({ config, setConfig }: BlockProps) {
+  const [asking, setAsking] = useState(false)
   return <>
     <Segmented label="Show" value={config.mode} onChange={mode => setConfig({ mode })} options={[['following', 'Following'], ['tags', 'Chosen tags']]} />
     {config.mode === 'tags' && <ListInput label="Tags" items={config.tags} display={pretty} placeholder="hatsune_miku" suggest={suggestTags} clean={cleanTag} onChange={tags => setConfig({ tags })} />}
     <ListInput label="Hide posts with" items={config.hide} display={pretty} placeholder="spider" suggest={suggestTags} clean={r => r.trim().toLowerCase().replace(/\s+/g, '_')} onChange={hide => setConfig({ hide })} />
     <div className="field"><span className="label">Image size</span><Segmented label="Image size" value={config.size} options={sizes} onChange={size => setConfig({ size })} /></div>
-    <Toggle label="Include sensitive posts" hint="Swimwear and similar. Explicit posts never appear." on={!!config.sensitive} onChange={sensitive => setConfig({ sensitive })} />
+    <Toggle label="Include sensitive posts" hint="Swimwear and similar." on={!!config.sensitive} onChange={sensitive => setConfig({ sensitive })} />
+    <Toggle label="Include explicit posts" hint="Questionable and explicit ratings. Adults only." on={!!config.explicit} onChange={on => (on ? setAsking(true) : setConfig({ explicit: false }))} />
+    {asking && !config.explicit && (
+      <div className="field" role="alert"><span>Are you 18 or older?</span>
+        <div className="row"><button className="btn primary" onClick={() => { setAsking(false); setConfig({ explicit: true }) }}>Yes, show explicit posts</button><button className="btn" onClick={() => setAsking(false)}>No</button></div></div>
+    )}
   </>
 }

@@ -44,7 +44,7 @@ Copy `.env.example` to `.env` to add keys. All of them are optional.
 
 These sites don't push updates to others, so the server checks each watched feed every 30 seconds to 2 minutes, once for all viewers, and pushes what's new straight to the browser. With an X token, frequent checks can add to your X bill.
 
-Pixiv and YouTube uploads use the sites' public but undocumented or limited interfaces, which can change. Explicit posts are always filtered out. Sensitive ones are off by default.
+Pixiv and YouTube uploads use the sites' public but undocumented or limited interfaces, which can change. Sensitive posts are off by default. Danbooru blocks can also show explicit posts after an age confirmation; Pixiv blocks never show R-18 works.
 
 ## Hosting
 

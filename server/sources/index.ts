@@ -33,9 +33,9 @@ const registry: Record<FeedKind, Def<any>> = {
     every: 30_000,
     query: z.object({
       q: csv(/^[^\s,]+( [^\s,]+)?$/, 40, 'has too many tags. Danbooru allows two per search.'),
-      hide: csv(/^[^\s,]+$/, 100, 'isn’t a single tag.'), sensitive: flag, page,
+      hide: csv(/^[^\s,]+$/, 100, 'isn’t a single tag.'), sensitive: flag, explicit: flag, page,
     }),
-    load: q => danbooru.posts({ queries: q.q, hide: q.hide, sensitive: q.sensitive, page: q.page }),
+    load: q => danbooru.posts({ queries: q.q, hide: q.hide, sensitive: q.sensitive, explicit: q.explicit, page: q.page }),
     demo: q => demo.art('danbooru', q.q.join(), q.page),
   }),
   pixiv: define({
