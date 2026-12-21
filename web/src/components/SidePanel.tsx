@@ -1,15 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ImageUp, LogOut, X } from 'lucide-react'
+import { LogOut, X } from 'lucide-react'
 import type { FollowSource } from '../../../shared/types.ts'
-import { api, errorText } from '../lib/api.ts'
+import { errorText } from '../lib/api.ts'
 import { pixivArtist, youtubeChannel } from '../lib/feeds.ts'
-import { prepareAvatar, upload } from '../lib/upload.ts'
 import { suggestTags } from '../lib/tags.ts'
 import { toggleFollow, useLibrary } from '../state/library.ts'
 import { signOut, updateMe, useSession } from '../state/session.ts'
-import { toast, useUI } from '../state/ui.ts'
+import { useUI } from '../state/ui.ts'
 import { Accounts } from './Accounts.tsx'
+import { ProfilePicture } from './ProfilePicture.tsx'
 import { Avatar, bannerStyle, IconButton, spring, SuggestInput } from './ui.tsx'
 
 type Found = { value: string; label: string }
@@ -29,7 +29,7 @@ const sources: Record<FollowSource, { name: string; what: string; placeholder: s
     if (!h) throw new Error('Enter an account name such as @hololive_En.')
     return { value: h[1] ?? h[2], label: `@${h[1] ?? h[2]}` }
   } },
-  youtube: { name: 'YouTube', what: 'VTuber channels', placeholder: '@handle or channel link', find: async raw => {
+  youtube: { name: 'YouTube', what: 'Channels', placeholder: '@handle or channel link', find: async raw => {
     const id = raw.match(/(UC[\w-]{22})/)?.[1]
     if (id) return { value: id, label: id }
     const handle = raw.trim().match(/@([^/?\s]+)/)?.[1] ?? raw.trim()
@@ -74,18 +74,11 @@ function Profile() {
   const me = useSession(s => s.me)!
   const [name, setName] = useState(me.displayName)
   const [hue, setHue] = useState(me.hue)
-  const file = useRef<HTMLInputElement>(null)
-  const [busy, setBusy] = useState(false)
-  async function picture(job: () => Promise<unknown>) { setBusy(true); try { await job() } catch (e) { toast(errorText(e)) } finally { setBusy(false) } }
   useEffect(() => { setName(me.displayName); setHue(me.hue) }, [me.displayName, me.hue])
   return (
     <>
       <div className={`profile ${me.banner ? 'bannered' : ''}`} style={bannerStyle(me)}><Avatar user={{ displayName: name || me.username, hue, avatar: me.avatar }} size={76} /><div><b>{me.displayName}</b><span className="dim">@{me.username}</span></div></div>
-      <div className="row">
-        <button className="btn" disabled={busy} onClick={() => file.current!.click()}><ImageUp size={16} />{me.avatar ? 'Change picture' : 'Upload a picture'}</button>
-        {me.avatar && <button className="btn ghost" disabled={busy} onClick={() => void picture(() => api('DELETE', '/me/avatar'))}>Remove picture</button>}
-        <input ref={file} type="file" hidden accept="image/*" onChange={e => { const f = e.target.files![0]; e.target.value = ''; if (f) void picture(async () => upload('PUT', '/me/avatar', await prepareAvatar(f))) }} />
-      </div>
+      <ProfilePicture />
       <p className="dim">Friends add you with your username.</p>
       <form className="field" onSubmit={e => { e.preventDefault(); void updateMe({ displayName: name.trim(), hue }) }}>
         <label className="field"><span className="label">Display name</span><input value={name} maxLength={32} required onChange={e => setName(e.target.value)} /></label>

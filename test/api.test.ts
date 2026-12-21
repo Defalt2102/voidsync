@@ -193,14 +193,29 @@ test('gifs and artwork only come from their own sites', async () => {
   assert.deepEqual((await a.call('GET', '/gifs')).body, [])
 })
 
-test('avatars replace each other', async () => {
+test('avatars replace each other, and only their owner sees earlier ones', async () => {
   const a = await signUp('face_a'), b = await signUp('face_b')
   const one = await (await raw(a, 'PUT', '/me/avatar', PNG)).json() as any
   assert.equal((await raw(b, 'GET', one.avatar.slice(4))).status, 200)
   const two = await (await raw(a, 'PUT', '/me/avatar', PNG)).json() as any
   assert.notEqual(two.avatar, one.avatar)
   assert.equal((await raw(b, 'GET', one.avatar.slice(4))).status, 404)
+  assert.equal((await raw(a, 'GET', one.avatar.slice(4))).status, 200)
   assert.equal((await (await raw(a, 'DELETE', '/me/avatar')).json() as any).avatar, null)
+  const past = async () => (await a.call('GET', '/me/avatars')).body as string[]
+  assert.deepEqual(await past(), [two.avatar, one.avatar])
+  const id = one.avatar.split('/').at(-1)
+  assert.equal((await b.call('PUT', `/me/avatar/${id}`)).status, 404)
+  assert.equal((await b.call('DELETE', `/me/avatars/${id}`)).status, 404)
+  assert.equal((await a.call('PUT', `/me/avatar/${id}`)).body.avatar, one.avatar)
+  assert.deepEqual(await past(), [two.avatar])
+  // The one being worn isn't an earlier one.
+  assert.equal((await a.call('DELETE', `/me/avatars/${id}`)).status, 404)
+  assert.equal((await a.call('DELETE', `/me/avatars/${two.avatar.split('/').at(-1)}`)).status, 204)
+  assert.equal((await raw(a, 'GET', two.avatar.slice(4))).status, 404)
+  for (let i = 0; i < 12; i++) await raw(a, 'PUT', '/me/avatar', PNG)
+  assert.equal((await past()).length, 10)
+  assert.equal((await raw(a, 'GET', one.avatar.slice(4))).status, 404)
 })
 
 test('discord: linking needs the same session, gives a banner, and suggests other linked people', async t => {

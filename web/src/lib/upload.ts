@@ -1,15 +1,16 @@
 /** Gets files ready and sends them, with progress. */
+import { drawCut, type Cut } from './crop.ts'
 import { ApiError, clientId } from './api.ts'
 
 export interface Ready { blob: Blob; w: number; h: number; video: boolean; preview: string }
 
 const canvasBlob = (c: HTMLCanvasElement, type: string, q: number) => new Promise<Blob>((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error('This image can’t be read.'))), type, q))
-function draw(img: ImageBitmap, w: number, h: number, sx = 0, sy = 0, sw = img.width, sh = img.height) {
+function draw(img: ImageBitmap, w: number, h: number) {
   const c = document.createElement('canvas')
   c.width = w; c.height = h
   const g = c.getContext('2d')!
   g.imageSmoothingQuality = 'high'
-  g.drawImage(img, sx, sy, sw, sh, 0, 0, w, h)
+  g.drawImage(img, 0, 0, w, h)
   return c
 }
 
@@ -33,12 +34,11 @@ export async function prepare(file: File): Promise<Ready> {
   return { blob, w, h, video: false, preview: URL.createObjectURL(blob) }
 }
 
-/** A square avatar, cut from the middle. Small GIFs stay as they are, so they keep moving. */
-export async function prepareAvatar(file: File): Promise<Blob> {
-  if (file.type === 'image/gif' && file.size < 4_000_000) return file
-  const img = await createImageBitmap(file).catch(() => { throw new Error('This file isn’t an image.') })
-  const side = Math.min(img.width, img.height), out = Math.min(384, side)
-  return canvasBlob(draw(img, out, out, (img.width - side) / 2, (img.height - side) / 2, side, side), 'image/webp', 0.9)
+export const MAX_AVATAR = 4_000_000
+export function cutAvatar(img: ImageBitmap, cut: Cut): Promise<Blob> {
+  const c = document.createElement('canvas')
+  drawCut(c, img, cut, Math.round(Math.min(384, Math.max(96, Math.min(img.width, img.height) / cut.zoom))))
+  return canvasBlob(c, 'image/webp', 0.9)
 }
 
 export function upload<T>(method: string, path: string, blob: Blob, onProgress?: (part: number) => void, signal?: AbortSignal): Promise<T> {

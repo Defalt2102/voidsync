@@ -39,8 +39,9 @@ export interface NewsItem { id: string; title: string; url: string; source: stri
   html?: string
 }
 export interface Stream {
-  id: string; title: string; channel: string; channelId: string; avatar?: string; thumb: string
-  status: 'live' | 'upcoming' | 'video'; start: string; viewers?: number
+  id: string; url: string; title: string; channel: string; channelId: string; avatar?: string; thumb: string
+  /** `channel` is one that isn't live, or a link someone added. */
+  status: 'live' | 'upcoming' | 'video' | 'channel'; start: string; viewers?: number
 }
 
 export interface Page<T> { items: T[]; next: number | null; demo?: boolean; notice?: string }

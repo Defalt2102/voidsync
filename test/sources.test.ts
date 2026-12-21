@@ -3,7 +3,7 @@ import { afterEach, mock, test } from 'node:test'
 import { danbooruImage, pixivImage } from '../server/image.ts'
 import * as danbooru from '../sources/danbooru.ts'
 import { parseNews } from '../sources/news.ts'
-import { parseHolodex, parseYoutube } from '../sources/streams.ts'
+import { parseHolodex, parseKick, parseTwitch, parseYoutube, parseYoutubeLive, streams } from '../sources/streams.ts'
 import { parseTweets } from '../sources/twitter.ts'
 import * as pixiv from '../sources/pixiv.ts'
 
@@ -89,4 +89,31 @@ test('news: reddit posts bring their text and picture', () => {
   const [r] = parseNews(`<feed><entry><id>1</id><title>T</title><link href="https://www.reddit.com/r/a/1"/><content type="html">&lt;p&gt;Hi &lt;img src="https://preview.redd.it/a.jpg?x=1&amp;amp;y=2"&gt;&lt;/p&gt;</content></entry></feed>`, 'r/a')
   assert.match(r.html!, /^<p>Hi/)
   assert.equal(r.image, 'https://preview.redd.it/a.jpg?x=1&y=2')
+})
+
+const UC = 'UC1DCedRgGHBdm81E1llLhOQ'
+const livePage = (id: string, more: string) => `<link rel="canonical" href="https://www.youtube.com/watch?v=${id}"><meta name="title" content="Karaoke &amp; chat">"ownerChannelName":"Pek\\u006f",${more}`
+test('streams: live, upcoming and quiet channels on each site', () => {
+  const [live] = parseYoutubeLive(livePage('abcdefghijk', '"isLiveNow":true,"startTimestamp":"2026-01-05T10:00:00+00:00","originalViewCount":"1234"'), UC)
+  assert.deepEqual([live.status, live.title, live.channel, live.viewers, live.start], ['live', 'Karaoke & chat', 'Peko', 1234, '2026-01-05T10:00:00.000Z'])
+  assert.equal(parseYoutubeLive(livePage('abcdefghijk', '"isLiveNow":false,"isUpcoming":true,"startTimestamp":"2026-01-05T10:00:00+00:00"'), UC)[0].status, 'upcoming')
+  assert.deepEqual(parseYoutubeLive('<link rel="canonical" href="https://www.youtube.com/channel/UC1">"isLiveNow":true', UC), [])
+  const og = '<meta property="og:title" content="Nova - Twitch"/><meta property="og:image" content="https://static-cdn.jtvnw.net/a.png"/>'
+  const on = parseTwitch(`${og}<script type="application/ld+json">{"@graph":[{"@type":"VideoObject","description":"Ranked!","publication":{"isLiveBroadcast":true,"startDate":"2026-01-05T10:00:00Z"}}]}</script>`, 'nova')
+  assert.deepEqual([on.status, on.title, on.channel, on.url], ['live', 'Ranked!', 'Nova', 'https://www.twitch.tv/nova'])
+  assert.deepEqual([parseTwitch(og, 'nova').status, parseTwitch(og, 'nova').title], ['channel', 'Nova'])
+  const k = parseKick({ user: { username: 'Rin' }, livestream: { is_live: true, session_title: 'Hi', viewer_count: 7, start_time: '2026-01-05 10:00:00', thumbnail: { url: 'https://images.kick.com/a.webp' } } }, 'rin')
+  assert.deepEqual([k.status, k.viewers, k.start], ['live', 7, '2026-01-05T10:00:00.000Z'])
+  assert.equal(parseKick({ user: { username: 'Rin' }, livestream: null }, 'rin').status, 'channel')
+})
+test('streams: a live video is listed once, and one failing site leaves the rest', async () => {
+  answer((u: any) => {
+    const url = String(u)
+    if (url.includes('videos.xml')) return new Response(`<feed><entry><yt:videoId>abcdefghijk</yt:videoId><yt:channelId>${UC}</yt:channelId><title>K</title><author><name>P</name></author><published>2026-01-05T10:00:00+00:00</published></entry></feed>`)
+    if (url.endsWith('/live')) return new Response(livePage('abcdefghijk', '"isLiveNow":true'))
+    return new Response('', { status: 503 })
+  })
+  const r = await streams({ org: '', everyone: false, channels: [UC, 'twitch:nova'] })
+  assert.deepEqual(r.items.map(s => s.status), ['live'])
+  assert.match(r.notice!, /1 of 2/)
 })

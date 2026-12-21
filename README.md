@@ -24,7 +24,7 @@ npm start        # http://localhost:3000
 
 - **A blank, dotted canvas** to fill with blocks. Double-click where you want a block, or drag one out of the menu. Move blocks by their header, resize them at the edges, pan and zoom anywhere. Scroll to zoom, drag the background to move around. *Tidy up* packs everything neatly.
 - **The void.** Blocks come out of the black hole at the bottom. Drop one back in to remove it.
-- **Eleven blocks:** Danbooru, Pixiv, X / Twitter, VTuber streams, news, video player, chat, collection, checklist, note and clock. Add any of them more than once, each with its own settings, name and colour.
+- **Eleven blocks:** Danbooru, Pixiv, X / Twitter, streams, news, video player, chat, collection, checklist, note and clock. Add any of them more than once, each with its own settings, name and colour.
 - **Follow** Danbooru tags and artists, Pixiv artists, X accounts and YouTube channels.
 - **Chat** with friends in private or group chats, with replies, emoji reactions, presence, typing and unread counts. Share images, videos, artwork and GIFs, upload a profile picture, and link Discord to show your banner and find people you know.
 - **Checklists** to share. Send one to a chat or give friends its code, and everyone ticks things off together.
@@ -52,7 +52,7 @@ The companion only answers pages you connect this way. With your sign-ins it rea
 | Danbooru | Works | Name and API key: higher limits |
 | Pixiv | Rankings, tags, artists | Sign in on pixiv.net in the same browser |
 | X / Twitter | X's embedded timelines, one account at a time, often limited | Sign in on x.com: the real X, with your timeline, accounts and hashtags |
-| VTuber streams | Recent uploads from YouTube | Holodex key (free): live and upcoming streams |
+| Streams | YouTube, Twitch and Kick channels: live streams and new videos | Holodex key (free): every VTuber who's live |
 | News | Google News and Reddit | |
 
 **How X works:** blocks show X's own pages. X doesn't allow that by default, so the companion lifts the block for connected VoidSync pages, and copies your X cookies into a compartment of the same browser that only counts for X inside VoidSync. The page and the server never see them, and signing out on x.com clears them. X may object to being shown inside other apps, so use it at your own risk.

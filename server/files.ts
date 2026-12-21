@@ -17,6 +17,8 @@ const MB = 1024 * 1024
 export const maxUpload = () => (Number(process.env.MAX_UPLOAD_MB) || 50) * MB
 const QUOTA = 2048 * MB
 const DAY = 24 * 3600_000
+/** Earlier avatars a person can go back to. */
+const MAX_PAST = 10
 
 /** Reads the type from the content itself. What the browser claims doesn't count. */
 export function sniff(b: Buffer): string | null {
@@ -80,16 +82,27 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     const id = parse(z.string().regex(/^[0-9a-f]{32}$/), req.params.id)
     const f = db.prepare('SELECT * FROM files WHERE id = ?').get(id) as any
     // Avatars are for everyone signed in, shared files only for people in that chat.
-    if (!f || (f.conversation_id && !memberIds(db, f.conversation_id).includes(req.user.id))) throw new HttpError(404, 'That file isn’t available.')
+    // Earlier avatars only for the person they show.
+    const allowed = f && (f.conversation_id ? memberIds(db, f.conversation_id).includes(req.user.id) : f.user_id === req.user.id || findUser(db, f.user_id).avatar === id)
+    if (!allowed) throw new HttpError(404, 'That file isn’t available.')
     res.set({ 'Content-Type': f.type, 'Cache-Control': 'private, max-age=31536000, immutable' })
     res.sendFile(id, { root: dir, cacheControl: false }, () => {})
   })
 
+  const past = (userId: number) => (db.prepare('SELECT f.id FROM files f JOIN users u ON u.id = f.user_id WHERE f.user_id = ? AND f.conversation_id IS NULL AND f.used = 1 AND f.id IS NOT u.avatar ORDER BY f.created DESC').all(userId) as any[]).map(f => f.id as string)
+  function earlier(req: Request) {
+    const id = String(req.params.id)
+    if (!past(req.user.id).includes(id)) throw new HttpError(404, 'That picture is gone.')
+    return id
+  }
   async function setAvatar(userId: number, id: string | null) {
-    const old = findUser(db, userId).avatar
+    const old = findUser(db, userId).avatar, now = Date.now()
     db.prepare('UPDATE users SET avatar = ? WHERE id = ?').run(id, userId)
-    if (id) db.prepare('UPDATE files SET used = 1 WHERE id = ?').run(id)
-    if (old) await drop(old)
+    // Ordered by when each was last worn.
+    const worn = db.prepare('UPDATE files SET used = 1, created = ? WHERE id = ?')
+    if (old) worn.run(now - 1, old)
+    if (id) worn.run(now, id)
+    for (const f of past(userId).slice(MAX_PAST)) await drop(f)
     const me = toMe(findUser(db, userId))
     changed(me)
     return me
@@ -97,6 +110,13 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   r.put('/me/avatar', async (req, res) => {
     const id = await save(req, { conversation: null, max: 4 * MB, type: /^image\//, w: 1, h: 1, wrong: 'Pick a PNG, JPG, GIF, WebP or AVIF image.' })
     res.json(await setAvatar(req.user.id, id))
+  })
+  r.get('/me/avatars', (req, res) => { res.json(past(req.user.id).slice(0, MAX_PAST).map(id => `/api/files/${id}`)) })
+  r.put('/me/avatar/:id', async (req, res) => { res.json(await setAvatar(req.user.id, earlier(req))) })
+  r.delete('/me/avatars/:id', async (req, res) => {
+    await drop(earlier(req))
+    changed(toMe(findUser(db, req.user.id)))
+    res.status(204).end()
   })
   r.delete('/me/avatar', async (req, res) => { res.json(await setAvatar(req.user.id, null)) })
 

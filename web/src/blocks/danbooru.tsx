@@ -6,16 +6,20 @@ import { address, useFeed } from '../lib/useFeed.ts'
 import { useFollowValues, useLibrary } from '../state/library.ts'
 import { useUI } from '../state/ui.ts'
 import { ArtWall, sizes } from './ArtWall.tsx'
-import { FeedShell } from './FeedShell.tsx'
+import { useWalled } from '../lib/remoteImage.ts'
+import { FeedShell, NeedsCompanion } from './FeedShell.tsx'
 import type { BlockProps } from './registry.ts'
 
 const MAX = 40
 const keyOf = (a: Art) => a.key
 export function View({ config }: BlockProps) {
   const follows = useFollowValues('danbooru'), loaded = useLibrary(s => s.loaded)
+  const walled = useWalled(s => s['cdn.donmai.us'])
   const following = config.mode === 'following'
   const tags = following ? follows.split(',').filter(Boolean).slice(-MAX) : config.tags
   const feed = useFeed<Art>(following && (!loaded || !tags.length) ? null : address('danbooru', { q: tags, hide: config.hide, sensitive: config.sensitive, explicit: config.explicit }), keyOf)
+  // Rather than a wall of holes.
+  if (walled) return <NeedsCompanion>Danbooru stopped showing its pictures inside other websites. With the VoidSync companion, they work.</NeedsCompanion>
   return (
     <FeedShell feed={feed} tall empty={following && !tags.length
       ? <><p>You don’t follow any tags yet.</p><button className="btn primary" onClick={() => useUI.setState({ panel: 'follows' })}>Follow artists and tags</button></>

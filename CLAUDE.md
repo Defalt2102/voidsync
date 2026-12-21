@@ -30,6 +30,8 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Checklists (server / client) | `server/lists.ts` / `web/src/state/lists.ts`, `web/src/blocks/checklist.tsx` |
 | Emoji picker, floating things | `web/src/components/EmojiPicker.tsx`, `web/src/lib/emoji.json` (names from emojibase, MIT), `web/src/lib/popover.ts` |
 | Message box, uploads, GIF picker | `web/src/blocks/chat/Composer.tsx`, `GifPicker.tsx`, `web/src/lib/upload.ts`, `klipy.ts` |
+| Which links the streams block takes / live checks | `web/src/lib/channels.ts` / `sources/streams.ts` |
+| Profile picture: cropping, earlier ones | `web/src/components/AvatarCrop.tsx`, `ProfilePicture.tsx`, `web/src/lib/crop.ts` |
 | Stored files, avatars / favourite GIFs | `server/files.ts` / `server/gifs.ts` |
 | Discord linking | `server/discord.ts`, `web/src/components/Accounts.tsx` |
 | What others see of a user | `server/users.ts` |
@@ -48,6 +50,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 - `sources/watcher.ts` polls each distinct feed once and pushes changes. Blocks use `useFeed`, which subscribes.
 - The camera and drags write to the DOM directly, not through React state.
 - The server runs TypeScript without a build step: no enums, no parameter properties, `.ts` in imports, `import type` for types.
+- Danbooru answers 403 to pictures inside other sites unless the referer is its own. Only the companion can set that, so without it `useWalled` (`remoteImage.ts`) explains instead of showing holes.
 - KLIPY is called from the browser only, never through the server or a cache. Its terms require it.
 - The server never fetches an address supplied by a user, except images on `i.pximg.net` and `cdn.donmai.us` (`server/image.ts`), and those only with `SERVER_FEEDS`.
 

@@ -1,5 +1,16 @@
 # Release notes
 
+## 1.9.0
+
+- **The VTuber streams block is now the Streams block.** Add any YouTube, Twitch or Kick channel by its link, and see who's live, what's next and the newest videos. A click plays it in your video block. No Holodex key needed.
+- **Links to single videos** from YouTube, Twitch, Vimeo, Niconico and Bilibili can go on the list too.
+- The video player now plays **Kick**, **Bilibili** and whole YouTube channels.
+- **Crop your profile picture** when you upload it: move, zoom, turn and mirror it. Animated GIFs can stay animated.
+- **Your last 10 profile pictures** are kept in your profile, only for you. Go back to one with a click, or delete it for good.
+- **Danbooru's "Image didn't load":** Danbooru blocks its pictures inside other websites, so they only work with the companion. The block now says so and helps you set it up.
+- With the companion, a picture that fails is tried again by itself.
+- **The companion has a new version**, which it needs to see who's live. VoidSync shows you how to update.
+
 ## 1.8.0
 
 - **New block: Checklist.** Make a list, then send it to a chat or give friends its code. Everyone on it sees entries and ticks as they happen

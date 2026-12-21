@@ -3,7 +3,7 @@ import type { Art } from '../../../shared/types.ts'
 import { SaveButton } from '../components/SaveButton.tsx'
 import { dragArt } from '../lib/drag.ts'
 import { artItems, offer } from '../lib/menu.ts'
-import { useRemoteImage } from '../lib/remoteImage.ts'
+import { useRemoteImage, useWalled } from '../lib/remoteImage.ts'
 import { openArt } from '../state/ui.ts'
 
 const target = { s: 120, m: 190, l: 300 } as const
@@ -59,8 +59,8 @@ export function ArtWall({ items, size, scroller, onEnd }: { items: Art[]; size: 
   )
 }
 function Thumb({ url }: { url: string }) {
-  const { src, failed, onError } = useRemoteImage(url)
-  if (failed) return <span className="broken">Image didn’t load</span>
+  const { src, failed, onError } = useRemoteImage(url), walled = useWalled(s => url.startsWith('https:') && s[new URL(url).hostname])
+  if (failed) return <span className="broken">{walled ? 'Needs the companion' : 'Image didn’t load'}</span>
   return <img src={src} alt="" decoding="async" referrerPolicy="no-referrer" onError={onError} onLoad={e => e.currentTarget.classList.add('in')} />
 }
 export const sizes: ['s' | 'm' | 'l', string][] = [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]

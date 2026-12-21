@@ -6,7 +6,7 @@ export const meta: Record<BlockType, Meta> = {
   danbooru: { name: 'Danbooru', blurb: 'Tags and artists you follow', w: 528, h: 672, minW: 240, minH: 240, config: { mode: 'tags', tags: ['virtual_youtuber'], hide: [], size: 'm' } },
   pixiv: { name: 'Pixiv', blurb: 'Rankings, tags and artists', w: 456, h: 576, minW: 240, minH: 240, config: { mode: 'ranking', ranking: 'daily', tags: [], size: 'm' } },
   twitter: { name: 'X / Twitter', blurb: 'Your timeline, accounts, hashtags', w: 384, h: 576, minW: 288, minH: 240, config: { mode: 'home', watch: ['hololive_En', 'NIJISANJI_World'] } },
-  streams: { name: 'VTuber streams', blurb: 'Live, upcoming and new videos', w: 432, h: 480, minW: 264, minH: 216, config: { mode: 'all', org: '' } },
+  streams: { name: 'Streams', blurb: 'Channels you like, live and new', w: 432, h: 480, minW: 264, minH: 216, config: { mode: 'mine', org: '', links: [] } },
   news: { name: 'News', blurb: 'Headlines and community posts', w: 408, h: 432, minW: 264, minH: 192, config: { topics: ['VTuber'], subs: ['VirtualYoutubers', 'Hololive'] } },
   video: { name: 'Video player', blurb: 'YouTube, Twitch, Niconico, files', w: 600, h: 432, minW: 288, minH: 240, config: { url: '', queue: [] } },
   chat: { name: 'Chat', blurb: 'Friends, private and group chats', w: 480, h: 528, minW: 288, minH: 264, config: {} },

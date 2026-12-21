@@ -59,7 +59,7 @@ const registry: Record<FeedKind, Def<any>> = {
     every: 30_000,
     query: z.object({
       org: z.enum(['', 'Hololive', 'Nijisanji', 'VSpo', 'Phase Connect', 'Independents']).default(''),
-      channels: csv(/^UC[\w-]{22}$/, 60, 'isn’t a YouTube channel ID.'),
+      everyone: flag, channels: csv(/^(UC[\w-]{22}|(twitch|kick):[\w-]{2,40})$/, 60, 'isn’t a channel VoidSync knows.'),
     }),
     load: q => streams(q),
   }),

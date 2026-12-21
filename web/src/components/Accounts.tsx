@@ -44,7 +44,7 @@ async function checkDanbooru(k: Keys) {
 function Companion({ version }: { version: string | null }) {
   const old = outdated(version)
   return (
-    <Row name="Companion" text={old ? 'There’s a newer version.' : version ? 'Connected. Feeds load from this browser.' : 'A small extension that lets your browser show Pixiv, X, YouTube and news here.'}>
+    <Row name="Companion" text={old ? 'There’s a newer version.' : version ? 'Connected. Feeds load from this browser.' : 'A small extension that lets your browser show Danbooru’s pictures, Pixiv, X, streams and news here.'}>
       {(!version || old) && <button className="btn primary" onClick={() => useUI.setState({ guide: true, panel: null })}>{old ? 'Update' : 'Set up'}</button>}</Row>
   )
 }
@@ -75,8 +75,8 @@ export function Accounts() {
         {keys.danbooruKey ? added('Danbooru', `Signed in as ${keys.danbooruLogin}`, { danbooruLogin: '', danbooruKey: '' }) : <>
           <Row name="Danbooru" text="Works without an account. Yours can raise the limits. The API key is on your Danbooru profile page." />
           <KeyForm fields={[['danbooruLogin', 'Danbooru name'], ['danbooruKey', 'API key']]} onSave={checkDanbooru} /></>}
-        {version && (keys.holodex ? added('Holodex', 'Key added. Live and upcoming streams are on.', { holodex: '' }) : <>
-          <Row name="Holodex" text="A free key adds live and upcoming VTuber streams. It’s in your account settings on holodex.net." />
+        {version && (keys.holodex ? added('Holodex', 'Key added. Every live VTuber can be listed.', { holodex: '' }) : <>
+          <Row name="Holodex" text="Optional. A free key lists every VTuber who’s live, not only the channels you add. It’s in your account settings on holodex.net." />
           <KeyForm fields={[['holodex', 'Holodex API key']]} /></>)}
       </>}
       <p className="dim">VoidSync {__VERSION__}. <button className="link" onClick={() => useUI.setState({ notes: true })}>See what’s new</button></p>

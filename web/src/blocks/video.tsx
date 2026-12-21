@@ -13,7 +13,7 @@ export function View({ config, setConfig }: BlockProps) {
   const next = () => setConfig({ url: queue[0] ?? '', queue: queue.slice(1), play: true })
   const take = (later: boolean) => {
     if (!text.trim()) return
-    if (!parseVideo(text)) return setError('That link can’t be played here. Try YouTube, Twitch, Vimeo, Niconico or a direct .mp4 link.')
+    if (!parseVideo(text)) return setError('That link can’t be played here. Try YouTube, Twitch, Kick, Vimeo, Niconico, Bilibili or a direct .mp4 link.')
     setText('')
     if (later && now) setConfig({ queue: [...queue, text.trim()].slice(-50) })
     else setConfig({ url: text.trim(), play: true })
@@ -21,7 +21,7 @@ export function View({ config, setConfig }: BlockProps) {
   return (
     <div className="player">
       <div className="screen">
-        {!now ? <div className="state"><p>Paste a link below to watch it here.</p><p className="dim">YouTube, Twitch, Vimeo, Niconico and video files. Streams from the VTuber block play here too.</p></div>
+        {!now ? <div className="state"><p>Paste a link below to watch it here.</p><p className="dim">YouTube, Twitch, Kick, Vimeo, Niconico, Bilibili and video files. What you click in a streams block plays here too.</p></div>
           : now.kind === 'file' ? <video key={now.src} src={now.src} controls autoPlay={!!config.play} playsInline onEnded={() => queue.length && next()} />
           : <iframe key={now.src} src={now.src} title={now.label} allow="autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write" allowFullScreen />}
       </div>

@@ -14,6 +14,11 @@ const ROUTES = [
   { host: 'www.youtube.com', paths: /^\/feeds\/videos\.xml$/ },
   // This page also holds account details, so only the channel's id and name are passed on.
   { host: 'www.youtube.com', paths: /^\/@[^/]+$/, cookies: true, only: [/"externalId":"UC[\w-]{22}"/, /<meta property="og:title" content="[^"]+"/] },
+  // Whether a channel is live. This page too is cut down to what the block shows.
+  { host: 'www.youtube.com', paths: /^\/channel\/UC[\w-]{22}\/live$/, cookies: true, only: [
+    /<link rel="canonical" href="[^"]+">/, /"isLiveNow":(true|false)/, /"isUpcoming":true/, /"startTimestamp":"[^"]+"/, /<meta name="title" content="[^"]*"/, /"ownerChannelName":"(?:[^"\\]|\\.)*"/, /"originalViewCount":"\d+"/] },
+  { host: 'www.twitch.tv', paths: /^\/\w{2,40}$/, only: [/<script[^>]+type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>/, /<meta[^>]+property="og:title"[^>]*>/, /<meta[^>]+property="og:image"[^>]*>/, /<meta[^>]+property="og:description"[^>]*>/] },
+  { host: 'kick.com', paths: /^\/api\/v2\/channels\/[\w-]{2,40}$/ },
   { host: 'holodex.net', paths: /^\/api\/v2\/live$/ },
   { host: 'news.google.com', paths: /^\/rss\/search$/ },
   { host: 'www.reddit.com', paths: /^\/r\/\w+\/hot\.rss$/ },
