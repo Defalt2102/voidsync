@@ -179,7 +179,14 @@ test('gifs and artwork only come from their own sites', async () => {
   const send = (attachment: object) => a.call('POST', `/conversations/${chat}/messages`, { attachment }).then(r => r.status)
   assert.equal(await send({ gif }), 201)
   assert.equal(await send({ gif: { ...gif, src: 'https://klipy.com.evil.example/a.webp' } }), 400)
-  assert.equal(await send({ art: { src: 'https://evil.example/a.jpg', link: 'https://danbooru.donmai.us/posts/1', title: '', w: 1, h: 1 } }), 400)
+  const art = { key: 'danbooru:1', source: 'danbooru', title: 'Moon', artist: 'kim', artistKey: 'kim', tags: ['moon', 'night_sky'], thumb: 'https://cdn.donmai.us/a.jpg', full: 'https://cdn.donmai.us/b.jpg', w: 10, h: 20, url: 'https://danbooru.donmai.us/posts/1', createdAt: '' }
+  assert.equal(await send({ art }), 201)
+  assert.equal(await send({ art: { ...art, full: 'https://evil.example/a.jpg' } }), 400)
+  assert.equal(await send({ art: { ...art, url: 'https://evil.example/' } }), 400)
+  // The other side gets the whole post, tags included.
+  const got = (await b.call('GET', `/conversations/${chat}/messages`)).body.at(-1).attachment
+  assert.deepEqual(got.art, art)
+  assert.equal(got.src, art.thumb)
   assert.equal((await a.call('PUT', '/gifs', gif)).status, 204)
   assert.deepEqual((await a.call('GET', '/gifs')).body, [gif])
   await a.call('DELETE', '/gifs/cat')

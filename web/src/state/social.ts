@@ -1,4 +1,5 @@
 /** Friends, chats, presence, typing. Everything here is driven by live events. */
+import { original } from '../lib/remoteImage.ts'
 import { create } from 'zustand'
 import type { Conversation, Message, Outgoing, Social, User } from '../../../shared/types.ts'
 import { api, errorText, get } from '../lib/api.ts'
@@ -49,7 +50,12 @@ export async function loadOlder(id: number) {
     append(id, older, older.length < 40)
   } catch (e) { toast(errorText(e)) }
 }
-export async function sendMessage(id: number, body: string, attachment?: Outgoing) { append(id, [await api<Message>('POST', `/conversations/${id}/messages`, { body, attachment })]) }
+/** Older saves point at the server's copy of a picture. Others get the original address. */
+const portable = (o?: Outgoing): Outgoing | undefined => (o && 'art' in o ? { art: { ...o.art, thumb: original(o.art.thumb), full: original(o.art.full) } } : o)
+export async function sendMessage(id: number, body: string, given?: Outgoing) {
+  const attachment = portable(given)
+  append(id, [await api<Message>('POST', `/conversations/${id}/messages`, { body, attachment })])
+}
 /** One line for the chat list. */
 export const gist = (m: Message) => m.body || { image: 'Image', video: 'Video', gif: 'GIF', art: 'Artwork' }[m.attachment?.kind ?? 'image']
 export async function openDm(userId: number) {

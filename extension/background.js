@@ -193,7 +193,19 @@ async function apply() {
     { ...x, id: 'x-frame', js: ['x-frame.js'] }, { ...x, id: 'x-page', js: ['x-page.js'], world: 'MAIN' },
   ])
 }
-chrome.runtime.onInstalled.addListener(() => void apply())
+/** Downloads from VoidSync carry its address in home.json, so the companion connects there by itself. */
+chrome.runtime.onInstalled.addListener(async () => {
+  const home = await fetch(chrome.runtime.getURL('home.json')).then(r => r.json()).then(h => new URL(h.origin), () => null)
+  const list = await sites()
+  if (home && !list.includes(home.origin)) await chrome.storage.local.set({ sites: [...list, home.origin] })
+  await apply()
+  const connected = await sites()
+  const tabs = (await chrome.tabs.query({ url: ['http://*/*', 'https://*/*'] })).filter(t => t.url && connected.includes(new URL(t.url).origin))
+  for (const t of tabs) await chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['bridge.js'] }).catch(() => {})
+  // Back to where they came from, to see that it worked.
+  const back = home && tabs.filter(t => new URL(t.url).origin === home.origin).sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0]
+  if (back) { await chrome.tabs.update(back.id, { active: true }); await chrome.windows.update(back.windowId, { focused: true }) }
+})
 chrome.runtime.onStartup.addListener(() => void apply())
 
 /** A click on the button connects the open page, or disconnects it. */

@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Heart, Repeat2 } from 'lucide-react'
+import { Heart, Maximize2, Repeat2 } from 'lucide-react'
 import type { Tweet, TweetPage } from '../../../shared/types.ts'
 import { ListInput, Segmented } from '../components/ui.tsx'
+import { dragLink } from '../lib/drag.ts'
+import { openInside } from '../lib/inside.ts'
+import { copyItem, followItem, offer, shareItem, windowItem } from '../lib/menu.ts'
 import { compact, relative, useNow } from '../lib/time.ts'
 import { address, useFeed } from '../lib/useFeed.ts'
 import { useFollowValues, useLibrary } from '../state/library.ts'
@@ -30,8 +33,8 @@ export function View({ config }: BlockProps) {
 function Connect({ state }: { state: XState }) {
   if (state === 'checking') return <div className="state" aria-busy="true" />
   if (state === 'out') return <div className="state"><p>Sign in to X to scroll your feed right here.</p><p className="dim">You sign in on x.com itself, in a small window. VoidSync never sees your password.</p><button className="btn primary" onClick={signInToX}>Sign in to X</button></div>
-  return <div className="state"><p>{state === 'old' ? 'Showing X here takes the newest VoidSync companion.' : 'Showing X here takes the VoidSync companion.'}</p><p className="dim">{state === 'old' ? 'Your profile has the steps to update it.' : 'It’s a small extension you add once.'}</p>
-    <button className="btn primary" onClick={() => useUI.setState({ panel: 'profile' })}>{state === 'old' ? 'Update it' : 'Set it up'}</button></div>
+  return <div className="state"><p>{state === 'old' ? 'Showing X here takes the newest VoidSync companion.' : 'Showing X here takes the VoidSync companion.'}</p><p className="dim">{state === 'old' ? 'It takes a minute.' : 'It’s a small extension you add once.'}</p>
+    <button className="btn primary" onClick={() => useUI.setState({ guide: true })}>{state === 'old' ? 'Update it' : 'Set it up'}</button></div>
 }
 
 function Posts({ watch, following }: { watch: string[]; following: boolean }) {
@@ -44,7 +47,8 @@ function Posts({ watch, following }: { watch: string[]; following: boolean }) {
       : <><p>You don’t follow any accounts yet.</p><button className="btn primary" onClick={() => useUI.setState({ panel: 'follows' })}>Follow accounts</button></>}>
       <AnimatePresence initial={false}>
         {feed.items.map(t => (
-          <motion.a key={t.id} className="tweet" href={t.url} target="_blank" rel="noreferrer" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
+          <motion.a key={t.id} className="tweet" href={t.url} target="_blank" rel="noreferrer" onDragStartCapture={e => dragLink(e, t.url)}
+            onContextMenu={e => offer(e, [{ label: 'Open post', icon: Maximize2, run: () => openInside(t.url) }, shareItem({ body: t.url }), followItem('twitter', t.handle, `@${t.handle}`)], [copyItem('Copy link', t.url), windowItem(t.url)])} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
             {t.avatar ? <img className="face" src={t.avatar} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="face">{t.handle[0]?.toUpperCase()}</span>}
             <div>
               <p className="who"><b>{t.name}</b><span>@{t.handle}</span><time>{relative(t.createdAt, now)}</time></p>
@@ -64,12 +68,12 @@ function Embeds({ handles }: { handles: string[] }) {
   const theme = useSession(s => s.theme)
   const [picked, pick] = useState('')
   const h = handles.includes(picked) ? picked : handles[0]
-  if (!h) return <div className="state"><p>Hashtags take the VoidSync companion.</p><p className="dim">Set it up in your profile, then sign in to X.</p></div>
+  if (!h) return <div className="state"><p>Hashtags take the VoidSync companion.</p><p className="dim">Add it, then sign in to X.</p></div>
   return (
     <div className="embeds">
       <div className="tabs" role="tablist">{handles.map(x => <button key={x} role="tab" aria-selected={x === h} onClick={() => pick(x)}>@{x}</button>)}</div>
       <iframe key={h + theme} title={`Posts by @${h}`} loading="lazy" src={`https://syndication.twitter.com/srv/timeline-profile/screen-name/${h}?theme=${theme}&dnt=true&hideHeader=true&transparent=true`} />
-      <p className="dim">Blank or limited? <button className="link" onClick={() => useUI.setState({ panel: 'profile' })}>Set up the companion</button> or <a href={`https://x.com/${h}`} target="_blank" rel="noreferrer">open @{h} on X</a></p>
+      <p className="dim">Blank or limited? <button className="link" onClick={() => useUI.setState({ guide: true })}>Set up the companion</button> or <a href={`https://x.com/${h}`} target="_blank" rel="noreferrer">open @{h} on X</a></p>
     </div>
   )
 }

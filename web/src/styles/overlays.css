@@ -62,7 +62,4 @@ button.tag:active { transform: scale(.9) }
 .key-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -4px }
 .key-form input { flex: 1 1 120px; width: 0; min-width: 0 }
 .key-form .error { flex-basis: 100% }
-.steps { padding-left: 20px; display: grid; gap: 7px; font-size: 14px }
-.steps a svg { vertical-align: -2px; margin-right: 4px }
-.steps code { background: var(--raised); padding: 1px 6px; border-radius: 6px; font-size: 12.5px; user-select: all }
 .link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px }

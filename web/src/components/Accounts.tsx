@@ -1,6 +1,6 @@
 /** Linked accounts in the profile panel. */
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Download, ExternalLink } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import type { Keys } from '../../../sources/keys.ts'
 import { api, errorText } from '../lib/api.ts'
 import { useCompanion, viaCompanion } from '../lib/companion.ts'
@@ -9,6 +9,7 @@ import { setKeys, useKeys } from '../state/keys.ts'
 import { useSession } from '../state/session.ts'
 import { toast, useUI } from '../state/ui.ts'
 import { signInToX, useX } from '../state/x.ts'
+import { outdated } from './CompanionGuide.tsx'
 
 const Row = ({ name, text, children }: { name: string; text: ReactNode; children?: ReactNode }) => (
   <div className="account"><span><b>{name}</b><small>{text}</small></span>{children}</div>
@@ -41,23 +42,11 @@ async function checkDanbooru(k: Keys) {
 }
 
 function Companion({ version }: { version: string | null }) {
-  const [open, setOpen] = useState(false), old = useX(s => s.state === 'old')
-  if (version && !old) return <Row name="Companion" text="Connected. Feeds load from this browser." />
-  return <>
-    <Row name="Companion" text={old ? 'There’s a newer version, which can show X right in your blocks.' : 'A small extension for Chrome, Edge, Brave and Opera. Pixiv, X, YouTube and news don’t let web pages read them, and it bridges that.'}>
-      <button className="btn primary" aria-expanded={open} onClick={() => setOpen(!open)}>{old ? 'Update' : 'Set up'}</button></Row>
-    {open && old && <ol className="steps">
-      <li><a href="/companion.zip" download><Download size={14} />Download the companion</a> and unpack it over the old folder.</li>
-      <li>Open <code>chrome://extensions</code> and press the reload arrow on the VoidSync companion.</li>
-      <li>Load this page again.</li>
-    </ol>}
-    {open && !old && <ol className="steps">
-      <li><a href="/companion.zip" download><Download size={14} />Download the companion</a> and unpack it somewhere it can stay.</li>
-      <li>Open <code>chrome://extensions</code> and turn on Developer mode.</li>
-      <li>Choose “Load unpacked” and pick the <code>voidsync-companion</code> folder.</li>
-      <li>Come back to this page and click the companion’s icon in the toolbar. It connects right away.</li>
-    </ol>}
-  </>
+  const old = outdated(version)
+  return (
+    <Row name="Companion" text={old ? 'There’s a newer version.' : version ? 'Connected. Feeds load from this browser.' : 'A small extension that lets your browser show Pixiv, X, YouTube and news here.'}>
+      {(!version || old) && <button className="btn primary" onClick={() => useUI.setState({ guide: true, panel: null })}>{old ? 'Update' : 'Set up'}</button>}</Row>
+  )
 }
 
 export function Accounts() {

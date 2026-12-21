@@ -1,5 +1,13 @@
 # Release notes
 
+## 1.7.0
+
+- **Share the whole post, not just the picture.** Artwork dragged into a chat now brings its title, artist and tags. Everyone in the chat can open it, follow the artist or tags, and save it
+- News, streams and posts can be dragged into a chat too
+- **A right-click menu made for VoidSync.** Save, share, download or copy a picture, follow its artist, duplicate or remove a block, or add one right where you clicked. Text boxes keep the browser's menu, and so does Shift with a right-click
+- **Adding the companion is much easier.** A short guide opens by itself: download, open one page, drag the file onto it. It then connects on its own
+- A new companion comes with this version. The guide helps you replace the old one
+
 ## 1.6.0
 
 - **Your real X feed, right in a block.** Sign in on x.com with your normal account, then scroll your timeline, like, reply and watch videos here. No API key needed

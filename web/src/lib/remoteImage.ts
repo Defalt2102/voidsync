@@ -8,7 +8,7 @@ import { onServer } from './feeds.ts'
 
 const HOSTS = /^https:\/\/(cdn\.donmai\.us|i\.pximg\.net)\//
 /** Older saves point at the server's copy. */
-const original = (url: string) => { const m = url.match(/^\/api\/(?:pixiv|danbooru)\/image\?u=(.+)$/); return m ? decodeURIComponent(m[1]) : url }
+export const original = (url: string) => { const m = url.match(/^\/api\/(?:pixiv|danbooru)\/image\?u=(.+)$/); return m ? decodeURIComponent(m[1]) : url }
 /** Hosts that refused this browser. Later images skip the direct attempt. */
 const refused = new Set<string>()
 useCompanion.subscribe((s, p) => { if (s.version !== p.version) refused.clear() })

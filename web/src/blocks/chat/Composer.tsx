@@ -5,16 +5,16 @@ import { Paperclip, SendHorizontal, X } from 'lucide-react'
 import type { Art, Gif, Outgoing } from '../../../../shared/types.ts'
 import { IconButton, spring } from '../../components/ui.tsx'
 import { errorText } from '../../lib/api.ts'
+import { ART, NOTE } from '../../lib/drag.ts'
 import { gifSent } from '../../lib/klipy.ts'
 import { sendLive } from '../../lib/live.ts'
+import { imageUrl } from '../../lib/remoteImage.ts'
 import { prepare, upload } from '../../lib/upload.ts'
 import { useSession } from '../../state/session.ts'
 import { sendMessage } from '../../state/social.ts'
 import { toast } from '../../state/ui.ts'
 import { GifPicker } from './GifPicker.tsx'
 
-/** What artwork tiles put on the drag. */
-export const ART = 'application/x-voidsync-art'
 export interface Handle { drop: (data: DataTransfer) => void; focus: () => void }
 interface Item { key: number; preview: string; video: boolean; part: number; out?: Outgoing; stop: AbortController }
 let keys = 0
@@ -57,10 +57,13 @@ export function Composer({ chatId, focus, onSent, ref }: { chatId: number; focus
       const art = data.getData(ART)
       if (art) {
         const a = JSON.parse(art) as Art
-        return setItems(all => [...all, { key: ++keys, preview: a.thumb, video: false, part: 1, stop: new AbortController(), out: { art: { src: a.thumb, w: a.w, h: a.h, title: `${a.title} by ${a.artist}`.slice(0, 300), link: a.url } } }].slice(0, 10))
+        return setItems(all => [...all, { key: ++keys, preview: imageUrl(a.thumb), video: false, part: 1, stop: new AbortController(), out: { art: a } }].slice(0, 10))
       }
-      if (data.files.length) return void add([...data.files])
-      const link = data.getData('text/uri-list') || data.getData('text/plain')
+      // Dragging a post can bring a picture along. The post is worth more.
+      const note = data.getData(NOTE), uri = data.getData('text/uri-list')
+      const post = /^https:\/\/(x|twitter)\.com\/\w+\/status\/\d+/.test(uri)
+      if (!note && !post && data.files.length) return void add([...data.files])
+      const link = note || uri || data.getData('text/plain')
       if (link) setText(t => (t ? `${t} ${link}` : link).slice(0, 2000))
     },
   }))

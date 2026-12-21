@@ -58,10 +58,11 @@ export interface Block {
 export interface Gif { id: string; title: string; src: string; thumb: string; w: number; h: number }
 export type Attachment =
   | { kind: 'image' | 'video'; src: string; w: number; h: number; title: string }
-  | { kind: 'art'; src: string; w: number; h: number; title: string; link: string }
+  /** `art` is the whole post. Messages from before 1.7 don't have it. */
+  | { kind: 'art'; src: string; w: number; h: number; title: string; link: string; art?: Art }
   | ({ kind: 'gif' } & Gif)
 /** What the browser sends: an upload by its id, or a GIF or artwork as it is. */
-export type Outgoing = { file: string } | { gif: Gif } | { art: { src: string; w: number; h: number; title: string; link: string } }
+export type Outgoing = { file: string } | { gif: Gif } | { art: Art }
 export interface Message { id: number; conversationId: number; userId: number; body: string; attachment: Attachment | null; createdAt: number }
 export interface Conversation {
   id: number; type: 'dm' | 'group'; name: string | null; ownerId: number | null

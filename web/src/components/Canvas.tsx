@@ -1,10 +1,26 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type MouseEvent } from 'react'
+import { LayoutGrid, Maximize, Moon, Plus, Sparkles, Sun, UserRound, type LucideIcon } from 'lucide-react'
 import { motion } from 'motion/react'
+import { blockOrder, meta } from '../blocks/meta.ts'
+import { registry } from '../blocks/registry.ts'
+import { offer } from '../lib/menu.ts'
 import { startDots } from '../lib/dots.ts'
 import { wheelZoom } from '../lib/wheelZoom.ts'
-import { addStarter, camera, fly, isStacked, onCamera, setCamera, toWorld, useBoard, zoomAt } from '../state/board.ts'
+import { toggleTheme, useSession } from '../state/session.ts'
+import { addBlock, addStarter, camera, fit, fly, isStacked, onCamera, setCamera, tidy, toWorld, useBoard, zoomAt } from '../state/board.ts'
 import { useUI } from '../state/ui.ts'
 import { BlockFrame } from './BlockFrame.tsx'
+
+/** Right-clicking the empty canvas. A new block lands where the click was. */
+function menu(e: MouseEvent) {
+  if ((e.target as Element).closest('.block')) return
+  const at = toWorld(e.clientX, e.clientY), dark = useSession.getState().theme === 'dark', { clientX: x, clientY: y } = e
+  offer(e,
+    [{ label: 'Add a block here', icon: Plus, more: blockOrder.map(t => ({ label: meta[t].name, icon: registry[t].icon as LucideIcon, run: () => addBlock(t, {}, at) })) }],
+    [{ label: 'Tidy up', icon: LayoutGrid, run: tidy }, { label: 'Show everything', icon: Maximize, run: fit }],
+    [{ label: dark ? 'Use light mode' : 'Use dark mode', icon: dark ? Sun : Moon, run: () => toggleTheme(new DOMRect(x, y)) },
+      { label: 'Your profile', icon: UserRound, run: () => useUI.setState({ panel: 'profile' }) }, { label: 'What’s new', icon: Sparkles, run: () => useUI.setState({ notes: true }) }])
+}
 
 export function Canvas() {
   const order = useBoard(s => s.order)
@@ -55,7 +71,7 @@ export function Canvas() {
         fly({ s: camera.s, x: camera.x + velocity.x * 190, y: camera.y + velocity.y * 190 })
       }
     }
-    const open = (e: MouseEvent) => { if (!(e.target as Element).closest('.block, .empty') && !isStacked()) useUI.setState({ voidOpen: true, spot: toWorld(e.clientX, e.clientY) }) }
+    const open = (e: globalThis.MouseEvent) => { if (!(e.target as Element).closest('.block, .empty') && !isStacked()) useUI.setState({ voidOpen: true, spot: toWorld(e.clientX, e.clientY) }) }
     const stopWheel = wheelZoom(el)
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
@@ -73,7 +89,7 @@ export function Canvas() {
   }, [])
 
   return (
-    <main className="viewport" ref={view} aria-label="Your canvas">
+    <main className="viewport" ref={view} aria-label="Your canvas" onContextMenu={menu}>
       <canvas className="dots" ref={dots} aria-hidden />
       <div className="world" ref={world}>
         <div id="ghost" />

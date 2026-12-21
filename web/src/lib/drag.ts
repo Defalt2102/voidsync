@@ -1,0 +1,11 @@
+/** What blocks put on a drag, so a chat gets the post itself and not just a picture of it. */
+import type { DragEvent } from 'react'
+import type { Art } from '../../../shared/types.ts'
+
+export const ART = 'application/x-voidsync-art', NOTE = 'application/x-voidsync-note'
+export function dragArt(e: DragEvent, art: Art) { e.stopPropagation(); e.dataTransfer.setData(ART, JSON.stringify(art)); e.dataTransfer.effectAllowed = 'copy' }
+export function dragLink(e: DragEvent, url: string, title = '') {
+  e.dataTransfer.setData(NOTE, title ? `${title}\n${url}` : url)
+  e.dataTransfer.setData('text/uri-list', url)
+  e.dataTransfer.effectAllowed = 'copyLink'
+}

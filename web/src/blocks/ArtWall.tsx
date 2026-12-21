@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react'
 import type { Art } from '../../../shared/types.ts'
 import { SaveButton } from '../components/SaveButton.tsx'
+import { dragArt } from '../lib/drag.ts'
+import { artItems, offer } from '../lib/menu.ts'
 import { useRemoteImage } from '../lib/remoteImage.ts'
 import { openArt } from '../state/ui.ts'
 
@@ -45,7 +47,7 @@ export function ArtWall({ items, size, scroller, onEnd }: { items: Art[]; size: 
     <div className="wall" style={{ height: layout.height }}>
       {layout.tiles.map((t, i) => t.y + t.h > view.top - 500 && t.y < view.top + view.height + 700 && (
         <div className="tile" key={t.art.key} style={{ transform: `translate(${t.x}px,${t.y}px)`, width: t.w, height: t.h }}
-          draggable onDragStart={e => { e.dataTransfer.setData('application/x-voidsync-art', JSON.stringify(t.art)); e.dataTransfer.effectAllowed = 'copy' }}>
+          draggable onDragStart={e => dragArt(e, t.art)} onContextMenu={e => offer(e, ...artItems(t.art, () => openArt(items, i)))}>
           <button onClick={() => openArt(items, i)} aria-label={`${t.art.title} by ${t.art.artist}`}>
             <Thumb url={t.art.thumb} />
             <span className="caption"><b>{t.art.title}</b><small>{t.art.artist}</small></span>

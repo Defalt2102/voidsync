@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type Ref } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react'
 import type { Art } from '../../../shared/types.ts'
+import { artItems, offer } from '../lib/menu.ts'
 import { imageUrl, useRemoteImage } from '../lib/remoteImage.ts'
 import { toggleFollow, useFollowing } from '../state/library.ts'
 import { useUI } from '../state/ui.ts'
@@ -60,6 +61,7 @@ export function Lightbox() {
   const art = box?.items[box.index]
   return (
     <dialog ref={dialog} className="lightbox" onClose={close} aria-label={art?.title}
+      onContextMenu={e => { if (art) offer(e, ...artItems(art)) }}
       onKeyDown={e => { if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1) }}
       onClick={e => { if (e.target === e.currentTarget || (e.target as Element).classList.contains('stage')) close() }}>
       {art && box && <>

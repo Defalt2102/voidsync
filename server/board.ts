@@ -17,7 +17,7 @@ const block = z.object({
 const https = z.url({ protocol: /^https$/ }).max(1000)
 /** Proxied and demo images are same-origin paths. */
 const image = z.union([https, z.string().max(1000).regex(/^\/api\//)])
-const art = z.object({
+export const art = z.object({
   key: z.string().regex(/^(danbooru|pixiv):[\w-]{1,40}$/),
   source: z.enum(['danbooru', 'pixiv']),
   title: z.string().max(500), artist: z.string().max(200), artistKey: z.string().max(200),

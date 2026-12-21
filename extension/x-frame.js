@@ -8,6 +8,11 @@ if (window !== window.top && window.name === 'voidsync-x' && !globalThis.voidsyn
     main, main > div, main > div > div, main > div > div > div, [data-testid="primaryColumn"] { width: 100% !important; max-width: 100% !important; min-width: 0 !important; margin: 0 !important; border: 0 !important }
     html { scrollbar-width: thin }`
   document.documentElement.append(style)
+  // A picture dragged into a VoidSync chat brings the post it belongs to.
+  addEventListener('dragstart', e => {
+    const post = e.target.closest?.('article')?.querySelector('a[href*="/status/"] time')?.closest('a')
+    if (post) { e.dataTransfer.setData('text/uri-list', post.href); e.dataTransfer.setData('text/plain', post.href) }
+  })
   addEventListener('click', e => {
     if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
     const a = e.target.closest?.('a[href]')

@@ -3,18 +3,20 @@ import { ArrowLeft, ChevronDown } from 'lucide-react'
 import type { Conversation } from '../../../../shared/types.ts'
 import { Avatar, bannerStyle, IconButton } from '../../components/ui.tsx'
 import { api, errorText } from '../../lib/api.ts'
+import { ART, NOTE } from '../../lib/drag.ts'
+import { copyItem, offer } from '../../lib/menu.ts'
 import { useSession } from '../../state/session.ts'
 import { loadOlder, openThread, titleOf, useSocial } from '../../state/social.ts'
 import { toast } from '../../state/ui.ts'
 import { Attachment } from './Attachment.tsx'
-import { ART, Composer, type Handle } from './Composer.tsx'
+import { Composer, type Handle } from './Composer.tsx'
 import { PickFriends } from './PickFriends.tsx'
 
 const linkify = (s: string): ReactNode[] => s.split(/(https?:\/\/[^\s<>"]+)/).map((p, i) =>
   i % 2 ? <a key={i} href={p} target="_blank" rel="noreferrer nofollow">{p}</a> : p)
 const dayOf = (t: number) => new Date(t).toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })
 
-const accepts = (e: DragEvent) => ['Files', ART, 'text/uri-list'].some(t => e.dataTransfer.types.includes(t))
+const accepts = (e: DragEvent) => ['Files', ART, NOTE, 'text/uri-list'].some(t => e.dataTransfer.types.includes(t))
 
 /** `focus` counts up each time the person picks this chat, which puts the cursor in the message box. */
 export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; focus: number; onBack?: () => void; onLeft: () => void }) {
@@ -73,7 +75,7 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
           return (
             <Fragment key={m.id}>
               {day && <p className="day">{dayOf(m.createdAt)}</p>}
-              <div className={`msg ${mine ? 'mine' : ''} ${lead ? 'lead' : ''}`}>
+              <div className={`msg ${mine ? 'mine' : ''} ${lead ? 'lead' : ''}`} onContextMenu={e => { if (m.body) offer(e, [copyItem('Copy message', m.body)]) }}>
                 {!mine && chat.type === 'group' && (lead ? <Avatar user={who} size={26} /> : <i className="pad-avatar" />)}
                 <div>{!mine && lead && chat.type === 'group' && <small>{who.displayName}</small>}
                   {m.body && <p title={new Date(m.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}>{linkify(m.body)}</p>}

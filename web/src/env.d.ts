@@ -1,3 +1,5 @@
 /** The version in package.json, filled in by the build. */
 declare const __VERSION__: string
+/** The newest companion, from extension/manifest.json. */
+declare const __COMPANION__: string
 declare module '*.md?raw' { const text: string; export default text }

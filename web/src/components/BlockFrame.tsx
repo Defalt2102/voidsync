@@ -1,11 +1,12 @@
 import { memo, Suspense, useCallback, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { Settings2 } from 'lucide-react'
+import { CopyPlus, Focus, Settings2, Trash2 } from 'lucide-react'
 import { meta } from '../blocks/meta.ts'
 import { registry } from '../blocks/registry.ts'
 import { ripple } from '../lib/dots.ts'
+import { offer } from '../lib/menu.ts'
 import { ghost, place } from '../lib/ghost.ts'
-import { camera, flyTo, GRID, isStacked, raise, removeBlock, setCamera, snap, toWorld, updateBlock, updateConfig, useBoard, type Rect } from '../state/board.ts'
+import { camera, duplicateBlock, flyTo, GRID, isStacked, raise, removeBlock, setCamera, snap, toWorld, updateBlock, updateConfig, useBoard, type Rect } from '../state/board.ts'
 import { useUI } from '../state/ui.ts'
 import { BlockSettings } from './BlockSettings.tsx'
 import { Boundary } from './Boundary.tsx'
@@ -148,7 +149,10 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
   return (
     <article ref={el} className={`block block-${block.type}`} data-block={id} aria-label={title}
       style={{ transform: place(block.x, block.y), width: block.w, height: block.h, zIndex: block.z, order: Math.round(block.y / 200) * 1000 + Math.round(block.x / 24), ...(block.accent && { '--hue': accents[block.accent] }) } as any}
-      onPointerDownCapture={() => raise(id)}>
+      onPointerDownCapture={() => raise(id)}
+      onContextMenu={e => offer(e, [
+        { label: 'Block settings', icon: Settings2, run: () => useBoard.setState({ settings: id }) }, { label: 'Zoom to this block', icon: Focus, run: () => flyTo(block) },
+        { label: 'Duplicate block', icon: CopyPlus, run: () => duplicateBlock(id) }, { label: 'Remove block', icon: Trash2, danger: true, run: () => swallow(block) }])}>
       <div className="shell">
         <header className="block-head" tabIndex={0} onPointerDown={e => grab(e, null)} onKeyDown={keys}
           onDoubleClick={e => { if (!(e.target as Element).closest('button')) flyTo(block) }}

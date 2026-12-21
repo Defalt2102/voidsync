@@ -36,9 +36,13 @@ npm start        # http://localhost:3000
 
 Feeds load from each person's own browser and connection. The server never contacts these sites. Most of them don't let web pages read them, so VoidSync comes with a **companion**, a small extension for Chrome, Edge, Brave and Opera.
 
-1. In VoidSync, open your profile, choose *Set up* next to Companion, download it and unpack it.
-2. Open `chrome://extensions`, turn on *Developer mode*, choose *Load unpacked* and pick the `voidsync-companion` folder.
-3. Go back to VoidSync and click the companion's icon in the toolbar.
+A guide opens by itself when a computer doesn't have it yet, and any time from the profile:
+
+1. Download `voidsync-companion.zip`. Your browser packs it with your VoidSync address inside, so it connects there by itself.
+2. Open `chrome://extensions` and turn on *Developer mode*.
+3. Drag the zip onto that page. No unpacking needed. If dragging doesn't work, unpack it and choose *Load unpacked*.
+
+Updates work the same way and replace the old version. To connect the companion to another VoidSync, open that page and click the companion's icon. Clicking it again disconnects. Browsers don't allow websites to install extensions by themselves; only a listing in the Chrome Web Store would make it a single click.
 
 The companion only answers pages you connect this way. With your sign-ins it reads a short, fixed list of addresses ([background.js](extension/background.js)); articles are read without any sign-in. Connect only VoidSync servers you trust.
 

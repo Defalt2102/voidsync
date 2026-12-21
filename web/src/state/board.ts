@@ -132,6 +132,17 @@ export function addBlock(type: BlockType, config: Record<string, unknown> = {}, 
   if (b.x < v.x || b.y < v.y || b.x + b.w > v.x + v.w || b.y + b.h > v.y + v.h) setTimeout(() => flyTo(b), 60)
   return b.id
 }
+/** A second one, right beside the first. */
+export function duplicateBlock(id: string) {
+  const { blocks } = useBoard.getState(), b = blocks[id]
+  if (!b) return
+  if (Object.keys(blocks).length >= 60) return void toast('A canvas holds up to 60 blocks. Drop one into the void first.')
+  let x = b.x + b.w + GAP
+  while (Object.values(blocks).some(o => hits({ x, y: b.y, w: b.w, h: b.h }, o))) x += GRID
+  const copy: Block = { ...structuredClone(b), id: newId(), x, z: topZ() + 1 }
+  insert([copy])
+  setTimeout(() => flyTo(copy), 60)
+}
 export function addStarter() {
   const g = GRID
   const at = (type: BlockType, x: number, y: number, w: number, h: number): Block =>

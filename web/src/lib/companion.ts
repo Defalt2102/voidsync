@@ -5,14 +5,20 @@ import { create } from 'zustand'
 export const useCompanion = create<{ version: string | null; x: number }>(() => ({ version: null, x: 0 }))
 const waiting = new Map<number, { ok: (answer: any) => void; no: (e: Error) => void }>()
 let n = 0
+let channel = 'request'
 
 window.addEventListener('message', e => {
   if (e.source !== window || e.origin !== location.origin) return
   const d = e.data
-  if (d?.voidsync === 'ready') return useCompanion.setState({ version: String(d.version) })
+  if (d?.voidsync === 'ready') {
+    // Versions before 1.2 speak on their own channel. With both installed, the newer one does the work.
+    if (d.v !== 2 && channel === 'request2') return
+    channel = d.v === 2 ? 'request2' : 'request'
+    return useCompanion.setState({ version: String(d.version) })
+  }
   if (d?.voidsync === 'x') return useCompanion.setState(s => ({ x: s.x + 1 }))
   // The extension was updated or removed. A fresh one announces itself again.
-  if (d?.voidsync === 'gone') useCompanion.setState({ version: null })
+  if (d?.voidsync === 'gone') { channel = 'request'; useCompanion.setState({ version: null }); window.postMessage({ voidsync: 'hello' }, location.origin) }
   if (d?.voidsync !== 'answer' && d?.voidsync !== 'gone') return
   const w = waiting.get(d.id)
   waiting.delete(d.id)
@@ -29,7 +35,7 @@ function ask<T>(what: object): Promise<T> {
     const id = ++n
     waiting.set(id, { ok, no })
     setTimeout(() => { if (waiting.delete(id)) no(new Error('The companion didn’t answer.')) }, 25_000)
-    window.postMessage({ voidsync: 'request', id, ...what }, location.origin)
+    window.postMessage({ voidsync: channel, id, ...what }, location.origin)
   })
 }
 export const viaCompanion = (url: string, headers?: Record<string, string>, article = false) => ask<Response>({ url, headers, article })

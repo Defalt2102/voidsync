@@ -23,8 +23,10 @@ interface UI {
   viewer: View | null
   /** The release notes were asked for. */
   notes: boolean
+  /** The steps for adding the companion. */
+  guide: boolean
 }
-export const useUI = create<UI>(() => ({ online: true, toasts: [], panel: null, voidOpen: false, spot: null, drag: null, lightbox: null, viewer: null, notes: false }))
+export const useUI = create<UI>(() => ({ online: true, toasts: [], panel: null, voidOpen: false, spot: null, drag: null, lightbox: null, viewer: null, notes: false, guide: false }))
 whenStatus(online => useUI.setState({ online }))
 
 let n = 0
