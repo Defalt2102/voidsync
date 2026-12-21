@@ -230,3 +230,74 @@ test('discord: linking needs the same session, gives a banner, and suggests othe
   await b.call('DELETE', '/discord')
   assert.deepEqual(await suggested(a), [])
 })
+
+test('replies carry the original, and only from the same chat', async () => {
+  const a = await signUp('reply_a'), b = await signUp('reply_b'), c = await signUp('reply_c')
+  const chat = await befriend(a, b), other = await befriend(a, c)
+  const say = (who: Client, to: number, body: object) => who.call('POST', `/conversations/${to}/messages`, body)
+  const first = (await say(a, chat, { body: 'Lunch?' })).body, secret = (await say(a, other, { body: 'Secret' })).body
+  assert.deepEqual((await say(b, chat, { body: 'Yes', replyTo: first.id })).body.reply, { id: first.id, userId: a.id, body: 'Lunch?', kind: null })
+  assert.equal((await say(b, chat, { body: 'Hm', replyTo: secret.id })).status, 404)
+  for (let i = 0; i < 4; i++) await say(a, chat, { body: `${i}` })
+  const back = (await a.call('GET', `/conversations/${chat}/messages?from=${first.id}`)).body
+  assert.equal(back.length, 6)
+  assert.equal(back[1].reply.body, 'Lunch?')
+})
+
+test('reactions: one per person and emoji, only real emoji, only members', async () => {
+  const a = await signUp('react_a'), b = await signUp('react_b'), c = await signUp('react_c')
+  const chat = await befriend(a, b)
+  const m = (await a.call('POST', `/conversations/${chat}/messages`, { body: 'Hi' })).body
+  const react = (who: Client, emoji: string, method = 'PUT') => who.call(method, `/conversations/${chat}/messages/${m.id}/reactions`, { emoji }).then(r => r.status)
+  assert.deepEqual([await react(a, '❤️'), await react(b, '❤️'), await react(b, '❤️'), await react(b, '👨‍👩‍👧'), await react(b, 'hi'), await react(b, '❤️❤️'), await react(c, '❤️')], [204, 204, 204, 204, 400, 400, 404])
+  const now = async () => (await a.call('GET', `/conversations/${chat}/messages`)).body[0].reactions
+  assert.deepEqual(await now(), [{ emoji: '❤️', users: [a.id, b.id] }, { emoji: '👨‍👩‍👧', users: [b.id] }])
+  assert.equal(await react(a, '❤️', 'DELETE'), 204)
+  assert.deepEqual((await now())[0], { emoji: '❤️', users: [b.id] })
+  await a.call('DELETE', `/friends/${b.id}`)
+  assert.equal(await react(b, '🔥'), 403)
+})
+
+test('the emoji picker only offers what the server takes', async () => {
+  const groups = (await import('../web/src/lib/emoji.json', { with: { type: 'json' } })).default as any[]
+  const one = new RegExp('^\\p{RGI_Emoji}$', 'v')
+  assert.ok(groups.flatMap(g => g.items).every(([e]: [string]) => one.test(e)))
+})
+
+test('checklists: joining by code, live changes, owner rights', async () => {
+  const a = await signUp('list_a'), b = await signUp('list_b'), c = await signUp('list_c')
+  const list = (await a.call('POST', '/lists', { name: 'Trip' })).body, at = `/lists/${list.id}`
+  assert.match(list.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/)
+  assert.equal((await b.call('POST', `${at}/items`, { id: 'aaaaaaaa', text: 'x', pos: 1 })).status, 404)
+  assert.equal((await b.call('POST', '/lists/join', { code: 'AAAA-AAAA' })).status, 404)
+  assert.equal((await b.call('POST', '/lists/join', { code: ` ${list.code.toLowerCase().replace('-', ' ')}` })).body.members.length, 2)
+
+  const ws = new WebSocket(base.replace('http', 'ws') + '/ws', { headers: { cookie: a.cookie() } }), events: any[] = []
+  await new Promise(r => ws.once('open', r))
+  ws.on('message', d => events.push(JSON.parse(String(d))))
+  assert.equal((await b.call('POST', `${at}/items`, { id: 'aaaaaaaa', text: 'Tickets', pos: 1 })).status, 201)
+  const done = (await b.call('PATCH', `${at}/items/aaaaaaaa`, { done: true })).body
+  assert.deepEqual(done, { id: 'aaaaaaaa', text: 'Tickets', done: true, by: b.id, pos: 1, rev: 2 })
+  // Changing the text doesn't change who checked it.
+  assert.equal((await a.call('PATCH', `${at}/items/aaaaaaaa`, { text: 'Train tickets' })).body.by, b.id)
+  assert.equal((await a.call('PATCH', `${at}/items/bbbbbbbb`, { done: true })).status, 404)
+  await new Promise(r => setTimeout(r, 50))
+  assert.deepEqual(events.filter(e => e.t === 'list-item').map(e => e.item.rev), [1, 2, 3])
+  ws.close()
+
+  assert.equal((await b.call('POST', `${at}/code`)).status, 403)
+  assert.equal((await b.call('DELETE', `${at}/members/${a.id}`)).status, 403)
+  assert.equal((await a.call('POST', `${at}/code`)).status, 204)
+  assert.equal((await c.call('POST', '/lists/join', { code: list.code })).status, 404)
+  // Sharing in a chat needs a place on the list.
+  const chat = await befriend(a, c)
+  assert.equal((await c.call('POST', `/conversations/${chat}/messages`, { attachment: { list: list.id } })).status, 404)
+  const sent = (await a.call('POST', `/conversations/${chat}/messages`, { attachment: { list: list.id } })).body.attachment
+  assert.equal((await c.call('POST', '/lists/join', { code: sent.code })).status, 200)
+  assert.equal((await a.call('DELETE', `${at}/members/${c.id}`)).status, 204)
+  assert.equal((await c.call('GET', '/lists')).body.length, 0)
+  await a.call('DELETE', `${at}/members/${a.id}`)
+  assert.equal((await b.call('GET', '/lists')).body[0].ownerId, b.id)
+  await b.call('DELETE', `${at}/done`)
+  assert.equal((await b.call('GET', '/lists')).body[0].items.length, 0)
+})

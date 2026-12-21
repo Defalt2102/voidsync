@@ -1,21 +1,21 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { ArrowLeft, ChevronDown } from 'lucide-react'
-import type { Conversation } from '../../../../shared/types.ts'
+import type { Conversation, Message as Msg } from '../../../../shared/types.ts'
+import { EmojiPicker } from '../../components/EmojiPicker.tsx'
 import { Avatar, bannerStyle, IconButton } from '../../components/ui.tsx'
 import { api, errorText } from '../../lib/api.ts'
 import { ART, NOTE } from '../../lib/drag.ts'
-import { copyItem, offer } from '../../lib/menu.ts'
+import type { Spot } from '../../lib/popover.ts'
 import { useSession } from '../../state/session.ts'
-import { loadOlder, openThread, titleOf, useSocial } from '../../state/social.ts'
+import { loadOlder, openThread, react, titleOf, useSocial } from '../../state/social.ts'
 import { toast } from '../../state/ui.ts'
-import { Attachment } from './Attachment.tsx'
 import { Composer, type Handle } from './Composer.tsx'
+import { Message, type Actions } from './Message.tsx'
 import { PickFriends } from './PickFriends.tsx'
 
-const linkify = (s: string): ReactNode[] => s.split(/(https?:\/\/[^\s<>"]+)/).map((p, i) =>
-  i % 2 ? <a key={i} href={p} target="_blank" rel="noreferrer nofollow">{p}</a> : p)
 const dayOf = (t: number) => new Date(t).toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })
 
+const none: Msg[] = []
 const accepts = (e: DragEvent) => ['Files', ART, NOTE, 'text/uri-list'].some(t => e.dataTransfer.types.includes(t))
 
 /** `focus` counts up each time the person picks this chat, which puts the cursor in the message box. */
@@ -29,9 +29,10 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
   const stick = useRef(true)
   const loading = useRef(false)
   const height = useRef(0)
-  const messages = thread?.messages ?? []
+  const messages = thread?.messages ?? none
   const first = messages[0]?.id, last = messages.at(-1)?.id
-  const people = new Map(chat.members.map(m => [m.id, m]))
+  const people = useMemo(() => new Map(chat.members.map(m => [m.id, m])), [chat.members])
+  const [reply, setReply] = useState<Msg | null>(null), [picking, setPicking] = useState<{ m: Msg; at: Spot } | null>(null)
   const other = chat.type === 'dm' ? chat.members.find(m => m.id !== me.id) : undefined
   const readOnly = !!other && !friends.some(f => f.id === other.id)
   const writers = Object.entries(typing ?? {}).filter(([, t]) => t > Date.now()).map(([id]) => people.get(+id)?.displayName).filter(Boolean)
@@ -43,7 +44,26 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
     if (stick.current) el.scrollTop = el.scrollHeight
     else if (loading.current) el.scrollTop += el.scrollHeight - height.current
     loading.current = false
-  }, [first, last, writers.length, info])
+  }, [first, last, writers.length, info, reply])
+  // A reaction makes its message taller.
+  useLayoutEffect(() => { if (stick.current) list.current!.scrollTop = list.current!.scrollHeight }, [messages])
+
+  /** Shows the message a reply answers, loading back to it when needed. */
+  async function jump(id: number) {
+    const el = list.current!, find = () => el.querySelector<HTMLElement>(`[data-id="${id}"]`)
+    stick.current = false
+    if (!find()) { loading.current = true; height.current = el.scrollHeight; await loadOlder(chat.id, id); await new Promise(requestAnimationFrame) }
+    const m = find()
+    if (!m) return toast('That message is too far back to show.')
+    el.scrollTo({ top: m.offsetTop - el.offsetTop - (el.clientHeight - m.offsetHeight) / 2, behavior: 'smooth' })
+    m.classList.remove('found'); void m.offsetWidth; m.classList.add('found')
+  }
+  const jumpNow = useRef(jump)
+  jumpNow.current = jump
+  const [on] = useState<Actions>(() => ({
+    reply: m => { setReply(m); composer.current?.focus() }, jump: id => void jumpNow.current(id),
+    pick: (m, at) => setPicking(p => (p?.m.id === m.id ? null : { m, at })),
+  }))
 
   async function scroll() {
     const el = list.current!
@@ -68,27 +88,27 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
       <div className="scroll messages" ref={list} onScroll={() => void scroll()} role="log" aria-label="Messages">
         {thread?.done && !messages.length && <div className="state"><p className="dim">Nothing here yet. Say hello.</p></div>}
         {messages.map((m, i) => {
-          const prev = messages[i - 1], mine = m.userId === me.id
+          const prev = messages[i - 1]
           const day = dayOf(m.createdAt) !== (prev && dayOf(prev.createdAt))
-          const lead = day || prev.userId !== m.userId || m.createdAt - prev.createdAt > 5 * 60_000
-          const who = people.get(m.userId) ?? { displayName: 'Former member', hue: 0, avatar: null }
+          const lead = day || !!m.reply || prev.userId !== m.userId || m.createdAt - prev.createdAt > 5 * 60_000
           return (
             <Fragment key={m.id}>
               {day && <p className="day">{dayOf(m.createdAt)}</p>}
-              <div className={`msg ${mine ? 'mine' : ''} ${lead ? 'lead' : ''}`} onContextMenu={e => { if (m.body) offer(e, [copyItem('Copy message', m.body)]) }}>
-                {!mine && chat.type === 'group' && (lead ? <Avatar user={who} size={26} /> : <i className="pad-avatar" />)}
-                <div>{!mine && lead && chat.type === 'group' && <small>{who.displayName}</small>}
-                  {m.body && <p title={new Date(m.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}>{linkify(m.body)}</p>}
-                  {m.attachment && <Attachment a={m.attachment} />}</div>
-              </div>
+              <Message m={m} lead={lead} group={chat.type === 'group'} people={people} readOnly={readOnly} on={on} />
             </Fragment>
           )
         })}
         {writers.length > 0 && <p className="typing"><i /><i /><i />{writers.length > 2 ? 'Several people are' : `${writers.join(' and ')} ${writers.length > 1 ? 'are' : 'is'}`} typing</p>}
       </div>
       {readOnly ? <p className="readonly dim">You’re not friends anymore, so this chat is read-only.</p> : (
-        <Composer ref={composer} chatId={chat.id} focus={focus} onSent={() => { stick.current = true }} />
+        <Composer ref={composer} chatId={chat.id} focus={focus} reply={reply} replyName={reply && (reply.userId === me.id ? 'yourself' : people.get(reply.userId)?.displayName ?? 'Former member')} onReply={setReply} onSent={() => { stick.current = true }} />
       )}
+      {picking && <EmojiPicker at={picking.at} onClose={() => setPicking(null)} onPick={e => {
+        setPicking(null)
+        const now = messages.find(m => m.id === picking.m.id)
+        // Picking one you already gave shouldn't take it back.
+        if (!now?.reactions.some(r => r.emoji === e && r.users.includes(me.id))) void react(picking.m, e)
+      }} />}
     </div>
   )
 }

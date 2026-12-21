@@ -1,5 +1,13 @@
 # Release notes
 
+## 1.8.0
+
+- **New block: Checklist.** Make a list, then send it to a chat or give friends its code. Everyone on it sees entries and ticks as they happen
+- Drag entries into order, paste several lines to add them all at once, and see who ticked what
+- **Reply to a message.** Point at a message and press the arrow, or right-click it. Click the quote to jump to the original, however old it is
+- **React with emoji.** Any emoji, with search. Click a reaction to join in or take yours back
+- The message box has an emoji button too
+
 ## 1.7.0
 
 - **Share the whole post, not just the picture.** Artwork dragged into a chat now brings its title, artist and tags. Everyone in the chat can open it, follow the artist or tags, and save it

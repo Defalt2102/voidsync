@@ -1,7 +1,7 @@
 /** Friends, chats, presence, typing. Everything here is driven by live events. */
 import { original } from '../lib/remoteImage.ts'
 import { create } from 'zustand'
-import type { Conversation, Message, Outgoing, Social, User } from '../../../shared/types.ts'
+import type { Conversation, Friend, Message, Outgoing, Quote, Reaction, Social, User } from '../../../shared/types.ts'
 import { api, errorText, get } from '../lib/api.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
 import { useSession } from './session.ts'
@@ -43,21 +43,39 @@ export function openThread(id: number) {
   if (reading(id)) void markRead(id)
   return () => { const n = open.get(id)! - 1; if (n) open.set(id, n); else open.delete(id) }
 }
-export async function loadOlder(id: number) {
+/** The previous messages, or with `from`, all of them back to that one. */
+export async function loadOlder(id: number, from?: number) {
   const first = useSocial.getState().threads[id]?.messages[0]
   try {
-    const older = await get<Message[]>(`/conversations/${id}/messages${first ? `?before=${first.id}` : ''}`)
-    append(id, older, older.length < 40)
+    const older = await get<Message[]>(`/conversations/${id}/messages?${new URLSearchParams({ ...(first && { before: String(first.id) }), ...(from && { from: String(from) }) })}`)
+    append(id, older, from ? undefined : older.length < 40)
   } catch (e) { toast(errorText(e)) }
 }
 /** Older saves point at the server's copy of a picture. Others get the original address. */
 const portable = (o?: Outgoing): Outgoing | undefined => (o && 'art' in o ? { art: { ...o.art, thumb: original(o.art.thumb), full: original(o.art.full) } } : o)
-export async function sendMessage(id: number, body: string, given?: Outgoing) {
+export async function sendMessage(id: number, body: string, given?: Outgoing, replyTo?: number) {
   const attachment = portable(given)
-  append(id, [await api<Message>('POST', `/conversations/${id}/messages`, { body, attachment })])
+  append(id, [await api<Message>('POST', `/conversations/${id}/messages`, { body, attachment, replyTo })])
 }
+function setReactions(id: number, message: number, reactions: Reaction[]) {
+  useSocial.setState(s => {
+    const t = s.threads[id]
+    return t ? { threads: { ...s.threads, [id]: { ...t, messages: t.messages.map(m => (m.id === message ? { ...m, reactions } : m)) } } } : s
+  })
+}
+/** Adds your reaction, or takes it back. */
+export async function react(m: Message, emoji: string) {
+  const me = useSession.getState().me!.id
+  const now = useSocial.getState().threads[m.conversationId]?.messages.find(x => x.id === m.id)?.reactions ?? m.reactions
+  const same = now.find(r => r.emoji === emoji), on = !same?.users.includes(me)
+  setReactions(m.conversationId, m.id, !same ? [...now, { emoji, users: [me] }]
+    : now.map(r => (r === same ? { emoji, users: on ? [...r.users, me] : r.users.filter(u => u !== me) } : r)).filter(r => r.users.length))
+  try { await api(on ? 'PUT' : 'DELETE', `/conversations/${m.conversationId}/messages/${m.id}/reactions`, { emoji }) } catch (e) { setReactions(m.conversationId, m.id, now); toast(errorText(e)) }
+}
+/** You can only write to people who are still your friends. */
+export const writable = (c: Conversation, me: number, friends: Friend[]) => c.type === 'group' || c.members.some(m => m.id !== me && friends.some(f => f.id === m.id))
 /** One line for the chat list. */
-export const gist = (m: Message) => m.body || { image: 'Image', video: 'Video', gif: 'GIF', art: 'Artwork' }[m.attachment?.kind ?? 'image']
+export const gist = (m: Message | Quote) => m.body || { image: 'Image', video: 'Video', gif: 'GIF', art: 'Artwork', list: 'Checklist' }[('kind' in m ? m.kind : m.attachment?.kind) ?? 'image']
 export async function openDm(userId: number) {
   const { id } = await api<{ id: number }>('POST', '/conversations', { type: 'dm', userId })
   await loadSocial()
@@ -87,6 +105,7 @@ function received(m: Message, from: User) {
 
 onLive(e => {
   if (e.t === 'message') received(e.message, e.from)
+  if (e.t === 'reactions') setReactions(e.conversationId, e.messageId, e.reactions)
   if (e.t === 'social') refresh()
   if (e.t === 'read') patch(e.conversationId, { unread: 0 })
   if (e.t === 'presence') useSocial.setState(s => ({ friends: s.friends.map(f => (f.id === e.userId ? { ...f, online: e.online } : f)) }))

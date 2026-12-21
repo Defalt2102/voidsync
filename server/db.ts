@@ -86,6 +86,32 @@ export function openDb(path: string): DB {
       id TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL,
       PRIMARY KEY (user_id, id)
     );
+    CREATE TABLE IF NOT EXISTS reactions (
+      message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      emoji TEXT NOT NULL,
+      PRIMARY KEY (message_id, user_id, emoji)
+    );
+    CREATE TABLE IF NOT EXISTS lists (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL, code TEXT NOT NULL UNIQUE,
+      owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS list_members (
+      list_id INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (list_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS list_members_user ON list_members(user_id);
+    CREATE TABLE IF NOT EXISTS list_items (
+      list_id INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+      id TEXT NOT NULL, text TEXT NOT NULL,
+      done INTEGER NOT NULL DEFAULT 0,
+      done_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      pos REAL NOT NULL, rev INTEGER NOT NULL DEFAULT 1,
+      PRIMARY KEY (list_id, id)
+    );
   `)
   // Columns added after 1.0. Older databases get them on the next start.
   const add = (table: string, columns: Record<string, string>) => {
@@ -93,7 +119,7 @@ export function openDb(path: string): DB {
     for (const [name, type] of Object.entries(columns)) if (!has.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
   }
   add('users', { seen_version: 'TEXT', avatar: 'TEXT', discord_id: 'TEXT', discord_name: 'TEXT', discord_banner: 'TEXT', discord_accent: 'INTEGER', discord_refresh: 'TEXT', discord_synced: 'INTEGER' })
-  add('messages', { attachment: 'TEXT' })
+  add('messages', { attachment: 'TEXT', reply_to: 'INTEGER' })
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_discord ON users(discord_id)')
   return db
 }

@@ -49,7 +49,7 @@ export interface TweetPage extends Page<Tweet> { mode: 'feed' | 'embed' }
 export interface Follow { source: FollowSource; value: string; label: string }
 
 export type BlockType =
-  | 'danbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock'
+  | 'danbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist'
 export interface Block {
   id: string; type: BlockType; x: number; y: number; w: number; h: number; z: number
   title?: string; accent?: string; config: Record<string, any>
@@ -61,9 +61,14 @@ export type Attachment =
   /** `art` is the whole post. Messages from before 1.7 don't have it. */
   | { kind: 'art'; src: string; w: number; h: number; title: string; link: string; art?: Art }
   | ({ kind: 'gif' } & Gif)
+  /** An invitation to a checklist. */
+  | { kind: 'list'; list: number; code: string; title: string }
 /** What the browser sends: an upload by its id, or a GIF or artwork as it is. */
-export type Outgoing = { file: string } | { gif: Gif } | { art: Art }
-export interface Message { id: number; conversationId: number; userId: number; body: string; attachment: Attachment | null; createdAt: number }
+export type Outgoing = { file: string } | { gif: Gif } | { art: Art } | { list: number }
+export interface Reaction { emoji: string; users: number[] }
+/** The message a reply answers, shortened. `kind` tells what was attached. */
+export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null }
+export interface Message { id: number; conversationId: number; userId: number; body: string; attachment: Attachment | null; createdAt: number; reply: Quote | null; reactions: Reaction[] }
 export interface Conversation {
   id: number; type: 'dm' | 'group'; name: string | null; ownerId: number | null
   members: User[]; last: Message | null; unread: number
@@ -73,12 +78,20 @@ export interface Friend extends User { online: boolean }
 export interface Suggested extends User { mutual: number }
 export interface Social { suggested: Suggested[]; friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[] }
 
+/** `by` is who checked it. `rev` counts changes, so an older version never replaces a newer one. */
+export interface ListItem { id: string; text: string; done: boolean; by: number | null; pos: number; rev: number }
+export interface Checklist { id: number; name: string; code: string; ownerId: number | null; members: User[]; items: ListItem[] }
+
 export interface BoardPatch { upsert: Block[]; remove: string[] }
 export type FeedKind = 'danbooru' | 'pixiv' | 'twitter' | 'news' | 'streams'
 
 /** Pushed from server to browser. */
 export type ServerEvent =
   | { t: 'message'; message: Message; from: User }
+  | { t: 'reactions'; conversationId: number; messageId: number; reactions: Reaction[] }
+  | { t: 'list'; list: Checklist }
+  | { t: 'list-item'; list: number; id: string; item: ListItem | null }
+  | { t: 'list-gone'; id: number }
   | { t: 'social' }
   | { t: 'read'; conversationId: number }
   | { t: 'presence'; userId: number; online: boolean }

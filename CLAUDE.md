@@ -26,6 +26,9 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Pan, pinch, empty state | `web/src/components/Canvas.tsx` |
 | Colours, buttons, inputs | `web/src/styles/base.css` |
 | Friends, chats (server / client) | `server/social.ts` / `web/src/state/social.ts` |
+| One message: replies, reactions | `web/src/blocks/chat/Message.tsx`, `Thread.tsx` (jumping to a reply), `server/social.ts` |
+| Checklists (server / client) | `server/lists.ts` / `web/src/state/lists.ts`, `web/src/blocks/checklist.tsx` |
+| Emoji picker, floating things | `web/src/components/EmojiPicker.tsx`, `web/src/lib/emoji.json` (names from emojibase, MIT), `web/src/lib/popover.ts` |
 | Message box, uploads, GIF picker | `web/src/blocks/chat/Composer.tsx`, `GifPicker.tsx`, `web/src/lib/upload.ts`, `klipy.ts` |
 | Stored files, avatars / favourite GIFs | `server/files.ts` / `server/gifs.ts` |
 | Discord linking | `server/discord.ts`, `web/src/components/Accounts.tsx` |

@@ -21,7 +21,8 @@
 .feeding .void-glow { scale: 1.35 }
 .dock-label { position: absolute; top: calc(100% + 2px); font-size: 13px; font-weight: 550; white-space: nowrap; color: var(--ink); text-shadow: 0 0 8px var(--void), 0 0 3px var(--void); pointer-events: none; transition: translate .4s var(--spring) }
 .hungry .dock-label { translate: 0 8px }
-.palette { position: absolute; bottom: calc(100% + 22px); display: grid; grid-template-columns: repeat(5, 142px); gap: 6px; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); transform-origin: 50% 118% }
+.palette { position: absolute; bottom: calc(100% + 22px); display: grid; grid-template-columns: repeat(6, 142px); gap: 6px; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); transform-origin: 50% 118% }
+@media (max-width: 940px) { .palette { grid-template-columns: repeat(4, 142px) } }
 .palette.carrying { opacity: .12 !important; pointer-events: none; transition: opacity .2s }
 .palette button { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 13px 12px; border-radius: 14px; text-align: left; transition: background .2s }
 .palette button:hover, .palette button:focus-visible { background: var(--raised) }

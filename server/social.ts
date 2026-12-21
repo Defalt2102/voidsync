@@ -5,8 +5,9 @@ import { HttpError, parse, rateLimiter } from './http.ts'
 import { friendIds, memberIds, type Hub } from './hub.ts'
 import { art } from './board.ts'
 import { gif } from './gifs.ts'
+import { listFor } from './lists.ts'
 import { findUser, toUser } from './users.ts'
-import type { Attachment, Conversation, Friend, Message, Social, Suggested } from '../shared/types.ts'
+import type { Attachment, Conversation, Friend, Message, Quote, Reaction, Social, Suggested } from '../shared/types.ts'
 
 const MAX_GROUP = 50
 /** Artwork is shared as the whole post, from the sites the blocks show and from nowhere else. */
@@ -18,14 +19,35 @@ const shared = art.extend({
 })
 const outgoing = z.object({
   body: z.string().trim().max(2000, 'Messages can be up to 2,000 characters.').default(''),
-  attachment: z.union([z.object({ file: z.string().max(40) }), z.object({ gif }), z.object({ art: shared })]).optional(),
+  attachment: z.union([z.object({ file: z.string().max(40) }), z.object({ gif }), z.object({ art: shared }), z.object({ list: z.number().int().positive() })]).optional(),
+  replyTo: z.number().int().positive().optional(),
 }).refine(m => m.body || m.attachment, 'Write something first.')
-const toMessage = (r: any): Message => ({ id: r.id, conversationId: r.conversation_id, userId: r.user_id, body: r.body, attachment: r.attachment ? JSON.parse(r.attachment) : null, createdAt: r.created })
+const oneEmoji = new RegExp('^\\p{RGI_Emoji}$', 'v')
+const emoji = z.string().max(40).regex(oneEmoji, 'That isn’t an emoji.')
+const MAX_REACTIONS = 20
+
+/** Rows with what belongs to them: the message they answer, and reactions. */
+function toMessages(db: DB, rows: any[]): Message[] {
+  const among = (sql: string, ids: number[]) => (ids.length ? db.prepare(sql).all(JSON.stringify(ids)) as any[] : [])
+  const quotes = new Map(among('SELECT * FROM messages WHERE id IN (SELECT value FROM json_each(?))', rows.map(r => r.reply_to).filter(Boolean)).map((q): [number, Quote] =>
+    [q.id, { id: q.id, userId: q.user_id, body: q.body.slice(0, 160), kind: q.attachment ? JSON.parse(q.attachment).kind : null }]))
+  const reactions = new Map<number, Reaction[]>()
+  for (const x of among('SELECT * FROM reactions WHERE message_id IN (SELECT value FROM json_each(?)) ORDER BY rowid', rows.map(r => r.id))) {
+    const all = reactions.get(x.message_id) ?? [], same = all.find(r => r.emoji === x.emoji)
+    if (same) same.users.push(x.user_id)
+    else reactions.set(x.message_id, [...all, { emoji: x.emoji, users: [x.user_id] }])
+  }
+  return rows.map(r => ({
+    id: r.id, conversationId: r.conversation_id, userId: r.user_id, body: r.body, attachment: r.attachment ? JSON.parse(r.attachment) : null, createdAt: r.created,
+    reply: quotes.get(r.reply_to) ?? null, reactions: reactions.get(r.id) ?? [],
+  }))
+}
 
 export function social(db: DB, hub: Hub, claim: (file: string, userId: number, conversationId: number) => Attachment) {
   const r = Router()
   const limitMessages = rateLimiter(15, 10_000, 'You’re sending messages very fast. Take a breath and try again.')
   const limitRequests = rateLimiter(30, 3600_000, 'That’s a lot of friend requests. Try again in an hour.')
+  const limitReactions = rateLimiter(60, 30_000, 'That’s a lot of reactions. Wait a moment and try again.')
   const areFriends = (a: number, b: number) => friendIds(db, a).includes(b)
 
   function membership(conversationId: number, userId: number) {
@@ -38,6 +60,14 @@ export function social(db: DB, hub: Hub, claim: (file: string, userId: number, c
   function requireFriends(me: number, ids: number[]) {
     const mine = new Set(friendIds(db, me))
     if (!ids.every(id => mine.has(id))) throw new HttpError(403, 'You can only add people from your friends list.')
+  }
+  function requireWritable(c: any, me: number, members: number[]) {
+    if (c.type === 'dm' && !members.every(id => id === me || areFriends(me, id))) throw new HttpError(403, 'You’re no longer friends, so this chat is read-only.')
+  }
+  const messageIn = (conversationId: number, id: number) => db.prepare('SELECT * FROM messages WHERE id = ? AND conversation_id = ?').get(id, conversationId) as any
+  function invite(list: number, me: number): Attachment {
+    const l = listFor(db, list, me)
+    return { kind: 'list', list: l.id, code: l.code, title: l.name }
   }
   const idOf = (v: string) => parse(z.coerce.number().int().positive(), v)
 
@@ -54,7 +84,7 @@ export function social(db: DB, hub: Hub, claim: (file: string, userId: number, c
         return {
           id: c.id, type: c.type, name: c.name, ownerId: c.owner_id,
           members: (db.prepare('SELECT u.* FROM members m JOIN users u ON u.id = m.user_id WHERE m.conversation_id = ?').all(c.id) as any[]).map(toUser),
-          last: last ? toMessage(last) : null,
+          last: last ? toMessages(db, [last])[0] : null,
           unread: (db.prepare('SELECT count(*) n FROM messages WHERE conversation_id = ? AND id > ? AND user_id != ?').get(c.id, c.last_read, me) as any).n,
         }
       })
@@ -163,25 +193,44 @@ export function social(db: DB, hub: Hub, claim: (file: string, userId: number, c
   r.get('/conversations/:id/messages', (req, res) => {
     const c = membership(idOf(req.params.id), req.user.id)
     const before = parse(z.coerce.number().int().positive().default(Number.MAX_SAFE_INTEGER), req.query.before)
-    const rows = db.prepare('SELECT * FROM messages WHERE conversation_id = ? AND id < ? ORDER BY id DESC LIMIT 40').all(c.id, before) as any[]
-    res.json(rows.map(toMessage).reverse())
+    // With `from`, everything back to that message, so a quote can be followed.
+    const from = parse(z.coerce.number().int().positive().optional(), req.query.from)
+    const rows = db.prepare('SELECT * FROM messages WHERE conversation_id = ? AND id < ? AND id >= ? ORDER BY id DESC LIMIT ?').all(c.id, before, from ?? 0, from ? 2000 : 40) as any[]
+    res.json(toMessages(db, rows.reverse()))
   })
   r.post('/conversations/:id/messages', (req, res) => {
     const me = req.user.id
     const c = membership(idOf(req.params.id), me)
-    const { body, attachment: a } = parse(outgoing, req.body)
+    const { body, attachment: a, replyTo } = parse(outgoing, req.body)
     limitMessages(String(me))
     const members = memberIds(db, c.id)
-    if (c.type === 'dm' && !members.every(id => id === me || areFriends(me, id))) {
-      throw new HttpError(403, 'You’re no longer friends, so this chat is read-only.')
-    }
-    const attachment: Attachment | null = !a ? null : 'file' in a ? claim(a.file, me, c.id) : 'gif' in a ? { kind: 'gif', ...a.gif } : { kind: 'art', src: a.art.thumb, link: a.art.url, w: a.art.w, h: a.art.h, title: `${a.art.title} by ${a.art.artist}`.slice(0, 300), art: a.art }
-    const message = toMessage(db.prepare('INSERT INTO messages (conversation_id, user_id, body, attachment, created) VALUES (?, ?, ?, ?, ?) RETURNING *')
-      .get(c.id, me, body, attachment && JSON.stringify(attachment), Date.now()))
+    requireWritable(c, me, members)
+    if (replyTo && !messageIn(c.id, replyTo)) throw new HttpError(404, 'The message you’re replying to is gone.')
+    const attachment: Attachment | null = !a ? null : 'file' in a ? claim(a.file, me, c.id) : 'gif' in a ? { kind: 'gif', ...a.gif } : 'list' in a ? invite(a.list, me) : { kind: 'art', src: a.art.thumb, link: a.art.url, w: a.art.w, h: a.art.h, title: `${a.art.title} by ${a.art.artist}`.slice(0, 300), art: a.art }
+    const [message] = toMessages(db, [db.prepare('INSERT INTO messages (conversation_id, user_id, body, attachment, reply_to, created) VALUES (?, ?, ?, ?, ?, ?) RETURNING *')
+      .get(c.id, me, body, attachment && JSON.stringify(attachment), replyTo ?? null, Date.now())])
     db.prepare('UPDATE members SET last_read = ? WHERE conversation_id = ? AND user_id = ?').run(message.id, c.id, me)
     const { theme: _t, discord: _d, seen: _s, ...from } = req.user
     hub.send(members, { t: 'message', message, from })
     res.status(201).json(message)
+  })
+  // PUT adds a reaction, DELETE takes it back.
+  r.all('/conversations/:id/messages/:message/reactions', (req, res, next) => {
+    if (req.method !== 'PUT' && req.method !== 'DELETE') return next()
+    const me = req.user.id, on = req.method === 'PUT'
+    const c = membership(idOf(req.params.id), me), id = idOf(req.params.message)
+    const { emoji: e } = parse(z.object({ emoji }), req.body)
+    limitReactions(String(me))
+    const members = memberIds(db, c.id), row = messageIn(c.id, id)
+    if (!row) throw new HttpError(404, 'That message is gone.')
+    requireWritable(c, me, members)
+    if (on) {
+      const { n, known } = db.prepare('SELECT count(DISTINCT emoji) n, count(CASE WHEN emoji = ? THEN 1 END) known FROM reactions WHERE message_id = ?').get(e, id) as any
+      if (!known && n >= MAX_REACTIONS) throw new HttpError(400, 'This message has as many different reactions as it can hold.')
+      db.prepare('INSERT OR IGNORE INTO reactions VALUES (?, ?, ?)').run(id, me, e)
+    } else db.prepare('DELETE FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = ?').run(id, me, e)
+    hub.send(members, { t: 'reactions', conversationId: c.id, messageId: id, reactions: toMessages(db, [row])[0].reactions })
+    res.status(204).end()
   })
   r.post('/conversations/:id/read', (req, res) => {
     const c = membership(idOf(req.params.id), req.user.id)

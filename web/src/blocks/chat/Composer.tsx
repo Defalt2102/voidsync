@@ -1,17 +1,19 @@
 /** The message box: text, GIFs, and files dropped, pasted or picked. */
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Paperclip, SendHorizontal, X } from 'lucide-react'
-import type { Art, Gif, Outgoing } from '../../../../shared/types.ts'
+import { Paperclip, Reply, SendHorizontal, Smile, X } from 'lucide-react'
+import type { Art, Gif, Message, Outgoing } from '../../../../shared/types.ts'
+import { EmojiPicker } from '../../components/EmojiPicker.tsx'
 import { IconButton, spring } from '../../components/ui.tsx'
 import { errorText } from '../../lib/api.ts'
 import { ART, NOTE } from '../../lib/drag.ts'
 import { gifSent } from '../../lib/klipy.ts'
 import { sendLive } from '../../lib/live.ts'
+import type { Spot } from '../../lib/popover.ts'
 import { imageUrl } from '../../lib/remoteImage.ts'
 import { prepare, upload } from '../../lib/upload.ts'
 import { useSession } from '../../state/session.ts'
-import { sendMessage } from '../../state/social.ts'
+import { gist, sendMessage } from '../../state/social.ts'
 import { toast } from '../../state/ui.ts'
 import { GifPicker } from './GifPicker.tsx'
 
@@ -20,7 +22,10 @@ interface Item { key: number; preview: string; video: boolean; part: number; out
 let keys = 0
 const free = (i: Item) => { i.stop.abort(); if (i.preview.startsWith('blob:')) URL.revokeObjectURL(i.preview) }
 
-export function Composer({ chatId, focus, onSent, ref }: { chatId: number; focus: number; onSent: () => void; ref: Ref<Handle> }) {
+export function Composer({ chatId, focus, reply, replyName, onReply, onSent, ref }: {
+  chatId: number; focus: number; reply: Message | null; replyName: string | null; onReply: (m: Message | null) => void; onSent: () => void; ref: Ref<Handle>
+}) {
+  const [emoji, setEmoji] = useState<Spot | null>(null)
   const [text, setText] = useState('')
   const [items, setItems] = useState<Item[]>([])
   const [gifs, setGifs] = useState(false)
@@ -72,24 +77,32 @@ export function Composer({ chatId, focus, onSent, ref }: { chatId: number; focus
   const ready = !waiting && !sending && (!!text.trim() || items.length > 0)
   async function send() {
     if (!ready) return
-    const body = text.trim(), all = items
-    setText(''); setSending(true); focusBox(); onSent()
+    const body = text.trim(), all = items, to = reply
+    onReply(null); setText(''); setSending(true); focusBox(); onSent()
     let said = false
     try {
       // One message per file. The text goes with the first.
-      if (!all.length) await sendMessage(chatId, body)
-      for (const i of all) { await sendMessage(chatId, said ? '' : body, i.out); said = true; remove(i.key) }
-    } catch (e) { if (!said) setText(t => t || body); toast(errorText(e)) } finally { setSending(false) }
+      if (!all.length) await sendMessage(chatId, body, undefined, to?.id)
+      for (const i of all) { await sendMessage(chatId, said ? '' : body, i.out, said ? undefined : to?.id); said = true; remove(i.key) }
+    } catch (e) { if (!said) { setText(t => t || body); onReply(to) } toast(errorText(e)) } finally { setSending(false) }
   }
   function sendGif(g: Gif, q: string) {
-    setGifs(false); focusBox(); onSent()
+    const to = reply
+    onReply(null); setGifs(false); focusBox(); onSent()
     const { id, title, src, thumb, w, h } = g
-    sendMessage(chatId, '', { gif: { id, title, src, thumb, w, h } }).then(() => gifSent(g, q), e => toast(errorText(e)))
+    sendMessage(chatId, '', { gif: { id, title, src, thumb, w, h } }, to?.id).then(() => gifSent(g, q), e => { onReply(to); toast(errorText(e)) })
+  }
+  function insert(e: string) {
+    const el = box.current!, at = el.selectionStart + e.length
+    setText(t => (t.slice(0, el.selectionStart) + e + t.slice(el.selectionEnd)).slice(0, 2000))
+    requestAnimationFrame(() => el.setSelectionRange(at, at))
   }
 
   return (
     <div className="compose">
       <AnimatePresence>{gifs && <GifPicker key="gifs" onPick={sendGif} onClose={() => { setGifs(false); focusBox() }} />}</AnimatePresence>
+      {reply && <div className="replying"><Reply size={15} /><span><b>Replying to {replyName}</b> {gist(reply)}</span><IconButton label="Don’t reply" onClick={() => { onReply(null); focusBox() }}><X size={15} /></IconButton></div>}
+      {emoji && <EmojiPicker at={emoji} onPick={insert} onClose={() => setEmoji(null)} />}
       {items.length > 0 && <ul className="pending"><AnimatePresence mode="popLayout">{items.map(i => (
         <motion.li key={i.key} layout initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={spring}>
           {i.video ? <video src={i.preview} muted preload="metadata" /> : <img src={i.preview} alt="" draggable={false} referrerPolicy="no-referrer" />}
@@ -99,11 +112,12 @@ export function Composer({ chatId, focus, onSent, ref }: { chatId: number; focus
       <form className="composer" onSubmit={e => { e.preventDefault(); void send() }}>
         <IconButton label="Add an image or video" onClick={() => file.current!.click()}><Paperclip size={18} /></IconButton>
         <button type="button" className={`gif-btn ${gifs ? 'on' : ''}`} aria-expanded={gifs} onClick={() => setGifs(!gifs)}>GIF</button>
+        <IconButton label="Add an emoji" aria-expanded={!!emoji} onMouseDown={e => { e.preventDefault(); focusBox() }} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setEmoji(emoji ? null : { x: r.x, y: r.y - 380, by: e.currentTarget }) }}><Smile size={18} /></IconButton>
         <input ref={file} type="file" hidden multiple accept="image/png,image/jpeg,image/gif,image/webp,image/avif,video/mp4,video/webm,video/quicktime" onChange={e => { void add([...e.target.files!]); e.target.value = ''; focusBox() }} />
         <textarea ref={box} rows={1} value={text} maxLength={2000} placeholder="Message" aria-label="Message"
           onChange={e => { setText(e.target.value); if (e.target.value) sendLive({ t: 'typing', conversationId: chatId }) }}
           onPaste={e => { if (e.clipboardData.files.length) { e.preventDefault(); void add([...e.clipboardData.files]) } }}
-          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send() } }} />
+          onKeyDown={e => { if (e.key === 'Escape' && reply) { e.stopPropagation(); onReply(null) } if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send() } }} />
         <button className="send" aria-label="Send" disabled={!ready}><SendHorizontal size={18} /></button>
       </form>
     </div>

@@ -1,0 +1,9 @@
+.emoji-picker { width: 328px; padding: 10px; overflow: hidden }
+.emoji-picker .scroll { height: min(300px, 50dvh); margin-top: 8px }
+.emoji-picker section { content-visibility: auto }
+.emoji-picker h3 { font-size: 12.5px; font-weight: 600; color: var(--dim); padding: 9px 4px 3px }
+.emoji-picker p { padding: 20px; text-align: center }
+.emojis { display: grid; grid-template-columns: repeat(8, 1fr) }
+.menu .emojis button { display: grid; place-items: center; height: 38px; padding: 0; font-size: 23px; line-height: 1; border-radius: 9px; transition: transform .25s var(--spring) }
+.menu .emojis button:hover { transform: scale(1.22) }
+.menu .emojis button:active { transform: scale(.9) }

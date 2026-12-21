@@ -1,6 +1,6 @@
 /** Block type → icon and lazily loaded UI. To add a block: a file here, an entry here, an entry in meta.ts. */
 import { lazy, type ComponentType } from 'react'
-import { Clock, Image, Library, MessagesSquare, MonitorPlay, Newspaper, Palette, Radio, StickyNote, type LucideIcon } from 'lucide-react'
+import { Clock, Image, Library, ListChecks, MessagesSquare, MonitorPlay, Newspaper, Palette, Radio, StickyNote, type LucideIcon } from 'lucide-react'
 import type { Block, BlockType } from '../../../shared/types.ts'
 import { XLogo } from './XLogo.tsx'
 
@@ -21,5 +21,6 @@ export const registry: Record<BlockType, ReturnType<typeof load>> = {
   chat: load(MessagesSquare, () => import('./chat.tsx')),
   saved: load(Library, () => import('./saved.tsx')),
   note: load(StickyNote, () => import('./note.tsx')),
+  checklist: load(ListChecks, () => import('./checklist.tsx')),
   clock: load(Clock, () => import('./clock.tsx')),
 }

@@ -8,7 +8,7 @@ import type { Hub } from './hub.ts'
 const coord = z.number().finite().min(-1e6).max(1e6)
 const block = z.object({
   id: z.string().min(1).max(40),
-  type: z.enum(['danbooru', 'pixiv', 'twitter', 'news', 'streams', 'video', 'chat', 'saved', 'note', 'clock']),
+  type: z.enum(['danbooru', 'pixiv', 'twitter', 'news', 'streams', 'video', 'chat', 'saved', 'note', 'clock', 'checklist']),
   x: coord, y: coord, w: z.number().min(100).max(4000), h: z.number().min(80).max(4000), z: z.number().int(),
   title: z.string().max(60).optional(),
   accent: z.string().max(20).optional(),

@@ -1,7 +1,10 @@
-import { useState } from 'react'
-import { FolderDown, Maximize2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { FolderDown, ListChecks, Maximize2 } from 'lucide-react'
 import type { Art, Attachment as Shared } from '../../../../shared/types.ts'
 import { SaveButton } from '../../components/SaveButton.tsx'
+import { errorText } from '../../lib/api.ts'
+import { joinList, needLists, openList, useLists } from '../../state/lists.ts'
+import { toast } from '../../state/ui.ts'
 import { dragArt } from '../../lib/drag.ts'
 import { artItems, offer, openOne } from '../../lib/menu.ts'
 import { useRemoteImage } from '../../lib/remoteImage.ts'
@@ -12,6 +15,7 @@ import { FavoriteGif } from './GifPicker.tsx'
 const widthOf = (a: { w: number; h: number }) => Math.max(90, Math.min(300, a.w, (320 * a.w) / a.h))
 /** Shared media keeps its place while loading, so the chat never jumps. */
 export function Attachment({ a }: { a: Shared }) {
+  if (a.kind === 'list') return <Invite a={a} />
   return a.kind === 'art' && a.art ? <Post art={a.art} /> : <Media a={a} />
 }
 
@@ -30,7 +34,24 @@ function Post({ art }: { art: Art }) {
   )
 }
 
-function Media({ a }: { a: Shared }) {
+/** A checklist someone shared. Opening it joins. */
+function Invite({ a }: { a: Extract<Shared, { kind: 'list' }> }) {
+  const list = useLists(s => s.lists[a.list]), loaded = useLists(s => s.loaded)
+  const [busy, setBusy] = useState(false)
+  useEffect(needLists, [])
+  async function open() {
+    if (list) return openList(a.list)
+    setBusy(true)
+    try { openList(await joinList(a.code)) } catch (e) { toast(errorText(e)) } finally { setBusy(false) }
+  }
+  return (
+    <div className="shared invite"><ListChecks size={22} />
+      <span><b>{list?.name ?? a.title}</b><small>{list ? `${list.items.filter(i => i.done).length} of ${list.items.length} done` : 'Checklist'}</small></span>
+      <button type="button" className="btn primary" disabled={busy || !loaded} onClick={() => void open()}>{list ? 'Open' : 'Join'}</button></div>
+  )
+}
+
+function Media({ a }: { a: Exclude<Shared, { kind: 'list' }> }) {
   const { src, failed, onError } = useRemoteImage(a.src)
   const [gone, setGone] = useState(false)
   if (failed && a.kind === 'art') return <p><a href={a.link} target="_blank" rel="noreferrer">{a.title || 'Open the artwork'}</a></p>
