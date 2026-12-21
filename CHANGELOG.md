@@ -1,5 +1,9 @@
 # Release notes
 
+## 1.2.0
+
+- The scroll wheel now zooms the canvas around the cursor, smoothly and without Ctrl. Over a feed or chat it still scrolls that list. Shift and scroll moves the canvas sideways
+
 ## 1.1.1
 
 - Dragging with the mouse no longer selects text. Messages, posts and text fields can still be selected and copied

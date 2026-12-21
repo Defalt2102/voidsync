@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { motion } from 'motion/react'
 import { startDots } from '../lib/dots.ts'
+import { wheelZoom } from '../lib/wheelZoom.ts'
 import { addStarter, camera, fly, isStacked, onCamera, setCamera, toWorld, useBoard, zoomAt } from '../state/board.ts'
 import { useUI } from '../state/ui.ts'
 import { BlockFrame } from './BlockFrame.tsx'
@@ -20,16 +21,6 @@ export function Canvas() {
     const pointers = new Map<number, { x: number; y: number }>()
     let velocity = { x: 0, y: 0, t: 0 }
 
-    const wheel = (e: WheelEvent) => {
-      if (isStacked()) return
-      const zooming = e.ctrlKey || e.metaKey
-      // Over a block, the wheel belongs to what's inside it.
-      if (!zooming && (e.target as Element).closest('.block')) return
-      e.preventDefault()
-      const unit = e.deltaMode === 1 ? 24 : 1
-      if (zooming) zoomAt(e.clientX, e.clientY, Math.exp(-Math.max(-60, Math.min(60, e.deltaY * unit)) * 0.008))
-      else setCamera({ x: camera.x - (e.shiftKey ? e.deltaY : e.deltaX) * unit, y: camera.y - (e.shiftKey ? 0 : e.deltaY) * unit })
-    }
     const down = (e: PointerEvent) => {
       if (isStacked() || (e.target as Element).closest('.block, .empty') || e.button > 1) return
       useUI.setState({ voidOpen: false })
@@ -65,14 +56,14 @@ export function Canvas() {
       }
     }
     const open = (e: MouseEvent) => { if (!(e.target as Element).closest('.block, .empty') && !isStacked()) useUI.setState({ voidOpen: true, spot: toWorld(e.clientX, e.clientY) }) }
-    el.addEventListener('wheel', wheel, { passive: false })
+    const stopWheel = wheelZoom(el)
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
     el.addEventListener('pointercancel', up)
     el.addEventListener('dblclick', open)
     return () => {
-      el.removeEventListener('wheel', wheel)
+      stopWheel()
       el.removeEventListener('pointerdown', down)
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerup', up)

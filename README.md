@@ -20,7 +20,7 @@ npm start        # http://localhost:3000
 
 ## What it does
 
-- **A blank, dotted canvas** to fill with blocks. Double-click where you want a block, or drag one out of the menu. Move blocks by their header, resize them at the edges, pan and zoom anywhere. *Tidy up* packs everything neatly.
+- **A blank, dotted canvas** to fill with blocks. Double-click where you want a block, or drag one out of the menu. Move blocks by their header, resize them at the edges, pan and zoom anywhere. Scroll to zoom, drag the background to move around. *Tidy up* packs everything neatly.
 - **The void.** Blocks come out of the black hole at the bottom. Drop one back in to remove it.
 - **Ten blocks:** Danbooru, Pixiv, X / Twitter, VTuber streams, VTuber news, video player, chat, collection, note and clock. Add any of them more than once, each with its own settings, name and colour.
 - **Follow** Danbooru tags and artists, Pixiv artists, X accounts and YouTube channels.

@@ -13,7 +13,8 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Block menu, dragging out of it | `web/src/components/VoidDock.tsx` |
 | Dotted background, ripples | `web/src/lib/dots.ts` |
 | Sign-in screen and its sky | `web/src/components/AuthScreen.tsx`, `web/src/lib/starfield.ts` |
-| Pan, zoom, empty state | `web/src/components/Canvas.tsx` |
+| Scroll wheel zoom | `web/src/lib/wheelZoom.ts` |
+| Pan, pinch, empty state | `web/src/components/Canvas.tsx` |
 | Colours, buttons, inputs | `web/src/styles/base.css` |
 | Friends, chats (server / client) | `server/social.ts` / `web/src/state/social.ts` |
 | Accounts, cookies | `server/auth.ts`, `web/src/state/session.ts` |
