@@ -1,15 +1,16 @@
 /** Talks to the companion extension, which reads the sites a web page isn't allowed to. */
 import { create } from 'zustand'
 
-/** Null while no companion is connected to this page. */
-export const useCompanion = create<{ version: string | null }>(() => ({ version: null }))
-const waiting = new Map<number, { ok: (r: Response) => void; no: (e: Error) => void }>()
+/** `version` is null while no companion is connected to this page. `x` counts sign-ins and sign-outs on X. */
+export const useCompanion = create<{ version: string | null; x: number }>(() => ({ version: null, x: 0 }))
+const waiting = new Map<number, { ok: (answer: any) => void; no: (e: Error) => void }>()
 let n = 0
 
 window.addEventListener('message', e => {
   if (e.source !== window || e.origin !== location.origin) return
   const d = e.data
   if (d?.voidsync === 'ready') return useCompanion.setState({ version: String(d.version) })
+  if (d?.voidsync === 'x') return useCompanion.setState(s => ({ x: s.x + 1 }))
   // The extension was updated or removed. A fresh one announces itself again.
   if (d?.voidsync === 'gone') useCompanion.setState({ version: null })
   if (d?.voidsync !== 'answer' && d?.voidsync !== 'gone') return
@@ -17,16 +18,20 @@ window.addEventListener('message', e => {
   waiting.delete(d.id)
   if (!w) return
   if (d.voidsync === 'gone' || d.error) return w.no(new Error(d.error ?? 'The companion went away.'))
+  if ('signedIn' in d) return w.ok(d.signedIn)
   const body = d.base64 === undefined ? d.text : Uint8Array.from(atob(d.base64), c => c.charCodeAt(0))
   w.ok(new Response([204, 304].includes(d.status) ? null : body, { status: d.status, headers: { 'Content-Type': d.type, ...(d.url ? { 'X-Final-Url': d.url } : {}) } }))
 })
 window.postMessage({ voidsync: 'hello' }, location.origin)
 
-export function viaCompanion(url: string, headers?: Record<string, string>, article = false): Promise<Response> {
+function ask<T>(what: object): Promise<T> {
   return new Promise((ok, no) => {
     const id = ++n
     waiting.set(id, { ok, no })
     setTimeout(() => { if (waiting.delete(id)) no(new Error('The companion didn’t answer.')) }, 25_000)
-    window.postMessage({ voidsync: 'request', id, url, headers, article }, location.origin)
+    window.postMessage({ voidsync: 'request', id, ...what }, location.origin)
   })
 }
+export const viaCompanion = (url: string, headers?: Record<string, string>, article = false) => ask<Response>({ url, headers, article })
+/** Gets X ready to be shown here, and tells whether you're signed in there. */
+export const prepareX = (theme: string) => ask<boolean>({ x: theme })

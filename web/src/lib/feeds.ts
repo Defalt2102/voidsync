@@ -71,11 +71,10 @@ export async function loadFeed<T>(address: string): Promise<Page<T>> {
 export async function sourcesChanged(set: (keys: Awaited<ReturnType<typeof start>>['keys']) => void) {
   const s = await local()
   set(s.keys)
-  s.keys.embeds = !!useCompanion.getState().version
   s.reset()
   useEpoch.setState(e => ({ n: e.n + 1 }))
 }
-useCompanion.subscribe(() => { if (useSession.getState().me && !onServer()) void sourcesChanged(() => {}) })
+useCompanion.subscribe((c, p) => { if (c.version !== p.version && useSession.getState().me && !onServer()) void sourcesChanged(() => {}) })
 
 export const findTags = async (q: string) => (onServer() ? get<{ value: string; count: number; kind: string }[]>(`/danbooru/tags?q=${encodeURIComponent(q)}`)
   : (await local()).danbooru.autocomplete(q.trim().toLowerCase().replace(/ /g, '_')))

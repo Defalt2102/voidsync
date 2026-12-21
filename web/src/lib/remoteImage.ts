@@ -11,7 +11,7 @@ const HOSTS = /^https:\/\/(cdn\.donmai\.us|i\.pximg\.net)\//
 const original = (url: string) => { const m = url.match(/^\/api\/(?:pixiv|danbooru)\/image\?u=(.+)$/); return m ? decodeURIComponent(m[1]) : url }
 /** Hosts that refused this browser. Later images skip the direct attempt. */
 const refused = new Set<string>()
-useCompanion.subscribe(() => refused.clear())
+useCompanion.subscribe((s, p) => { if (s.version !== p.version) refused.clear() })
 
 const copies = new Map<string, string>()
 async function copy(url: string) {

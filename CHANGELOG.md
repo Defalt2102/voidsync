@@ -1,5 +1,12 @@
 # Release notes
 
+## 1.6.0
+
+- **Your real X feed, right in a block.** Sign in on x.com with your normal account, then scroll your timeline, like, reply and watch videos here. No API key needed
+- X blocks can show your own timeline, the accounts you follow in VoidSync, or chosen accounts and hashtags together in one live search
+- New posts load by themselves while you're at the top of the feed. When you've scrolled down, nothing moves
+- **Update the companion for this.** Your profile has the steps
+
 ## 1.5.0
 
 - **Feeds now load from your own browser and connection**, no longer from the VoidSync server, which only handles accounts, boards, chat and friends

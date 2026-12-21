@@ -8,15 +8,34 @@ import { address, useFeed } from '../lib/useFeed.ts'
 import { useFollowValues, useLibrary } from '../state/library.ts'
 import { useSession } from '../state/session.ts'
 import { useUI } from '../state/ui.ts'
+import { signInToX, useX, type XState } from '../state/x.ts'
 import { FeedShell } from './FeedShell.tsx'
 import type { BlockProps } from './registry.ts'
+import { Live } from './twitter/Live.tsx'
 import './twitter.css'
 
 const keyOf = (t: Tweet) => t.id
 export function View({ config }: BlockProps) {
   const follows = useFollowValues('twitter'), loaded = useLibrary(s => s.loaded)
-  const following = config.mode === 'following'
+  const server = useSession(s => s.features.demo || s.features.serverFeeds), x = useX(s => s.state)
+  const home = config.mode === 'home', following = config.mode === 'following'
   const watch: string[] = following ? follows.split(',').filter(Boolean).slice(-25) : config.watch
+  if (x === 'in' && (home || watch.length)) return <Live watch={home ? null : watch} />
+  if (following && !loaded && x !== 'none') return null
+  // Without the companion, all that's left are posts from chosen accounts.
+  if (x === 'none' && (server || !home) || !home && !watch.length) return <Posts watch={watch} following={following} />
+  return <Connect state={x} />
+}
+
+function Connect({ state }: { state: XState }) {
+  if (state === 'checking') return <div className="state" aria-busy="true" />
+  if (state === 'out') return <div className="state"><p>Sign in to X to scroll your feed right here.</p><p className="dim">You sign in on x.com itself, in a small window. VoidSync never sees your password.</p><button className="btn primary" onClick={signInToX}>Sign in to X</button></div>
+  return <div className="state"><p>{state === 'old' ? 'Showing X here takes the newest VoidSync companion.' : 'Showing X here takes the VoidSync companion.'}</p><p className="dim">{state === 'old' ? 'Your profile has the steps to update it.' : 'It’s a small extension you add once.'}</p>
+    <button className="btn primary" onClick={() => useUI.setState({ panel: 'profile' })}>{state === 'old' ? 'Update it' : 'Set it up'}</button></div>
+}
+
+function Posts({ watch, following }: { watch: string[]; following: boolean }) {
+  const loaded = useLibrary(s => s.loaded)
   const feed = useFeed<Tweet>(!watch.length || (following && !loaded) ? null : address('twitter', { q: watch }), keyOf)
   const now = useNow()
   if ((feed.page as TweetPage | undefined)?.mode === 'embed') return <Embeds handles={watch.filter(w => !w.startsWith('#'))} />
@@ -45,12 +64,12 @@ function Embeds({ handles }: { handles: string[] }) {
   const theme = useSession(s => s.theme)
   const [picked, pick] = useState('')
   const h = handles.includes(picked) ? picked : handles[0]
-  if (!h) return <div className="state"><p>Hashtags need an X API token.</p><p className="dim">Accounts work without one.</p></div>
+  if (!h) return <div className="state"><p>Hashtags take the VoidSync companion.</p><p className="dim">Set it up in your profile, then sign in to X.</p></div>
   return (
     <div className="embeds">
       <div className="tabs" role="tablist">{handles.map(x => <button key={x} role="tab" aria-selected={x === h} onClick={() => pick(x)}>@{x}</button>)}</div>
       <iframe key={h + theme} title={`Posts by @${h}`} loading="lazy" src={`https://syndication.twitter.com/srv/timeline-profile/screen-name/${h}?theme=${theme}&dnt=true&hideHeader=true&transparent=true`} />
-      <p className="dim">Blank or limited? <button className="link" onClick={() => useUI.setState({ panel: 'profile' })}>Connect X in your profile</button> or <a href={`https://x.com/${h}`} target="_blank" rel="noreferrer">open @{h} on X</a></p>
+      <p className="dim">Blank or limited? <button className="link" onClick={() => useUI.setState({ panel: 'profile' })}>Set up the companion</button> or <a href={`https://x.com/${h}`} target="_blank" rel="noreferrer">open @{h} on X</a></p>
     </div>
   )
 }
@@ -60,6 +79,6 @@ const clean = (raw: string) => {
   return m ? m[1] ?? m[2] ?? m[3] : { error: 'Enter an account like @hololive_En or a hashtag like #fanart.' }
 }
 export const Settings = ({ config, setConfig }: BlockProps) => <>
-  <Segmented label="Show" value={config.mode} onChange={mode => setConfig({ mode })} options={[['following', 'Following'], ['custom', 'Chosen accounts']]} />
+  <Segmented label="Show" value={config.mode} onChange={mode => setConfig({ mode })} options={[['home', 'My X timeline'], ['following', 'Following'], ['custom', 'Chosen']]} />
   {config.mode === 'custom' && <ListInput label="Accounts and hashtags" items={config.watch} display={v => (v.startsWith('#') ? v : `@${v}`)} placeholder="@name or #tag" clean={clean} onChange={watch => setConfig({ watch })} />}
 </>

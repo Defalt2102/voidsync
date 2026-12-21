@@ -8,8 +8,9 @@ if (!globalThis.voidsyncBridge) {
     if (e.source !== window || e.origin !== location.origin) return
     if (e.data?.voidsync === 'hello') void hello()
     if (e.data?.voidsync !== 'request') return
-    const { id, url, headers, article } = e.data
-    ask({ url, headers, article }).then(r => tell({ voidsync: 'answer', id, ...r }), () => tell({ voidsync: 'gone', id }))
+    const { id, url, headers, article, x } = e.data
+    ask({ url, headers, article, x }).then(r => tell({ voidsync: 'answer', id, ...r }), () => tell({ voidsync: 'gone', id }))
   })
+  chrome.runtime.onMessage.addListener(m => { if ('x' in m) tell({ voidsync: 'x', signedIn: m.x }) })
   void hello()
 }

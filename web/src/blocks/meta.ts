@@ -5,7 +5,7 @@ export interface Meta { name: string; blurb: string; w: number; h: number; minW:
 export const meta: Record<BlockType, Meta> = {
   danbooru: { name: 'Danbooru', blurb: 'Tags and artists you follow', w: 528, h: 672, minW: 240, minH: 240, config: { mode: 'tags', tags: ['virtual_youtuber'], hide: [], size: 'm' } },
   pixiv: { name: 'Pixiv', blurb: 'Rankings, tags and artists', w: 456, h: 576, minW: 240, minH: 240, config: { mode: 'ranking', ranking: 'daily', tags: [], size: 'm' } },
-  twitter: { name: 'X / Twitter', blurb: 'Accounts and hashtags', w: 384, h: 576, minW: 288, minH: 240, config: { mode: 'custom', watch: ['hololive_En', 'NIJISANJI_World'] } },
+  twitter: { name: 'X / Twitter', blurb: 'Your timeline, accounts, hashtags', w: 384, h: 576, minW: 288, minH: 240, config: { mode: 'home', watch: ['hololive_En', 'NIJISANJI_World'] } },
   streams: { name: 'VTuber streams', blurb: 'Live, upcoming and new videos', w: 432, h: 480, minW: 264, minH: 216, config: { mode: 'all', org: '' } },
   news: { name: 'News', blurb: 'Headlines and community posts', w: 408, h: 432, minW: 264, minH: 192, config: { topics: ['VTuber'], subs: ['VirtualYoutubers', 'Hololive'] } },
   video: { name: 'Video player', blurb: 'YouTube, Twitch, Niconico, files', w: 600, h: 432, minW: 288, minH: 240, config: { url: '', queue: [] } },

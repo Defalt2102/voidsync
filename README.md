@@ -46,13 +46,15 @@ The companion only answers pages you connect this way. With your sign-ins it rea
 | --- | --- | --- |
 | Danbooru | Works | Name and API key: higher limits |
 | Pixiv | Rankings, tags, artists | Sign in on pixiv.net in the same browser |
-| X / Twitter | Posts from X's embedded timelines, checked every 15 minutes | Sign in on x.com, or add an API token (paid) for faster updates and hashtags |
+| X / Twitter | X's embedded timelines, one account at a time, often limited | Sign in on x.com: the real X, with your timeline, accounts and hashtags |
 | VTuber streams | Recent uploads from YouTube | Holodex key (free): live and upcoming streams |
 | News | Google News and Reddit | |
 
+**How X works:** blocks show X's own pages. X doesn't allow that by default, so the companion lifts the block for connected VoidSync pages, and copies your X cookies into a compartment of the same browser that only counts for X inside VoidSync. The page and the server never see them, and signing out on x.com clears them. X may object to being shown inside other apps, so use it at your own risk.
+
 Keys are added in the profile and stay in that browser. These sites don't push updates to others, so each open page checks its feeds every 30 seconds to 3 minutes while it's visible.
 
-Pixiv, YouTube uploads and X's timelines use public but undocumented or limited interfaces, which can change. Sensitive posts are off by default. Danbooru blocks can also show explicit posts after an age confirmation; Pixiv blocks never show R-18 works.
+Pixiv, YouTube uploads and X use public but undocumented or limited interfaces, which can change. Sensitive posts are off by default. Danbooru blocks can also show explicit posts after an age confirmation; Pixiv blocks never show R-18 works.
 
 **Phones and other browsers** can't use the companion. If your users need them, set `SERVER_FEEDS=1`: the server then loads the feeds for everyone, from its own address and with the keys in `.env`.
 

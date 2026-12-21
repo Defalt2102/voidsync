@@ -1,4 +1,4 @@
-/** X / Twitter: official API, an RSS bridge, the data in X's embeds, or the embeds themselves, in that order. */
+/** X / Twitter: official API or an RSS bridge on a server with SERVER_FEEDS, or else X's own embeds. Signed-in people see X itself instead: `web/src/blocks/twitter/Live.tsx`. */
 import type { Tweet, TweetPage } from '../shared/types.ts'
 import { HttpError } from '../shared/error.ts'
 import { keys } from './keys.ts'
@@ -34,32 +34,6 @@ function parseTweetRss(body: string, handle: string): Tweet[] {
   })
 }
 
-/** The data inside X's own embedded timeline. */
-export function parseEmbed(html: string): Tweet[] {
-  const json = html.match(/<script id="__NEXT_DATA__"[^>]*>(.*?)<\/script>/s)?.[1]
-  if (!json) throw new HttpError(502, 'X sent an answer VoidSync can’t read.')
-  const entries: any[] = JSON.parse(json).props?.pageProps?.timeline?.entries ?? []
-  return entries.map(e => e.content?.tweet).filter(t => t?.id_str && t.user && !t.retweeted_status).map((t): Tweet => ({
-    id: t.id_str, handle: t.user.screen_name, name: t.user.name, avatar: t.user.profile_image_url_https,
-    text: stripHtml(String(t.full_text ?? t.text ?? '').replace(/\s*https:\/\/t\.co\/\w+$/, '')), createdAt: iso(t.created_at),
-    media: (t.extended_entities?.media ?? t.entities?.media ?? []).map((m: any) => m.media_url_https).filter((u: any) => typeof u === 'string' && isWeb(u)).slice(0, 4),
-    url: `https://x.com/${t.user.screen_name}/status/${t.id_str}`, likes: t.favorite_count, reposts: t.retweet_count,
-  }))
-}
-
-const QUARTER = 15 * 60_000
-/** Asking again while X says no only makes the wait longer. */
-let paused = 0
-const embed = (handle: string) => cached(`x:${handle.toLowerCase()}`, QUARTER, async () => {
-  if (Date.now() < paused) throw limited()
-  try { return parseEmbed(await getText('X', `https://syndication.twitter.com/srv/timeline-profile/screen-name/${handle}?dnt=true`)) } catch (e) {
-    if ((e as HttpError).status !== 503) throw e
-    paused = Date.now() + QUARTER
-    throw limited()
-  }
-}, true)
-const limited = () => new HttpError(503, 'X is limiting requests from your connection. Posts come back by themselves, usually within 15 minutes.')
-
 const found = new Map<string, Tweet[]>()
 /** X bills per post, so later checks only ask for what's new. */
 async function search(token: string, query: string) {
@@ -85,9 +59,9 @@ export async function tweets(watch: string[]): Promise<TweetPage> {
     return { mode: 'feed', items: await cached(`x:${query}`, 170_000, () => search(keys.xToken!, query)), next: null }
   }
   const handles = watch.filter(w => !w.startsWith('#')), template = keys.xRss
-  const read = template ? (h: string) => cached(`x-rss:${h}`, 100_000, async () => parseTweetRss(await getText('X', template.replace('{handle}', h)), h)) : keys.embeds ? embed : null
+  const read = template ? (h: string) => cached(`x-rss:${h}`, 100_000, async () => parseTweetRss(await getText('X', template.replace('{handle}', h)), h)) : null
   // No way to read posts: the browser shows X's own embedded timelines.
   if (!read) return { mode: 'embed', items: [], next: null }
   const { results, failed } = await gather(handles, read)
-  return { mode: 'feed', items: results.flat().sort(byDate), next: null, notice: failed.length ? `Couldn’t load: ${failed.join(', ')}` : handles.length < watch.length ? 'Hashtags need an X API token.' : undefined }
+  return { mode: 'feed', items: results.flat().sort(byDate), next: null, notice: failed.length ? `Couldn’t load: ${failed.join(', ')}` : handles.length < watch.length ? 'Hashtags need an X API token on the server.' : undefined }
 }

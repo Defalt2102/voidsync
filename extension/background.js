@@ -11,8 +11,6 @@ const ROUTES = [
   { host: 'cdn.donmai.us', paths: /^\//, cookies: true, image: true },
   { host: 'www.pixiv.net', paths: /^\/(ranking\.php|ajax\/search\/artworks\/[^/]+|ajax\/user\/\d+(\/profile\/(all|illusts))?)$/, cookies: true },
   { host: 'i.pximg.net', paths: /^\//, image: true },
-  { host: 'syndication.twitter.com', paths: /^\/srv\/timeline-profile\/screen-name\/\w{1,15}$/, cookies: true },
-  { host: 'api.x.com', paths: /^\/2\/tweets\/search\/recent$/ },
   { host: 'www.youtube.com', paths: /^\/feeds\/videos\.xml$/ },
   // This page also holds account details, so only the channel's id and name are passed on.
   { host: 'www.youtube.com', paths: /^\/@[^/]+$/, cookies: true, only: [/"externalId":"UC[\w-]{22}"/, /<meta property="og:title" content="[^"]+"/] },
@@ -20,7 +18,7 @@ const ROUTES = [
   { host: 'news.google.com', paths: /^\/rss\/search$/ },
   { host: 'www.reddit.com', paths: /^\/r\/\w+\/hot\.rss$/ },
 ]
-const HEADERS = ['authorization', 'x-apikey', 'accept', 'accept-language']
+const HEADERS = ['x-apikey', 'accept', 'accept-language']
 const MAX = 20 * 1024 * 1024
 
 const sites = async () => (await chrome.storage.local.get({ sites: [] })).sites
@@ -86,10 +84,74 @@ async function load({ url, headers = {} }) {
   return { status: res.status, type, base64: btoa(raw) }
 }
 
+/**
+ * X in a block. Browsers keep a sign-in away from pages shown inside other sites, so your X cookies
+ * are copied into a compartment of this browser that only counts for X inside your VoidSync page.
+ * They go nowhere else: VoidSync itself can't read them. Your normal X session isn't changed.
+ */
+const jars = async () => (await chrome.storage.local.get({ jars: {} })).jars
+const X = 'https://x.com'
+/** Whether X's page is dark is decided by VoidSync's theme. */
+const NIGHT = 'night_mode'
+const signedIn = async () => !!(await chrome.cookies.get({ url: X, name: 'auth_token' }))
+async function fill(partitionKey, theme) {
+  const [real, copies] = await Promise.all([chrome.cookies.getAll({ domain: 'x.com' }), chrome.cookies.getAll({ domain: 'x.com', partitionKey })])
+  const at = c => `https://${c.domain.replace(/^\./, '')}${c.path}`
+  const put = c => chrome.cookies.set({
+    url: at(c), name: c.name, value: c.value, path: c.path, httpOnly: c.httpOnly, expirationDate: c.expirationDate,
+    ...(c.hostOnly ? {} : { domain: c.domain }), secure: true, sameSite: 'no_restriction', partitionKey,
+  }).catch(() => {})
+  const same = (a, b) => a.name === b.name && a.domain === b.domain && a.path === b.path
+  await Promise.all([
+    ...real.filter(c => c.name !== NIGHT && !copies.some(d => same(c, d) && c.value === d.value)).map(put),
+    ...copies.filter(c => c.name !== NIGHT && !real.some(d => same(c, d))).map(c => chrome.cookies.remove({ url: at(c), name: c.name, partitionKey })),
+    ...(theme ? [put({ domain: '.x.com', path: '/', name: NIGHT, value: theme === 'dark' ? '2' : '0' })] : []),
+  ])
+}
+async function empty(partitionKey) {
+  for (const c of await chrome.cookies.getAll({ domain: 'x.com', partitionKey })) await chrome.cookies.remove({ url: `https://${c.domain.replace(/^\./, '')}${c.path}`, name: c.name, partitionKey })
+}
+async function prepareX(sender, theme) {
+  const { partitionKey } = await chrome.cookies.getPartitionKey({ tabId: sender.tab.id, frameId: 0 })
+  const key = { topLevelSite: partitionKey.topLevelSite, hasCrossSiteAncestor: true }
+  await chrome.storage.local.set({ jars: { ...(await jars()), [sender.origin]: key } })
+  const on = await signedIn()
+  if (on) await fill(key, theme); else await empty(key)
+  return { signedIn: on }
+}
+/** Signing in or out on x.com reaches VoidSync at once, and so do X's own renewals. */
+let soon = 0, told = null
+chrome.cookies.onChanged.addListener(({ cookie, removed, cause }) => {
+  if (cookie.partitionKey || !/(^|\.)x\.com$/.test(cookie.domain) || (removed && cause === 'overwrite')) return
+  if (cookie.name === 'auth_token') told = false
+  clearTimeout(soon)
+  soon = setTimeout(async () => {
+    const all = await jars(), on = await signedIn(), tell = told === false
+    told = null
+    for (const key of Object.values(all)) await (on ? fill(key) : empty(key))
+    if (!tell) return
+    for (const origin of Object.keys(all)) for (const tab of await chrome.tabs.query({ url: `${origin.replace(/:\d+$/, '')}/*` })) chrome.tabs.sendMessage(tab.id, { x: on }, { frameId: 0 }).catch(() => {})
+  }, 300)
+})
+/** X wraps every link in t.co, which answers with a page that names the real address. */
+async function unwrap(url) {
+  const u = new URL(url)
+  if (u.hostname !== 't.co') return u.href
+  const res = await fetch(`https://t.co${u.pathname}`, { credentials: 'omit', signal: AbortSignal.timeout(8000) })
+  if (new URL(res.url).hostname !== 't.co') return res.url
+  const to = (await res.text()).match(/<title>\s*(https?:\/\/[^<\s]+)\s*<\/title>/i)?.[1]
+  return to ? to.replace(/&amp;/g, '&') : url
+}
+
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   (async () => {
+    // A link clicked in X's page, inside a connected VoidSync page.
+    if (m.leave && sender.id === chrome.runtime.id && sender.origin === X && sender.tab?.url) {
+      const to = new URL(sender.tab.url).origin
+      return (await sites()).includes(to) ? { to, url: await unwrap(m.leave).catch(() => m.leave) } : {}
+    }
     if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || !(await sites()).includes(sender.origin)) return { error: 'This page isn’t connected.' }
-    return m.hello ? { version: chrome.runtime.getManifest().version } : m.article ? article(m.url) : load(m)
+    return m.hello ? { version: chrome.runtime.getManifest().version } : m.x ? prepareX(sender, m.x) : m.article ? article(m.url) : load(m)
   })().then(reply, e => reply({ error: e.message }))
   return true
 })
@@ -105,10 +167,18 @@ async function rules(list) {
     action: { type: 'modifyHeaders', requestHeaders: Object.entries(headers).map(([header, value]) => ({ header, operation: 'set', value })) },
   })
   await chrome.declarativeNetRequest.updateDynamicRules({
-    removeRuleIds: [1, 2],
+    removeRuleIds: [1, 2, 3],
     addRules: [
       rule(1, ['i.pximg.net', 'www.pixiv.net'], { referer: 'https://www.pixiv.net/' }),
       rule(2, ['danbooru.donmai.us', 'cdn.donmai.us'], { referer: 'https://danbooru.donmai.us/', 'user-agent': `VoidSync/${chrome.runtime.getManifest().version} (browser companion)` }),
+      // X forbids other sites to show its pages. This lifts it for connected VoidSync pages only.
+      ...(list.length ? [{
+        id: 3, condition: { requestDomains: ['x.com'], initiatorDomains: [...from.slice(1), 'x.com'], resourceTypes: ['sub_frame'] },
+        action: {
+          type: 'modifyHeaders', responseHeaders: ['x-frame-options', 'content-security-policy'].map(header => ({ header, operation: 'remove' })),
+          requestHeaders: Object.entries({ 'sec-fetch-dest': 'document', 'sec-fetch-site': 'none' }).map(([header, value]) => ({ header, operation: 'set', value })),
+        },
+      }] : []),
     ],
   })
 }
@@ -116,9 +186,12 @@ async function apply() {
   const list = await sites()
   await rules(list)
   const matches = [...new Set(list.map(s => { const u = new URL(s); return `${u.protocol}//${u.hostname}/*` }))]
-  const known = await chrome.scripting.getRegisteredContentScripts({ ids: ['bridge'] })
-  if (known.length) await chrome.scripting.unregisterContentScripts({ ids: ['bridge'] })
-  if (matches.length) await chrome.scripting.registerContentScripts([{ id: 'bridge', js: ['bridge.js'], matches, runAt: 'document_start' }])
+  await chrome.scripting.unregisterContentScripts()
+  const x = { matches: [`${X}/*`], allFrames: true, runAt: 'document_start' }
+  if (matches.length) await chrome.scripting.registerContentScripts([
+    { id: 'bridge', js: ['bridge.js'], matches, runAt: 'document_start' },
+    { ...x, id: 'x-frame', js: ['x-frame.js'] }, { ...x, id: 'x-page', js: ['x-page.js'], world: 'MAIN' },
+  ])
 }
 chrome.runtime.onInstalled.addListener(() => void apply())
 chrome.runtime.onStartup.addListener(() => void apply())
@@ -133,7 +206,12 @@ chrome.action.onClicked.addListener(async tab => {
   await chrome.storage.local.set({ sites: on ? [...list, u.origin] : list.filter(s => s !== u.origin) })
   await apply()
   if (on) await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['bridge.js'] })
-  else await chrome.tabs.reload(tab.id)
+  else {
+    const { [u.origin]: key, ...rest } = await jars()
+    if (key) await empty(key)
+    await chrome.storage.local.set({ jars: rest })
+    await chrome.tabs.reload(tab.id)
+  }
   await chrome.action.setBadgeBackgroundColor({ color: '#8b5cf6' })
   await chrome.action.setBadgeText({ tabId: tab.id, text: on ? 'on' : 'off' })
 })

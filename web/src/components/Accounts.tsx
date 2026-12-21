@@ -8,6 +8,7 @@ import { sourcesChanged } from '../lib/feeds.ts'
 import { setKeys, useKeys } from '../state/keys.ts'
 import { useSession } from '../state/session.ts'
 import { toast, useUI } from '../state/ui.ts'
+import { signInToX, useX } from '../state/x.ts'
 
 const Row = ({ name, text, children }: { name: string; text: ReactNode; children?: ReactNode }) => (
   <div className="account"><span><b>{name}</b><small>{text}</small></span>{children}</div>
@@ -40,12 +41,17 @@ async function checkDanbooru(k: Keys) {
 }
 
 function Companion({ version }: { version: string | null }) {
-  const [open, setOpen] = useState(false)
-  if (version) return <Row name="Companion" text="Connected. Feeds load from this browser." />
+  const [open, setOpen] = useState(false), old = useX(s => s.state === 'old')
+  if (version && !old) return <Row name="Companion" text="Connected. Feeds load from this browser." />
   return <>
-    <Row name="Companion" text="A small extension for Chrome, Edge, Brave and Opera. Pixiv, X, YouTube and news don’t let web pages read them, and it bridges that.">
-      <button className="btn primary" aria-expanded={open} onClick={() => setOpen(!open)}>Set up</button></Row>
-    {open && <ol className="steps">
+    <Row name="Companion" text={old ? 'There’s a newer version, which can show X right in your blocks.' : 'A small extension for Chrome, Edge, Brave and Opera. Pixiv, X, YouTube and news don’t let web pages read them, and it bridges that.'}>
+      <button className="btn primary" aria-expanded={open} onClick={() => setOpen(!open)}>{old ? 'Update' : 'Set up'}</button></Row>
+    {open && old && <ol className="steps">
+      <li><a href="/companion.zip" download><Download size={14} />Download the companion</a> and unpack it over the old folder.</li>
+      <li>Open <code>chrome://extensions</code> and press the reload arrow on the VoidSync companion.</li>
+      <li>Load this page again.</li>
+    </ol>}
+    {open && !old && <ol className="steps">
       <li><a href="/companion.zip" download><Download size={14} />Download the companion</a> and unpack it somewhere it can stay.</li>
       <li>Open <code>chrome://extensions</code> and turn on Developer mode.</li>
       <li>Choose “Load unpacked” and pick the <code>voidsync-companion</code> folder.</li>
@@ -56,7 +62,7 @@ function Companion({ version }: { version: string | null }) {
 
 export function Accounts() {
   const discord = useSession(s => s.me!.discord), features = useSession(s => s.features)
-  const keys = useKeys(), version = useCompanion(s => s.version)
+  const keys = useKeys(), version = useCompanion(s => s.version), x = useX(s => s.state)
   const [busy, setBusy] = useState(false)
   async function run(job: () => Promise<unknown>) { setBusy(true); try { await job() } catch (e) { toast(errorText(e)) } finally { setBusy(false) } }
   const added = (name: string, text: string, clear: Keys) => <Row name={name} text={text}><button className="btn" onClick={() => setKeys(clear)}>Remove</button></Row>
@@ -74,9 +80,8 @@ export function Accounts() {
         <Companion version={version} />
         {version && <>
           <Row name="Pixiv" text="Sign in on pixiv.net in this browser. The companion uses that."><SignIn href="https://accounts.pixiv.net/login" /></Row>
-          {keys.xToken ? added('X / Twitter', 'Uses your API token.', { xToken: '' }) : <>
-            <Row name="X / Twitter" text="Sign in on x.com in this browser. With your own API token (paid, billed by X) posts arrive faster, and hashtags work."><SignIn href="https://x.com/login" /></Row>
-            <KeyForm fields={[['xToken', 'X API bearer token']]} /></>}
+          <Row name="X / Twitter" text={x === 'in' ? 'Signed in. X blocks show your real X feed.' : 'Sign in on x.com in this browser, and X blocks show your real X feed. X may object to being shown inside other apps, so this is at your own risk.'}>
+            {x === 'out' && <button className="btn" onClick={signInToX}>Sign in<ExternalLink size={14} /></button>}</Row>
         </>}
         {keys.danbooruKey ? added('Danbooru', `Signed in as ${keys.danbooruLogin}`, { danbooruLogin: '', danbooruKey: '' }) : <>
           <Row name="Danbooru" text="Works without an account. Yours can raise the limits. The API key is on your Danbooru profile page." />

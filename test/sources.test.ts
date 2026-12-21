@@ -4,8 +4,7 @@ import { danbooruImage, pixivImage } from '../server/image.ts'
 import * as danbooru from '../sources/danbooru.ts'
 import { parseNews } from '../sources/news.ts'
 import { parseHolodex, parseYoutube } from '../sources/streams.ts'
-import { keys } from '../sources/keys.ts'
-import { parseEmbed, parseTweets, tweets } from '../sources/twitter.ts'
+import { parseTweets } from '../sources/twitter.ts'
 import * as pixiv from '../sources/pixiv.ts'
 
 afterEach(() => mock.restoreAll())
@@ -90,17 +89,4 @@ test('news: reddit posts bring their text and picture', () => {
   const [r] = parseNews(`<feed><entry><id>1</id><title>T</title><link href="https://www.reddit.com/r/a/1"/><content type="html">&lt;p&gt;Hi &lt;img src="https://preview.redd.it/a.jpg?x=1&amp;amp;y=2"&gt;&lt;/p&gt;</content></entry></feed>`, 'r/a')
   assert.match(r.html!, /^<p>Hi/)
   assert.equal(r.image, 'https://preview.redd.it/a.jpg?x=1&y=2')
-})
-
-test('x embeds: posts are read, and a limit stops further requests', async () => {
-  const page = (t: object[]) => `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { timeline: { entries: t.map(tweet => ({ content: { tweet } })) } } } })}</script>`
-  const t = { id_str: '5', full_text: 'Hi &amp; bye https://t.co/abc', created_at: 'Mon Dec 21 10:00:00 +0000 2026', user: { screen_name: 'ab', name: 'A' }, entities: { media: [{ media_url_https: 'https://pbs.twimg.com/a.jpg' }] }, favorite_count: 3, retweet_count: 1 }
-  assert.deepEqual(parseEmbed(page([t, { ...t, id_str: '6', retweeted_status: {} }]))[0], { id: '5', handle: 'ab', name: 'A', avatar: undefined, text: 'Hi & bye', createdAt: '2026-12-21T10:00:00.000Z', media: ['https://pbs.twimg.com/a.jpg'], url: 'https://x.com/ab/status/5', likes: 3, reposts: 1 })
-  assert.equal((await tweets(['ab'])).mode, 'embed')
-  keys.embeds = true
-  const f = answer(() => new Response('', { status: 429 }))
-  await assert.rejects(tweets(['ab']), /limiting requests/)
-  await assert.rejects(tweets(['cd']), /limiting requests/)
-  assert.equal(f.mock.callCount(), 1)
-  keys.embeds = false
 })
