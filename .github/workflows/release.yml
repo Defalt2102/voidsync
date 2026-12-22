@@ -24,6 +24,12 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Check the keys for signing
+        if: github.ref == 'refs/heads/main'
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_SECRET }}
+        run: node scripts/check-signing.ts
       # Normal Firefox only keeps extensions signed by Mozilla. Needs the keys described in the README, and is skipped without them.
       - name: Sign the companion for Firefox
         if: github.ref == 'refs/heads/main'
