@@ -1,11 +1,11 @@
-.guess .stage { flex: none; display: flex; gap: 16px; padding: 6px 16px 12px; transition: opacity .2s }
+.guess .stage { flex: none; display: flex; align-items: flex-start; gap: 16px; padding: 6px 16px 12px; transition: opacity .2s }
 .guess .stage.busy { opacity: .45 }
 .guess .face { flex: none; width: 118px; aspect-ratio: 2/3; border-radius: 14px; overflow: hidden; background: var(--raised); display: grid; place-items: center; animation: reveal .6s var(--spring) }
 @keyframes reveal { from { transform: rotateY(90deg) scale(.9) } }
 .guess .face img { width: 100%; height: 100%; object-fit: cover; transition: filter .8s }
 .guess .face.hidden { background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 40%, var(--raised)), var(--raised)) }
 .guess .face.hidden b { font: 400 58px/1 var(--display); color: var(--accent) }
-.guess .about { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; overflow-wrap: anywhere }
+.guess .about { flex: 1; align-self: stretch; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; overflow-wrap: anywhere }
 .guess h3 { font-size: 17.5px; line-height: 1.3 }
 .guess .about small { display: block; color: var(--dim) }
 .guess .about .row { margin-top: auto; flex-wrap: wrap }
@@ -44,3 +44,43 @@
 .niche { display: flex; flex-wrap: wrap; gap: 6px }
 .niche button { display: flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); font-size: 13.5px; font-weight: 550; color: var(--dim) }
 .niche button[aria-checked=true] { background: var(--accent); color: var(--accent-ink); border-color: transparent }
+.guess .looks { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13.5px }
+.guess .turn { display: flex; align-items: center; gap: 6px; font-weight: 650; color: var(--accent) }
+.guess .hints .own { padding-left: 9px; border-left: 2px solid var(--accent); user-select: text }
+.guess .own-hint { padding: 0 12px 10px; animation: drop .3s var(--ease) }
+.picker .checking { padding: 4px 16px }
+.niche .tint { width: 12px; height: 12px; border-radius: 50%; background: var(--tint); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent) }
+.tint.black { --tint: #1d1b22 } .tint.brown { --tint: #7b4a2b } .tint.blonde { --tint: #f0d27a } .tint.orange { --tint: #f08a35 } .tint.red { --tint: #d8353f } .tint.pink { --tint: #f59ac0 } .tint.purple { --tint: #8d5bd6 } .tint.blue { --tint: #3f78e0 } .tint.aqua { --tint: #5fd3dc } .tint.green { --tint: #45a85a } .tint.yellow { --tint: #f3d02f } .tint.grey { --tint: #9a9aa5 } .tint.white { --tint: #f6f5fa }
+/* Comes out from behind the block. */
+.overview { position: absolute; z-index: -1; left: calc(100% - 1px); top: 60px; bottom: 24px; width: 244px; pointer-events: none }
+.overview.left { left: auto; right: calc(100% - 1px) }
+.block:has(> .overview.open) { z-index: 9998 !important }
+.overview .sheet-out { height: 100%; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 0 16px 16px 0; box-shadow: var(--shadow); translate: -104% 0; visibility: hidden; transition: translate .45s var(--ease), visibility 0s .45s }
+.overview.left .sheet-out { border-radius: 16px 0 0 16px; translate: 104% 0 }
+.overview.open .sheet-out { translate: 0 0; visibility: visible; pointer-events: auto; transition: translate .45s var(--ease) }
+.overview .fold { position: absolute; left: 0; top: 50%; width: 19px; height: 46px; margin-top: -23px; display: grid; place-items: center; pointer-events: auto; border: 1px solid var(--line); border-left: 0; border-radius: 0 10px 10px 0; background: var(--surface); color: var(--dim); transition: translate .45s var(--ease), color .2s }
+.overview .fold:hover { color: var(--accent) }
+.overview.left .fold { left: auto; right: 0; border-left: 1px solid var(--line); border-right: 0; border-radius: 10px 0 0 10px }
+.overview.open .fold { translate: 243px 0 }
+.overview.left.open .fold { translate: -243px 0 }
+.overview .fold svg { transition: rotate .45s var(--spring) }
+.overview.open .fold svg, .overview.left .fold svg { rotate: 180deg }
+.overview.left.open .fold svg { rotate: 0deg }
+.overview [role=tablist] { flex: none; display: flex; gap: 4px; padding: 10px 10px 6px }
+.overview [role=tab] { flex: 1; padding: 6px 4px; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--dim) }
+.overview [role=tab]:hover { background: var(--raised) }
+.overview [role=tab][aria-selected=true] { background: var(--raised); color: var(--ink) }
+.overview .yes b { color: #35b674 }
+.overview .partly b { color: var(--ember) }
+.overview .no b { color: var(--bad) }
+.overview .scroll { flex: 1; min-height: 0; height: auto; overflow: auto; padding: 2px 8px 10px }
+.overview li { padding: 7px 8px; font-size: 14px; overflow-wrap: anywhere; user-select: text; animation: drop .3s var(--ease) }
+.overview li small { display: block; color: var(--dim); font-size: 12px }
+@media (max-width: 720px) {
+  .overview { z-index: 5; left: auto; right: 0; overflow: clip }
+  .overview .fold { left: auto; right: 0; border-left: 1px solid var(--line); border-right: 0; border-radius: 10px 0 0 10px }
+  .overview .fold svg { rotate: 180deg }
+  .overview.open .fold svg { rotate: 0deg }
+  .overview.open .fold { translate: -225px 0 }
+  .overview .sheet-out { margin-left: 18px; translate: 104% 0; border-radius: 16px 0 0 16px }
+}

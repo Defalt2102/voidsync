@@ -3,12 +3,13 @@
  * and limited to a few questions a minute, so what one answer brings is used up before the next.
  */
 import type { Character } from '../../../shared/types.ts'
+import { NOTHING, picky, suits, traitsOf, type Look } from './looks.ts'
 import { useSession } from '../state/session.ts'
 
 /** Ranks by how many people like them. AniList lists the first 5,000. "Deep cuts" come from lesser known shows instead. */
 export const levels = { famous: ['Everyone knows them', 1, 100], known: ['Well known', 101, 500], fans: ['Known by fans', 501, 1500], niche: ['Niche', 1501, 3000], rare: ['Very niche', 3001, 5000], deep: ['Deep cuts', 0, 0] } as const
 export type Level = keyof typeof levels
-export interface Wish { levels: Level[]; gender: 'any' | 'Female' | 'Male'; from: 'any' | 'ANIME' | 'MANGA' }
+export interface Wish { levels: Level[]; gender: 'any' | 'Female' | 'Male'; from: 'any' | 'ANIME' | 'MANGA'; look?: Look }
 
 const PER = 25
 const WHO = 'id name{first full native alternative} image{large} gender favourites siteUrl'
@@ -29,7 +30,7 @@ export function toCharacter(c: any, shows: any[] = c?.media?.nodes ?? []): Chara
   const cut = (s: unknown) => String(s ?? '').trim().slice(0, 300)
   return {
     id: c.id, name: cut(c.name.full), first: cut(c.name.first), native: cut(c.name.native), others: (c.name.alternative ?? []).map(cut).filter(Boolean).slice(0, 40), image: c.image.large,
-    url: `https://anilist.co/character/${c.id}`, series: cut(show.title.english || show.title.romaji), kind: show.type === 'MANGA' ? 'Manga' : 'Anime', gender: cut(c.gender), fans: c.favourites ?? 0,
+    url: `https://anilist.co/character/${c.id}`, series: cut(show.title.english || show.title.romaji), alt: cut(show.title.romaji), kind: show.type === 'MANGA' ? 'Manga' : 'Anime', gender: cut(c.gender), fans: c.favourites ?? 0,
   }
 }
 async function page(level: Level, wish: Wish): Promise<Character[]> {
@@ -45,7 +46,7 @@ async function page(level: Level, wish: Wish): Promise<Character[]> {
 
 /** Characters already here, by level. */
 const stock = new Map<string, Character[]>()
-export async function randomCharacter(wish: Wish, used: number[]): Promise<Character> {
+async function next(wish: Wish, used: number[]): Promise<Character> {
   if (useSession.getState().features.demo) return sample(used)
   const level = pick(wish.levels.length ? wish.levels : (['famous', 'known'] as Level[])), key = `${level}${level === 'deep' ? wish.from : ''}`, seen = new Set(used)
   const fits = (c: Character) => !seen.has(c.id) && (wish.gender === 'any' || c.gender === wish.gender) && (wish.from === 'any' || c.kind.toUpperCase() === wish.from)
@@ -55,6 +56,25 @@ export async function randomCharacter(wish: Wish, used: number[]): Promise<Chara
     if (i === 3) throw new Error('No character fits these settings right now. Allow more, or try again.')
     stock.set(key, await page(level, wish))
   }
+}
+/** Characters whose looks are checked before giving up, and at once. */
+const TRIES = 60, AT_ONCE = 4
+/** `on` hears how many were checked so far. Stops once it says no. */
+export async function randomCharacter(wish: Wish, used: number[], on: (checked: number) => boolean = () => true): Promise<Character> {
+  const look = wish.look ?? NOTHING
+  if (!picky(look)) return next(wish, used)
+  const tried: Character[] = []; let hit: Character | null = null, started = 0, checked = 0, stop = false, failed: unknown = null, line: Promise<unknown> = Promise.resolve()
+  // One after the other, so AniList is asked once for all of them.
+  const draw = () => { const it = line.then(async () => { const c = await next(wish, [...used, ...tried.map(t => t.id)]); tried.push(c); return c }); line = it.catch(() => {}); return it }
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+    while (!hit && !stop && started++ < TRIES) {
+      try { const c = await draw(), t = await traitsOf(c); if (suits(t, look)) hit ??= c } catch (e) { failed = e; stop = true }
+      if (!on(++checked)) stop = true
+    }
+  }))
+  if (hit) return hit
+  if (failed && checked <= AT_ONCE) throw failed
+  throw new Error(`Nobody with these looks among ${checked} characters. Try again, or ask for less.`)
 }
 export async function searchCharacters(q: string): Promise<Character[]> {
   if (useSession.getState().features.demo) return SAMPLES.filter(c => c.name.toLowerCase().includes(q.toLowerCase()))

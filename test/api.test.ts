@@ -736,6 +736,33 @@ test('guessing: only the host knows the character until it’s out', async () =>
   assert.deepEqual([(await now(a)).open, (await now(a)).secret.name], [true, 'Alphonse Elric'])
 })
 
+test('guessing: looks, own hints, handing over and closing', async () => {
+  const a = await signUp('gl_a'), b = await signUp('gl_b'), c = await signUp('gl_c'), at = async () => (await a.call('POST', '/games', { name: 'Looks' })).body
+  const g = await at(), p = `/games/${g.id}`; for (const x of [b, c]) await x.call('POST', '/games/join', { code: g.code })
+  const now = async (x: any) => (await x.call('GET', '/games')).body[0], who = { id: 5, name: 'Yor Forger', first: 'Yor', native: '', others: [], image: 'https://s4.anilist.co/file/x.png', url: 'https://anilist.co/character/5', series: 'SPY x FAMILY', kind: 'Anime', gender: 'Female', fans: 9 }
+  const traits = { hair: ['black'], eyes: ['red'], length: ['long'], unsure: [] }
+  await a.call('PUT', `${p}/character`, who); await b.call('POST', `${p}/guesses`, { text: 'black hair?' }); assert.equal((await now(b)).guesses[0].answer, null)
+  assert.equal((await b.call('PUT', `${p}/traits`, { of: 5, traits })).status, 403)
+  assert.equal((await a.call('PUT', `${p}/traits`, { of: 5, traits: { ...traits, hair: ['<b>'] } })).status, 400)
+  assert.equal((await a.call('PUT', `${p}/traits`, { of: 5, traits })).status, 204)
+  let s = await now(b); assert.deepEqual([s.guesses[0].answer, s.guesses[0].auto, s.asks, s.secret], ['yes', true, ['hair', 'eyes', 'length'], null]); assert.ok(!JSON.stringify(s).includes('red'))
+  await b.call('POST', `${p}/guesses`, { text: 'Does she have blue hair?' }); s = await now(b); assert.equal(s.guesses[1].answer, 'no')
+  await a.call('PATCH', `${p}/guesses/${s.guesses[1].id}`, { answer: 'partly' }); s = await now(b); assert.deepEqual([s.guesses[1].answer, s.guesses[1].auto], ['partly', undefined])
+  assert.equal((await b.call('POST', `${p}/asks`, { trait: 'eyes' })).status, 204); s = await now(c); assert.deepEqual([s.hints.traits, s.guesses[2].reply, s.asks], [{ eyes: 'Red' }, 'Red', ['hair', 'length']])
+  assert.equal((await b.call('POST', `${p}/asks`, { trait: 'eyes' })).status, 409); assert.equal((await b.call('POST', `${p}/asks`, { trait: 'clothes' })).status, 400); assert.equal((await a.call('POST', `${p}/asks`, { trait: 'hair' })).status, 400)
+  assert.equal((await a.call('POST', `${p}/hint`, { hint: 'looks', trait: 'hair' })).status, 204); assert.equal((await b.call('POST', `${p}/hint`, { hint: 'own', text: 'x' })).status, 403); assert.equal((await a.call('POST', `${p}/hint`, { hint: 'own', text: ' ' })).status, 400)
+  await a.call('POST', `${p}/hint`, { hint: 'own', text: 'She has two jobs' }); assert.deepEqual((await now(b)).hints, { traits: { eyes: 'Red', hair: 'Black' }, own: ['She has two jobs'] })
+  // Handing over.
+  assert.equal((await a.call('PUT', `${p}/next`, { to: b.id })).status, 409); await a.call('POST', `${p}/reveal`)
+  assert.equal((await b.call('PUT', `${p}/next`, { to: b.id })).status, 403); assert.equal((await a.call('PUT', `${p}/next`, { to: 99999 })).status, 404)
+  assert.equal((await a.call('PUT', `${p}/next`, { to: b.id })).status, 204); assert.equal((await now(c)).next, b.id)
+  assert.equal((await b.call('PUT', `${p}/next`, { to: c.id })).status, 204); assert.equal((await c.call('PUT', `${p}/character`, { ...who, id: 6 })).status, 204); s = await now(c); assert.deepEqual([s.next, s.host, s.hints], [null, c.id, {}])
+  await c.call('POST', `${p}/reveal`); await c.call('PUT', `${p}/next`, { to: b.id }); await b.call('DELETE', `${p}/members/${b.id}`); assert.equal((await now(a)).next, null)
+  // Closing.
+  assert.equal((await c.call('DELETE', p)).status, 403); assert.equal((await a.call('DELETE', p)).status, 204)
+  assert.deepEqual([(await a.call('GET', '/games')).body, (await c.call('GET', '/games')).body], [[], []])
+})
+
 test('radio: the playlist stays and goes round', async () => {
   const a = await signUp('ra_a')
   const r = (await a.call('POST', '/rooms', { name: 'Mix', radio: true })).body, at = `/rooms/${r.id}`

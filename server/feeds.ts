@@ -5,6 +5,7 @@ import { discordReady } from './discord.ts'
 import { maxUpload } from './files.ts'
 import { HttpError, parse } from './http.ts'
 import { autocomplete } from '../sources/danbooru.ts'
+import { looks } from '../sources/looks.ts'
 import { autocomplete as onGelbooru } from '../sources/gelbooru.ts'
 import { danbooruImage, gelbooruImage, pixivImage, passOn } from './image.ts'
 import * as demo from './demo.ts'
@@ -34,6 +35,12 @@ export function feedRoutes(feeds: Feeds | null, isDemo: boolean, closed: () => b
     res.json(isDemo ? demo.tagHits(q) : await find(q))
   })
 
+  // For guessing characters.
+  r.get('/danbooru/looks', async (req, res) => {
+    const text = z.string().trim().max(300), many = z.preprocess(v => (v === undefined ? [] : Array.isArray(v) ? v : [v]), z.array(text).max(8))
+    const who = parse(z.object({ name: text.min(1), first: text.optional(), others: many, series: many }), req.query)
+    res.json(isDemo ? demo.looks(who.name) : await looks(who))
+  })
   r.get('/pixiv/artist/:id', async (req, res) => {
     const id = parse(z.string().regex(/^\d{1,12}$/, 'Paste a Pixiv profile link or its numeric ID.'), req.params.id)
     res.json({ id, name: isDemo ? `Artist ${id}` : await pixiv.artistName(id) })

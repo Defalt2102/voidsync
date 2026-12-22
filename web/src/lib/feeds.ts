@@ -3,7 +3,8 @@
  * the reader's own connection. Only a server with SERVER_FEEDS or DEMO does it instead.
  */
 import { create } from 'zustand'
-import type { Page } from '../../../shared/types.ts'
+import type { Page, Traits } from '../../../shared/types.ts'
+import type { Who } from '../../../sources/looks.ts'
 import { HttpError } from '../../../shared/error.ts'
 import type { Watcher } from '../../../sources/watcher.ts'
 import { useSession } from '../state/session.ts'
@@ -22,9 +23,9 @@ export const useEpoch = create<{ n: number }>(() => ({ n: 0 }))
 let loading: ReturnType<typeof start> | undefined
 export const local = () => (loading ??= start())
 async function start() {
-  const [sources, up, { Watcher }, { keys }, danbooru, gelbooru, pixiv, streams] = await part(() => Promise.all([
+  const [sources, up, { Watcher }, { keys }, danbooru, gelbooru, pixiv, streams, { looks }] = await part(() => Promise.all([
     import('../../../sources/index.ts'), import('../../../sources/upstream.ts'), import('../../../sources/watcher.ts'), import('../../../sources/keys.ts'),
-    import('../../../sources/danbooru.ts'), import('../../../sources/gelbooru.ts'), import('../../../sources/pixiv.ts'), import('../../../sources/streams.ts'),
+    import('../../../sources/danbooru.ts'), import('../../../sources/gelbooru.ts'), import('../../../sources/pixiv.ts'), import('../../../sources/streams.ts'), import('../../../sources/looks.ts'),
   ]))
   up.setTransport(async (url, headers) => {
     if (useCompanion.getState().version) return reach(url.href, headers)
@@ -43,7 +44,7 @@ async function start() {
   document.addEventListener('visibilitychange', () => watch())
   addEventListener('online', () => watch()); addEventListener('offline', () => watch())
   watch()
-  return { feeds, keys, reset: up.forget, watcher: watcher as Watcher, danbooru, gelbooru, pixiv, streams }
+  return { feeds, keys, reset: up.forget, watcher: watcher as Watcher, danbooru, gelbooru, pixiv, streams, looks }
 }
 
 const handlers = new Map<string, Set<(p: Page<any>) => void>>()
@@ -84,5 +85,11 @@ useBlocked.subscribe(() => { if (useSession.getState().me && !onServer()) void s
 export const findTags = async (q: string, site: 'danbooru' | 'gelbooru') => (onServer() ? get<{ value: string; count: number; kind: string }[]>(`/${site}/tags?q=${encodeURIComponent(q)}`)
   : (await local())[site].autocomplete(q.trim().toLowerCase().replace(/ /g, '_')))
 export const pixivArtist = async (id: string) => (onServer() ? (await get<{ name: string }>(`/pixiv/artist/${id}`)).name : (await local()).pixiv.artistName(id))
+/** What a character looks like. */
+export const looksOf = async (who: Who): Promise<Traits | null> => {
+  if (!onServer()) return (await local()).looks(who)
+  const q = new URLSearchParams({ name: who.name, ...(who.first && { first: who.first }) }); for (const s of who.series) q.append('series', s); for (const o of who.others.slice(0, 5)) q.append('others', o)
+  return get(`/danbooru/looks?${q}`)
+}
 export const youtubeChannel = async (handle: string) => (onServer() ? get<{ id: string; name: string }>(`/youtube/channel/${encodeURIComponent(handle)}`)
   : (await local()).streams.resolveChannel(handle))

@@ -1,5 +1,25 @@
 # Release notes
 
+## 1.29.0
+
+### Guess the character: looks
+
+- **VoidSync knows what most characters look like.** Hair, eyes, hairstyle, features and clothes, counted from Danbooru's tags.
+  - Well-known characters nearly always work, very niche ones less often.
+- **Questions about looks answer themselves.** “Does she have blue hair?” gets its answer at once.
+  - The host can change an answer. Anything unclear is left to the host.
+- **Ask for a trait** with the button next to the text field, three times per round. Everyone sees the answer.
+- **Pick by looks.** The host can ask for hair and eye colours, glasses, twintails and more.
+
+---
+
+### Guess the character: playing
+
+- **Overview of all answers.** Click the small arrow on the side of the block to see questions by Yes, Partly and No.
+- **Write your own hints,** or tell a trait as a hint.
+- **Hand over hosting** to someone else when a round is over.
+- **Close a game for everyone** in the block's settings, if it's yours.
+
 ## 1.28.2
 
 - **The server no longer crashes** when someone leaves before a picture has loaded.

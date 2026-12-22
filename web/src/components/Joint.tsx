@@ -14,6 +14,7 @@ export interface Kit<T extends Joint> {
   noun: string; /** Under /api. */ path: string; example: string; icon: LucideIcon
   detail: (it: T) => string
   create: (name: string) => Promise<number>; join: (code: string) => Promise<number>; outgoing: (id: number) => Outgoing
+  /** Its owner may end it for everyone. */ closable?: boolean
 }
 /** Something about the whole. The new version arrives as an event. */
 async function call(method: string, path: string, body?: unknown) { try { await api(method, `/${path}`, body) } catch (e) { toast(errorText(e)) } }
@@ -39,15 +40,15 @@ export function Start<T extends Joint>({ kit, mine, gone, current, onPick }: { k
 
 /** The block's settings: another one, or leaving this one. */
 export function Manage<T extends Joint>({ kit, mine, id, onPick }: { kit: Kit<T>; mine: Record<number, T>; id: number; onPick: (id: number) => void }) {
-  const me = useSession(s => s.me)!, [sure, setSure] = useState(false), it = mine[id]
+  const me = useSession(s => s.me)!, [sure, setSure] = useState<'leave' | 'close' | null>(null), it = mine[id]
   if (!it) return null
-  const last = it.members.length === 1
+  const last = it.members.length === 1, close = kit.closable && !last && it.ownerId === me.id
   return <>
     <Start kit={kit} mine={mine} current={id} onPick={onPick} />
     <div className="field"><span className="label">{it.name}</span>
-      {sure ? <div className="row"><button className="btn danger" onClick={() => void call('DELETE', `${kit.path}/${id}/members/${me.id}`)}>{last ? 'Delete for good' : 'Leave'}</button><button className="btn" onClick={() => setSure(false)}>Keep it</button></div>
-        : <button className="btn" onClick={() => setSure(true)}>{last ? 'Delete' : 'Leave'} this {kit.noun}</button>}
-      <small>Removing the block keeps the {kit.noun}. You can pick it again in a new block.</small></div>
+      {sure ? <div className="row"><button className="btn danger" onClick={() => void call('DELETE', sure === 'close' ? `${kit.path}/${id}` : `${kit.path}/${id}/members/${me.id}`)}>{sure === 'close' ? 'Close it for everyone' : last ? 'Delete for good' : 'Leave'}</button><button className="btn" onClick={() => setSure(null)}>Keep it</button></div>
+        : <div className="row wrap"><button className="btn" onClick={() => setSure('leave')}>{last ? 'Delete' : 'Leave'} this {kit.noun}</button>{close && <button className="btn danger" onClick={() => setSure('close')}>Close for everyone</button>}</div>}
+      {sure === 'close' ? <small>This {kit.noun} ends for all {it.members.length} people, with its points. It can’t be brought back.</small> : <small>Removing the block keeps the {kit.noun}. You can pick it again in a new block.</small>}</div>
   </>
 }
 

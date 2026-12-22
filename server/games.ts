@@ -6,29 +6,33 @@ import { HttpError, parse, rateLimiter } from './http.ts'
 import type { Hub } from './hub.ts'
 import { idOf, joint, jointFor, type JointRow } from './joint.ts'
 import { names } from '../shared/guess.ts'
-import type { Character, Game, Guess, Hints } from '../shared/types.ts'
+import { ASKS, answerTo, known, tell, TRAITS } from '../shared/looks.ts'
+import type { Character, Game, Guess, Hints, Trait } from '../shared/types.ts'
 
-interface State { round: number; host: number | null; secret: Character | null; open: boolean; winner: number | null; hints: Hints; guesses: Guess[]; wins: Record<string, number>; used: number[] }
-const EMPTY: State = { round: 0, host: null, secret: null, open: false, winner: null, hints: {}, guesses: [], wins: {}, used: [] }
-const MAX_GUESSES = 500
+interface State { round: number; host: number | null; secret: Character | null; open: boolean; winner: number | null; next: number | null; hints: Hints; guesses: Guess[]; wins: Record<string, number>; used: number[] }
+const EMPTY: State = { round: 0, host: null, secret: null, open: false, winner: null, next: null, hints: {}, guesses: [], wins: {}, used: [] }
+const MAX_GUESSES = 500, MAX_HINTS = 20
 const line = z.string().trim().max(300)
+const trait = z.enum(TRAITS.map(([k]) => k) as [Trait, ...Trait[]])
+const looks = z.array(z.string().max(40).regex(/^[a-z -]+$/)).max(8).optional()
+const traits = z.object({ hair: looks, eyes: looks, length: looks, style: looks, features: looks, clothes: looks, unsure: z.array(z.string().max(40)).max(80) }).nullable()
 const character = z.object({
   id: z.number().int().positive(), name: line.min(1), first: line, native: line, others: z.array(line).max(40),
   image: z.string().max(300).regex(/^(https:\/\/s4\.anilist\.co\/|\/api\/demo\/art\/)[^\s"'\\]+$/), url: z.string().max(300).regex(/^https:\/\/anilist\.co\//),
-  series: line, kind: line, gender: line, fans: z.number().int().min(0),
+  series: line, alt: line.optional(), traits: traits.optional(), kind: line, gender: line, fans: z.number().int().min(0),
 })
 
 export function games(db: DB, hub: Hub) {
   const stateOf = (row: JointRow): State => ({ ...EMPTY, ...(row.state && JSON.parse(row.state)) })
-  const { router: r, changed } = joint<Game>(db, hub, 'game', {
+  const { router: r, changed, people } = joint<Game>(db, hub, 'game', {
     personal: true,
     full: (base, row, me) => {
       const { secret, used, ...s } = stateOf(row)
-      return { ...base, ...s, on: !!secret, used: s.host === me ? used : [], secret: s.open || s.host === me ? secret : null }
+      return { ...base, ...s, on: !!secret, asks: secret && !s.open ? known(secret.traits).filter(k => !s.hints.traits?.[k]) : [], used: s.host === me ? used : [], secret: s.open || s.host === me ? secret : null }
     },
     event: game => ({ t: 'game', game }), gone: id => ({ t: 'game-gone', id }),
     // Nobody is left who knows the answer.
-    left: (id, user) => { const row = db.prepare('SELECT * FROM games WHERE id = ?').get(id) as JointRow | undefined, s = row && stateOf(row); if (s && s.host === user) save(id, { ...s, open: true }) },
+    left: (id, user) => { const row = db.prepare('SELECT * FROM games WHERE id = ?').get(id) as JointRow | undefined, s = row && stateOf(row); if (s && (s.host === user || s.next === user)) save(id, { ...s, open: s.open || s.host === user, next: s.next === user ? null : s.next }) },
   })
   const limit = rateLimiter(120, 60_000, 'That’s a lot of guesses. Take a breath and try again.')
   const save = (id: number, s: State) => { db.prepare('UPDATE games SET state = ? WHERE id = ?').run(JSON.stringify(s), id) }
@@ -46,7 +50,8 @@ export function games(db: DB, hub: Hub) {
     const row = jointFor(db, 'game', idOf(req.params.id), req.user.id), secret = parse(character, req.body), s = stateOf(row), me = req.user.id
     limit(String(me))
     if (s.secret && !s.open && s.host !== me && s.host && hub.online(s.host)) throw new HttpError(409, 'Someone is hosting a round right now. Guess along, or wait until it’s over.')
-    change(row, { round: s.round + 1, host: me, secret, open: false, winner: null, hints: {}, guesses: [], used: [...s.used, secret.id].slice(-300) })
+    if (s.next && s.next !== me && hub.online(s.next)) throw new HttpError(409, 'It’s someone else’s turn to host. They were handed the next round.')
+    change(row, { round: s.round + 1, host: me, secret, open: false, winner: null, next: null, hints: {}, guesses: [], used: [...s.used, secret.id].slice(-300) })
     res.status(204).end()
   })
   r.post('/games/:id/guesses', (req, res) => {
@@ -56,21 +61,50 @@ export function games(db: DB, hub: Hub) {
     if (!s.secret || s.open) throw new HttpError(409, 'This round is over. Wait for the next character.')
     if (s.host === me) throw new HttpError(400, 'You’re the host, so you know who it is.')
     if (s.guesses.length >= MAX_GUESSES) throw new HttpError(400, 'That’s a lot of guesses for one round. Ask the host to reveal it.')
-    const right = names(text, s.secret), guess: Guess = { id: randomBytes(6).toString('hex'), by: me, text, answer: right ? 'right' : null }
+    const right = names(text, s.secret), own = right ? null : answerTo(text, s.secret.traits, s.secret.gender), guess: Guess = { id: randomBytes(6).toString('hex'), by: me, text, ...(right ? { answer: 'right' } : own ? { answer: own, auto: true } : { answer: null }) }
     change(row, { guesses: [...s.guesses, guess], ...(right && won(s, me)) })
+    res.status(204).end()
+  })
+  // The host's browser found out what they look like. What was asked in the meantime gets its answer.
+  r.put('/games/:id/traits', (req, res) => {
+    const { row, s, secret } = hosted(req.params.id, req.user.id), p = parse(z.object({ of: z.number(), traits }), req.body)
+    if (p.of === secret.id) change(row, { secret: { ...secret, traits: p.traits }, guesses: s.guesses.map(g => { const answer = g.answer || g.reply ? null : answerTo(g.text, p.traits, secret.gender); return answer ? { ...g, answer, auto: true } : g }) })
+    res.status(204).end()
+  })
+  const told = (s: State, k: Trait): Hints => {
+    const what = s.secret?.traits ? tell(s.secret.traits, k) : ''
+    if (!what) throw new HttpError(400, 'VoidSync doesn’t know that about this character.')
+    return { ...s.hints, traits: { ...s.hints.traits, [k]: what } }
+  }
+  r.post('/games/:id/asks', (req, res) => {
+    const row = jointFor(db, 'game', idOf(req.params.id), req.user.id), me = req.user.id, s = stateOf(row), k = parse(z.object({ trait }), req.body).trait
+    limit(String(me))
+    if (!s.secret || s.open) throw new HttpError(409, 'This round is over. Wait for the next character.')
+    if (s.host === me) throw new HttpError(400, 'You’re the host, so you know who it is.')
+    if (s.hints.traits?.[k]) throw new HttpError(409, 'That was already answered.')
+    if (s.guesses.filter(g => g.by === me && g.trait).length >= ASKS) throw new HttpError(400, `You’ve used your ${ASKS} questions about their looks for this round.`)
+    const hints = told(s, k)
+    change(row, { hints, guesses: [...s.guesses, { id: randomBytes(6).toString('hex'), by: me, text: `${TRAITS.find(t => t[0] === k)![1]}?`, answer: null, trait: k, reply: hints.traits![k] }] })
     res.status(204).end()
   })
   r.patch('/games/:id/guesses/:guess', (req, res) => {
     const { row, s } = hosted(req.params.id, req.user.id)
     const { answer } = parse(z.object({ answer: z.enum(['yes', 'no', 'partly', 'right']).nullable() }), req.body), g = s.guesses.find(x => x.id === req.params.guess)
     if (!g) throw new HttpError(404, 'That guess is gone.')
-    change(row, { guesses: s.guesses.map(x => (x === g ? { ...g, answer } : x)), ...(answer === 'right' && won(s, g.by)) })
+    change(row, { guesses: s.guesses.map(x => (x === g ? { ...g, answer, auto: undefined } : x)), ...(answer === 'right' && won(s, g.by)) })
     res.status(204).end()
   })
   r.post('/games/:id/hint', (req, res) => {
     const { row, s, secret } = hosted(req.params.id, req.user.id)
-    const { hint } = parse(z.object({ hint: z.enum(['series', 'gender', 'letters', 'picture']) }), req.body)
-    const hints: Hints = { ...s.hints }
+    const p = parse(z.union([
+      z.object({ hint: z.enum(['series', 'gender', 'letters', 'picture']) }), z.object({ hint: z.literal('looks'), trait }),
+      z.object({ hint: z.literal('own'), text: z.string().trim().min(1, 'Write the hint first.').max(200, 'Keep it under 200 characters.') }),
+    ]), req.body), { hint } = p
+    const hints: Hints = p.hint === 'looks' ? told(s, p.trait) : { ...s.hints }
+    if (p.hint === 'own') {
+      if ((hints.own?.length ?? 0) >= MAX_HINTS) throw new HttpError(400, `That’s ${MAX_HINTS} hints already. Time to reveal it?`)
+      hints.own = [...(hints.own ?? []), p.text]
+    }
     if (hint === 'series') hints.series = secret.series
     if (hint === 'gender') hints.gender = secret.gender || 'Unknown'
     if (hint === 'letters') hints.letters = secret.name.split(/\s+/).map(w => `${[...w][0]}${'_'.repeat(Math.max(0, [...w].length - 1))}`).join(' ')
@@ -80,5 +114,21 @@ export function games(db: DB, hub: Hub) {
     res.status(204).end()
   })
   r.post('/games/:id/reveal', (req, res) => { const { row } = hosted(req.params.id, req.user.id); change(row, { open: true }); res.status(204).end() })
+  // The host, or whoever was handed the next round, passes it on.
+  r.put('/games/:id/next', (req, res) => {
+    const row = jointFor(db, 'game', idOf(req.params.id), req.user.id), me = req.user.id, s = stateOf(row), { to } = parse(z.object({ to: z.number().int().positive().nullable() }), req.body)
+    if (s.secret && !s.open) throw new HttpError(409, 'Finish this round first.')
+    if (s.host !== me && s.next !== me) throw new HttpError(403, 'Only the last host can hand over the next round.')
+    if (to && !people(row.id).includes(to)) throw new HttpError(404, 'They’re not part of this game anymore.')
+    change(row, { next: to === me ? null : to })
+    res.status(204).end()
+  })
+  r.delete('/games/:id', (req, res) => {
+    const row = jointFor(db, 'game', idOf(req.params.id), req.user.id), all = people(row.id)
+    if (row.owner_id !== req.user.id) throw new HttpError(403, 'Only the game’s owner can close it for everyone.')
+    db.prepare('DELETE FROM games WHERE id = ?').run(row.id)
+    hub.send(all, { t: 'game-gone', id: row.id })
+    res.status(204).end()
+  })
   return r
 }

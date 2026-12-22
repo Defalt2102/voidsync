@@ -1,5 +1,5 @@
 /** Generated sample data for DEMO=1. All names are invented. */
-import type { Art, FeedKind, NewsItem, Page, Source, Stream, Tweet, TweetPage } from '../shared/types.ts'
+import type { Art, FeedKind, NewsItem, Page, Source, Stream, Traits, Tweet, TweetPage } from '../shared/types.ts'
 
 function rng(seed: string) {
   let h = 2166136261
@@ -100,4 +100,10 @@ export const samples: Record<FeedKind, (q: any) => Page<unknown>> = {
   gelbooru: q => art('gelbooru', q.q.join(), q.page),
   danbooru: q => q.random ? { items: art('danbooru', q.q.join() + q.random, 1).items, next: null, demo: true } : art('danbooru', q.q.join(), q.page), pixiv: q => art('pixiv', q.mode + q.ranking + q.q.join(), q.page),
   twitter: q => tweets(q.q), news: () => news(), streams: q => streams(q),
+}
+
+/** Made up, but the same for the same name. */
+export function looks(name: string): Traits {
+  const n = [...name].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7), of = <T,>(all: T[], i: number) => all[(n >>> i) % all.length]
+  return { hair: [of(['blue', 'pink', 'black', 'white', 'purple'], 1)], eyes: [of(['red', 'green', 'yellow', 'blue'], 4)], length: [of(['short', 'long'], 7)], style: [of(['twintails', 'ponytail', 'bob cut'], 9)], features: of([['animal ears', 'cat ears'], ['glasses'], ['horns', 'tail']], 11), clothes: [], unsure: ['hat'] }
 }

@@ -156,11 +156,14 @@ export interface Stroke { id: string; by: number | null; color: string; size: nu
 /** `at` is null until someone picks a time. */
 export interface Countdown extends Joint { at: number | null; yearly: boolean }
 
-export interface Character { id: number; name: string; first: string; native: string; others: string[]; image: string; url: string; series: string; kind: string; gender: string; /** How many people on AniList like them. */ fans: number }
-export interface Guess { id: string; by: number; text: string; answer: 'yes' | 'no' | 'partly' | 'right' | null }
-export interface Hints { series?: string; gender?: string; letters?: string; picture?: { src: string; step: number } }
+export interface Character { id: number; name: string; first: string; native: string; others: string[]; image: string; url: string; series: string; /** The series' name in Japanese, if it goes by another. */ alt?: string; kind: string; gender: string; /** What they look like. Null if nobody knows, missing until it's looked up. */ traits?: Traits | null; /** How many people on AniList like them. */ fans: number }
+export interface Guess { id: string; by: number; text: string; answer: 'yes' | 'no' | 'partly' | 'right' | null; /** Answered by VoidSync, not the host. */ auto?: boolean; /** What they asked about the looks, and what came back. */ trait?: Trait; reply?: string }
+export type Trait = 'hair' | 'eyes' | 'length' | 'style' | 'features' | 'clothes'
+/** Looks, in the words of shared/looks.ts. `unsure` is what only some pictures show. */
+export type Traits = Partial<Record<Trait, string[]>> & { unsure: string[] }
+export interface Hints { /** What they look like, already told. */ traits?: Partial<Record<Trait, string>>; /** In the host's own words. */ own?: string[]; series?: string; gender?: string; letters?: string; picture?: { src: string; step: number } }
 /** `secret` is only there for the host, until it's `open`. */
-export interface Game extends Joint { round: number; host: number | null; on: boolean; open: boolean; secret: Character | null; winner: number | null; hints: Hints; guesses: Guess[]; wins: Record<number, number>; /** Characters this game has had. Only for the host. */ used: number[] }
+export interface Game extends Joint { round: number; host: number | null; on: boolean; open: boolean; secret: Character | null; winner: number | null; /** Whose turn it is to host. */ next: number | null; /** Looks one can ask about. */ asks: Trait[]; hints: Hints; guesses: Guess[]; wins: Record<number, number>; /** Characters this game has had. Only for the host. */ used: number[] }
 
 /** One of a user's canvases. The first is always `main`. */
 export interface BoardInfo { id: string; name: string }
