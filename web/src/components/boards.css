@@ -37,6 +37,12 @@
 .cursor.on { opacity: 1 }
 .cursor path { fill: oklch(.68 .19 var(--hue)); stroke: #fff; stroke-width: 1.6; stroke-linejoin: round }
 .cursor span { position: absolute; left: 15px; top: 17px; padding: 3px 9px; border-radius: 99px; background: oklch(.5 .17 var(--hue)); color: #fff; font-size: 12.5px; font-weight: 600; white-space: nowrap }
-.block.carried { transition: transform .09s linear, width .09s linear, height .09s linear; z-index: 99997 !important }
-.block.carried .shell { border-color: var(--accent); scale: 1.015 }
+:is(.block, .mat).held { transition: transform .09s linear, width .09s linear, height .09s linear }
+.block.held { z-index: 99997 !important }
+.block.held .shell { transform-origin: var(--hold, 50% 50%); rotate: var(--tilt, 0deg); scale: 1.025; border-color: var(--accent); box-shadow: 0 40px 80px -20px #000c, 0 0 0 1px var(--accent); transition: scale .4s var(--spring), rotate .16s, border-color .25s, box-shadow .3s, border-radius .3s, opacity .3s }
+.block.held.doomed .shell { scale: .35 }
+.leaving { z-index: 99996 !important; transition: none }
+.mat.leaving { z-index: 0 !important }
+.block[data-changing] .shell { border-color: oklch(.68 .19 var(--by)); box-shadow: 0 0 0 1px oklch(.68 .19 var(--by)), 0 0 34px -6px oklch(.68 .19 var(--by)) }
+.mat[data-changing] { box-shadow: 0 0 0 2px oklch(.68 .19 var(--by)), 0 0 60px -10px oklch(.68 .19 var(--by)) }
 .focusing .shared-tab { opacity: 0; pointer-events: none }

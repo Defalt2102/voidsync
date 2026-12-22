@@ -10,7 +10,7 @@ import { idOf, joint, jointFor, jointPeople } from './joint.ts'
 
 const MAX_SIZE = 60_000
 const coord = z.number().finite().min(-1e6).max(1e6)
-const cursor = z.object({ desk: z.number().int().positive(), x: coord, y: coord, hold: z.object({ id: z.string().max(40), x: coord, y: coord, w: z.number().min(0).max(20000), h: z.number().min(0).max(20000) }).nullable() })
+const cursor = z.object({ desk: z.number().int().positive(), x: coord, y: coord, hold: z.object({ id: z.string().max(40), x: coord, y: coord, w: z.number().min(0).max(20000), h: z.number().min(0).max(20000), over: z.boolean().optional() }).nullable() })
 
 export function desks(db: DB, hub: Hub) {
   const blocksOf = (id: number) => (db.prepare('SELECT data FROM desk_blocks WHERE desk_id = ? ORDER BY rowid').all(id) as any[]).map(r => JSON.parse(r.data) as Block)
@@ -64,7 +64,7 @@ export function desks(db: DB, hub: Hub) {
     })
     const on = people(d.id)
     for (const b of placed) open(b, me, on)
-    hub.send(on, { t: 'desk-blocks', desk: d.id, patch: { upsert, remove: patch.remove.filter(x => !upsert.some(b => b.id === x)) } })
+    hub.send(on, { t: 'desk-blocks', desk: d.id, by: me, patch: { upsert, remove: patch.remove.filter(x => !upsert.some(b => b.id === x)) } })
     res.status(204).end()
   })
 

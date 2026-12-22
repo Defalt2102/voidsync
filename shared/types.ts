@@ -180,7 +180,7 @@ export interface Desk extends Joint { blocks: number }
 /** `by` is who made it, when it was found with a code. */
 export interface Template { id: number; name: string; code: string; blocks: Block[]; by?: string }
 /** What someone carries across a shared board right now. */
-export interface Held { id: string; x: number; y: number; w: number; h: number }
+export interface Held { id: string; x: number; y: number; w: number; h: number; /** Over the void. */ over?: boolean }
 export interface BoardPatch { upsert: Block[]; remove: string[] }
 export type FeedKind = 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams'
 
@@ -217,7 +217,7 @@ export type ServerEvent =
   | { t: 'game-gone'; id: number }
   | { t: 'desk'; desk: Desk }
   | { t: 'desk-gone'; id: number }
-  | { t: 'desk-blocks'; desk: number; patch: BoardPatch }
+  | { t: 'desk-blocks'; desk: number; by?: number; patch: BoardPatch }
   /** Where someone else points on a shared board. */
   | { t: 'cursor'; desk: number; user: number; x: number; y: number; hold: Held | null }
   | { t: 'templates' }

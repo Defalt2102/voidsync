@@ -63,7 +63,7 @@ export async function reloadDesk(id: number) {
 }
 
 onLive(e => {
-  if (e.t === 'desk-blocks') takeIn(keyOf(e.desk), e.patch as BoardPatch)
+  if (e.t === 'desk-blocks') takeIn(keyOf(e.desk), e.patch as BoardPatch, false, e.by)
 })
 desks.use.subscribe((s, p) => {
   if (s.all === p.all || !s.loaded) return

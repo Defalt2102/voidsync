@@ -9,8 +9,9 @@ import { matAt, middle } from '../lib/mats.ts'
 import { offer, type Item } from '../lib/menu.ts'
 import { inCinema, grabPin, nudgePin, togglePin, useLift, usePinned } from '../lib/pins.ts'
 import { ghost, place } from '../lib/ghost.ts'
+import { calm, fall, land, voidCenter } from '../lib/motions.ts'
 import { carrying } from '../lib/cursors.ts'
-import { allBoards, camera, duplicateBlock, edgePan, flyTo, GRID, isStacked, moveToBoard, raise, removeBlock, snap, toWorld, updateConfig, useBoard, type Rect } from '../state/board.ts'
+import { allBoards, duplicateBlock, edgePan, flyTo, GRID, isStacked, moveToBoard, raise, removeBlock, snap, toWorld, updateConfig, useBoard, type Rect } from '../state/board.ts'
 import { invite, nameOf, putOn, settle, takeOff, wrap } from '../state/groups.ts'
 import { useUI } from '../state/ui.ts'
 import { BlockSettings } from './BlockSettings.tsx'
@@ -18,10 +19,6 @@ import { Boundary } from './Boundary.tsx'
 import { Glass, glassOf } from './Glass.tsx'
 import { IconButton } from './ui.tsx'
 
-const voidCenter = () => {
-  const r = document.getElementById('void')!.getBoundingClientRect()
-  return { x: r.x + r.width / 2, y: r.y + r.height / 2, reach: r.width * 0.95 }
-}
 export const accents: Record<string, number> = { violet: 300, orchid: 335, rose: 12, ember: 60, teal: 185, azure: 250 }
 
 function groupItem(b: Block): Item | null {
@@ -55,7 +52,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
     const { spawned, blocks } = useBoard.getState()
     if (!spawned.delete(id)) return
     const b = blocks[id], node = el.current!
-    if (b.config.pin || isStacked() || matchMedia('(prefers-reduced-motion: reduce)').matches) return void node.animate({ opacity: [0, 1] }, 250)
+    if (b.config.pin || isStacked() || calm()) return void node.animate({ opacity: [0, 1] }, 250)
     const v = voidCenter(), at = toWorld(v.x, v.y)
     const delay = Math.random() * 180
     node.animate([
@@ -102,7 +99,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
       light(near ? undefined : tabAt(pointer))
       // Held over the tab, the shared boards open up to be dropped on.
       if (!near && !useUI.getState().shared && document.elementsFromPoint(pointer.x, pointer.y).some(e => (e as HTMLElement).dataset?.shared !== undefined)) useUI.setState({ shared: true })
-      carrying(id, now)
+      carrying(id, now, near)
       if (near !== over) { over = near; useUI.setState({ drag: { over } }); node.classList.toggle('doomed', over) }
       tilt += (Math.max(-7, Math.min(7, (now.x - lastX) * 0.35)) - tilt) * 0.18
       lastX = now.x
@@ -144,8 +141,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
       const f = { ...b, ...done }
       Object.assign(node.style, { transform: place(f.x, f.y), width: `${f.w}px`, height: `${f.h}px` })
       settle(id, done, edges ? undefined : toWorld(pointer.x, pointer.y))
-      const r = { x: (f.x + f.w / 2) * camera.s + camera.x, y: (f.y + f.h / 2) * camera.s + camera.y }
-      ripple(r.x, r.y)
+      land(f)
     }
     stop.current = () => end()
     addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end)
@@ -154,13 +150,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
   function swallow(from: Rect, scale = 1) {
     const node = el.current
     if (!node || pinned || isStacked()) return removeBlock(id)
-    const v = voidCenter(), at = toWorld(v.x, v.y)
-    node.style.pointerEvents = 'none'
-    node.animate([
-      { transform: `${place(from.x, from.y)} rotate(0deg) scale(${scale})`, opacity: 1 },
-      { transform: `${place(at.x - from.w / 2, at.y - from.h / 2)} rotate(200deg) scale(.1,.22)`, opacity: 1, offset: 0.7 },
-      { transform: `${place(at.x - from.w / 2, at.y - from.h / 2)} rotate(340deg) scale(0)`, opacity: 0 },
-    ], { duration: 460, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' }).onfinish = () => { removeBlock(id); ripple(v.x, v.y, 1.6) }
+    fall(node, from, scale, () => removeBlock(id))
   }
 
   if (!block) return null

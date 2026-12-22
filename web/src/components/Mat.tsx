@@ -1,6 +1,7 @@
 /** A group on the canvas: a mat that blocks lie on. */
 import { memo, useEffect, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { Boxes, Focus, LayoutGrid, Minimize2, Palette, Pencil, Trash2, Ungroup } from 'lucide-react'
+import { carrying } from '../lib/cursors.ts'
 import { ghost, place } from '../lib/ghost.ts'
 import { membersOf } from '../lib/mats.ts'
 import { offer } from '../lib/menu.ts'
@@ -39,6 +40,7 @@ export const Mat = memo(function Mat({ id }: { id: string }) {
       const to = toWorld(pointer.x, pointer.y)
       d = { x: to.x - from.x, y: to.y - from.y }
       show()
+      carrying(id, edges ? { x: m.x, y: m.y, w: m.w + d.x * edges.x, h: m.h + d.y * edges.y } : { x: m.x + d.x, y: m.y + d.y, w: m.w, h: m.h })
       ghost(edges ? { x: m.x, y: m.y, ...groupSize(id, m.w + d.x * edges.x, m.h + d.y * edges.y) } : { x: m.x + snap(d.x), y: m.y + snap(d.y), w: m.w, h: m.h })
     }
     const move = (ev: globalThis.PointerEvent) => {
@@ -58,6 +60,7 @@ export const Mat = memo(function Mat({ id }: { id: string }) {
       document.body.classList.remove('moving')
       ghost(null)
       if (!started) return
+      carrying(id, null)
       for (const n of [node, ...riders.map(x => x.n)]) n.classList.remove('riding')
       const to = { x: m.w + d.x * (edges?.x ?? 0), y: m.h + d.y * (edges?.y ?? 0) }, size = groupSize(id, to.x, to.y)
       // Written directly too: React skips the DOM when things land where they started.

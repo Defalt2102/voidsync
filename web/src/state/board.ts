@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import type { Art, Block, BoardInfo, BoardPatch, BlockType } from '../../../shared/types.ts'
 import { api, clientId, errorText, get } from '../lib/api.ts'
 import { around, byPlace, looseIn, matAt, membersOf } from '../lib/mats.ts'
+import { playBack } from '../lib/motions.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
 import { meta } from '../blocks/meta.ts'
 import { arrived, deskId, desks, fetchDesks, pushDesk, reloadDesk, setDesks } from './desks.ts'
@@ -97,7 +98,7 @@ function setBoards(boards: BoardInfo[]) {
   spreadOut(all)
 }
 /** What the server says about a shared board. With `whole`, that's all there is on it. */
-export function takeIn(board: string, patch: BoardPatch, whole = false) {
+export function takeIn(board: string, patch: BoardPatch, whole = false, by?: number) {
   const all = everything(), there = new Set(patch.upsert.map(b => b.id))
   for (const b of patch.upsert) {
     // Taken away here, or moved elsewhere. The server hears about it in a moment.
@@ -107,6 +108,8 @@ export function takeIn(board: string, patch: BoardPatch, whole = false) {
   }
   for (const id of whole ? Object.values(all).filter(b => home.get(b.id) === board && !there.has(b.id)).map(b => b.id) : patch.remove) if (left.get(id) === board) left.delete(id); else if (home.get(id) === board) { delete all[id]; home.delete(id); dirty.delete(id) }
   if (!allBoards().some(b => b.id === useBoard.getState().board)) { useBoard.setState({ elsewhere: all, blocks: {} }); return switchBoard('main') }
+  const { board: here, blocks } = useBoard.getState()
+  if (!whole && here === board) playBack(deskId(board)!, by, patch.upsert.flatMap(b => (all[b.id]?.board === board && all[b.id] !== blocks[b.id] ? all[b.id] : [])), patch.remove.filter(id => blocks[id] && !all[id]))
   spreadOut(all)
 }
 export async function loadBoard() {

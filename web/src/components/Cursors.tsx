@@ -1,6 +1,8 @@
-/** The others on a shared board: where they point, and the block they carry. Moved directly in the DOM, as it happens many times a second. */
+/** The others on a shared board: where they point, and the block or group they carry. Moved directly in the DOM, as it happens many times a second. */
 import { useEffect, useRef } from 'react'
 import { place } from '../lib/ghost.ts'
+import { membersOf } from '../lib/mats.ts'
+import { nodeOf } from '../lib/motions.ts'
 import { onLive } from '../lib/live.ts'
 import { useSeen } from '../lib/seeing.ts'
 import { onCamera, camera, useBoard } from '../state/board.ts'
@@ -14,24 +16,40 @@ export function Cursors() {
   const layer = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!id) return
-    const timers = new Map<number, number>(), carried = new Map<number, string>()
+    const timers = new Map<number, number>(), carried = new Map<number, { id: string; over: boolean; x: number }>(), calmer = new Map<number, number>()
+    /** What moves along: the block, or the group with all on it. */
+    const nodes = (block: string) => {
+      const { blocks } = useBoard.getState(), b = blocks[block]
+      return b ? [b, ...(b.type === 'group' ? membersOf(blocks, block) : [])].flatMap(b => { const node = nodeOf(b.id); return node?.matches(':not(.dragging, .resizing, .riding, .pinned)') ? [{ b, node }] : [] }) : []
+    }
     const letGo = (user: number) => {
-      const block = carried.get(user), node = block && document.querySelector<HTMLElement>(`[data-block="${block}"]`), b = block && useBoard.getState().blocks[block]
+      const c = carried.get(user)
       carried.delete(user)
-      if (node && !node.matches('.dragging, .resizing')) { node.classList.remove('carried'); if (b) Object.assign(node.style, { transform: place(b.x, b.y), width: `${b.w}px`, height: `${b.h}px` }) }
+      if (c) for (const { b, node } of nodes(c.id)) { node.classList.remove('held', 'doomed'); if (!useBoard.getState().focus) Object.assign(node.style, { transform: place(b.x, b.y), width: `${b.w}px`, height: `${b.h}px` }) }
     }
     const stop = onLive(e => {
       // Where it was put comes with the next event. Until then it stays where it was seen.
       if (e.t !== 'cursor' || e.desk !== id) return
-      const dot = layer.current?.querySelector<HTMLElement>(`[data-user="${e.user}"]`)
+      const dot = layer.current?.querySelector<HTMLElement>(`[data-user="${e.user}"]`), u = e.user, was = carried.get(u), hold = e.hold
       if (dot) { dot.style.translate = `${e.x}px ${e.y}px`; dot.classList.add('on') }
-      if (carried.has(e.user) && carried.get(e.user) !== e.hold?.id) { const u = e.user, b = carried.get(u); setTimeout(() => { if (carried.get(u) === b) letGo(u) }, 400) }
-      if (e.hold) {
-        const node = document.querySelector<HTMLElement>(`[data-block="${e.hold.id}"]:not(.dragging, .resizing, .pinned)`)
-        if (node && !useBoard.getState().focus) { carried.set(e.user, e.hold.id); node.classList.add('carried'); Object.assign(node.style, { transform: place(e.hold.x, e.hold.y), width: `${e.hold.w}px`, height: `${e.hold.h}px` }) }
+      // Falling into the void takes a moment on their side.
+      if (was && was.id !== hold?.id) { if (hold) letGo(u); else setTimeout(() => { if (carried.get(u) === was) letGo(u) }, was.over ? 1800 : 400) }
+      const things = hold && !useBoard.getState().focus ? nodes(hold.id) : []
+      if (hold && things.length) {
+        const { b, node } = things[0], moving = hold.w === b.w && hold.h === b.h
+        carried.set(u, { id: hold.id, over: !!hold.over, x: hold.x })
+        for (const t of things) { t.node.classList.add('held'); t.node.style.transform = place(t.b.x + hold.x - b.x, t.b.y + hold.y - b.y) }
+        Object.assign(node.style, { width: `${hold.w}px`, height: `${hold.h}px` })
+        node.classList.toggle('doomed', !!hold.over)
+        if (moving && b.type !== 'group') {
+          // It hangs from where they hold it, and swings.
+          node.style.setProperty('--hold', `${e.x - hold.x}px ${e.y - hold.y}px`)
+          node.style.setProperty('--tilt', `${was?.id === hold.id ? Math.max(-7, Math.min(7, (hold.x - was.x) * 0.12)).toFixed(2) : 0}deg`)
+          clearTimeout(calmer.get(u)); calmer.set(u, window.setTimeout(() => node.style.setProperty('--tilt', '0deg'), 130))
+        }
       }
-      clearTimeout(timers.get(e.user))
-      timers.set(e.user, window.setTimeout(() => { dot?.classList.remove('on'); letGo(e.user) }, IDLE))
+      clearTimeout(timers.get(u))
+      timers.set(u, window.setTimeout(() => { dot?.classList.remove('on'); letGo(u) }, IDLE))
     })
     const still = onCamera(() => layer.current?.style.setProperty('--still', String(1 / camera.s)))
     return () => { stop(); still(); timers.forEach(clearTimeout); for (const u of [...carried.keys()]) letGo(u) }

@@ -1,5 +1,14 @@
 # Release notes
 
+## 1.38.0
+
+### Shared boards
+
+- **Others' changes are animated for you too.** New blocks climb out of your void, and removed ones fall into it.
+  - A block someone drags lifts, swings and shrinks over the void, and ripples the dots where it lands.
+  - Groups move along live while they're dragged.
+- **Changed blocks glow** in the colour of whoever is changing them.
+
 ## 1.37.0
 
 ### Videos
