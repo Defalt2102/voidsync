@@ -6,7 +6,7 @@ import { HttpError, parse, rateLimiter } from './http.ts'
 import type { Hub } from './hub.ts'
 import { idOf, joint, jointFor, type JointRow } from './joint.ts'
 import { names } from '../shared/guess.ts'
-import { ASKS, answerTo, known, tell, TRAITS } from '../shared/looks.ts'
+import { answerTo, known, tell, TRAITS } from '../shared/looks.ts'
 import type { Character, Game, Guess, Hints, Trait } from '../shared/types.ts'
 
 interface State { round: number; host: number | null; secret: Character | null; open: boolean; winner: number | null; next: number | null; hints: Hints; guesses: Guess[]; wins: Record<string, number>; used: number[] }
@@ -68,7 +68,7 @@ export function games(db: DB, hub: Hub) {
   // The host's browser found out what they look like. What was asked in the meantime gets its answer.
   r.put('/games/:id/traits', (req, res) => {
     const { row, s, secret } = hosted(req.params.id, req.user.id), p = parse(z.object({ of: z.number(), traits }), req.body)
-    if (p.of === secret.id) change(row, { secret: { ...secret, traits: p.traits }, guesses: s.guesses.map(g => { const answer = g.answer || g.reply || g.hint ? null : answerTo(g.text, p.traits, secret.gender); return answer ? { ...g, answer, auto: true } : g }) })
+    if (p.of === secret.id) change(row, { secret: { ...secret, traits: p.traits }, guesses: s.guesses.map(g => { const answer = g.answer || g.reply || g.hint || g.ask ? null : answerTo(g.text, p.traits, secret.gender); return answer ? { ...g, answer, auto: true } : g }) })
     res.status(204).end()
   })
   const told = (s: State, k: Trait): Hints => {
@@ -76,20 +76,29 @@ export function games(db: DB, hub: Hub) {
     if (!what) throw new HttpError(400, 'VoidSync doesn’t know that about this character.')
     return { ...s.hints, traits: { ...s.hints.traits, [k]: what } }
   }
+  // Someone would like a hint. Whether they get it is up to the host.
   r.post('/games/:id/asks', (req, res) => {
-    const row = jointFor(db, 'game', idOf(req.params.id), req.user.id), me = req.user.id, s = stateOf(row), k = parse(z.object({ trait }), req.body).trait
+    const row = jointFor(db, 'game', idOf(req.params.id), req.user.id), me = req.user.id, s = stateOf(row)
+    const p = parse(z.union([z.object({ ask: z.enum(['any', 'series', 'gender', 'letters', 'picture']) }), z.object({ ask: z.literal('looks'), trait })]), req.body), about = p.ask === 'looks' ? p.trait : undefined
     limit(String(me))
     if (!s.secret || s.open) throw new HttpError(409, 'This round is over. Wait for the next character.')
     if (s.host === me) throw new HttpError(400, 'You’re the host, so you know who it is.')
-    if (s.hints.traits?.[k]) throw new HttpError(409, 'That was already answered.')
-    if (s.guesses.filter(g => g.by === me && g.trait).length >= ASKS) throw new HttpError(400, `You’ve used your ${ASKS} questions about their looks for this round.`)
-    const hints = told(s, k)
-    change(row, { hints, guesses: [...s.guesses, { id: randomBytes(6).toString('hex'), by: me, text: `${TRAITS.find(t => t[0] === k)![1]}?`, answer: null, trait: k, reply: hints.traits![k] }] })
+    if (s.guesses.length >= MAX_GUESSES) throw new HttpError(400, 'That’s a lot of guesses for one round. Ask the host to reveal it.')
+    const open = s.guesses.filter(g => g.ask && !g.done)
+    if (open.some(g => g.by === me)) throw new HttpError(409, 'You already asked for a hint. Wait for the host to answer.')
+    if (open.some(g => g.ask === p.ask && g.trait === about)) throw new HttpError(409, 'Someone already asked for that. Wait for the host to answer.')
+    change(row, { guesses: [...s.guesses, { id: randomBytes(6).toString('hex'), by: me, text: '', answer: null, ask: p.ask, ...(about && { trait: about }) }] })
+    res.status(204).end()
+  })
+  r.post('/games/:id/asks/:ask/decline', (req, res) => {
+    const { row, s } = hosted(req.params.id, req.user.id), g = s.guesses.find(x => x.id === req.params.ask && x.ask && !x.done)
+    if (!g) throw new HttpError(404, 'That request is gone.')
+    change(row, { guesses: s.guesses.map(x => (x === g ? { ...g, done: 'declined' } : x)) })
     res.status(204).end()
   })
   r.patch('/games/:id/guesses/:guess', (req, res) => {
     const { row, s } = hosted(req.params.id, req.user.id)
-    const { answer } = parse(z.object({ answer: z.enum(['yes', 'no', 'partly', 'right']).nullable() }), req.body), g = s.guesses.find(x => x.id === req.params.guess && !x.hint)
+    const { answer } = parse(z.object({ answer: z.enum(['yes', 'no', 'partly', 'right']).nullable() }), req.body), g = s.guesses.find(x => x.id === req.params.guess && !x.hint && !x.ask)
     if (!g) throw new HttpError(404, 'That guess is gone.')
     change(row, { guesses: s.guesses.map(x => (x === g ? { ...g, answer, auto: undefined } : x)), ...(answer === 'right' && won(s, g.by)) })
     res.status(204).end()
@@ -113,7 +122,9 @@ export function games(db: DB, hub: Hub) {
     // Everyone gets to hear about it, among the guesses.
     const [text, reply] = p.hint === 'looks' ? [TRAITS.find(t => t[0] === p.trait)![1], hints.traits![p.trait]] : p.hint === 'own' ? ['', p.text]
       : { series: ['Series', hints.series], gender: ['Gender', hints.gender], letters: ['First letters', hints.letters], picture: [hints.picture?.step === 1 ? 'A blurred picture' : 'A clearer picture', undefined] }[p.hint]
-    change(row, { hints, guesses: [...s.guesses, { id: randomBytes(6).toString('hex'), by: req.user.id, text: text!, answer: null, hint: true, ...(reply && { reply }) }] })
+    // Whoever asked for this got it.
+    const got = (g: Guess) => g.ask && !g.done && (g.ask === 'any' || (g.ask === p.hint && g.trait === (p.hint === 'looks' ? p.trait : undefined)))
+    change(row, { hints, guesses: [...s.guesses.map(g => (got(g) ? { ...g, done: 'given' as const } : g)), { id: randomBytes(6).toString('hex'), by: req.user.id, text: text!, answer: null, hint: true, ...(reply && { reply }) }] })
     res.status(204).end()
   })
   r.post('/games/:id/reveal', (req, res) => { const { row } = hosted(req.params.id, req.user.id); change(row, { open: true }); res.status(204).end() })

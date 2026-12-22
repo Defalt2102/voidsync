@@ -19,6 +19,10 @@
 /* A hint was used: in the list for good, and for a moment on top of everything. */
 .guess .used-hint { display: flex; justify-content: center; align-items: center; gap: 7px; padding: 5px 10px; font-size: 13.5px; text-align: center; overflow-wrap: anywhere; user-select: text; animation: drop .3s var(--ease) }
 .guess .used-hint svg, .guess .announce svg { flex: none; color: var(--ember) }
+.guess .used-hint.open { flex: none; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--ember) 13%, transparent) }
+.guess .used-hint.open span { margin-right: auto; text-align: left }
+.guess .used-hint .btn { flex: none; padding: 5px 11px; min-height: 0; font-size: 13px }
+.guess .used-hint em { flex: none; font-style: normal; font-weight: 650; color: var(--dim) }
 .guess .used-hint span { min-width: 0; color: var(--dim) }
 .guess .used-hint b { color: var(--ink) }
 .guess .letters { font-family: ui-monospace, monospace; letter-spacing: .1em }

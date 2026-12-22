@@ -2,8 +2,6 @@
 import type { Trait, Traits } from './types.ts'
 
 export const TRAITS: [Trait, string][] = [['hair', 'Hair colour'], ['eyes', 'Eye colour'], ['length', 'Hair length'], ['style', 'Hairstyle'], ['features', 'Features'], ['clothes', 'Clothes']]
-/** Questions about the looks each person has per round. */
-export const ASKS = 3
 export const COLOURS = ['black', 'brown', 'blonde', 'orange', 'red', 'pink', 'purple', 'blue', 'aqua', 'green', 'yellow', 'grey', 'white'] as const
 export const LENGTHS = ['very short', 'short', 'medium', 'long', 'very long']
 /** Our word, and others people use for it. The tag is the same word with `_`, unless looks.ts in sources/ says otherwise. */

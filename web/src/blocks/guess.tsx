@@ -1,7 +1,7 @@
 /** Guess the character: one person hosts and knows who it is, everyone else guesses. No turns. */
 import { useEffect, useRef, useState } from 'react'
-import { Check, Crown, Dices, Drama, Eye, Lightbulb, PenLine, ScanFace, Search, Settings2, Trophy, X } from 'lucide-react'
-import { ASKS, COLOURS, known, tell, TRAITS } from '../../../shared/looks.ts'
+import { Check, Crown, Dices, Drama, Eye, Hand, Lightbulb, PenLine, Search, Settings2, Trophy, X } from 'lucide-react'
+import { COLOURS, known, tell, TRAITS } from '../../../shared/looks.ts'
 import type { Character, Game, Guess, Traits } from '../../../shared/types.ts'
 import { Head, Manage, Share, Start, type Kit } from '../components/Joint.tsx'
 import { Avatar, IconButton, Segmented } from '../components/ui.tsx'
@@ -56,18 +56,22 @@ function Looks({ look, onChange }: { look: Look; onChange: (l: Look) => void }) 
       {picky(look) && <button type="button" className="btn" onClick={() => onChange(NOTHING)}>Any looks</button>}</div>
   </>
 }
-/** What to say about a hint, in one line. */
-const news = (g: Guess, who: string) => <span><b>{who}</b> {g.hint ? 'gave a hint' : `asked about ${g.text.replace('?', '').toLowerCase()}`}{(g.hint && g.text || g.reply) && ': '}{g.hint && g.text}{g.hint && g.text && g.reply && ', '}{g.reply && <b className={g.text === 'First letters' ? 'letters' : ''}>{g.reply}</b>}</span>
+const kindOf = (g: Guess) => (g.ask === 'looks' ? TRAITS.find(t => t[0] === g.trait)?.[1].toLowerCase() : { series: 'the series', gender: 'the gender', letters: 'the first letters', picture: 'the picture' }[g.ask as string])
+/** What to say about a hint, or a request for one, in one line. */
+function news(g: Guess, who: string) {
+  if (g.ask) return <span><b>{who}</b> {who === 'You' ? 'ask' : 'asks'} for a hint{g.ask !== 'any' && <>: <b>{kindOf(g)}</b></>}</span>
+  return <span><b>{who}</b> {g.hint ? 'gave a hint' : `asked about ${g.text.replace('?', '').toLowerCase()}`}{(g.hint && g.text || g.reply) && ': '}{g.hint && g.text}{g.hint && g.text && g.reply && ', '}{g.reply && <b className={g.text === 'First letters' ? 'letters' : ''}>{g.reply}</b>}</span>
+}
 /** Shows up for a moment when someone uses a hint. */
 function Announce({ it, name }: { it: Game; name: (id: number) => string }) {
   const last = it.guesses.at(-1), told = useRef(new Set(it.guesses.map(g => g.id))), [now, setNow] = useState<Guess | null>(null)
   useEffect(() => {
     const fresh = it.guesses.filter(g => !told.current.has(g.id)); for (const g of fresh) told.current.add(g.id)
-    const g = fresh.findLast(g => g.hint || g.trait)
+    const g = fresh.findLast(g => g.hint || g.ask)
     if (g) setNow(g)
   }, [last?.id])
   useEffect(() => { if (!now) return; const t = setTimeout(() => setNow(null), 5000); return () => clearTimeout(t) }, [now])
-  return <div className="announce" role="status">{now && it.guesses.includes(now) && <p key={now.id}><Lightbulb size={16} />{news(now, name(now.by))}</p>}</div>
+  return <div className="announce" role="status">{now && it.guesses.some(g => g.id === now.id) && <p key={now.id}>{now.ask ? <Hand size={16} /> : <Lightbulb size={16} />}{news(now, name(now.by))}</p>}</div>
 }
 const Told = ({ t }: { t: Traits | null | undefined }) => (known(t).length ? <ul className="looks">{known(t).map(k => <li key={k}><small>{TRAITS.find(x => x[0] === k)![1]}</small>{tell(t!, k)}</li>)}</ul> : null)
 
@@ -80,7 +84,7 @@ function Table({ it, config, setConfig }: { it: Game } & Pick<BlockProps, 'confi
   async function guess() { const t = text.trim(); if (!t) return; setText(''); if (!await games.call('POST', `${it.id}/guesses`, { text: t })) setText(t) }
   const hint = (hint: string, more?: object) => () => games.call('POST', `${it.id}/hint`, { hint, ...more }), h = it.hints
   const [own, setOwn] = useState<string | null>(null), next = who(it.next ?? 0), nextOn = useOnline(it.next ?? undefined), mayPass = !going && it.on && (hosting || it.next === me.id) && it.members.length > 1
-  const asked = it.guesses.filter(g => g.by === me.id && g.trait).length, name = (k: string) => TRAITS.find(t => t[0] === k)![1]
+  const waiting = it.guesses.some(g => g.ask && !g.done && g.by === me.id), name = (k: string) => TRAITS.find(t => t[0] === k)![1]
   // The host's browser looks up what they look like. Questions about it are then answered at once.
   const secret = hosting && going ? it.secret : null, missing = !!secret && secret.traits === undefined
   useEffect(() => {
@@ -92,6 +96,10 @@ function Table({ it, config, setConfig }: { it: Game } & Pick<BlockProps, 'confi
   useEffect(() => { if (!going) setOwn(null) }, [going])
   async function tellOwn() { const t = own?.trim(); if (t && await games.call('POST', `${it.id}/hint`, { hint: 'own', text: t })) setOwn(null) }
   const byName = (id: number) => { const u = who(id); return id === me.id ? 'You' : u ? called(u) : 'Someone who left' }
+  const hints = (by: Element) => openMenu(by, [!h.series && { label: 'Tell the series', run: hint('series') }, !h.gender && { label: 'Tell the gender', run: hint('gender') }, !h.letters && { label: 'Show the first letters', run: hint('letters') }, it.asks.length > 0 && { label: 'Tell how they look', more: it.asks.map(k => ({ label: `${name(k)}: ${tell(it.secret!.traits!, k)}`, run: hint('looks', { trait: k }) })) }, (h.picture?.step ?? 0) < 3 && { label: h.picture ? 'Make the picture clearer' : 'Show a blurred picture', run: hint('picture') }], [{ label: 'Write your own', icon: PenLine, run: () => setOwn('') }])
+  /** What a request is about can be given with one click, unless only the host can say it. */
+  const give = (g: Guess) => (e: { currentTarget: Element }) => { if (g.ask === 'any' || (g.ask === 'looks' && !it.asks.includes(g.trait!))) hints(e.currentTarget); else void hint(g.ask!, { trait: g.trait })() }
+  const ask = (ask: string, trait?: string) => () => void games.call('POST', `${it.id}/asks`, { ask, trait })
   const pass = (to: number | null) => () => void games.call('PUT', `${it.id}/next`, { to })
   const passTo = [...it.members].filter(m => m.id !== me.id).sort((a, b) => +(b.id === it.winner) - +(a.id === it.winner))
   if (picking) return <Picker it={it} config={config} setConfig={setConfig} onDone={() => setPicking(false)} />
@@ -113,7 +121,7 @@ function Table({ it, config, setConfig }: { it: Game } & Pick<BlockProps, 'confi
           {going && !it.secret && (h.series || h.gender || h.letters || h.traits || h.own) && <ul className="hints">{h.series && <li>From <b>{h.series}</b></li>}{h.gender && <li>Gender: <b>{h.gender}</b></li>}{h.letters && <li><code>{h.letters}</code></li>}{TRAITS.map(([k, l]) => h.traits?.[k] && <li key={k}>{l}: <b>{h.traits[k]}</b></li>)}{h.own?.map((t, i) => <li key={`o${i}`} className="own">{t}</li>)}</ul>}
           <div className="row">
             {(hosting && going || !going && (!next || next.id === me.id || !nextOn)) && <button type="button" className={`btn ${going || (next && next.id !== me.id) ? '' : 'primary'}`} onClick={() => setPicking(true)}><Dices size={15} />{going ? 'New character' : 'Host a round'}</button>}
-            {going && hosting && <><button type="button" className="btn" onClick={e => openMenu(e.currentTarget, [!h.series && { label: 'Tell the series', run: hint('series') }, !h.gender && { label: 'Tell the gender', run: hint('gender') }, !h.letters && { label: 'Show the first letters', run: hint('letters') }, it.asks.length > 0 && { label: 'Tell how they look', more: it.asks.map(k => ({ label: `${name(k)}: ${tell(it.secret!.traits!, k)}`, run: hint('looks', { trait: k }) })) }, (h.picture?.step ?? 0) < 3 && { label: h.picture ? 'Make the picture clearer' : 'Show a blurred picture', run: hint('picture') }], [{ label: 'Write your own', icon: PenLine, run: () => setOwn('') }])}><Lightbulb size={15} />Hint</button>
+            {going && hosting && <><button type="button" className="btn" onClick={e => hints(e.currentTarget)}><Lightbulb size={15} />Hint</button>
               <button type="button" className="btn" onClick={() => void games.call('POST', `${it.id}/reveal`)}><Eye size={15} />Reveal</button></>}
             {mayPass && <button type="button" className="btn" onClick={e => openMenu(e.currentTarget, passTo.map(m => ({ label: m.id === it.winner ? `${called(m)}, who got it` : called(m), icon: m.id === it.winner ? Trophy : undefined, run: pass(m.id) })), [hosting && it.next !== null && { label: 'Take it back', run: pass(null) }])}><Crown size={15} />Hand over hosting</button>}
             {going && !hosting && host === undefined && <button type="button" className="btn" onClick={() => setPicking(true)}><Dices size={15} />Host a round</button>}
@@ -123,13 +131,15 @@ function Table({ it, config, setConfig }: { it: Game } & Pick<BlockProps, 'confi
       {going && hosting && own !== null && <form className="own-hint" onSubmit={e => { e.preventDefault(); void tellOwn() }}><input value={own} autoFocus maxLength={200} placeholder="Write a hint for everyone" aria-label="Your hint" autoComplete="off" onChange={e => setOwn(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setOwn(null) } }} /><button className="btn primary" disabled={!own.trim()}>Give hint</button><IconButton label="Cancel" type="button" onClick={() => setOwn(null)}><X size={16} /></IconButton></form>}
       {wins.length > 0 && <div className="wins"><Trophy size={14} />{wins.slice(0, 8).map(([id, n]) => <span key={id}>{called(who(+id)!)} <b>{n}</b></span>)}</div>}
       <div className="guesses" ref={list} aria-live="polite">
-        {it.guesses.map(g => { const u = who(g.by); return g.hint || g.trait ? <p key={g.id} className="used-hint"><Lightbulb size={14} />{news(g, byName(g.by))}</p> : (
+        {it.guesses.map(g => { const u = who(g.by); return g.hint || g.trait || g.ask ? <div key={g.id} className={`used-hint ${g.ask && !g.done ? 'open' : ''}`}>{g.ask ? <Hand size={14} /> : <Lightbulb size={14} />}{news(g, byName(g.by))}
+          {g.ask && (g.done ? <em>{g.done === 'given' ? 'Given' : 'Not now'}</em> : hosting && going && <><button type="button" className="btn primary" onClick={give(g)}>Give</button><button type="button" className="btn" onClick={() => void games.call('POST', `${it.id}/asks/${g.id}/decline`)}>Not now</button></>)}</div> : (
           <div key={g.id} className={`said-guess ${g.answer ?? ''}`}>{u && <Avatar user={u} size={24} />}<p><small>{u ? called(u) : 'Someone who left'}</small>{g.text}</p>
             {hosting && going ? <span className="answers">{([['yes', 'Yes'], ['partly', 'Partly'], ['no', 'No']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={g.answer === k} title={g.auto && g.answer === k ? 'Answered by VoidSync. Pick another if it’s wrong' : undefined} onClick={() => answer(g, k)}>{l}</button>)}<IconButton label="That’s right, they win" onClick={() => answer(g, 'right')}><Trophy size={15} /></IconButton></span>
               : g.answer && <em title={g.auto ? 'Answered by VoidSync' : undefined}>{{ yes: 'Yes', no: 'No', partly: 'Partly', right: 'Correct' }[g.answer]}</em>}</div>) })}
         {going && !it.guesses.length && <p className="dim">{hosting ? (it.members.length > 1 ? 'Waiting for the first guess.' : 'Share the game, so there’s someone to guess.') : 'Is it a hero? Do they have blue hair? Go on.'}</p>}
       </div>
-      {going && !hosting && <form onSubmit={e => { e.preventDefault(); void guess() }}>{it.asks.length > 0 && <IconButton type="button" label={asked < ASKS ? `Ask about their looks, ${ASKS - asked} left` : 'No questions about their looks left this round'} disabled={asked >= ASKS} onClick={e => openMenu(e.currentTarget, it.asks.map(k => ({ label: name(k), run: () => void games.call('POST', `${it.id}/asks`, { trait: k }) })))}><ScanFace size={18} /></IconButton>}<input value={text} maxLength={200} placeholder="Ask or guess" aria-label="Ask or guess" autoComplete="off" onChange={e => setText(e.target.value)} /><button className="btn primary" disabled={!text.trim()}>Send</button></form>}
+      {going && !hosting && <form onSubmit={e => { e.preventDefault(); void guess() }}><IconButton type="button" label={waiting ? 'The host hasn’t answered your request yet' : 'Ask the host for a hint'} disabled={waiting} onClick={e => openMenu(e.currentTarget, [{ label: 'Any hint', icon: Hand, run: ask('any') }],
+        [!h.series && { label: 'The series', run: ask('series') }, !h.gender && { label: 'The gender', run: ask('gender') }, !h.letters && { label: 'The first letters', run: ask('letters') }, (h.picture?.step ?? 0) < 3 && { label: h.picture ? 'A clearer picture' : 'A blurred picture', run: ask('picture') }, it.asks.length > 0 && { label: 'How they look', more: it.asks.map(k => ({ label: name(k), run: ask('looks', k) })) }])}><Hand size={18} /></IconButton><input value={text} maxLength={200} placeholder="Ask or guess" aria-label="Ask or guess" autoComplete="off" onChange={e => setText(e.target.value)} /><button className="btn primary" disabled={!text.trim()}>Send</button></form>}
     </div>
   )
 }

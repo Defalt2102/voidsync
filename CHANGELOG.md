@@ -1,5 +1,11 @@
 # Release notes
 
+## 1.29.2
+
+- **Guess the character: only the host gives hints.** Players ask for one with the hand next to the text field.
+  - They can ask for any hint, or a certain one, such as the series or the eye colour.
+  - The host gives it with one click, or picks “Not now”.
+
 ## 1.29.1
 
 - **Guess the character: hints are announced.** When someone gives a hint or asks about a trait, everyone sees it pop up in the block.
