@@ -57,6 +57,8 @@ body:is(.moving, .grabbed) iframe { pointer-events: none }
 .grip.nw { left: -8px; top: -8px; cursor: nwse-resize }
 .grip.ne { right: -8px; top: -8px; cursor: nesw-resize }
 .grip.sw { left: -8px; bottom: -8px; cursor: nesw-resize }
+/* Or else it would be found in the holes, and the player with it. */
+.holed::backdrop { pointer-events: none !important }
 /* Makes way for the panel at the side. */
 .pinned { translate: 0; transition: transform .6s var(--spring), width .45s var(--spring), height .45s var(--spring), translate .45s var(--ease) }
 @media (min-width: 1000px) { body:has(.side) .pinned.on-right { translate: -392px } }

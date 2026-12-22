@@ -52,18 +52,79 @@ export function raisePins() {
 }
 
 /**
- * Whatever is outside the fullscreen element can't be used, even when it's seen. So once a player fills the screen,
- * the page itself goes fullscreen around it: the player stays as it is, and pinned chats work on top.
+ * Whatever is outside the fullscreen element can't be used, even when it's seen. So the page itself goes fullscreen
+ * around the player: the player stays as it is, and pinned chats work on top.
+ *
+ * Browsers want a fresh click for that, and the player has just used up the one on its fullscreen button. Until the next one,
+ * the player has holes where the chats are. What's clicked there reaches this page instead of the player: it takes over, then passes the click on.
  */
-let around: Element | null = null
+let around: HTMLElement | null = null, waiting = false
+let press: { x: number; y: number; id: number; type: string; down: boolean } | null = null
+
+function cutHoles() {
+  if (!around || !waiting) return
+  const holes = [...document.querySelectorAll('.pinned .shell')].map(el => {
+    const { left: l, top: t, right: r, bottom: b } = el.getBoundingClientRect(), c = 18
+    return `M${l + c} ${t}H${r - c}A${c} ${c} 0 0 1 ${r} ${t + c}V${b - c}A${c} ${c} 0 0 1 ${r - c} ${b}H${l + c}A${c} ${c} 0 0 1 ${l} ${b - c}V${t + c}A${c} ${c} 0 0 1 ${l + c} ${t}Z`
+  })
+  around.classList.add('holed')
+  around.style.clipPath = `path(evenodd, "M0 0H${innerWidth}V${innerHeight}H0Z${holes.join('')}")`
+}
+function stopWaiting() {
+  waiting = false
+  around?.style.removeProperty('clip-path')
+  around?.classList.remove('holed')
+}
+const takeOver = () => document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+/** In a hole, nothing but the page is found. Browsers that let the chat be used anyway find the chat itself. */
+const chatAt = (e: MouseEvent) => (waiting && [document.documentElement, document.body, around].includes(e.target as HTMLElement) ? [...document.querySelectorAll('.pinned .shell')].find(el => { const r = el.getBoundingClientRect(); return e.clientX > r.x && e.clientX < r.right && e.clientY > r.y && e.clientY < r.bottom }) : undefined)
+
+/** Does what the click that took over was meant for. */
+function passOn() {
+  const p = press, el = p && document.elementFromPoint(p.x, p.y)
+  press = null
+  if (!p || !el?.closest('.pinned')) return
+  const click = () => { el.closest<HTMLElement>('textarea, input, button, a, [tabindex]')?.focus({ preventScroll: true }); el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: p.x, clientY: p.y, detail: 1 })) }
+  if (!p.down) return click()
+  // Still held: it may become a drag of the chat.
+  el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: p.id, pointerType: p.type, isPrimary: true, button: 0, buttons: 1, clientX: p.x, clientY: p.y }))
+  addEventListener('pointerup', e => { if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) click() }, { once: true, capture: true })
+}
+for (const type of ['pointerdown', 'pointerup', 'click', 'dblclick'] as const) addEventListener(type, e => {
+  if (press && type === 'pointerup') press.down = false
+  if (e.button || !chatAt(e)) return
+  e.preventDefault(); e.stopImmediatePropagation()
+  if (type === 'pointerdown') { const p = e as PointerEvent; press = { x: p.clientX, y: p.clientY, id: p.pointerId, type: p.pointerType, down: true } }
+  // A touch only counts as a click once it's lifted.
+  if (press && navigator.userActivation?.isActive !== false) takeOver().catch(() => {})
+}, true)
+// Reading back works before the first click too.
+addEventListener('wheel', e => {
+  const chat = chatAt(e)
+  if (!chat) return
+  e.preventDefault(); e.stopImmediatePropagation()
+  chat.querySelector('.messages, .people .scroll')?.scrollBy({ top: e.deltaY * (e.deltaMode === 1 ? 33 : 1) })
+}, { capture: true, passive: false })
+addEventListener('resize', () => requestAnimationFrame(cutHoles))
+useBoard.subscribe((s, p) => { if (waiting && s.blocks !== p.blocks) setTimeout(cutHoles, 700) })
+
 document.addEventListener('fullscreenchange', () => {
-  const full = document.fullscreenElement, page = document.documentElement
-  if (!full || full === page) { if (!full) around = null; return raisePins() }
+  const full = document.fullscreenElement as HTMLElement | null, page = document.documentElement
+  if (!full || full === page) {
+    stopWaiting()
+    if (!full) around = press = null
+    raisePins()
+    return full ? passOn() : undefined
+  }
   // The player was left. The page goes with it.
-  if (around === full) { around = null; return void document.exitFullscreen().catch(() => {}) }
-  if (!document.querySelector('.pinned') || full.closest('.pinned')) return
+  if (around === full && !waiting) { around = null; return void document.exitFullscreen().catch(() => {}) }
+  stopWaiting()
+  if (!document.querySelector('.pinned') || full.closest('.pinned')) return void (around = null)
   around = full
-  page.requestFullscreen({ navigationUI: 'hide' }).catch(() => { around = null; raisePins() })
+  waiting = true
+  raisePins()
+  cutHoles()
+  takeOver().catch(() => {})
 })
 
 export function useLift(el: RefObject<HTMLElement | null>, id: string, pinned: boolean) {

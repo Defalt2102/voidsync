@@ -1,5 +1,11 @@
 # Release notes
 
+## 1.17.1
+
+### Pinned chats
+
+- **Fixed: a pinned chat couldn't be clicked while a video was in fullscreen.** Writing, scrolling and moving it work from the first click.
+
 ## 1.17.0
 
 ### Pinned chats
