@@ -39,13 +39,21 @@ npm start        # http://localhost:3000
 
 ## Sources
 
-Feeds load from each person's own browser and connection. The server doesn't contact these sites, with one exception below. Most of them don't let web pages read them, so VoidSync comes with a **companion**, a small extension for Chrome, Edge, Brave and Opera.
+Feeds load from each person's own browser and connection. The server doesn't contact these sites, with one exception below. Most of them don't let web pages read them, so VoidSync comes with a **companion**, a small extension for Chrome, Edge, Brave, Opera and Firefox (128 or newer).
 
 A guide opens by itself when a computer doesn't have it yet, and any time from the profile:
 
 1. Download `voidsync-companion.zip`. Your browser packs it with your VoidSync address inside, so it connects there by itself.
 2. Open `chrome://extensions` and turn on *Developer mode*.
 3. Drag the zip onto that page. No unpacking needed. If dragging doesn't work, unpack it and choose *Load unpacked*.
+
+**In Firefox,** the guide has you open `about:debugging#/runtime/this-firefox` and load the downloaded file there. Firefox forgets it when it closes, because normal Firefox only keeps extensions signed by Mozilla. Firefox Developer Edition keeps it once `xpinstall.signatures.required` is false in `about:config`.
+
+As the owner of the repository you can have it signed, so everyone adds it with one click and keeps it:
+
+1. Make a free account on [addons.mozilla.org](https://addons.mozilla.org/developers/addon/api/key/) and create API credentials there.
+2. On GitHub, under *Settings, Secrets and variables, Actions*, save them as `AMO_ISSUER` and `AMO_SECRET`.
+3. Under *Actions*, run *Release* once. It has the companion signed and puts it into `signed/`. Update your server afterwards. New companion versions are signed by themselves.
 
 Updates work the same way and replace the old version. To connect the companion to another VoidSync, open that page and click the companion's icon. Clicking it again disconnects. Browsers don't allow websites to install extensions by themselves; only a listing in the Chrome Web Store would make it a single click.
 

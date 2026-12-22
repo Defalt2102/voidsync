@@ -33,7 +33,7 @@ export function View({ config }: BlockProps) {
 function Connect({ state }: { state: XState }) {
   if (state === 'checking') return <div className="state" aria-busy="true" />
   if (state === 'out') return <div className="state"><p>Sign in to X to scroll your feed right here.</p><p className="dim">You sign in on x.com itself, in a small window. VoidSync never sees your password.</p><button className="btn primary" onClick={signInToX}>Sign in to X</button></div>
-  return <div className="state"><p>{state === 'old' ? 'Showing X here takes the newest VoidSync companion.' : 'Showing X here takes the VoidSync companion.'}</p><p className="dim">{state === 'old' ? 'It takes a minute.' : 'It’s a small extension you add once.'}</p>
+  return <div className="state"><p>{state === 'old' ? 'Showing X here takes the newest VoidSync companion.' : 'Showing X here takes the VoidSync companion.'}</p><p className="dim">{state === 'old' ? 'It takes a minute.' : 'It’s a small extension for this browser.'}</p>
     <button className="btn primary" onClick={() => useUI.setState({ guide: true })}>{state === 'old' ? 'Update it' : 'Set it up'}</button></div>
 }
 

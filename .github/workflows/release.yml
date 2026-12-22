@@ -3,6 +3,8 @@ name: Release
 on:
   push:
     branches: [main]
+  # To sign the companion right after adding the keys for it.
+  workflow_dispatch:
 permissions:
   contents: write
 concurrency: release
@@ -22,6 +24,21 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # Normal Firefox only keeps extensions signed by Mozilla. Needs the keys described in the README, and is skipped without them.
+      - name: Sign the companion for Firefox
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_SECRET }}
+        run: |
+          file="signed/companion-$(node -p "require('./extension/manifest.json').version").xpi"
+          if [ -z "$WEB_EXT_API_KEY" ] || [ -f "$file" ]; then exit 0; fi
+          node scripts/companion.ts --firefox "$RUNNER_TEMP/firefox"
+          npx --yes web-ext@10 sign --channel unlisted --source-dir "$RUNNER_TEMP/firefox" --artifacts-dir "$RUNNER_TEMP/signed"
+          mkdir -p signed && rm -f signed/*.xpi && cp "$RUNNER_TEMP"/signed/*.xpi "$file"
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add signed && git commit -m "Companion signed for Firefox" && git push origin HEAD:main
       - name: Publish if the version is new
         run: |
           version=$(node -p "require('./package.json').version")
@@ -30,4 +47,4 @@ jobs:
             exit 0
           fi
           ./scripts/release-notes.sh "$version" > "$RUNNER_TEMP/notes.md"
-          gh release create "v$version" --target "$GITHUB_SHA" --title "VoidSync $version" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "v$version" --target "$(git rev-parse origin/main 2>/dev/null || echo "$GITHUB_SHA")" --title "VoidSync $version" --notes-file "$RUNNER_TEMP/notes.md"

@@ -1,5 +1,19 @@
 # Release notes
 
+## 1.27.0
+
+### Firefox
+
+- **The companion now runs in Firefox,** version 128 or newer. The guide shows you how to add it.
+  - Feeds, the real X, articles and reminders all work.
+  - Firefox forgets it when you close Firefox. The guide says how to keep it.
+
+---
+
+### Chats
+
+- **Reacting to shared posts:** the button is now under the post, not next to it.
+
 ## 1.26.0
 
 ### Together

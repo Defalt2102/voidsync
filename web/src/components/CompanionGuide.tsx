@@ -5,7 +5,7 @@ import { errorText } from '../lib/api.ts'
 import { useCompanion } from '../lib/companion.ts'
 import { openWindow } from '../lib/inside.ts'
 import { newer } from '../lib/notes.ts'
-import { browser, downloadCompanion, isPhone } from '../lib/pack.ts'
+import { browser, downloadCompanion, FIREFOX_FILE, isPhone, type Browser } from '../lib/pack.ts'
 import { copyText } from '../lib/save.ts'
 import { sourcesChanged } from '../lib/feeds.ts'
 import { useBoard } from '../state/board.ts'
@@ -49,11 +49,11 @@ export function CompanionGuide() {
   )
 }
 
-const pages = { Chrome: 'chrome://extensions', Edge: 'edge://extensions', Brave: 'brave://extensions', Opera: 'opera://extensions' }
+const pages: Record<Exclude<Browser, 'Firefox'>, string> = { Chrome: 'chrome://extensions', Edge: 'edge://extensions', Brave: 'brave://extensions', Opera: 'opera://extensions' }
 function Steps({ update, onLater, onNever }: { update: boolean; onLater: () => void; onNever: () => void }) {
   const [at, go] = useState(0)
   const [busy, setBusy] = useState(false)
-  const name = browser()!, page = pages[name]
+  const name = browser()!, firefox = name === 'Firefox', page = firefox ? 'about:debugging#/runtime/this-firefox' : pages[name]
   async function get() {
     setBusy(true)
     try { await downloadCompanion(); go(1) } catch (e) { toast(errorText(e)) } finally { setBusy(false) }
@@ -64,24 +64,46 @@ function Steps({ update, onLater, onNever }: { update: boolean; onLater: () => v
       <div><h3>{title}</h3>{n === at && <div className="body">{body}</div>}</div>
     </li>
   )
+  const download = <button className="btn primary big" disabled={busy} onClick={() => void get()}><Download size={18} />{busy ? 'Preparing…' : 'Download'}</button>
+  const address = <button className="address" onClick={() => copyText(page).then(() => toast('Copied. Now paste it into a new tab.'), e => toast(errorText(e)))}><code>{page}</code><Copy size={15} /></button>
+  const waiting = <p className="waiting" role="status"><i /><i /><i />Waiting for the companion. This page notices by itself.</p>
   return <>
     <h2 id="guide">{update ? 'Update your companion' : 'One small helper, and your feeds come alive'}</h2>
-    <p className="dim">{update ? 'There’s a new version. It takes the same three steps, and replaces the old one.' : `Danbooru’s pictures, Pixiv, X, streams and news only talk to your own browser. The VoidSync companion lets ${name} show them here. It takes about a minute, once.`}</p>
-    <ol>
-      {step(0, 'Download the companion', <button className="btn primary big" disabled={busy} onClick={() => void get()}><Download size={18} />{busy ? 'Preparing…' : 'Download'}</button>)}
+    <p className="dim">{update ? 'There’s a new version. It takes the same steps, and replaces the old one.' : `Danbooru’s pictures, Pixiv, X, streams and news only talk to your own browser. The VoidSync companion lets ${name} show them here. It takes about a minute${firefox && !__SIGNED__ ? '' : ', once'}.`}</p>
+    {firefox ? <ol>{__SIGNED__ ? <>
+      {step(0, 'Add it to Firefox', <>
+        <a className="btn primary big" href="/companion/firefox.xpi" onClick={() => go(1)}><Puzzle size={18} />Add to Firefox</a>
+        <p>Firefox asks twice whether you want this. Say yes to both.</p></>)}
+      {step(1, 'Connect it to this page', <>
+        <p>Press the puzzle piece at the top right of Firefox, then <b>VoidSync companion</b>, and allow what it asks for.</p>
+        {waiting}</>)}
+    </> : <>
+      {step(0, 'Download the companion', <>{download}<p className="dim">Still have the file from last time? Go straight to the second step.</p></>)}
+      {step(1, 'Open Firefox’s page for this', <>
+        <p>Copy this address, open a new tab, paste it at the top and press Enter. Browsers don’t let websites open it for you.</p>
+        {address}
+        <button className="btn primary" onClick={() => go(2)}>It’s open</button></>)}
+      {step(2, 'Load the file there', <>
+        <p>Press <b>Load Temporary Add-on…</b> and choose <b>{FIREFOX_FILE}</b> from your downloads.</p>
+        {waiting}
+        <p className="dim">Firefox forgets it when you close Firefox. Then repeat the last two steps.</p>
+        <details><summary>How do I keep it for good?</summary>
+          <p>Normal Firefox only keeps extensions that Mozilla has signed. <b>Firefox Developer Edition</b> keeps this one too: open <code>about:config</code>, set <code>xpinstall.signatures.required</code> to false, then open <code>about:addons</code>, press the gear and choose “Install Add-on From File”.</p></details></>)}
+    </>}</ol> : <ol>
+      {step(0, 'Download the companion', download)}
       {step(1, `Open ${name}’s extensions page`, <>
         <p>Copy this address, open a new tab, paste it at the top and press Enter. Browsers don’t let websites open it for you.</p>
-        <button className="address" onClick={() => copyText(page).then(() => toast('Copied. Now paste it into a new tab.'), e => toast(errorText(e)))}><code>{page}</code><Copy size={15} /></button>
+        {address}
         <p>There, switch on <b>Developer mode</b>{name === 'Edge' ? ', on the left side' : ' in the top right corner'}. It only means you can add this file yourself.</p>
         <button className="btn primary" onClick={() => go(2)}>It’s on</button></>)}
       {step(2, 'Drag the file onto that page', <>
         <Scene />
         <p>Press the downloads button at the top of {name}, then drag <b>voidsync-companion.zip</b> into the middle of the extensions page and let go. Don’t unpack it.</p>
-        <p className="waiting" role="status"><i /><i /><i />Waiting for the companion. This page notices by itself.</p>
+        {waiting}
         <details><summary>Dragging doesn’t work?</summary>
           <p>Right-click the file, unpack it, and keep the folder. On the extensions page, press “Load unpacked” and choose that folder.</p></details>
         {update && <details><summary>Do you see the companion twice?</summary><p>Remove the one with the lower version number.</p></details>}</>)}
-    </ol>
+    </ol>}
     <footer><button className="btn ghost" onClick={onLater}>Not now</button><button className="btn ghost" onClick={onNever}>Don’t ask again</button></footer>
   </>
 }
@@ -113,7 +135,7 @@ function Done({ onClose }: { onClose: () => void }) {
 const Elsewhere = ({ onClose }: { onClose: () => void }) => (
   <div className="finished">
     <h2 id="guide">{isPhone() ? 'Feeds need a computer' : 'This browser can’t show every feed'}</h2>
-    <p className="dim">Danbooru’s pictures, Pixiv, X, streams and news need the VoidSync companion, which runs in Chrome, Edge, Brave and Opera on a computer. Chats, friends and your canvas work everywhere.</p>
+    <p className="dim">Danbooru’s pictures, Pixiv, X, streams and news need the VoidSync companion, which runs in Chrome, Edge, Brave, Opera and Firefox (128 or newer) on a computer. Chats, friends and your canvas work everywhere.</p>
     <button className="btn primary" onClick={onClose}>Got it</button>
   </div>
 )

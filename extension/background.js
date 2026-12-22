@@ -117,8 +117,10 @@ async function empty(partitionKey) {
   for (const c of await chrome.cookies.getAll({ domain: 'x.com', partitionKey })) await chrome.cookies.remove({ url: `https://${c.domain.replace(/^\./, '')}${c.path}`, name: c.name, partitionKey })
 }
 async function prepareX(sender, theme) {
-  const { partitionKey } = await chrome.cookies.getPartitionKey({ tabId: sender.tab.id, frameId: 0 })
-  const key = { topLevelSite: partitionKey.topLevelSite, hasCrossSiteAncestor: true }
+  // Firefox works the compartment out from the page's address by itself.
+  const key = chrome.cookies.getPartitionKey
+    ? { topLevelSite: (await chrome.cookies.getPartitionKey({ tabId: sender.tab.id, frameId: 0 })).partitionKey.topLevelSite, hasCrossSiteAncestor: true }
+    : { topLevelSite: sender.origin }
   await chrome.storage.local.set({ jars: { ...(await jars()), [sender.origin]: key } })
   const on = await signedIn()
   if (on) await fill(key, theme); else await empty(key)
@@ -145,7 +147,8 @@ chrome.cookies.onChanged.addListener(({ cookie, removed, cause }) => {
  */
 chrome.webRequest.onHeadersReceived.addListener(d => {
   if (d.tabId < 0 || d.parentFrameId !== 0) return
-  const line = d.responseHeaders.find(h => h.name.toLowerCase() === 'set-cookie' && /^ct0=\w+/.test(h.value))?.value
+  // Firefox puts all cookies into one header, a line each.
+  const line = d.responseHeaders.filter(h => h.name.toLowerCase() === 'set-cookie').flatMap(h => (h.value ?? '').split('\n')).find(v => /^ct0=\w+/.test(v))
   if (!line) return
   const value = line.match(/^ct0=(\w+)/)[1], age = Number(line.match(/;\s*max-age=(\d+)/i)?.[1] ?? 6 * 3600)
   if (!age) return
@@ -156,7 +159,7 @@ chrome.webRequest.onHeadersReceived.addListener(d => {
     await chrome.cookies.set({ ...token, sameSite: 'no_restriction', partitionKey: key })
     await chrome.cookies.set({ ...token, sameSite: 'lax' })
   })().catch(() => {})
-}, { urls: ['https://x.com/*'], types: ['sub_frame', 'xmlhttprequest'] }, ['responseHeaders', 'extraHeaders'])
+}, { urls: ['https://x.com/*'], types: ['sub_frame', 'xmlhttprequest'] }, ['responseHeaders', ...(chrome.webRequest.OnHeadersReceivedOptions?.EXTRA_HEADERS ? ['extraHeaders'] : [])])
 
 /** X wraps every link in t.co, which answers with a page that names the real address. */
 async function unwrap(url) {
@@ -224,7 +227,8 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
  * Danbooru wants programs to say what they are, and turns away those that look like a browser.
  */
 async function rules(list) {
-  const from = [chrome.runtime.id, ...new Set(list.map(s => new URL(s).hostname))]
+  // The companion's own address is its id in Chrome, and a random one in Firefox.
+  const from = [location.hostname, ...new Set(list.map(s => new URL(s).hostname))]
   const rule = (id, requestDomains, headers) => ({
     id, condition: { requestDomains, initiatorDomains: from, resourceTypes: ['image', 'xmlhttprequest', 'other'] },
     action: { type: 'modifyHeaders', requestHeaders: Object.entries(headers).map(([header, value]) => ({ header, operation: 'set', value })) },

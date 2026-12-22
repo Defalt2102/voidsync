@@ -12,6 +12,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | How the browser loads feeds, images | `web/src/lib/feeds.ts`, `remoteImage.ts` |
 | Going around geo-blocks (server / client) | `server/relay.ts` / `web/src/lib/relay.ts` |
 | Browser extension / the page's side of it | `extension/` / `web/src/lib/companion.ts` |
+| The companion in Firefox: manifest / signing (makes `signed/*.xpi`, the guide then offers one click) | `shared/companion.ts` / `scripts/companion.ts`, `.github/workflows/release.yml` |
 | Overlay for articles, posts, videos | `web/src/lib/inside.ts`, `web/src/components/Viewer.tsx`, `web/src/lib/article.ts` |
 | What's new after an update | `web/src/components/WhatsNew.tsx`, `web/src/lib/notes.ts` (reads `CHANGELOG.md`) |
 | Guide for adding the companion, its download | `web/src/components/CompanionGuide.tsx`, `web/src/lib/pack.ts` |
@@ -79,7 +80,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 - **Everything happens inside VoidSync.** Show content here, in a block or the viewer. Where a site can't be shown, open a small window with `openWindow`. Never a new tab. Links with `target="_blank"` are caught by `lib/inside.ts`.
 - **Feeds load from the user's own browser and IP.** The server does accounts, boards, chat and friends. It only loads feeds for `DEMO` or `SERVER_FEEDS=1`, and through `/api/relay` for people Danbooru or Pixiv is blocked for. Load those two with `reach` (`lib/relay.ts`), which tries directly first.
 - Files in `sources/` run in browsers too: no Node modules, no `process.env`. Keys come from `sources/keys.ts`.
-- The extension reads fixed addresses only, checks which page asks, and never hands cookies to a page. X's are only copied into a partitioned jar of the same browser. After changing it, raise its version in `manifest.json` (the guide then asks everyone to update, so do it only when needed), and `NEEDS` in `state/x.ts` if X blocks depend on it. Articles are fetched without sign-ins. Keep it that way.
+- The extension reads fixed addresses only, checks which page asks, and never hands cookies to a page. X's are only copied into a partitioned jar of the same browser. It runs in Firefox too, so check there what an API lacks. After changing it, raise its version in `manifest.json` (the guide then asks everyone to update, so do it only when needed), and `NEEDS` in `state/x.ts` if X blocks depend on it. Articles are fetched without sign-ins. Keep it that way.
 - **Avoid changes that need a new companion version or a new `.env` setting.** Each one is work for every user or for the server's owner. First look for a way in the page or the server, with a sensible default. If there is none, it's allowed: say why in the release notes, and keep older companions and existing `.env` files working.
 - `sources/watcher.ts` polls each distinct feed once and pushes changes. Blocks use `useFeed`, which subscribes.
 - All CSS ends up in one file. Start selectors of a part with its own outermost class, so names like `.tile` don't reach other blocks.

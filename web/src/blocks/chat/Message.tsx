@@ -44,6 +44,9 @@ export const Message = memo(function Message({ m, lead, group, people, readOnly,
     !!m.body && copyItem('Copy message', inWords(m.body)), mine && { label: 'Delete message', icon: Trash2, danger: true, run: () => setSure(true) }]]
   const blocked = useSocial(s => s.blocked.some(b => b.id === m.userId)), [shown, setShown] = useState(false)
   if (blocked && !shown) return <div className="msg lead" data-id={m.id}><button type="button" className="btn ghost dim" onClick={() => setShown(true)}>Message from someone you blocked. Show it</button></div>
+  // Under a post there's room for it, next to one it would be far away.
+  const post = posts.length > 0 || m.attachment?.kind === 'art'
+  const add = <button type="button" className="add" aria-label="Add a reaction" title="Add a reaction" onMouseDown={stay} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); on.pick(m, { x: r.x, y: r.bottom + 6, by: e.currentTarget }) }}><SmilePlus size={16} /></button>
   const time = new Date(m.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
   return (
     <div className={`msg ${mine ? 'mine' : ''} ${lead ? 'lead' : ''} ${m.mentions.includes(me) ? 'to-me' : ''}`} data-id={m.id} tabIndex={-1}
@@ -58,13 +61,13 @@ export const Message = memo(function Message({ m, lead, group, people, readOnly,
         {posts.map(p => <PostCard key={p.id} post={p} />)}
         {m.attachment?.kind === 'poll' && <Poll m={m} a={m.attachment} people={people} readOnly={readOnly} />}
         {m.attachment && <Attachment a={m.attachment} mine={mine} />}
-        {m.reactions.length > 0 && <div className="reactions">{m.reactions.map(r => {
+        {(m.reactions.length > 0 || (post && !readOnly)) && <div className="reactions">{m.reactions.map(r => {
           const names = r.users.map(nameOf).join(', ')
           return <button key={r.emoji} type="button" disabled={readOnly} aria-pressed={r.users.includes(me)} title={names} aria-label={`${inWords(r.emoji)} from ${names}`} onMouseDown={stay} onClick={() => void react(m, r.emoji)}>{withEmotes(r.emoji)}<b key={r.users.length}>{r.users.length}</b></button>
-        })}</div>}
+        })}{post && !readOnly && add}</div>}
         {sure && <div className="sure" role="alert"><span>Delete it for everyone?</span><button type="button" className="btn danger" autoFocus onClick={() => { setSure(false); void deleteMessage(m) }}>Delete</button><button type="button" className="btn" onClick={() => setSure(false)}>Keep</button></div>}
         {!sure && (!readOnly || mine) && <div className="tools">
-          {!readOnly && <><button type="button" aria-label="Add a reaction" title="Add a reaction" onMouseDown={stay} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); on.pick(m, { x: r.x, y: r.bottom + 6, by: e.currentTarget }) }}><SmilePlus size={16} /></button>
+          {!readOnly && <>{!post && add}
           <button type="button" aria-label="Reply" title="Reply" onMouseDown={stay} onClick={() => on.reply(m)}><Reply size={16} /></button></>}
           <button type="button" aria-label="More" title="More" onMouseDown={stay} onClick={e => openMenu(e.currentTarget, ...more())}><Ellipsis size={16} /></button>
         </div>}

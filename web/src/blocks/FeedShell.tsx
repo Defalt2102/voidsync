@@ -9,7 +9,7 @@ import './feed.css'
 
 export const NeedsCompanion = ({ children }: { children: ReactNode }) => (
   <div className="state"><p>{children}</p>{isPhone() ? <p className="dim">It’s a small extension for browsers on a computer. Phones can’t run it.</p>
-    : <><p className="dim">It’s a small extension you add once.</p><button className="btn primary" onClick={() => useUI.setState({ guide: true })}>Set it up</button></>}</div>
+    : <><p className="dim">It’s a small extension for this browser.</p><button className="btn primary" onClick={() => useUI.setState({ guide: true })}>Set it up</button></>}</div>
 )
 
 /** Shared frame for every feed: loading, empty, error, "new" pill and the scroll container. */
