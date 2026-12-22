@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Heart, LayoutGrid, Maximize, MessageCircle, Minus, Moon, Plus, Sun } from 'lucide-react'
+import { Heart, LayoutGrid, Maximize, MessageCircle, Minus, Moon, Plus, Shield, Sun } from 'lucide-react'
 import { camera, fit, onCamera, showChat, tidy, zoomAt } from '../state/board.ts'
 import { toggleTheme, useSession } from '../state/session.ts'
 import { useUnread } from '../state/social.ts'
@@ -7,22 +7,24 @@ import { useUI } from '../state/ui.ts'
 import { Avatar, IconButton } from './ui.tsx'
 
 export function TopBar() {
-  const me = useSession(s => s.me)!, theme = useSession(s => s.theme), demo = useSession(s => s.features.demo)
+  const me = useSession(s => s.me)!, theme = useSession(s => s.theme), demo = useSession(s => s.features.demo), closed = useSession(s => s.features.maintenance)
   const online = useUI(s => s.online)
   const unread = useUnread()
   const percent = useRef<HTMLSpanElement>(null)
   useEffect(() => onCamera(() => { if (percent.current) percent.current.textContent = `${Math.round(camera.s * 100)}%` }), [])
   const zoom = (f: number) => zoomAt(innerWidth / 2, innerHeight / 2, f)
-  const toggle = (panel: 'follows' | 'profile') => useUI.setState(s => ({ panel: s.panel === panel ? null : panel }))
+  const toggle = (panel: 'follows' | 'profile' | 'admin') => useUI.setState(s => ({ panel: s.panel === panel ? null : panel }))
   return (
     <>
       <div className="brand"><img src="/logo.svg" alt="" /><span>VoidSync</span>
         {demo && <em title="Everything in the feeds is generated">Demo data</em>}
-        {!online && <em className="warn" role="status">Reconnecting…</em>}</div>
+        {!online && <em className="warn" role="status">Reconnecting…</em>}
+        {me.admin && closed && <em className="warn" role="status">Closed for maintenance</em>}</div>
       <nav className="bar top" aria-label="Main">
         <button className="btn ghost" onClick={() => toggle('follows')}><Heart size={17} /><span>Following</span></button>
         <IconButton label={unread ? `Messages, ${unread} new` : 'Messages'} onClick={() => showChat()}><MessageCircle size={18} />{unread > 0 && <b className="badge" key={unread}>{unread > 99 ? '99+' : unread}</b>}</IconButton>
         <IconButton label={theme === 'dark' ? 'Use light mode' : 'Use dark mode'} onClick={e => toggleTheme(e.currentTarget.getBoundingClientRect())}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</IconButton>
+        {me.admin && <IconButton label="Admin" onClick={() => toggle('admin')}><Shield size={18} /></IconButton>}
         <button className="me" aria-label="Your profile" title="Your profile" onClick={() => toggle('profile')}><Avatar user={me} size={32} /></button>
       </nav>
       <div className="bar zoom" role="toolbar" aria-label="View">

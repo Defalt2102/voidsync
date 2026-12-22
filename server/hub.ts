@@ -15,6 +15,8 @@ export class Hub {
   private watcher: Watcher
   /** Set by rooms.ts. Hears which watchrooms a connection has open. */
   onRooms: (ws: WebSocket, userId: number, ids: number[]) => void = () => {}
+  /** Set by admin.ts. False for people VoidSync is closed for. */
+  welcome: (id: number) => boolean = () => true
   constructor(db: DB, watcher: Watcher) { this.db = db; this.watcher = watcher }
 
   online(id: number) { return this.sockets.has(id) }
@@ -31,6 +33,17 @@ export class Hub {
     for (const group of this.sockets.values()) for (const [ws, h] of group) if (h === hash) ws.close(4001, 'signed out')
   }
 
+  here() { return [...this.sockets.keys()] }
+
+  /** After closing: whoever isn't welcome any more. */
+  clear() { for (const [id, group] of [...this.sockets]) if (!this.welcome(id)) for (const ws of [...group.keys()]) ws.close(4002, 'closed') }
+
+  /** Signs someone out everywhere and says why. Their sessions are deleted by the caller. */
+  dropUser(id: number, why: string) {
+    this.send([id], { t: 'out', why })
+    for (const ws of [...this.sockets.get(id)?.keys() ?? []]) ws.close(4001, 'signed out')
+  }
+
   private presence(id: number, online: boolean) { this.send(watcherIds(this.db, id), { t: 'presence', userId: id, online }) }
 
   attach(server: Server) {
@@ -38,7 +51,8 @@ export class Hub {
     server.on('upgrade', (req: IncomingMessage, socket, head) => {
       // Vite's dev server has its own upgrade path; this server only knows /ws.
       const session = req.url === '/ws' && sameOrigin(req.headers.origin, req.headers.host) ? sessionFrom(this.db, req.headers.cookie) : null
-      if (!session) return socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n')
+      // Someone with a temporary password chooses their own first.
+      if (!session || session.user.mustChange || !this.welcome(session.user.id)) return socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n')
       wss.handleUpgrade(req, socket, head, ws => this.accept(ws, session.user.id, session.hash))
     })
     const beat = setInterval(() => {

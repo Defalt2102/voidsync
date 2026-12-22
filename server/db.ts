@@ -131,13 +131,14 @@ export function openDb(path: string): DB {
       PRIMARY KEY (room_id, user_id)
     );
     CREATE INDEX IF NOT EXISTS room_members_user ON room_members(user_id);
+    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `)
   // Columns added after 1.0. Older databases get them on the next start.
   const add = (table: string, columns: Record<string, string>) => {
     const has = new Set((db.prepare(`PRAGMA table_info(${table})`).all() as any[]).map(c => c.name))
     for (const [name, type] of Object.entries(columns)) if (!has.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
   }
-  add('users', { explicit: 'INTEGER NOT NULL DEFAULT 0', seen_version: 'TEXT', avatar: 'TEXT', discord_id: 'TEXT', discord_name: 'TEXT', discord_banner: 'TEXT', discord_accent: 'INTEGER', discord_refresh: 'TEXT', discord_synced: 'INTEGER' })
+  add('users', { admin: 'INTEGER NOT NULL DEFAULT 0', locked: 'INTEGER NOT NULL DEFAULT 0', must_change: 'INTEGER NOT NULL DEFAULT 0', explicit: 'INTEGER NOT NULL DEFAULT 0', seen_version: 'TEXT', avatar: 'TEXT', discord_id: 'TEXT', discord_name: 'TEXT', discord_banner: 'TEXT', discord_accent: 'INTEGER', discord_refresh: 'TEXT', discord_synced: 'INTEGER' })
   add('messages', { attachment: 'TEXT', reply_to: 'INTEGER', mentions: 'TEXT' })
   add('saves', { folder: 'INTEGER REFERENCES folders(id) ON DELETE SET NULL' })
   add('members', { favorite: 'INTEGER NOT NULL DEFAULT 0' })

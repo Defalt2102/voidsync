@@ -11,9 +11,11 @@ export interface User {
   banner: string | null
 }
 /** `discord` is the name on the linked Discord account. */
-export interface Me extends User { theme: Theme; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean }
+export interface Me extends User { theme: Theme; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean; admin: boolean; /** Signed in with a temporary password. */ mustChange: boolean }
+export interface AdminUser extends User { created: number; admin: boolean; locked: boolean; /** Hasn't replaced the temporary password yet. */ waiting: boolean }
+export interface AdminView { users: AdminUser[]; /** What people see while VoidSync is closed. Null while it's open. */ maintenance: string | null }
 /** What the server can do, and the limits the browser should know. */
-export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean }
+export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean; maintenance: boolean }
 
 export interface Art {
   key: string
@@ -127,6 +129,11 @@ export type ServerEvent =
   | { t: 'room-here'; id: number; here: number[] }
   | { t: 'room-gone'; id: number }
   | { t: 'social' }
+  /** Something in the admin panel changed. */
+  | { t: 'admin' }
+  | { t: 'maintenance'; message: string | null }
+  /** Signed out by an admin. */
+  | { t: 'out'; why: string }
   | { t: 'read'; conversationId: number }
   | { t: 'favorite'; conversationId: number; on: boolean }
   | { t: 'presence'; userId: number; online: boolean }

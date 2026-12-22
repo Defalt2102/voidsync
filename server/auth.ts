@@ -13,7 +13,7 @@ const TTL = 30 * 24 * 3600_000
 const scryptAsync = promisify(scrypt) as (p: string, s: Buffer, n: number) => Promise<Buffer>
 const sha = (s: string) => createHash('sha256').update(s).digest('hex')
 
-async function hashPassword(password: string) {
+export async function hashPassword(password: string) {
   const salt = randomBytes(16)
   return `${salt.toString('hex')}:${(await scryptAsync(password, salt, 64)).toString('hex')}`
 }
@@ -37,7 +37,7 @@ export function sessionFrom(db: DB, cookieHeader?: string) {
   if (!token) return null
   const hash = sha(token)
   const row = db.prepare(
-    'SELECT u.*, s.expires FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?',
+    'SELECT u.*, s.expires FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ? AND u.locked = 0',
   ).get(hash, Date.now()) as any
   return row ? { user: toMe(row), hash, token, expires: row.expires as number } : null
 }
@@ -56,7 +56,7 @@ const profile = z.object({
   seen: z.string().regex(/^\d{1,4}\.\d{1,4}\.\d{1,4}$/).optional(),
 })
 
-export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me: Me, seenByOthers: boolean) => void }) {
+export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me: Me, seenByOthers: boolean) => void; joined: () => void; closed: () => string | null }) {
   const router = Router()
   const limitLogin = rateLimiter(10, 15 * 60_000, 'Too many attempts. Wait 15 minutes and try again.')
   const limitRegister = rateLimiter(10, 3600_000, 'Too many new accounts from this address. Try again in an hour.')
@@ -71,7 +71,7 @@ export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me:
     setCookie(req, res, token)
   }
 
-  const requireUser = (req: Request, res: Response, next: NextFunction) => {
+  const signedIn = (req: Request, res: Response, next: NextFunction) => {
     const s = sessionFrom(db, req.headers.cookie)
     if (!s) throw new HttpError(401, 'Sign in to continue.')
     // Sliding expiry: active people stay signed in.
@@ -83,6 +83,10 @@ export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me:
     req.sessionHash = s.hash
     next()
   }
+  const requireUser = [signedIn, (req: Request, _res: Response, next: NextFunction) => {
+    if (req.user.mustChange) throw new HttpError(403, 'Choose a new password first.')
+    next()
+  }]
 
   // Someone new has nothing to catch up on.
   const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version as string
@@ -95,6 +99,7 @@ export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me:
       'INSERT INTO users (username, display_name, hue, pass, created, seen_version) VALUES (?, ?, ?, ?, ?, ?) RETURNING *',
     ).get(username, username, randomInt(360), pass, Date.now(), VERSION) as any
     start(req, res, row.id)
+    on.joined()
     res.status(201).json(toMe(row))
   })
 
@@ -104,6 +109,9 @@ export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me:
     const row = db.prepare('SELECT * FROM users WHERE username = ?').get(username.trim()) as any
     const ok = await checkPassword(password, row?.pass ?? (await decoy))
     if (!row || !ok) throw new HttpError(401, 'Username or password is wrong.')
+    // Only said to someone who knows the password.
+    if (row.locked) throw new HttpError(403, 'This account is locked. Ask the person who runs this VoidSync.')
+    if (on.closed() !== null && !row.admin) throw new HttpError(503, on.closed()!)
     start(req, res, row.id)
     res.json(toMe(row))
   })
@@ -120,7 +128,22 @@ export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me:
   // 200 with null rather than 401: being signed out is a normal state on first load.
   router.get('/me', (req, res) => { res.json(sessionFrom(db, req.headers.cookie)?.user ?? null) })
 
-  router.patch('/me', requireUser, (req, res) => {
+  /** After a reset: the temporary password is swapped for one nobody else knows. */
+  router.post('/me/password', signedIn, async (req, res) => {
+    const { password } = parse(credentials.pick({ password: true }), req.body)
+    if (!req.user.mustChange) throw new HttpError(403, 'Your password wasn’t reset.')
+    const before = (db.prepare('SELECT pass FROM users WHERE id = ?').get(req.user.id) as any).pass
+    if (await checkPassword(password, before)) throw new HttpError(400, 'Choose a different password than the temporary one.')
+    const pass = await hashPassword(password)
+    // Unless it was reset once more in the meantime.
+    const row = db.prepare('UPDATE users SET pass = ?, must_change = 0 WHERE id = ? AND pass = ? RETURNING *').get(pass, req.user.id, before) as any
+    if (!row) throw new HttpError(409, 'Your password was just reset again. Sign in with the newest one.')
+    db.prepare('DELETE FROM sessions WHERE user_id = ? AND hash != ?').run(req.user.id, req.sessionHash)
+    on.joined()
+    res.json(toMe(row))
+  })
+
+  router.patch('/me', requireUser, (req: Request, res: Response) => {
     const p = parse(profile, req.body)
     const m = { ...req.user, ...p }
     db.prepare('UPDATE users SET display_name = ?, hue = ?, theme = ?, seen_version = ?, explicit = ? WHERE id = ?').run(m.displayName, m.hue, m.theme, m.seen, m.explicit ? 1 : 0, m.id)

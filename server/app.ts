@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import helmet from 'helmet'
+import { admin } from './admin.ts'
 import { auth } from './auth.ts'
 import { board } from './board.ts'
 import { openDb } from './db.ts'
@@ -62,14 +63,16 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   /** A new name, picture or banner shows up at once for everyone who knows this person. */
   const changed = (me: Me) => { hub.send([me.id], { t: 'me', me }); hub.send([me.id, ...contactIds(db, me.id)], { t: 'social' }) }
   const uploads = files(db, o.dbPath === ':memory:' ? mkdtempSync(join(tmpdir(), 'voidsync-')) : resolve(dirname(o.dbPath), 'files'), changed)
+  const boss = admin(db, hub)
   const { router, requireUser } = auth(db, {
     signOut: hash => hub.dropSession(hash),
     change: (me, seen) => (seen ? changed(me) : hub.send([me.id], { t: 'me', me })),
+    joined: boss.changed, closed: boss.closed,
   })
   const emoji = emotes(hub, process.env.DISCORD_BOT_TOKEN, o.discordGateway)
   const api = express.Router()
-  api.use(csrfGuard, express.json({ limit: '300kb' }), router)
-  api.use(requireUser, board(db, hub), uploads.router, social(db, hub, uploads), gifs(db, hub), lists(db, hub), rooms(db, hub), emoji.router, discord(db, hub, changed).router, feedRoutes(feeds, !!o.demo), ...(relaying(feeds) ? [relay()] : []))
+  api.use(csrfGuard, express.json({ limit: '300kb' }), boss.gate, router)
+  api.use(requireUser, boss.router, board(db, hub), uploads.router, social(db, hub, uploads), gifs(db, hub), lists(db, hub), rooms(db, hub), emoji.router, discord(db, hub, changed).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null), ...(relaying(feeds) ? [relay()] : []))
   api.use(() => { throw new HttpError(404, 'There’s nothing at this address.') })
   app.use('/api', api)
 
@@ -84,11 +87,11 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
     if (res.headersSent) return next(err)
     const status = err.status >= 400 && err.status < 600 ? err.status : 500
     if (status === 500) console.error(err)
-    res.status(status).json({ error: err instanceof HttpError ? err.message : status === 413 ? 'That’s too large to save.' : 'Something broke on our side. Try again.' })
+    res.status(status).json({ maintenance: status === 503 && boss.closed() !== null || undefined, error: err instanceof HttpError ? err.message : status === 413 ? 'That’s too large to save.' : 'Something broke on our side. Try again.' })
   })
 
   const server = createServer(app)
   hub.attach(server)
-  server.on('close', emoji.stop)
+  server.on('close', () => { emoji.stop(); boss.stop() })
   return { server, db }
 }

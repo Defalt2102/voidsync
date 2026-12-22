@@ -13,7 +13,7 @@ export interface Toast { id: number; text: string; action?: { label: string; run
 interface UI {
   online: boolean
   toasts: Toast[]
-  panel: 'follows' | 'profile' | null
+  panel: 'follows' | 'profile' | 'admin' | null
   voidOpen: boolean
   /** Where on the canvas the next block goes, after a double-click there. */
   spot: { x: number; y: number } | null

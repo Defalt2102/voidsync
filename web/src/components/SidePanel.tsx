@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { LogOut, X } from 'lucide-react'
 import type { FollowSource } from '../../../shared/types.ts'
@@ -12,6 +12,9 @@ import { Accounts } from './Accounts.tsx'
 import { PingSettings } from './Pings.tsx'
 import { ProfilePicture } from './ProfilePicture.tsx'
 import { Avatar, bannerStyle, IconButton, spring, SuggestInput, Toggle } from './ui.tsx'
+
+const Admin = lazy(() => import('./Admin.tsx').then(m => ({ default: m.Admin })))
+const titles = { follows: 'Following', profile: 'Your profile', admin: 'Admin' }
 
 type Found = { value: string; label: string }
 /** Each source turns what people paste into something it can follow. */
@@ -107,7 +110,7 @@ function Profile() {
 }
 
 export function SidePanel() {
-  const panel = useUI(s => s.panel)
+  const asked = useUI(s => s.panel), admin = useSession(s => s.me!.admin), panel = asked === 'admin' && !admin ? null : asked
   const close = () => useUI.setState({ panel: null })
   useEffect(() => {
     if (!panel) return
@@ -118,10 +121,10 @@ export function SidePanel() {
   return (
     <AnimatePresence>
       {panel && (
-        <motion.aside key="panel" className="side" aria-label={panel === 'follows' ? 'Following' : 'Your profile'} initial={{ x: '110%' }} animate={{ x: 0 }} exit={{ x: '110%' }} transition={{ type: 'spring', stiffness: 340, damping: 34 }}>
-          <header><h2>{panel === 'follows' ? 'Following' : 'Your profile'}</h2><IconButton label="Close" onClick={close}><X size={18} /></IconButton></header>
+        <motion.aside key="panel" className="side" aria-label={titles[panel]} initial={{ x: '110%' }} animate={{ x: 0 }} exit={{ x: '110%' }} transition={{ type: 'spring', stiffness: 340, damping: 34 }}>
+          <header><h2>{titles[panel]}</h2><IconButton label="Close" onClick={close}><X size={18} /></IconButton></header>
           <div className="scroll pad">
-            {panel === 'profile' ? <Profile /> : <>
+            {panel === 'profile' ? <Profile /> : panel === 'admin' ? <Suspense><Admin /></Suspense> : <>
               <p className="dim">Blocks set to “Following” show new work from everything listed here.</p>
               {(Object.keys(sources) as FollowSource[]).map(s => <Follows key={s} source={s} />)}
             </>}

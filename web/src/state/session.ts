@@ -1,13 +1,13 @@
 import { create } from 'zustand'
 import { flushSync } from 'react-dom'
 import type { Features, Me, Theme } from '../../../shared/types.ts'
-import { api, errorText, get, whenSignedOut } from '../lib/api.ts'
+import { api, errorText, get, whenClosed, whenSignedOut } from '../lib/api.ts'
 import { connect, disconnect, onLive } from '../lib/live.ts'
 import { toast, useUI } from './ui.ts'
 
-interface Session { me: Me | null; ready: boolean; error?: string; features: Features; theme: Theme }
+interface Session { me: Me | null; ready: boolean; error?: string; features: Features; theme: Theme; /** Why VoidSync is closed right now. */ closed: string | null }
 export const useSession = create<Session>(() => ({
-  me: null, ready: false, features: { demo: false, serverFeeds: false, holodex: false, discord: false, klipyKey: null, maxUpload: 50 * 1048576, relay: false },
+  me: null, ready: false, closed: null, features: { demo: false, serverFeeds: false, holodex: false, discord: false, klipyKey: null, maxUpload: 50 * 1048576, relay: false, maintenance: false },
   theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
 }))
 
@@ -19,8 +19,9 @@ function paint(theme: Theme) {
 
 async function enter(me: Me) {
   paint(me.theme)
+  if (me.mustChange) return useSession.setState({ me, ready: true, error: undefined })
   const features = await get<Session['features']>('/features').catch(() => useSession.getState().features)
-  useSession.setState({ me, ready: true, error: undefined, features })
+  useSession.setState({ me, ready: true, error: undefined, features, closed: null })
   connect()
   returned()
 }
@@ -38,6 +39,7 @@ function returned() {
 }
 function leave() { disconnect(); useSession.setState({ me: null, ready: true }) }
 whenSignedOut(leave)
+whenClosed(closed => { leave(); useSession.setState({ closed }) })
 
 export async function boot() {
   useSession.setState({ error: undefined })
@@ -49,6 +51,7 @@ export async function signIn(mode: 'login' | 'register', username: string, passw
   if (mode === 'register') me.theme = (await api<Me>('PATCH', '/me', { theme: useSession.getState().theme })).theme
   await enter(me)
 }
+export const choosePassword = async (password: string) => enter(await api<Me>('POST', '/me/password', { password }))
 export async function signOut() {
   try { await api('POST', '/auth/logout'); leave() } catch (e) { toast(errorText(e)) }
 }
@@ -71,6 +74,13 @@ export function toggleTheme(from: DOMRect) {
 }
 
 onLive(e => {
+  if (e.t === 'out') { leave(); return toast(e.why) }
+  if (e.t === 'maintenance') {
+    const { me, features } = useSession.getState()
+    if (me?.admin) return useSession.setState({ features: { ...features, maintenance: e.message !== null } })
+    if (e.message !== null) { leave(); useSession.setState({ closed: e.message }) }
+    return
+  }
   if (e.t !== 'me') return
   useSession.setState({ me: e.me })
   if (e.me.theme !== useSession.getState().theme) paint(e.me.theme)

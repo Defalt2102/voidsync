@@ -457,3 +457,69 @@ test('presence reaches everyone in a group, friends or not', async () => {
   assert.deepEqual((await b.call('GET', '/social')).body.online, [])
   wb.close(); wd.close()
 })
+
+test('admins: resets, locks and maintenance, and nobody else', async () => {
+  const boss = await signUp('boss'), u = await signUp('victim'), other = await signUp('second_boss')
+  const login = (username: string, password: string) => { const c = client(); return c.call('POST', '/auth/login', { username, password }).then(r => ({ ...c, ...r })) }
+  const listen = async (c: { cookie: () => string }) => {
+    const ws = new WebSocket(`${base.replace('http', 'ws')}/ws`, { headers: { cookie: c.cookie() } }), got: any[] = []
+    let code = 0, refused = false
+    ws.on('message', m => got.push(JSON.parse(String(m)))); ws.on('close', c => { code = c }); ws.on('error', () => { refused = true })
+    await new Promise(r => { ws.once('open', r); ws.once('error', r) })
+    return { got, refused: () => refused, code: () => code, close: () => ws.close() }
+  }
+  const until = async (ok: () => unknown) => { for (let i = 0; i < 100 && !ok(); i++) await new Promise(r => setTimeout(r, 20)); assert.ok(ok()) }
+  // Not through the website, whatever is sent.
+  assert.equal((await u.call('PATCH', '/me', { admin: true, hue: 3 })).body.admin, false)
+  for (const [m, p, b] of [['GET', '/admin'], ['POST', `/admin/users/${boss.id}/password`], ['PUT', `/admin/users/${boss.id}/lock`, { on: true }], ['PUT', '/admin/maintenance', { on: true }]] as const) {
+    assert.equal((await u.call(m, p, b)).status, 403)
+    assert.equal((await client().call(m, p, b)).status, 401)
+  }
+  db.prepare("UPDATE users SET admin = 1 WHERE username IN ('boss', 'second_boss')").run()
+  assert.equal((await boss.call('GET', '/me')).body.admin, true)
+  const seen = async () => (await boss.call('GET', '/admin')).body.users.find((x: any) => x.id === u.id)
+  assert.equal(JSON.stringify((await boss.call('GET', '/admin')).body).includes('pass"'), false)
+  for (const id of [boss.id, other.id]) assert.equal((await boss.call('PUT', `/admin/users/${id}/lock`, { on: true })).status, 403)
+
+  // Lock: out at once, even with the right password, and back after.
+  let live = await listen(u)
+  assert.equal((await boss.call('PUT', `/admin/users/${u.id}/lock`, { on: true })).status, 204)
+  await until(() => live.code() === 4001)
+  assert.ok(live.got.some(e => e.t === 'out'))
+  assert.equal((await u.call('GET', '/board')).status, 401)
+  assert.equal((await login('victim', 'wrong one')).status, 401)
+  assert.equal((await login('victim', 'correct horse')).status, 403)
+  await boss.call('PUT', `/admin/users/${u.id}/lock`, { on: false })
+  assert.equal((await login('victim', 'correct horse')).status, 200)
+
+  // Reset: a temporary password is good for choosing a new one and nothing else.
+  const { password } = (await boss.call('POST', `/admin/users/${u.id}/password`)).body
+  assert.match(password, /^\w{4}(-\w{4}){3}$/)
+  assert.equal((await login('victim', 'correct horse')).status, 401)
+  const back = await login('victim', password)
+  assert.equal(back.body.mustChange, true)
+  assert.equal((await back.call('GET', '/board')).status, 403)
+  assert.ok((await listen(back)).refused())
+  assert.equal((await seen()).waiting, true)
+  assert.equal((await back.call('POST', '/me/password', { password })).status, 400)
+  assert.equal((await back.call('POST', '/me/password', { password: 'my own words' })).body.mustChange, false)
+  assert.equal((await back.call('GET', '/board')).status, 200)
+  assert.equal((await back.call('POST', '/me/password', { password: 'once more please' })).status, 403)
+  assert.equal((await login('victim', password)).status, 401)
+  assert.equal((await login('victim', 'my own words')).status, 200)
+
+  // Maintenance: closed for everyone but admins.
+  live = await listen(back)
+  await boss.call('PUT', '/admin/maintenance', { on: true, message: 'Back at nine.' })
+  await until(() => live.code() === 4002)
+  assert.deepEqual(live.got.at(-1), { t: 'maintenance', message: 'Back at nine.' })
+  for (const [c, m, p, b] of [[back, 'GET', '/me'], [back, 'PATCH', '/board', { upsert: [], remove: [] }], [client(), 'GET', '/me'], [client(), 'POST', '/auth/register', { username: 'late', password: 'correct horse' }], [client(), 'POST', '/auth/login', { username: 'victim', password: 'my own words' }]] as const) {
+    const r = await c.call(m, p, b)
+    assert.equal(r.status, 503); assert.deepEqual(r.body, { maintenance: true, error: 'Back at nine.' })
+  }
+  assert.ok((await listen(back)).refused())
+  assert.equal((await login('boss', 'correct horse')).status, 200)
+  assert.equal((await boss.call('GET', '/features')).body.maintenance, true)
+  await boss.call('PUT', '/admin/maintenance', { on: false })
+  assert.equal((await back.call('GET', '/me')).body.username, 'victim')
+})

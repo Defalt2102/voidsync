@@ -1,6 +1,6 @@
 {
   "name": "voidsync",
-  "version": "1.21.0",
+  "version": "1.22.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,6 +11,7 @@
     "dev:server": "node --watch --env-file-if-exists=.env server/index.ts",
     "dev:web": "vite",
     "build": "vite build && node scripts/companion.ts",
+    "admin": "node --env-file-if-exists=.env server/link-admin.ts",
     "start": "node --env-file-if-exists=.env server/index.ts",
     "demo": "npm run build && DEMO=1 npm start",
     "typecheck": "tsc --noEmit",

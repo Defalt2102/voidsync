@@ -3,6 +3,7 @@ import { MotionConfig } from 'motion/react'
 import { AuthScreen } from './components/AuthScreen.tsx'
 import { Canvas } from './components/Canvas.tsx'
 import { CompanionGuide } from './components/CompanionGuide.tsx'
+import { Closed, NewPassword } from './components/Gates.tsx'
 import { ContextMenu } from './components/ContextMenu.tsx'
 import { Lightbox } from './components/Lightbox.tsx'
 import { SidePanel } from './components/SidePanel.tsx'
@@ -22,8 +23,8 @@ import { loadSocial, useUnread } from './state/social.ts'
 import { toast } from './state/ui.ts'
 
 export function App() {
-  const { ready, error } = useSession()
-  const id = useSession(s => s.me?.id)
+  const { ready, error, closed } = useSession()
+  const id = useSession(s => (s.me?.mustChange ? undefined : s.me?.id)), choosing = useSession(s => s.me?.mustChange)
   const unread = useUnread()
   useEffect(() => { document.title = unread ? `(${unread}) VoidSync` : 'VoidSync' }, [unread])
   useEffect(() => {
@@ -41,7 +42,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      {id ? <><Canvas /><TopBar /><VoidDock /><SidePanel /><Lightbox /><Viewer /><WhatsNew /><CompanionGuide /><ContextMenu /></> : ready ? <><Sky /><AuthScreen /></> : error && (
+      {id ? <><Canvas /><TopBar /><VoidDock /><SidePanel /><Lightbox /><Viewer /><WhatsNew /><CompanionGuide /><ContextMenu /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
         <main className="offline"><p>{error}</p><button className="btn primary" onClick={() => void boot()}>Try again</button></main>
       )}
       <Toasts />

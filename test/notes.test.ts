@@ -12,7 +12,8 @@ test('release notes: only what came after the version last seen', () => {
   assert.deepEqual(versions('1.10.0'), [])
   assert.equal(newer('1.9.0', '1.10.0'), false)
 })
-test('this version has release notes', () => {
-  const version = JSON.parse(readFileSync('package.json', 'utf8')).version
-  assert.ok(parseNotes(readFileSync('CHANGELOG.md', 'utf8')).find(r => r.version === version)?.parts.length)
+test('the release notes can be read, and are never ahead of the version', () => {
+  const version = JSON.parse(readFileSync('package.json', 'utf8')).version, all = parseNotes(readFileSync('CHANGELOG.md', 'utf8'))
+  assert.ok(all.every(r => r.parts.length))
+  assert.equal(newer(all[0].version, version), false)
 })

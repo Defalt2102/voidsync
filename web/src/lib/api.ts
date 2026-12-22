@@ -6,6 +6,8 @@ export class ApiError extends Error {
 export const clientId = Math.random().toString(36).slice(2)
 
 let onSignedOut = () => {}
+let onClosed = (_message: string) => {}
+export const whenClosed = (fn: typeof onClosed) => { onClosed = fn }
 export const whenSignedOut = (fn: () => void) => { onSignedOut = fn }
 
 export async function api<T = void>(method: string, path: string, body?: unknown, keepalive = false): Promise<T> {
@@ -20,6 +22,7 @@ export async function api<T = void>(method: string, path: string, body?: unknown
   let data: any
   try { data = text ? JSON.parse(text) : undefined } catch { data = undefined }
   if (res.ok) return data as T
+  if (data?.maintenance) onClosed(data.error)
   if (res.status === 401 && !path.startsWith('/auth')) onSignedOut()
   throw new ApiError(res.status, data?.error ?? 'VoidSync isn’t responding properly. Try again.')
 }

@@ -51,6 +51,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Emotes from Discord servers (server / client) | `server/emotes.ts` (bot connection), `shared/emotes.ts` (how they're written) / `web/src/state/emotes.ts`, `web/src/components/Emote.tsx` |
 | Discord linking | `server/discord.ts`, `web/src/components/Accounts.tsx` |
 | What others see of a user | `server/users.ts` |
+| Admins: resets, locks, maintenance / becoming one / the panel / the screens others see | `server/admin.ts` / `server/link-admin.ts` / `web/src/components/Admin.tsx`, `web/src/state/admin.ts` / `web/src/components/Gates.tsx` |
 | Accounts, cookies | `server/auth.ts`, `web/src/state/session.ts` |
 
 **New block:** add the type to `shared/types.ts` and `server/board.ts`, an entry in `blocks/meta.ts` and `blocks/registry.ts`, and one file in `blocks/`.
@@ -76,6 +77,6 @@ Check with `npm run typecheck`, `npm test`, `npm run build`. `npm run demo` runs
 
 ## Releasing
 
-The version in `package.json` decides. Run `npm version patch|minor|major --no-git-tag-version`, add a `## <version>` section at the top of `CHANGELOG.md` (users see it in the app, see below), and push to `main`. `.github/workflows/release.yml` runs the checks, then tags and publishes. A push without a new version only runs the checks.
+The version in `package.json` decides. Run `npm version patch|minor|major --no-git-tag-version`, add a `## <version>` section at the top of `CHANGELOG.md` (users see it in the app, see below), and push to `main`. Leave the section out only when the owner wants a change kept out of the notes; nothing pops up then. `.github/workflows/release.yml` runs the checks, then tags and publishes. A push without a new version only runs the checks.
 
 Release notes are for skimming. Topics are `###` headings with `---` between them. A point starts with its bold gist and fits one line; details go below it, indented two spaces, one short thing each. Only `**bold**` and code marks work.
