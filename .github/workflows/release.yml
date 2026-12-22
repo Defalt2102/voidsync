@@ -38,6 +38,7 @@ jobs:
           WEB_EXT_API_KEY: ${{ secrets.AMO_ISSUER }}
           WEB_EXT_API_SECRET: ${{ secrets.AMO_SECRET }}
         run: |
+          WEB_EXT_API_KEY=$(printf %s "$WEB_EXT_API_KEY" | tr -d '[:space:]'); WEB_EXT_API_SECRET=$(printf %s "$WEB_EXT_API_SECRET" | tr -d '[:space:]')
           file="signed/companion-$(node -p "require('./extension/manifest.json').version").xpi"
           if [ -z "$WEB_EXT_API_KEY" ] || [ -f "$file" ]; then exit 0; fi
           node scripts/companion.ts --firefox "$RUNNER_TEMP/firefox"
