@@ -13,7 +13,8 @@ export const meta: Record<BlockType, Meta> = {
   saved: { name: 'Collection', blurb: 'Every artwork you saved', w: 456, h: 480, minW: 240, minH: 216, config: { size: 'm' } },
   note: { name: 'Note', blurb: 'A scrap of paper in space', w: 288, h: 240, minW: 168, minH: 120, config: { text: '' } },
   checklist: { name: 'Checklist', blurb: 'Tick things off with friends', w: 336, h: 432, minW: 240, minH: 240, config: { list: null } },
+  room: { name: 'Watchroom', blurb: 'Watch videos in step with friends', w: 648, h: 504, minW: 288, minH: 264, config: { room: null } },
   group: { name: 'Group', blurb: 'A mat to keep blocks together', w: 720, h: 528, minW: 240, minH: 144, config: {} },
   clock: { name: 'Clock', blurb: 'Your time and Tokyo’s', w: 312, h: 168, minW: 216, minH: 144, config: { zone: 'Asia/Tokyo' } },
 }
-export const blockOrder: BlockType[] = ['danbooru', 'pixiv', 'twitter', 'streams', 'news', 'video', 'chat', 'saved', 'checklist', 'note', 'clock', 'group']
+export const blockOrder: BlockType[] = ['danbooru', 'pixiv', 'twitter', 'streams', 'news', 'video', 'room', 'chat', 'saved', 'checklist', 'note', 'clock', 'group']

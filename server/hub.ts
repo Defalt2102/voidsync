@@ -12,6 +12,8 @@ export class Hub {
   private sockets = new Map<number, Map<WebSocket, string>>()
   private db: DB
   private watcher: Watcher
+  /** Set by rooms.ts. Hears which watchrooms a connection has open. */
+  onRooms: (ws: WebSocket, userId: number, ids: number[]) => void = () => {}
   constructor(db: DB, watcher: Watcher) { this.db = db; this.watcher = watcher }
 
   online(id: number) { return this.sockets.has(id) }
@@ -62,6 +64,7 @@ export class Hub {
       try {
         const m = JSON.parse(String(raw)) as ClientEvent
         if (m.t === 'watch' && Array.isArray(m.feeds)) return this.watcher.set(ws, m.feeds.filter(f => typeof f === 'string').slice(0, 60))
+        if (m.t === 'rooms' && Array.isArray(m.ids)) return this.onRooms(ws, id, m.ids.filter(Number.isInteger).slice(0, 20))
         if (m.t !== 'typing' || !Number.isInteger(m.conversationId) || Date.now() - lastTyping < 800) return
         lastTyping = Date.now()
         const ids = memberIds(this.db, m.conversationId)
@@ -70,6 +73,7 @@ export class Hub {
     })
     ws.on('close', () => {
       this.watcher.set(ws, [])
+      this.onRooms(ws, id, [])
       group.delete(ws)
       if (!group.size && this.sockets.get(id) === group) {
         this.sockets.delete(id)

@@ -118,6 +118,19 @@ export function openDb(path: string): DB {
       pos REAL NOT NULL, rev INTEGER NOT NULL DEFAULT 1,
       PRIMARY KEY (list_id, id)
     );
+    CREATE TABLE IF NOT EXISTS rooms (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL, code TEXT NOT NULL UNIQUE,
+      owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created INTEGER NOT NULL,
+      state TEXT, queue TEXT NOT NULL DEFAULT '[]'
+    );
+    CREATE TABLE IF NOT EXISTS room_members (
+      room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (room_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS room_members_user ON room_members(user_id);
   `)
   // Columns added after 1.0. Older databases get them on the next start.
   const add = (table: string, columns: Record<string, string>) => {

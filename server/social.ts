@@ -5,7 +5,7 @@ import { HttpError, parse, rateLimiter } from './http.ts'
 import { friendIds, memberIds, type Hub } from './hub.ts'
 import { art } from './board.ts'
 import { gif } from './gifs.ts'
-import { listFor } from './lists.ts'
+import { jointFor, type JointKind } from './joint.ts'
 import { findUser, toUser } from './users.ts'
 import { inWords, isEmote } from '../shared/emotes.ts'
 import { mentioned } from '../shared/mentions.ts'
@@ -22,7 +22,7 @@ const shared = art.extend({
 const TOO_LONG = 'Messages can be up to 2,000 characters.'
 const outgoing = z.object({
   body: z.string().trim().max(9000, TOO_LONG).refine(b => inWords(b).length <= 2000, TOO_LONG).default(''),
-  attachment: z.union([z.object({ file: z.string().max(40) }), z.object({ gif }), z.object({ art: shared }), z.object({ list: z.number().int().positive() })]).optional(),
+  attachment: z.union([z.object({ file: z.string().max(40) }), z.object({ gif }), z.object({ art: shared }), z.object({ list: z.number().int().positive() }), z.object({ room: z.number().int().positive() })]).optional(),
   replyTo: z.number().int().positive().optional(),
 }).refine(m => m.body || m.attachment, 'Write something first.')
 const oneEmoji = new RegExp('^\\p{RGI_Emoji}$', 'v')
@@ -68,9 +68,9 @@ export function social(db: DB, hub: Hub, claim: (file: string, userId: number, c
     if (c.type === 'dm' && !members.every(id => id === me || areFriends(me, id))) throw new HttpError(403, 'You’re no longer friends, so this chat is read-only.')
   }
   const messageIn = (conversationId: number, id: number) => db.prepare('SELECT * FROM messages WHERE id = ? AND conversation_id = ?').get(id, conversationId) as any
-  function invite(list: number, me: number): Attachment {
-    const l = listFor(db, list, me)
-    return { kind: 'list', list: l.id, code: l.code, title: l.name }
+  function invite(kind: JointKind, id: number, me: number): Attachment {
+    const { code, name: title } = jointFor(db, kind, id, me)
+    return kind === 'list' ? { kind, list: id, code, title } : { kind, room: id, code, title }
   }
   const idOf = (v: string) => parse(z.coerce.number().int().positive(), v)
 
@@ -211,7 +211,7 @@ export function social(db: DB, hub: Hub, claim: (file: string, userId: number, c
     const members = memberIds(db, c.id)
     requireWritable(c, me, members)
     if (replyTo && !messageIn(c.id, replyTo)) throw new HttpError(404, 'The message you’re replying to is gone.')
-    const attachment: Attachment | null = !a ? null : 'file' in a ? claim(a.file, me, c.id) : 'gif' in a ? { kind: 'gif', ...a.gif } : 'list' in a ? invite(a.list, me) : { kind: 'art', src: a.art.thumb, link: a.art.url, w: a.art.w, h: a.art.h, title: `${a.art.title} by ${a.art.artist}`.slice(0, 300), art: a.art }
+    const attachment: Attachment | null = !a ? null : 'file' in a ? claim(a.file, me, c.id) : 'gif' in a ? { kind: 'gif', ...a.gif } : 'list' in a ? invite('list', a.list, me) : 'room' in a ? invite('room', a.room, me) : { kind: 'art', src: a.art.thumb, link: a.art.url, w: a.art.w, h: a.art.h, title: `${a.art.title} by ${a.art.artist}`.slice(0, 300), art: a.art }
     const pinged = mentioned(body, members.filter(id => id !== me).map(id => findUser(db, id)))
     const [message] = toMessages(db, [db.prepare('INSERT INTO messages (conversation_id, user_id, body, attachment, reply_to, mentions, created) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *')
       .get(c.id, me, body, attachment && JSON.stringify(attachment), replyTo ?? null, pinged.length ? JSON.stringify(pinged) : null, Date.now())])

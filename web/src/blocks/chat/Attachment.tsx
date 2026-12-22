@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { FolderDown, Images, ListChecks, Maximize2 } from 'lucide-react'
+import { FolderDown, Images, ListChecks, Maximize2, TvMinimalPlay, type LucideIcon } from 'lucide-react'
 import type { Art, Attachment as Shared } from '../../../../shared/types.ts'
 import { SaveButton } from '../../components/SaveButton.tsx'
 import { errorText } from '../../lib/api.ts'
+import { joinRoom, needRooms, openRoom, useRooms } from '../../state/rooms.ts'
 import { joinList, needLists, openList, useLists } from '../../state/lists.ts'
 import { showArtist } from '../../state/board.ts'
 import { toast } from '../../state/ui.ts'
@@ -16,7 +17,8 @@ import { FavoriteGif } from './GifPicker.tsx'
 const widthOf = (a: { w: number; h: number }) => Math.max(90, Math.min(300, a.w, (320 * a.w) / a.h))
 /** Shared media keeps its place while loading, so the chat never jumps. */
 export function Attachment({ a }: { a: Shared }) {
-  if (a.kind === 'list') return <Invite a={a} />
+  if (a.kind === 'list') return <ListInvite a={a} />
+  if (a.kind === 'room') return <RoomInvite a={a} />
   return a.kind === 'art' && a.art ? <Post art={a.art} /> : <Media a={a} />
 }
 
@@ -36,24 +38,30 @@ function Post({ art }: { art: Art }) {
   )
 }
 
-/** A checklist someone shared. Opening it joins. */
-function Invite({ a }: { a: Extract<Shared, { kind: 'list' }> }) {
+/** A checklist or watchroom someone shared. Opening it joins. */
+function ListInvite({ a }: { a: Extract<Shared, { kind: 'list' }> }) {
   const list = useLists(s => s.lists[a.list]), loaded = useLists(s => s.loaded)
-  const [busy, setBusy] = useState(false)
   useEffect(needLists, [])
-  async function open() {
-    if (list) return openList(a.list)
-    setBusy(true)
-    try { openList(await joinList(a.code)) } catch (e) { toast(errorText(e)) } finally { setBusy(false) }
-  }
+  return <Invite icon={ListChecks} name={list?.name ?? a.title} about={list ? `${list.items.filter(i => i.done).length} of ${list.items.length} done` : 'Checklist'}
+    on={!!list} loaded={loaded} open={async () => openList(list ? a.list : await joinList(a.code))} />
+}
+function RoomInvite({ a }: { a: Extract<Shared, { kind: 'room' }> }) {
+  const room = useRooms(s => s.rooms[a.room]), loaded = useRooms(s => s.loaded)
+  useEffect(needRooms, [])
+  return <Invite icon={TvMinimalPlay} name={room?.name ?? a.title} about={room?.here.length ? `${room.here.length} watching now` : 'Watchroom'}
+    on={!!room} loaded={loaded} open={async () => openRoom(room ? a.room : await joinRoom(a.code))} />
+}
+function Invite({ icon: Icon, name, about, on, loaded, open }: { icon: LucideIcon; name: string; about: string; on: boolean; loaded: boolean; open: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false)
+  const go = () => { setBusy(true); open().catch(e => toast(errorText(e))).finally(() => setBusy(false)) }
   return (
-    <div className="shared invite"><ListChecks size={22} />
-      <span><b>{list?.name ?? a.title}</b><small>{list ? `${list.items.filter(i => i.done).length} of ${list.items.length} done` : 'Checklist'}</small></span>
-      <button type="button" className="btn primary" disabled={busy || !loaded} onClick={() => void open()}>{list ? 'Open' : 'Join'}</button></div>
+    <div className="shared invite"><Icon size={22} />
+      <span><b>{name}</b><small>{about}</small></span>
+      <button type="button" className="btn primary" disabled={busy || !loaded} onClick={go}>{on ? 'Open' : 'Join'}</button></div>
   )
 }
 
-function Media({ a }: { a: Exclude<Shared, { kind: 'list' }> }) {
+function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' }> }) {
   const { src, failed, onError } = useRemoteImage(a.src)
   const [gone, setGone] = useState(false)
   if (failed && a.kind === 'art') return <p><a href={a.link} target="_blank" rel="noreferrer">{a.title || 'Open the artwork'}</a></p>

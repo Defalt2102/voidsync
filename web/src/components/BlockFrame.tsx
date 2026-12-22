@@ -32,7 +32,7 @@ function groupItem(b: Block): Item | null {
 export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
   const block = useBoard(s => s.blocks[id])
   const settings = useBoard(s => s.settings === id)
-  /** Where it's shown while its group is in focus. */
+  /** Where it's shown while it or its group is in focus. */
   const spot = useBoard(s => s.focus?.rects[id]), dim = useBoard(s => !!s.focus && !s.focus.rects[id])
   const el = useRef<HTMLElement>(null)
   const stop = useRef<(() => void) | null>(null)

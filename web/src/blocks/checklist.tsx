@@ -1,58 +1,29 @@
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowDown, ArrowUp, Check, ClipboardList, Copy, GripVertical, ListChecks, Plus, RefreshCw, Trash2, UserPlus, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ClipboardList, GripVertical, ListChecks, Plus, Trash2, X } from 'lucide-react'
 import type { Checklist, ListItem } from '../../../shared/types.ts'
+import { Head, Manage, Share, Start, type Kit } from '../components/Joint.tsx'
 import { Avatar, IconButton, spring } from '../components/ui.tsx'
-import { errorText } from '../lib/api.ts'
 import { NOTE } from '../lib/drag.ts'
 import { copyItem, offer, shareItem, type Item } from '../lib/menu.ts'
-import { copyText } from '../lib/save.ts'
 import { addItem, createList, editItem, joinList, listCall, needLists, removeItem, useLists } from '../state/lists.ts'
-import { useSession } from '../state/session.ts'
-import { sendMessage, titleOf, useSocial, writable } from '../state/social.ts'
-import { toast } from '../state/ui.ts'
 import type { BlockProps } from './registry.ts'
 import './checklist.css'
 
+const kit: Kit<Checklist> = {
+  noun: 'checklist', path: 'lists', example: 'Groceries, to watch, plans…', icon: ListChecks, detail: l => `${l.items.filter(i => i.done).length}/${l.items.length}`,
+  create: createList, join: joinList, outgoing: list => ({ list }),
+}
 export function View({ config, setConfig }: BlockProps) {
-  const list = useLists(s => s.lists[config.list]), loaded = useLists(s => s.loaded)
+  const list = useLists(s => s.lists[config.list]), all = useLists(s => s.lists), loaded = useLists(s => s.loaded)
   useEffect(needLists, [])
   if (!loaded) return null
   if (list) return <List key={list.id} list={list} />
-  return <div className="scroll pad"><Start gone={!!config.list} onPick={list => setConfig({ list })} /></div>
+  return <div className="scroll pad"><Start kit={kit} mine={all} gone={!!config.list} onPick={list => setConfig({ list })} /></div>
 }
 export function Settings({ config, setConfig }: BlockProps) {
-  const list = useLists(s => s.lists[config.list]), me = useSession(s => s.me)!
-  const [sure, setSure] = useState(false)
-  if (!list) return null
-  const last = list.members.length === 1
-  return <>
-    <Start current={list.id} onPick={list => setConfig({ list })} />
-    <div className="field"><span className="label">{list.name}</span>
-      {sure ? <div className="row"><button className="btn danger" onClick={() => void listCall('DELETE', `${list.id}/members/${me.id}`)}>{last ? 'Delete for good' : 'Leave'}</button><button className="btn" onClick={() => setSure(false)}>Keep it</button></div>
-        : <button className="btn" onClick={() => setSure(true)}>{last ? 'Delete this checklist' : 'Leave this checklist'}</button>}
-      <small>Removing the block keeps the checklist. You can pick it again in a new block.</small></div>
-  </>
-}
-
-/** Which checklist a block shows: a new one, a friend's by code, or one you're already on. */
-function Start({ gone, current, onPick }: { gone?: boolean; current?: number; onPick: (id: number) => void }) {
-  const lists = useLists(s => s.lists)
-  const [name, setName] = useState(''), [code, setCode] = useState(''), [error, setError] = useState('')
-  const others = Object.values(lists).filter(l => l.id !== current)
-  const run = (job: () => Promise<number>) => (e: FormEvent) => { e.preventDefault(); setError(''); job().then(onPick, e => setError(errorText(e))) }
-  return <>
-    {gone && <p className="dim">This checklist was deleted, or you’re not on it anymore.</p>}
-    <form className="field" onSubmit={run(() => createList(name))}>
-      <label className="label" htmlFor="list-name">New checklist</label>
-      <div className="row"><input id="list-name" className="grow" value={name} maxLength={60} placeholder="Groceries, to watch, plans…" onChange={e => setName(e.target.value)} /><button className="btn primary" disabled={!name.trim()}>Create</button></div></form>
-    <form className="field" onSubmit={run(() => joinList(code))}>
-      <label className="label" htmlFor="list-code">Join with a code</label>
-      <div className="row"><input id="list-code" className="grow code" value={code} maxLength={12} placeholder="ABCD-2345" autoComplete="off" spellCheck={false} onChange={e => setCode(e.target.value.toUpperCase())} /><button className="btn" disabled={code.replace(/[^A-Z0-9]/g, '').length !== 8}>Join</button></div></form>
-    {error && <p className="error" role="alert">{error}</p>}
-    {others.length > 0 && <div className="field"><span className="label">Your checklists</span>
-      {others.map(l => <button key={l.id} type="button" className="btn pick-list" onClick={() => onPick(l.id)}><ListChecks size={16} /><span>{l.name}</span><small>{l.items.filter(i => i.done).length}/{l.items.length}</small></button>)}</div>}
-  </>
+  const all = useLists(s => s.lists)
+  return <Manage kit={kit} mine={all} id={config.list} onPick={list => setConfig({ list })} />
 }
 
 /** The entry being dragged. Browsers don't tell while it's still in the air. */
@@ -101,15 +72,12 @@ function List({ list }: { list: Checklist }) {
       up={!i.done && n > 0 ? () => move(i.id, n - 1) : undefined} down={!i.done && n < open.length - 1 ? () => move(i.id, n + 1) : undefined} />
   )
   return (
-    <div className="checklist" onContextMenu={e => offer(e, [shareItem({ attachment: { list: list.id } }), all > 0 && copy, copyItem('Copy code', list.code), done.length > 0 && { label: 'Clear finished', icon: Trash2, run: () => void listCall('DELETE', `${list.id}/done`) }])}>
-      <header>
-        <Name list={list} />
-        {list.members.length > 1 && <span className="faces" title={list.members.map(m => m.displayName).join(', ')}>{list.members.slice(0, 4).map(m => <Avatar key={m.id} user={m} size={24} />)}{list.members.length > 4 && <small>+{list.members.length - 4}</small>}</span>}
+    <div className="checklist joint" onContextMenu={e => offer(e, [shareItem({ attachment: { list: list.id } }), all > 0 && copy, copyItem('Copy code', list.code), done.length > 0 && { label: 'Clear finished', icon: Trash2, run: () => void listCall('DELETE', `${list.id}/done`) }])}>
+      <Head kit={kit} it={list} share={share} onShare={setShare}>
         {all > 0 && <IconButton label="Copy checklist" onClick={() => copy.run!()}><ClipboardList size={16} /></IconButton>}
-        <button type="button" className={`btn ghost ${share ? 'on' : ''}`} aria-expanded={share} onClick={() => setShare(!share)}><UserPlus size={16} />Share</button>
-      </header>
+      </Head>
       <div className={`progress ${part === 1 ? 'full' : ''}`} role="progressbar" aria-label="Finished" aria-valuemin={0} aria-valuemax={all} aria-valuenow={done.length}><i style={{ transform: `scaleX(${part})` }} /></div>
-      {share && <Share list={list} />}
+      {share && <Share kit={kit} it={list} />}
       <div className="scroll" ref={body} onDrop={drop} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setMark(null) }}>
         {!all && <div className="state"><p className="dim">Nothing on it yet. Add the first entry below.</p></div>}
         {/* One list, so an entry someone is typing in survives being ticked by a friend. */}
@@ -126,13 +94,6 @@ function List({ list }: { list: Checklist }) {
       </form>
     </div>
   )
-}
-
-function Name({ list }: { list: Checklist }) {
-  const [draft, setDraft] = useState<string | null>(null)
-  return <input className="name" value={draft ?? list.name} maxLength={60} aria-label="Checklist name" onChange={e => setDraft(e.target.value)}
-    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
-    onBlur={() => { if (draft?.trim() && draft.trim() !== list.name) void listCall('PATCH', String(list.id), { name: draft }); setDraft(null) }} />
 }
 
 const Row = ({ list, item, mark, up, down, onDragOver, onDragEnd }: {
@@ -158,27 +119,5 @@ const Row = ({ list, item, mark, up, down, onDragOver, onDragEnd }: {
       {who && <span title={`Checked by ${who.displayName}`}><Avatar user={who} size={20} /></span>}
       <IconButton label="Remove entry" onClick={() => removeItem(list.id, item.id)}><X size={15} /></IconButton>
     </motion.li>
-  )
-}
-
-function Share({ list }: { list: Checklist }) {
-  const me = useSession(s => s.me)!
-  const conversations = useSocial(s => s.conversations), friends = useSocial(s => s.friends)
-  const [sent, setSent] = useState<number[]>([])
-  const chats = conversations.filter(c => writable(c, me.id, friends)), mine = list.ownerId === me.id
-  const send = (id: number) => { setSent(s => [...s, id]); sendMessage(id, '', { list: list.id }).catch(e => { setSent(s => s.filter(x => x !== id)); toast(errorText(e)) }) }
-  return (
-    <div className="scroll share">
-      <p className="dim">Whoever enters this code in a checklist block joins, and everyone sees changes as they happen.</p>
-      <div className="row">
-        <button type="button" className="the-code" title="Copy the code" onClick={() => copyText(list.code).then(() => toast('Code copied.'), e => toast(errorText(e)))}><b key={list.code}>{list.code}</b><Copy size={15} /></button>
-        {mine && <IconButton label="Make a new code. The old one stops working" onClick={() => void listCall('POST', `${list.id}/code`)}><RefreshCw size={15} /></IconButton>}
-      </div>
-      {chats.length > 0 && <><span className="label">Or send it to a chat</span>
-        <div className="to-chats">{chats.map(c => <button key={c.id} type="button" className="btn" disabled={sent.includes(c.id)} onClick={() => send(c.id)}>{sent.includes(c.id) && <Check size={14} />}{titleOf(c, me.id)}</button>)}</div></>}
-      {list.members.length > 1 && <><span className="label">On this checklist</span>
-        {list.members.map(m => <div className="row" key={m.id}><Avatar user={m} size={26} /><span className="grow">{m.displayName}{m.id === me.id && ' (you)'}</span>
-          {m.id === list.ownerId ? <small className="dim">Owner</small> : mine && <button type="button" className="btn ghost" onClick={() => void listCall('DELETE', `${list.id}/members/${m.id}`)}>Remove</button>}</div>)}</>}
-    </div>
   )
 }

@@ -1,0 +1,109 @@
+/** Watchrooms: one video, at the same spot for everyone. The server keeps the time, browsers follow it (web/src/lib/together.ts). */
+import { randomBytes } from 'node:crypto'
+import type { WebSocket } from 'ws'
+import { z } from 'zod'
+import type { DB } from './db.ts'
+import { HttpError, parse, rateLimiter } from './http.ts'
+import type { Hub } from './hub.ts'
+import { idOf, joint, jointFor, jointPeople, type JointRow } from './joint.ts'
+import type { Room, RoomState, RoomVideo } from '../shared/types.ts'
+
+const MAX_QUEUE = 100
+/** How long a room keeps playing with nobody there, so a reload or a lost connection doesn't pause it. */
+const EMPTY = 12_000
+
+export function rooms(db: DB, hub: Hub, empty = EMPTY) {
+  /** Which rooms each connection has open. */
+  const open = new Map<WebSocket, { user: number; ids: Set<number> }>()
+  const leaving = new Map<number, NodeJS.Timeout>()
+  const hereIn = (id: number) => [...new Set([...open.values()].filter(o => o.ids.has(id)).map(o => o.user))]
+  const stateOf = (row: JointRow): RoomState => ({ video: null, playing: false, pos: 0, rate: 1, at: 0, rev: 0, by: null, ...(row.state && JSON.parse(row.state)), now: Date.now() })
+  const queueOf = (row: JointRow): RoomVideo[] => JSON.parse(row.queue)
+  /** Where the video is now. */
+  const spot = (s: RoomState) => s.pos + (s.playing ? ((Date.now() - s.at) / 1000) * s.rate : 0)
+
+  const { router: r, people, changed } = joint<Room>(db, hub, 'room', {
+    full: (base, row) => ({ ...base, queue: queueOf(row), state: stateOf(row), here: hereIn(row.id) }),
+    event: room => ({ t: 'room', room }), gone: id => ({ t: 'room-gone', id }),
+    left: (id, user) => { for (const o of open.values()) if (o.user === user) o.ids.delete(id); here(id) },
+  })
+  const limit = rateLimiter(300, 60_000, 'That’s a lot of changes at once. Wait a moment and try again.')
+
+  function save(id: number, old: RoomState, next: Partial<RoomState>, by: number | null): RoomState {
+    const { now: _, ...s } = { ...old, at: Date.now(), ...next, by, rev: old.rev + 1 }
+    db.prepare('UPDATE rooms SET state = ? WHERE id = ?').run(JSON.stringify(s), id)
+    return { ...s, now: Date.now() }
+  }
+  const saveQueue = (id: number, queue: RoomVideo[]) => db.prepare('UPDATE rooms SET queue = ? WHERE id = ?').run(JSON.stringify(queue), id)
+  const start = (row: JointRow, video: RoomVideo | null, by: number | null) => save(row.id, stateOf(row), { video, playing: !!video, pos: 0, rate: 1 }, by)
+
+  /** Someone came or went. Tells everyone, and pauses once nobody's left. */
+  function here(id: number) {
+    const now = hereIn(id)
+    hub.send(people(id), { t: 'room-here', id, here: now })
+    clearTimeout(leaving.get(id)); leaving.delete(id)
+    if (now.length) return
+    leaving.set(id, setTimeout(() => {
+      leaving.delete(id)
+      try {
+        const row = db.prepare('SELECT * FROM rooms WHERE id = ?').get(id) as JointRow | undefined, s = row && stateOf(row)
+        // As it was when the last one left.
+        if (!s?.playing) return
+        const state = save(id, s, { playing: false, pos: Math.max(0, spot(s) - (empty / 1000) * s.rate) }, null)
+        hub.send(people(id), { t: 'room-state', id, state })
+      } catch { /* the server is shutting down */ }
+    }, empty).unref())
+  }
+  hub.onRooms = (ws, user, ids) => {
+    const before = open.get(ws)?.ids ?? new Set<number>()
+    const now = new Set(ids.filter(id => before.has(id) || jointPeople(db, 'room', id).includes(user)))
+    if (now.size) open.set(ws, { user, ids: now }); else open.delete(ws)
+    for (const id of new Set([...before, ...now])) if (before.has(id) !== now.has(id)) here(id)
+  }
+
+  const videoId = z.string().max(20)
+  // Playing, pausing, jumping or another speed. Only counts for the video it was meant for.
+  r.post('/rooms/:id/play', (req, res) => {
+    const row = jointFor(db, 'room', idOf(req.params.id), req.user.id)
+    const p = parse(z.object({ video: videoId, playing: z.boolean(), pos: z.number().min(0).max(1e6), rate: z.number().min(0.25).max(4), at: z.number() }), req.body)
+    limit(String(req.user.id))
+    const old = stateOf(row), now = Date.now()
+    if (old.video?.id !== p.video) return void res.json(old)
+    // `at` makes up for the time this took to get here.
+    const state = save(row.id, old, { playing: p.playing, pos: p.pos, rate: p.rate, at: Math.min(now, Math.max(now - 3000, p.at)) }, req.user.id)
+    hub.send(people(row.id), { t: 'room-state', id: row.id, state })
+    res.json(state)
+  })
+  r.post('/rooms/:id/videos', (req, res) => {
+    const row = jointFor(db, 'room', idOf(req.params.id), req.user.id)
+    const p = parse(z.object({ url: z.string().max(1000).regex(/^https?:\/\/\S+$/i, 'That isn’t a link.'), later: z.boolean() }), req.body)
+    limit(String(req.user.id))
+    const video = { id: randomBytes(8).toString('hex'), url: p.url }, queue = queueOf(row)
+    if (p.later && stateOf(row).video) {
+      if (queue.length >= MAX_QUEUE) throw new HttpError(400, `The list holds up to ${MAX_QUEUE} videos.`)
+      saveQueue(row.id, [...queue, video])
+    } else start(row, video, req.user.id)
+    changed(row.id)
+    res.status(201).end()
+  })
+  // On to the next one, or to a certain one. When a video ends, every browser asks for this, and only the first counts.
+  r.post('/rooms/:id/next', (req, res) => {
+    const row = jointFor(db, 'room', idOf(req.params.id), req.user.id)
+    const p = parse(z.object({ from: videoId.nullable(), to: videoId.optional(), ended: z.boolean().optional() }), req.body)
+    limit(String(req.user.id))
+    const queue = queueOf(row), next = p.to ? queue.find(v => v.id === p.to) : queue[0]
+    if ((stateOf(row).video?.id ?? null) === p.from && (next || !p.to)) {
+      saveQueue(row.id, queue.filter(v => v !== next))
+      start(row, next ?? null, p.ended ? null : req.user.id)
+      changed(row.id)
+    }
+    res.status(204).end()
+  })
+  r.delete('/rooms/:id/videos/:video', (req, res) => {
+    const row = jointFor(db, 'room', idOf(req.params.id), req.user.id)
+    saveQueue(row.id, queueOf(row).filter(v => v.id !== req.params.video))
+    changed(row.id)
+    res.status(204).end()
+  })
+  return r
+}

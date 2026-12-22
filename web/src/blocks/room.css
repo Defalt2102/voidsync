@@ -1,0 +1,31 @@
+.room { container-type: inline-size }
+.room .theatre { flex: 1; min-height: 0; display: flex; flex-direction: column }
+.room .screen { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; background: #000; color: #efe9fb; --dim: #a497c6 }
+.room :is(iframe, video) { flex: 1; min-height: 0; width: 100%; border: 0; display: block }
+.room .screen > .state { flex: 1 }
+.room form { display: flex; gap: 4px; padding: 8px; align-items: center; flex: none }
+.room form input { flex: 1; min-width: 0 }
+.room > .error { padding: 0 12px 10px }
+.room .alone { flex: none; padding: 7px 12px; font-size: 13px; color: var(--dim) }
+/* What someone else just did. */
+.said { position: absolute; top: 12px; left: 50%; translate: -50%; max-width: 90%; padding: 7px 14px; border-radius: 99px; background: #150d24e6; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; animation: said 3.2s var(--ease) forwards }
+@keyframes said { from { opacity: 0; transform: translateY(-10px) } 8%, 85% { opacity: 1; transform: none } to { opacity: 0; visibility: hidden } }
+.join { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: #0b0614c7; font-weight: 650 }
+.join span { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); transition: transform .4s var(--spring) }
+.join:hover span { transform: scale(1.1) }
+.land { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; background: #150d24e0; outline: 2px dashed var(--accent); outline-offset: -10px; font-weight: 600 }
+.land * { pointer-events: none }
+.next-up { flex: none; max-height: 36%; overflow: auto; border-top: 1px solid var(--line) }
+.next-up li { display: flex; align-items: center; padding-right: 8px }
+.next-up li:hover { background: var(--raised) }
+.next-up li > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; padding: 6px 10px; text-align: left; font-size: 13.5px }
+.next-up li span:last-child { min-width: 0 }
+.next-up .pic { flex: none; width: 64px; aspect-ratio: 16/9; border-radius: 7px; overflow: hidden; display: grid; place-items: center; background: var(--raised); color: var(--dim) }
+.next-up .pic img { width: 100%; height: 100%; object-fit: cover }
+.next-up small { display: block; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+/* With room to spare, what's next goes beside the video. */
+@container (min-width: 860px) {
+  .room .theatre { flex-direction: row }
+  .next-up { width: 290px; max-height: none; border-top: 0; border-left: 1px solid var(--line) }
+}
+@media (max-width: 720px) { .focus-room { display: none } }

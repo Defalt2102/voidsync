@@ -1,5 +1,20 @@
 # Release notes
 
+## 1.15.0
+
+### Watchroom
+
+- **New block: watch videos together**, in step for everyone in the room
+  - Playing, pausing, jumping and changing the speed count for all
+  - After an ad or a slow connection, a player catches up by itself
+  - Volume stays your own
+- **Share it like a checklist**, with a code or straight to a chat
+- **Focus** fills the window with the room, like a group. Esc or the button goes back
+- **Line up videos** with "Play later", or drag them in from other blocks
+- **In step:** YouTube, Vimeo, Twitch videos and video files
+  - Live channels just run live
+  - Niconico, Bilibili and Twitch clips can't be steered, so everyone presses play
+
 ## 1.14.2
 
 ### X

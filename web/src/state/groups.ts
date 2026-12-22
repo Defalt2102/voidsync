@@ -1,4 +1,4 @@
-/** Groups: mats that carry blocks, and focusing on one of them. */
+/** Groups: mats that carry blocks. And focusing on one of them, or on a single block. */
 import type { Block } from '../../../shared/types.ts'
 import { meta } from '../blocks/meta.ts'
 import { ghost } from '../lib/ghost.ts'
@@ -101,10 +101,15 @@ export function drawGroup(e: PointerEvent) {
 let before: Camera | null = null
 function arrange(id: string): Camera {
   const blocks = all(), mat = blocks[id]
+  const side = innerWidth < 1000 ? 12 : 24, top = 76, gap = 16, w = innerWidth - side * 2, h = innerHeight - top - side, m = middle(mat)
+  if (mat.type !== 'group') {
+    const r = { x: m.x - w / 2, y: m.y - h / 2, w, h }
+    useBoard.setState({ focus: { id, scale: 1, rects: { [id]: r } } })
+    return { s: 1, x: side - r.x, y: top - r.y }
+  }
   const list = membersOf(blocks, id).sort(byPlace).map(b => ({ id: b.id, w: b.w, h: b.h, minW: meta[b.type].minW, minH: meta[b.type].minH }))
-  const side = innerWidth < 1000 ? 12 : 24, top = 76, gap = 16, w = innerWidth - side * 2, h = innerHeight - top - side
   const { scale, rects } = spread(list, w - gap * 2, h - HEAD - gap, gap)
-  const m = middle(mat), W = w / scale, H = h / scale, x = m.x - W / 2, y = m.y - H / 2
+  const W = w / scale, H = h / scale, x = m.x - W / 2, y = m.y - H / 2
   // The name keeps its height when everything else shrinks.
   const inner = { x: x + gap / scale, y: y + HEAD / scale }
   useBoard.setState({ focus: { id, scale, rects: { [id]: { x, y, w: W, h: H }, ...Object.fromEntries(Object.entries(rects).map(([k, r]) => [k, { ...r, x: r.x + inner.x, y: r.y + inner.y }])) } } })
@@ -112,7 +117,7 @@ function arrange(id: string): Camera {
 }
 export function focusOn(id: string) {
   if (isStacked()) return
-  if (!membersOf(all(), id).length) return void toast('Drag some blocks onto this group first.')
+  if (all()[id].type === 'group' && !membersOf(all(), id).length) return void toast('Drag some blocks onto this group first.')
   before ??= { ...camera }
   useUI.setState({ voidOpen: false })
   fly(arrange(id))
@@ -127,7 +132,9 @@ useBoard.subscribe((s, p) => {
   if (!s.focus || s.blocks === p.blocks) return
   // Blocks came or went, here or in another tab.
   const { id, rects } = s.focus, on = membersOf(s.blocks, id)
-  if (!s.blocks[id] || !on.length) leaveFocus()
+  if (!s.blocks[id]) leaveFocus()
+  else if (s.blocks[id].type !== 'group') return
+  else if (!on.length) leaveFocus()
   else if (on.length !== Object.keys(rects).length - 1 || on.some(b => !rects[b.id])) fly(arrange(id))
 })
 addEventListener('resize', () => {

@@ -1,0 +1,113 @@
+/** What several people own together: checklists and watchrooms. A code lets others join, everyone sees changes at once. */
+import { randomInt } from 'node:crypto'
+import { Router } from 'express'
+import { z } from 'zod'
+import { tx, type DB } from './db.ts'
+import { HttpError, parse, rateLimiter } from './http.ts'
+import type { Hub } from './hub.ts'
+import { toUser } from './users.ts'
+import type { Joint, ServerEvent } from '../shared/types.ts'
+
+const MAX_MINE = 50, MAX_PEOPLE = 50
+/** Without characters that look alike. */
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+const newCode = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('').replace(/^.{4}/, '$&-')
+export const idOf = (v: string) => parse(z.coerce.number().int().positive(), v)
+
+/** The tables are `lists` and `list_members`, or `rooms` and `room_members`. */
+export type JointKind = 'list' | 'room'
+const NOUN: Record<JointKind, string> = { list: 'checklist', room: 'watchroom' }
+export interface JointRow { id: number; name: string; code: string; owner_id: number | null; [column: string]: any }
+
+/** The one with this id, if this person is on it. */
+export function jointFor(db: DB, kind: JointKind, id: number, userId: number) {
+  const row = db.prepare(`SELECT t.* FROM ${kind}s t JOIN ${kind}_members m ON m.${kind}_id = t.id WHERE t.id = ? AND m.user_id = ?`).get(id, userId)
+  if (!row) throw new HttpError(404, `That ${NOUN[kind]} doesn’t exist, or you’re not part of it.`)
+  return row as unknown as JointRow
+}
+export const jointPeople = (db: DB, kind: JointKind, id: number) => (db.prepare(`SELECT user_id FROM ${kind}_members WHERE ${kind}_id = ? ORDER BY rowid`).all(id) as any[]).map(m => m.user_id as number)
+
+export function joint<T extends Joint>(db: DB, hub: Hub, kind: JointKind, o: {
+  /** Adds what only this kind has. */
+  full: (base: Joint, row: JointRow) => T
+  event: (whole: T) => ServerEvent; gone: (id: number) => ServerEvent
+  /** Someone isn't on it anymore. */
+  left?: (id: number, userId: number) => void
+}) {
+  const r = Router(), noun = NOUN[kind], path = `/${kind}s`
+  const limitCodes = rateLimiter(20, 10 * 60_000, 'That’s a lot of codes. Wait a few minutes and try again.')
+  const people = (id: number) => jointPeople(db, kind, id)
+  const full = (row: any): T => o.full({
+    id: row.id, name: row.name, code: row.code, ownerId: row.owner_id,
+    members: (db.prepare(`SELECT u.* FROM ${kind}_members m JOIN users u ON u.id = m.user_id WHERE m.${kind}_id = ? ORDER BY m.rowid`).all(row.id) as any[]).map(toUser),
+  }, row)
+  /** Sends the whole thing to everyone on it. */
+  function changed(id: number) {
+    const whole = full(db.prepare(`SELECT * FROM ${kind}s WHERE id = ?`).get(id))
+    hub.send(people(id), o.event(whole))
+    return whole
+  }
+  function room(userId: number) {
+    if ((db.prepare(`SELECT count(*) n FROM ${kind}_members WHERE user_id = ?`).get(userId) as any).n >= MAX_MINE) throw new HttpError(400, `You have ${MAX_MINE} ${noun}s. Leave one first.`)
+  }
+  const enter = (id: number, userId: number) => db.prepare(`INSERT INTO ${kind}_members VALUES (?, ?)`).run(id, userId)
+  const name = z.string().trim().min(1, `Give the ${noun} a name.`).max(60, 'Keep the name under 60 characters.')
+
+  r.get(path, (req, res) => {
+    res.json((db.prepare(`SELECT t.* FROM ${kind}s t JOIN ${kind}_members m ON m.${kind}_id = t.id WHERE m.user_id = ? ORDER BY t.id`).all(req.user.id) as any[]).map(full))
+  })
+  r.post(path, (req, res) => {
+    const body = parse(z.object({ name }), req.body), me = req.user.id
+    room(me)
+    const id = tx(db, () => {
+      const made = db.prepare(`INSERT INTO ${kind}s (name, code, owner_id, created) VALUES (?, ?, ?, ?) RETURNING id`).get(body.name, newCode(), me, Date.now()) as any
+      enter(made.id, me)
+      return made.id as number
+    })
+    res.status(201).json(changed(id))
+  })
+  r.post(`${path}/join`, (req, res) => {
+    const me = req.user.id
+    const raw = parse(z.object({ code: z.string().max(40) }), req.body).code.toUpperCase().replace(/[^A-Z0-9]/g, '')
+    limitCodes(String(me))
+    const row = db.prepare(`SELECT * FROM ${kind}s WHERE code = ?`).get(`${raw.slice(0, 4)}-${raw.slice(4)}`) as any
+    if (!row) throw new HttpError(404, `No ${noun} has this code. Check it, or ask for a new one.`)
+    const on = people(row.id)
+    if (on.includes(me)) return void res.json(full(row))
+    room(me)
+    if (on.length >= MAX_PEOPLE) throw new HttpError(400, `${noun[0].toUpperCase()}${noun.slice(1)}s hold up to ${MAX_PEOPLE} people.`)
+    enter(row.id, me)
+    res.json(changed(row.id))
+  })
+  r.patch(`${path}/:id`, (req, res) => {
+    const row = jointFor(db, kind, idOf(req.params.id), req.user.id)
+    db.prepare(`UPDATE ${kind}s SET name = ? WHERE id = ?`).run(parse(z.object({ name }), req.body).name, row.id)
+    changed(row.id)
+    res.status(204).end()
+  })
+  // The old code stops working. Whoever joined with it stays.
+  r.post(`${path}/:id/code`, (req, res) => {
+    const row = jointFor(db, kind, idOf(req.params.id), req.user.id)
+    if (row.owner_id !== req.user.id) throw new HttpError(403, `Only the ${noun}’s owner can change the code.`)
+    db.prepare(`UPDATE ${kind}s SET code = ? WHERE id = ?`).run(newCode(), row.id)
+    changed(row.id)
+    res.status(204).end()
+  })
+  // Leaving, or being removed by the owner. The last one out deletes it.
+  r.delete(`${path}/:id/members/:user`, (req, res) => {
+    const row = jointFor(db, kind, idOf(req.params.id), req.user.id), who = idOf(req.params.user)
+    if (who !== req.user.id && row.owner_id !== req.user.id) throw new HttpError(403, `Only the ${noun}’s owner can remove people.`)
+    const left = tx(db, () => {
+      db.prepare(`DELETE FROM ${kind}_members WHERE ${kind}_id = ? AND user_id = ?`).run(row.id, who)
+      const heir = people(row.id)[0]
+      if (heir === undefined) db.prepare(`DELETE FROM ${kind}s WHERE id = ?`).run(row.id)
+      else if (row.owner_id === who) db.prepare(`UPDATE ${kind}s SET owner_id = ? WHERE id = ?`).run(heir, row.id)
+      return heir !== undefined
+    })
+    o.left?.(row.id, who)
+    hub.send([who], o.gone(row.id))
+    if (left) changed(row.id)
+    res.status(204).end()
+  })
+  return { router: r, people, changed }
+}

@@ -10,8 +10,9 @@ export const toUser = (r: any): User => ({
 export const toMe = (r: any): Me => ({ ...toUser(r), theme: r.theme, discord: r.discord_name, seen: r.seen_version })
 export const findUser = (db: DB, id: number) => db.prepare('SELECT * FROM users WHERE id = ?').get(id) as any
 
-/** Friends, open requests, and everyone sharing a chat or a checklist. */
+/** Friends, open requests, and everyone sharing a chat, a checklist or a watchroom. */
 export const contactIds = (db: DB, id: number): number[] => (db.prepare(`
   SELECT addressee id FROM friendships WHERE requester = ?1 UNION SELECT requester FROM friendships WHERE addressee = ?1
   UNION SELECT b.user_id FROM members a JOIN members b ON b.conversation_id = a.conversation_id WHERE a.user_id = ?1 AND b.user_id != ?1
-  UNION SELECT b.user_id FROM list_members a JOIN list_members b ON b.list_id = a.list_id WHERE a.user_id = ?1 AND b.user_id != ?1`).all(id) as any[]).map(r => r.id)
+  UNION SELECT b.user_id FROM list_members a JOIN list_members b ON b.list_id = a.list_id WHERE a.user_id = ?1 AND b.user_id != ?1
+  UNION SELECT b.user_id FROM room_members a JOIN room_members b ON b.room_id = a.room_id WHERE a.user_id = ?1 AND b.user_id != ?1`).all(id) as any[]).map(r => r.id)

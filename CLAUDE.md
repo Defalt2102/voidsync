@@ -33,6 +33,9 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Pings: who's meant / sound, notifications / name list | `shared/mentions.ts` / `web/src/state/pings.ts`, `web/src/components/Pings.tsx` / `chat/Mentions.tsx` |
 | One message: replies, reactions | `web/src/blocks/chat/Message.tsx`, `Thread.tsx` (jumping to a reply), `server/social.ts` |
 | Collection and its folders (server / client) | `server/board.ts` / `web/src/state/library.ts`, `web/src/blocks/saved.tsx` |
+| Watchrooms (server / client) | `server/rooms.ts` / `web/src/state/rooms.ts`, `web/src/blocks/room.tsx` |
+| Keeping players in step / steering YouTube, Vimeo, Twitch, files | `web/src/lib/together.ts` / `web/src/lib/players.ts` |
+| Codes, members, sharing of checklists and watchrooms (server / client) | `server/joint.ts` / `web/src/components/Joint.tsx` |
 | Checklists (server / client) | `server/lists.ts` / `web/src/state/lists.ts`, `web/src/blocks/checklist.tsx` |
 | Emoji picker, floating things | `web/src/components/EmojiPicker.tsx`, `web/src/lib/emoji.json` (names from emojibase, MIT), `web/src/lib/popover.ts` |
 | Message box, uploads, GIF picker | `web/src/blocks/chat/Composer.tsx`, `GifPicker.tsx`, `web/src/lib/upload.ts`, `klipy.ts` |

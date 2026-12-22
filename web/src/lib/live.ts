@@ -16,6 +16,9 @@ let announce = 0
 
 const send = (e: ClientEvent) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(e)) }
 export const sendLive = send
+let rooms: number[] = []
+/** Tells who's in which watchroom. Said again on every new connection. */
+export function announceRooms(ids: number[]) { rooms = ids; send({ t: 'rooms', ids }) }
 
 function watchChanged() {
   clearTimeout(announce)
@@ -29,6 +32,7 @@ function open() {
     tries = 0
     onStatus(true)
     watchChanged()
+    if (rooms.length) announceRooms(rooms)
     // Anything may have changed while we were away.
     if (opened) reconnects.forEach(fn => fn())
     opened = true

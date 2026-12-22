@@ -56,7 +56,7 @@ export interface Folders { folders: Folder[]; /** Folder ids by artwork key. */ 
 export interface Follow { source: FollowSource; value: string; label: string }
 
 export type BlockType =
-  | 'danbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist'
+  | 'danbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist' | 'room'
   /** A mat other blocks lie on. It's stored like a block, so it syncs like one. */
   | 'group'
 export interface Block {
@@ -74,8 +74,10 @@ export type Attachment =
   | ({ kind: 'gif' } & Gif)
   /** An invitation to a checklist. */
   | { kind: 'list'; list: number; code: string; title: string }
+  /** An invitation to a watchroom. */
+  | { kind: 'room'; room: number; code: string; title: string }
 /** What the browser sends: an upload by its id, or a GIF or artwork as it is. */
-export type Outgoing = { file: string } | { gif: Gif } | { art: Art } | { list: number }
+export type Outgoing = { file: string } | { gif: Gif } | { art: Art } | { list: number } | { room: number }
 export interface Reaction { emoji: string; users: number[] }
 /** The message a reply answers, shortened. `kind` tells what was attached. */
 export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null }
@@ -93,9 +95,19 @@ export interface Friend extends User { online: boolean }
 export interface Suggested extends User { mutual: number }
 export interface Social { suggested: Suggested[]; friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[] }
 
+/** What people own together, and join with a code. */
+export interface Joint { id: number; name: string; code: string; ownerId: number | null; members: User[] }
 /** `by` is who checked it. `rev` counts changes, so an older version never replaces a newer one. */
 export interface ListItem { id: string; text: string; done: boolean; by: number | null; pos: number; rev: number }
-export interface Checklist { id: number; name: string; code: string; ownerId: number | null; members: User[]; items: ListItem[] }
+export interface Checklist extends Joint { items: ListItem[] }
+
+export interface RoomVideo { id: string; url: string }
+/**
+ * What a watchroom plays. While `playing`, the video is at `pos` seconds plus the time since `at`, times `rate`.
+ * `at` and `now` (when this was sent) are the server's clock. `by` is who changed it last.
+ */
+export interface RoomState { video: RoomVideo | null; playing: boolean; pos: number; rate: number; at: number; rev: number; by: number | null; now: number }
+export interface Room extends Joint { queue: RoomVideo[]; state: RoomState; /** Who has it open right now. */ here: number[] }
 
 export interface BoardPatch { upsert: Block[]; remove: string[] }
 export type FeedKind = 'danbooru' | 'pixiv' | 'twitter' | 'news' | 'streams'
@@ -107,6 +119,10 @@ export type ServerEvent =
   | { t: 'list'; list: Checklist }
   | { t: 'list-item'; list: number; id: string; item: ListItem | null }
   | { t: 'list-gone'; id: number }
+  | { t: 'room'; room: Room }
+  | { t: 'room-state'; id: number; state: RoomState }
+  | { t: 'room-here'; id: number; here: number[] }
+  | { t: 'room-gone'; id: number }
   | { t: 'social' }
   | { t: 'read'; conversationId: number }
   | { t: 'favorite'; conversationId: number; on: boolean }
@@ -126,3 +142,5 @@ export type ClientEvent =
   | { t: 'typing'; conversationId: number }
   /** The complete set of feeds this tab shows, as "kind?query". */
   | { t: 'watch'; feeds: string[] }
+  /** Every watchroom open in this tab. */
+  | { t: 'rooms'; ids: number[] }

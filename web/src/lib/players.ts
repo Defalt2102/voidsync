@@ -1,0 +1,142 @@
+/**
+ * One way to steer every player a watchroom knows. YouTube, Vimeo and Twitch are told what to do by messages to their
+ * frame, so none of their scripts run in this page. Others can only be shown (`playerFor` gives null).
+ */
+import type { Playable } from './video.ts'
+
+export interface Reading {
+  /** null while it loads, stalls or shows an ad. */
+  playing: boolean | null
+  /** It never started, so it shows its own big play button. */
+  idle: boolean
+  ended: boolean; live: boolean; pos: number; duration: number; rate: number
+  /** What the player itself said last, and when. `pos` goes on from there. */
+  said: { pos: number; t: number }
+}
+export interface Player {
+  read: () => Reading | null
+  play: (refused: () => void) => void; pause: () => void; seek: (pos: number) => void; rate: (rate: number) => void
+  destroy: () => void; onChange: () => void
+  /** Can be moved by fractions of a second. */
+  exact: boolean
+  /** Runs a little faster or slower to make up for `off` seconds. */
+  nudge: (off: number, rate: number) => void; readonly nudged: boolean
+}
+
+export function filePlayer(el: HTMLVideoElement): Player {
+  const events = ['play', 'playing', 'pause', 'seeking', 'seeked', 'ended', 'ratechange', 'loadedmetadata'], heard = () => p.onChange()
+  let refusedOnce = false
+  /** The speed set by `nudge`, until the person picks one. */
+  let nudge = 0
+  const p: Player = {
+    exact: true, get nudged() { return nudge > 0 && Math.abs(el.playbackRate - nudge) < 0.001 }, onChange: () => {},
+    read: () => el.readyState < 1 ? null : {
+      playing: el.paused ? false : el.readyState < 3 || el.seeking ? null : true, idle: refusedOnce && el.paused, ended: el.ended, live: el.duration === Infinity,
+      pos: el.currentTime, duration: el.duration || 0, rate: el.playbackRate, said: { pos: el.currentTime, t: performance.now() },
+    },
+    play: refused => { el.play().then(() => { refusedOnce = false }, e => { if (e?.name === 'NotAllowedError') { refusedOnce = true; refused() } }) },
+    pause: () => el.pause(), seek: pos => { el.currentTime = pos }, rate: r => { nudge = 0; el.playbackRate = r },
+    nudge: (off, rate) => {
+      const next = off ? rate * (1 + Math.max(-0.06, Math.min(0.06, off * 0.4))) : rate
+      if (Math.abs(el.playbackRate - next) < 0.004) return
+      nudge = off ? next : 0; el.playbackRate = next
+    },
+    destroy: () => { for (const e of events) el.removeEventListener(e, heard) },
+  }
+  for (const e of events) el.addEventListener(e, heard)
+  return p
+}
+
+type Site = 'youtube' | 'vimeo' | 'twitch'
+const ORIGIN: Record<Site, string> = { youtube: 'https://www.youtube-nocookie.com', vimeo: 'https://player.vimeo.com', twitch: 'https://player.twitch.tv' }
+/** Which way of steering fits, if any. Live channels and playlists run by themselves. */
+export function siteOf(v: Playable): Site | null {
+  const u = new URL(v.src)
+  if (u.origin === ORIGIN.youtube) return u.pathname === '/embed/videoseries' ? null : 'youtube'
+  if (u.origin === ORIGIN.vimeo) return 'vimeo'
+  return u.origin === ORIGIN.twitch && u.searchParams.has('video') ? 'twitch' : null
+}
+/** The frame's address, opened near the right spot so it needn't jump first. */
+export function frameSrc(v: Playable, playing: boolean, pos: number) {
+  const u = new URL(v.src), site = siteOf(v), at = Math.floor(pos)
+  u.searchParams.set('autoplay', /twitch|kick/.test(u.host) ? String(playing) : playing ? '1' : '0')
+  if (site === 'youtube') { u.searchParams.set('enablejsapi', '1'); u.searchParams.set('origin', location.origin); if (at > 2) u.searchParams.set('start', String(at)) }
+  if (site === 'twitch' && at > 2) u.searchParams.set('time', `${at}s`)
+  if (site === 'vimeo' && at > 2) u.hash = `t=${at}s`
+  return u.href
+}
+
+export function framePlayer(frame: HTMLIFrameElement, site: Site): Player {
+  const now = () => performance.now()
+  let s: Reading | null = null
+  const send = (m: unknown) => frame.contentWindow?.postMessage(m, ORIGIN[site])
+  const youtube = (func: string, ...args: unknown[]) => send(JSON.stringify({ event: 'command', func, args, id: 1, channel: 'widget' }))
+  const vimeo = (method: string, value?: unknown) => send(value === undefined ? { method } : { method, value })
+  const twitch = (eventName: number, params?: unknown) => send({ eventName, params, namespace: 'twitch-embed-player-proxy' })
+  const know = (d: Partial<Reading>) => {
+    s = { playing: null, idle: true, ended: false, live: false, pos: 0, duration: 0, rate: 1, said: { pos: 0, t: now() }, ...s, ...d }
+    if (d.pos !== undefined) s.said = { pos: d.pos, t: now() }
+    p.onChange()
+  }
+  /** Position and state often come apart. A position alone keeps the state. */
+  const hear: Record<Site, (d: any) => void> = {
+    youtube: d => {
+      const i = d.event === 'onStateChange' ? { playerState: d.info } : ['infoDelivery', 'initialDelivery'].includes(d.event) ? d.info : null
+      if (!i) return
+      const state = i.playerState, n: Partial<Reading> = {}
+      if (typeof state === 'number') Object.assign(n, { playing: state === 1 ? true : [2, 0, 5, -1].includes(state) ? false : null, idle: state === -1 || state === 5, ended: state === 0 })
+      if (typeof i.currentTime === 'number') n.pos = i.currentTime
+      if (typeof i.duration === 'number') n.duration = i.duration
+      if (typeof i.playbackRate === 'number') n.rate = i.playbackRate
+      if (i.videoData) n.live = !!i.videoData.isLive
+      if (Object.keys(n).length) know(n)
+    },
+    vimeo: d => {
+      const v = d.data ?? {}, n: Partial<Reading> = {}
+      if (d.event === 'ready') { for (const e of ['play', 'playing', 'pause', 'ended', 'timeupdate', 'seeking', 'seeked', 'bufferstart', 'bufferend', 'playbackratechange']) vimeo('addEventListener', e); return know({ playing: false }) }
+      if (d.event === 'play' || d.event === 'playing' || d.event === 'bufferend') Object.assign(n, { playing: true, idle: false, ended: false })
+      else if (d.event === 'timeupdate') { if (s?.playing === null) n.playing = true }
+      else if (d.event === 'pause') Object.assign(n, { playing: false, idle: false })
+      else if (d.event === 'ended') Object.assign(n, { playing: false, ended: true })
+      else if (d.event === 'seeked') n.ended = false
+      else if (d.event === 'bufferstart') { if (s?.playing) n.playing = null }
+      else if (d.event !== 'seeking' && d.event !== 'playbackratechange') return
+      if (typeof v.seconds === 'number') n.pos = v.seconds
+      if (typeof v.duration === 'number') n.duration = v.duration
+      if (typeof v.playbackRate === 'number') n.rate = v.playbackRate
+      know(n)
+    },
+    twitch: d => {
+      if (d.namespace !== 'twitch-embed-player-proxy' || d.eventName !== 'UPDATE_STATE' || !d.params) return
+      const v = d.params, n: Partial<Reading> = {}
+      if (v.playback) Object.assign(n, { playing: v.playback === 'Playing' ? true : v.playback === 'Buffering' ? null : false, ended: v.playback === 'Ended', ...(v.playback === 'Playing' && { idle: false }) })
+      if (typeof v.currentTime === 'number' && v.currentTime !== s?.pos) n.pos = v.currentTime
+      if (typeof v.duration === 'number') n.duration = v.duration
+      if (Object.keys(n).length) know(n)
+    },
+  }
+  const listen = (e: MessageEvent) => {
+    if (e.source !== frame.contentWindow || e.origin !== ORIGIN[site]) return
+    let d = e.data
+    if (typeof d === 'string') { try { d = JSON.parse(d) } catch { return } }
+    if (d && typeof d === 'object') hear[site](d)
+  }
+  addEventListener('message', listen)
+  // YouTube starts talking once it has heard this, Vimeo answers it in case its "ready" was missed.
+  const hello = setInterval(() => {
+    if (s) return clearInterval(hello)
+    if (site === 'youtube') send(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }))
+    if (site === 'vimeo') vimeo('ping')
+  }, 300)
+  const p: Player = {
+    exact: false, nudged: false, nudge: () => {}, onChange: () => {},
+    // Between two reports the video goes on.
+    read: () => s && { ...s, pos: s.said.pos + (s.playing ? Math.min(2, (now() - s.said.t) / 1000) * s.rate : 0) },
+    play: () => ({ youtube: () => youtube('playVideo'), vimeo: () => vimeo('play'), twitch: () => twitch(3) })[site](),
+    pause: () => ({ youtube: () => youtube('pauseVideo'), vimeo: () => vimeo('pause'), twitch: () => twitch(2) })[site](),
+    seek: pos => ({ youtube: () => youtube('seekTo', pos, true), vimeo: () => vimeo('setCurrentTime', pos), twitch: () => twitch(4, pos) })[site](),
+    rate: r => { if (site === 'youtube') youtube('setPlaybackRate', r); if (site === 'vimeo') vimeo('setPlaybackRate', r) },
+    destroy: () => { removeEventListener('message', listen); clearInterval(hello) },
+  }
+  return p
+}

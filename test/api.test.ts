@@ -329,6 +329,46 @@ test('checklists: joining by code, live changes, owner rights', async () => {
   assert.equal((await b.call('GET', '/lists')).body[0].items.length, 0)
 })
 
+test('watchrooms: one clock for everyone, and only members steer', async () => {
+  const a = await signUp('room_a'), b = await signUp('room_b'), c = await signUp('room_c')
+  const room = (await a.call('POST', '/rooms', { name: 'Movie night' })).body, at = `/rooms/${room.id}`
+  assert.equal(room.state.video, null)
+  assert.equal((await c.call('POST', `${at}/videos`, { url: 'https://youtu.be/aaaaaaaaaaa', later: false })).status, 404)
+  await b.call('POST', '/rooms/join', { code: room.code })
+  const ws = new WebSocket(base.replace('http', 'ws') + '/ws', { headers: { cookie: b.cookie() } }), events: any[] = []
+  await new Promise(r => ws.once('open', r))
+  ws.on('message', d => events.push(JSON.parse(String(d))))
+  const outsider = new WebSocket(base.replace('http', 'ws') + '/ws', { headers: { cookie: c.cookie() } })
+  await new Promise(r => outsider.once('open', r))
+  for (const w of [ws, outsider]) w.send(JSON.stringify({ t: 'rooms', ids: [room.id] }))
+  await new Promise(r => setTimeout(r, 50))
+  const get = async () => (await a.call('GET', '/rooms')).body[0]
+  assert.deepEqual((await get()).here, [b.id])
+
+  assert.equal((await a.call('POST', `${at}/videos`, { url: 'javascript:alert(1)', later: false })).status, 400)
+  // "Later" with nothing on plays right away.
+  for (const n of ['a', 'b', 'c']) await a.call('POST', `${at}/videos`, { url: `https://youtu.be/${n.repeat(11)}`, later: true })
+  const r = await get(), first = r.state.video.id
+  assert.deepEqual([r.state.playing, r.queue.length], [true, 2])
+  const did = { video: first, playing: false, pos: 61.5, rate: 1, at: Date.now() }
+  assert.equal((await b.call('POST', `${at}/play`, did)).body.pos, 61.5)
+  assert.equal((await c.call('POST', `${at}/play`, did)).status, 404)
+  // Everyone's video ends, and it still goes on by one.
+  await Promise.all([a, b, a].map(x => x.call('POST', `${at}/next`, { from: first, ended: true })))
+  const then = await get()
+  assert.deepEqual([then.state.video.url.at(-1), then.queue.length, then.state.playing, then.state.pos], ['b', 1, true, 0])
+  // A late word about the old video changes nothing.
+  assert.equal((await b.call('POST', `${at}/play`, did)).body.rev, then.state.rev)
+  await new Promise(r => setTimeout(r, 50))
+  assert.equal(events.filter(e => e.t === 'room-state').at(-1).state.pos, 61.5)
+
+  const chat = await befriend(a, c), sent = (await a.call('POST', `/conversations/${chat}/messages`, { attachment: { room: room.id } })).body.attachment
+  assert.deepEqual(sent, { kind: 'room', room: room.id, code: room.code, title: 'Movie night' })
+  assert.equal((await a.call('DELETE', `${at}/members/${b.id}`)).status, 204)
+  assert.deepEqual((await get()).here, [])
+  ws.close(); outsider.close()
+})
+
 test('chats: pings reach only who is meant, and favourites are your own', async () => {
   const a = await signUp('ping_a'), b = await signUp('ping_b'), c = await signUp('ping_c')
   for (const x of [b, c]) { await a.call('POST', '/friends', { username: x === b ? 'ping_b' : 'ping_c' }); await x.call('POST', `/friends/${a.id}/accept`) }
