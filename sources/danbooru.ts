@@ -9,11 +9,23 @@ const MINORS = new Set(['loli', 'shota', 'oppai_loli', 'toddlercon', 'toddler', 
 const words = (s?: string) => (s ?? '').split(' ').filter(Boolean)
 const pretty = (tag: string) => tag.replace(/_/g, ' ')
 
+/** A key Danbooru turned away. Everything public still loads without it. */
+let refused = ''
+async function ask(path: string, params: Record<string, string>) {
+  const { danbooruLogin: login, danbooruKey: key } = keys, mine = login && key ? `${login}:${key}` : ''
+  if (!mine || mine === refused) return getJson('Danbooru', endpoint(path, params))
+  try { return await getJson('Danbooru', endpoint(path, { ...params, login: login!, api_key: key! })) } catch (e: any) {
+    if (e?.upstream !== 401 && e?.upstream !== 403) throw e
+    const raw = await getJson('Danbooru', endpoint(path, params))
+    refused = mine
+    return raw
+  }
+}
+const keyNotice = () => (refused && refused === `${keys.danbooruLogin}:${keys.danbooruKey}` ? 'Danbooru doesn’t accept your name and API key, so this loads without them. You can add them again in your profile.' : undefined)
+
 function endpoint(path: string, params: Record<string, string>) {
   const url = new URL(path, BASE)
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v)
-  const { danbooruLogin: login, danbooruKey: key } = keys
-  if (login && key) { url.searchParams.set('login', login); url.searchParams.set('api_key', key) }
   return url
 }
 
@@ -37,24 +49,29 @@ export function toArt(p: any): (Art & { rating: string; all: string[] }) | null 
   }
 }
 
-export interface DanbooruQuery { queries: string[]; hide: string[]; sensitive: boolean; explicit: boolean; page: number }
+/** Danbooru's own order of what's popular lately, or the best scores of a longer time. These don't count towards the two-tag limit. */
+export const trends = { now: 'order:rank', week: 'order:score age:<1w', month: 'order:score age:<1mo' }
+export interface DanbooruQuery { trend?: keyof typeof trends; queries: string[]; hide: string[]; sensitive: boolean; explicit: boolean; page: number }
 
 /** One request per followed tag, merged. That also sidesteps the two-tag limit for anonymous access. */
-export async function posts({ queries, hide, sensitive, explicit, page }: DanbooruQuery): Promise<Page<Art>> {
-  const { results, failed } = await gather(queries.length ? queries : [''], q =>
-    cached(`danbooru:${q}:${page}`, 25_000, async () => {
-      const raw = await getJson('Danbooru', endpoint('/posts.json', { tags: q, limit: String(LIMIT), page: String(page) }))
+export async function posts({ trend, queries, hide, sensitive, explicit, page }: DanbooruQuery): Promise<Page<Art>> {
+  const allowed = ['g', ...(sensitive ? ['s'] : []), ...(explicit ? ['q', 'e'] : [])]
+  // Asked for by rating, or the few general posts would be lost among the rest.
+  const asked = trend ? [`${trends[trend]} rating:${allowed.join(',')}`] : queries.length ? queries : ['']
+  const { results, failed } = await gather(asked, q =>
+    cached(`danbooru:${q}:${page}`, trend ? 5 * 60_000 : 25_000, async () => {
+      const raw = await ask('/posts.json', { tags: q, limit: String(LIMIT), page: String(page) })
       return { full: raw.length >= LIMIT, items: (raw as any[]).map(toArt).filter(a => a !== null) }
     }))
-  const allowed = ['g', ...(sensitive ? ['s'] : []), ...(explicit ? ['q', 'e'] : [])]
   const hidden = new Set(hide)
   const items = results.flatMap(r => r.items)
     .filter(a => allowed.includes(a.rating) && !a.all.some(t => hidden.has(t) || (a.rating !== 'g' && MINORS.has(t))))
     .map(({ rating, all: _a, ...a }): Art => ({ ...a, explicit: rating === 'q' || rating === 'e' }))
+  const unique = uniqueBy(items, a => a.key)
   return {
-    items: uniqueBy(items, a => a.key).sort(byDate),
+    items: trend ? unique : unique.sort(byDate),
     next: results.some(r => r.full) && page < 50 ? page + 1 : null,
-    notice: failed.length ? `Couldn’t load: ${failed.join(', ')}` : undefined,
+    notice: failed.length ? `Couldn’t load: ${failed.join(', ')}` : keyNotice(),
   }
 }
 
@@ -62,6 +79,6 @@ export interface TagHit { value: string; count: number; kind: string }
 const KINDS: Record<number, string> = { 0: 'tag', 1: 'artist', 3: 'series', 4: 'character', 5: 'meta' }
 
 export const autocomplete = (q: string) => cached(`danbooru-ac:${q}`, 3600_000, async (): Promise<TagHit[]> => {
-  const raw = await getJson('Danbooru', endpoint('/autocomplete.json', { 'search[query]': q, 'search[type]': 'tag_query', limit: '8' }))
+  const raw = await ask('/autocomplete.json', { 'search[query]': q, 'search[type]': 'tag_query', limit: '8' })
   return raw.map((r: any) => ({ value: r.value, count: r.post_count ?? r.tag?.post_count ?? 0, kind: KINDS[r.category ?? r.tag?.category] ?? 'tag' }))
 })

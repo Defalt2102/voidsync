@@ -1,5 +1,15 @@
 # Release notes
 
+## 1.19.0
+
+### Danbooru
+
+- **Trending.** A Danbooru block can show what's popular right now, this week or this month.
+  - Choose it under Show in the block settings. Your ratings and hidden tags apply.
+- **Fixed: a name and API key that Danbooru refuses no longer empty your blocks.** Pictures load without them, and the block tells you.
+- **Clearer answers when adding a key.** VoidSync now says what's wrong with it.
+  - Keys that may only read posts work too.
+
 ## 1.18.1
 
 ### Posts from X in chats

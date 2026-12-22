@@ -10,8 +10,9 @@ const MAX_ITEMS = 600
 /**
  * Loads a feed, pages through it, and keeps it live. New items slide in on
  * their own while the reader is at the top, and wait behind a pill otherwise.
+ * A `ranked` feed has its own order: at the top it's put in that order again, and further down it stays put.
  */
-export function useFeed<T>(address: string | null, keyOf: (t: T) => string, replace = false) {
+export function useFeed<T>(address: string | null, keyOf: (t: T) => string, replace = false, ranked = false) {
   const epoch = useEpoch(s => s.n)
   const [state, set] = useState<State<T>>(start)
   const scroller = useRef<HTMLDivElement>(null)
@@ -26,10 +27,15 @@ export function useFeed<T>(address: string | null, keyOf: (t: T) => string, repl
       const fresh = page.items.filter(i => !known.has(key.current(i)))
       const base = { ...s, page, loading: false, error: undefined }
       if (!fresh.length) return { ...base, waiting: [] }
+      if (ranked) {
+        if ((scroller.current?.scrollTop ?? 0) > 60) return s
+        const now = new Set(page.items.map(key.current))
+        return { ...s, page, loading: false, error: undefined, items: [...page.items, ...s.items.filter(i => !now.has(key.current(i)))].slice(0, MAX_ITEMS), waiting: [] }
+      }
       const reading = (scroller.current?.scrollTop ?? 0) > 60
       return reading ? { ...base, waiting: fresh } : { ...base, items: [...fresh, ...s.items].slice(0, MAX_ITEMS), waiting: [] }
     })
-  }, [replace])
+  }, [replace, ranked])
 
   const load = useCallback(async () => {
     const mine = ++run.current

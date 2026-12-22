@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, mock, test } from 'node:test'
 import { danbooruImage, pixivImage } from '../server/image.ts'
 import * as danbooru from '../sources/danbooru.ts'
+import { keys } from '../sources/keys.ts'
 import { parseNews } from '../sources/news.ts'
 import { parseHolodex, parseKick, parseTwitch, parseYoutube, parseYoutubeLive, streams } from '../sources/streams.ts'
 import { parseTweets } from '../sources/twitter.ts'
@@ -29,6 +30,32 @@ test('danbooru merges tags, drops duplicates, ratings and hidden tags', async ()
   const s = await danbooru.posts({ queries: ['a', 'b'], hide: [], sensitive: true, explicit: false, page: 1 })
   assert.ok(s.items.some(i => i.key === 'danbooru:4'))
   assert.ok(!s.items.some(i => i.key === 'danbooru:3'))
+})
+
+test('danbooru trending keeps its order and asks for the allowed ratings', async () => {
+  const asked: string[] = []
+  answer(u => { asked.push(new URL(u).searchParams.get('tags')!); return [post(1), post(3), post(2, 's')] })
+  const run = (o: object) => danbooru.posts({ trend: 'now', queries: ['ignored'], hide: [], sensitive: false, explicit: false, page: 1, ...o })
+  assert.deepEqual((await run({})).items.map(i => i.key), ['danbooru:1', 'danbooru:3'])
+  assert.deepEqual((await run({ trend: 'week', sensitive: true })).items.map(i => i.key), ['danbooru:1', 'danbooru:3', 'danbooru:2'])
+  assert.deepEqual(asked, ['order:rank rating:g', 'order:score age:<1w rating:g,s'])
+})
+
+test('a key danbooru refuses does not empty the feed', async () => {
+  Object.assign(keys, { danbooruLogin: 'me', danbooruKey: 'old' })
+  try {
+    const asked: string[] = []
+    answer(u => { asked.push(u); return u.includes('api_key=old') ? new Response('{}', { status: 401 }) : [post(1)] })
+    const run = (q: string) => danbooru.posts({ queries: [q], hide: [], sensitive: false, explicit: false, page: 1 })
+    const r = await run('k1')
+    assert.equal(r.items.length, 1)
+    assert.match(r.notice!, /API key/)
+    await run('k2')
+    assert.deepEqual(asked.map(u => u.includes('api_key')), [true, false, false])
+    keys.danbooruKey = 'new'
+    assert.equal((await run('k3')).notice, undefined)
+    assert.match(asked.at(-1)!, /login=me&api_key=new/)
+  } finally { delete keys.danbooruLogin; delete keys.danbooruKey }
 })
 
 test('one failing tag does not empty the feed, all failing does', async () => {

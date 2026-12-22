@@ -31,10 +31,11 @@ const registry: Record<FeedKind, Def<any>> = {
   danbooru: define({
     every: 30_000,
     query: z.object({
+      trend: z.enum(['now', 'week', 'month']).optional(),
       q: csv(/^[^\s,]+( [^\s,]+)?$/, 40, 'has too many tags. Danbooru allows two per search.'),
       hide: csv(/^[^\s,]+$/, 100, 'isn’t a single tag.'), sensitive: flag, explicit: flag, page,
     }),
-    load: q => danbooru.posts({ queries: q.q, hide: q.hide, sensitive: q.sensitive, explicit: q.explicit, page: q.page }),
+    load: q => danbooru.posts({ trend: q.trend, queries: q.q, hide: q.hide, sensitive: q.sensitive, explicit: q.explicit, page: q.page }),
   }),
   pixiv: define({
     every: 120_000,

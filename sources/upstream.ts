@@ -33,7 +33,7 @@ export async function request(name: string, url: string | URL, headers: Record<s
   console.warn(`[${name}] HTTP ${res.status} from ${new URL(url).host}`)
   if (res.status === 429) throw new HttpError(503, `${name} is limiting requests right now. It will recover on its own.`)
   if (res.status === 404) throw new HttpError(404, `${name} couldn’t find that.`)
-  throw new HttpError(502, `${name} refused the request (HTTP ${res.status}).`)
+  throw Object.assign(new HttpError(502, `${name} refused the request (HTTP ${res.status}).`), { upstream: res.status })
 }
 export const getJson = async (name: string, url: string | URL, headers?: Record<string, string>): Promise<any> => {
   const res = await request(name, url, { Accept: 'application/json', ...headers })
