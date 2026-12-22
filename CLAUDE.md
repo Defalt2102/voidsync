@@ -38,7 +38,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Friends, chats (server / client) | `server/social.ts` / `web/src/state/social.ts` |
 | Chat list, favourites | `web/src/blocks/chat.tsx`, `chat/ChatRow.tsx` |
 | Pings: who's meant / sound, notifications / name list | `shared/mentions.ts` / `web/src/state/pings.ts` (plays `web/src/sounds/ping.mp3`), `web/src/components/Pings.tsx` / `chat/Mentions.tsx` |
-| Explicit pictures: blur / marking / the setting | `chat/Attachment.tsx` (`Veiled`) / `Composer.tsx`, `rated` in `web/src/state/social.ts`, `explicit` in `sources/danbooru.ts` / `SidePanel.tsx` |
+| Explicit pictures: blur / marking / the setting | `chat/Attachment.tsx` (`Veiled`) / `Composer.tsx`, `rated` in `web/src/state/social.ts`, `explicit` in `sources/danbooru.ts` / `web/src/components/Profile.tsx` |
 | Who's online, and who may see it | `watcherIds` in `server/users.ts`, `server/hub.ts` / `useOnline` in `web/src/state/social.ts` |
 | Pinned chats: place, dragging, staying above fullscreen | `web/src/lib/pins.ts` (used by `BlockFrame.tsx`), `web/src/lib/overlay.ts` (dialogs beside them) |
 | Pinned chats over a player in fullscreen: look, see-through slider | `.cinema` in `web/src/styles/canvas.css`, `web/src/components/Glass.tsx` |
@@ -71,7 +71,8 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Discord linking / its benefits, shown once per account / using the Discord picture | `server/discord.ts`, `web/src/components/Accounts.tsx` / `web/src/components/DiscordOffer.tsx` / `web/src/lib/discord.ts`, `ProfilePicture.tsx` |
 | What others see of a user | `server/users.ts` |
 | Profile cards, nicknames and notes, blocking (server / client) | `server/people.ts` / `web/src/components/ProfileCard.tsx`, `called` in `web/src/state/social.ts` |
-| Your own profile: status, sharing, password, blocked people | `web/src/components/You.tsx`, `SidePanel.tsx` |
+| Your own profile: first page, settings categories (`openProfile(section)` opens one) / status, sharing, password, blocked people | `web/src/components/Profile.tsx` / `web/src/components/You.tsx` |
+| Theme, accent colour (`--hue` on the page, saved with the account) | `web/src/components/Appearance.tsx`, `paintAccent` in `web/src/state/session.ts`, `web/public/theme.js` |
 | "Watching now" | `hub.watching` in `server/rooms.ts`, `web/src/blocks/chat/Friends.tsx` |
 | Shared folders (server / client) | `server/albums.ts` / `web/src/state/albums.ts`, `web/src/blocks/saved.tsx` |
 | Admins: resets, locks, maintenance / becoming one / the panel / the screens others see | `server/admin.ts` / `server/link-admin.ts` / `web/src/components/Admin.tsx`, `web/src/state/admin.ts` / `web/src/components/Gates.tsx` |

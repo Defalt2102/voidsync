@@ -27,7 +27,7 @@ async function ask(params: Record<string, string>) {
     if (e?.upstream !== 401 && e?.upstream !== 403) throw e
     // Only Danbooru itself answers with data. A page is a protection in between, and says nothing about the key.
     if (e.said !== undefined) refused = { key, at: Date.now(), why: alreadyIn(e.said) ? '' : `Danbooru answered “${e.said || 'Refused'}” (HTTP ${e.upstream}) for the name ${keys.danbooruLogin}, so this loads without your key. ${
-      e.upstream === 403 ? 'The key may be limited: on Danbooru, let it read posts from any IP address.' : 'You can add both again in your profile.'}` }
+      e.upstream === 403 ? 'The key may be limited: on Danbooru, let it read posts from any IP address.' : 'You can add both again under Connections in your settings.'}` }
     return plain()
   }
 }
@@ -64,7 +64,7 @@ export const trends = { now: 'order:rank', week: 'order:score age:<1w', month: '
 export interface DanbooruQuery { trend?: keyof typeof trends; queries: string[]; hide: string[]; sensitive: boolean; explicit: boolean; page: number }
 
 /** How many tags one search may have depends on the account: two, or more with Gold. Danbooru decides. */
-const tooMany = (e: any) => { const n = e?.upstream === 422 && e.said?.match(/more than (\d+) tags/)?.[1]; return n ? `Danbooru lets you search ${n} tags at a time here. More takes a Gold account, signed in on Danbooru in this browser or added in your profile.` : '' }
+const tooMany = (e: any) => { const n = e?.upstream === 422 && e.said?.match(/more than (\d+) tags/)?.[1]; return n ? `Danbooru lets you search ${n} tags at a time here. More takes a Gold account, signed in on Danbooru in this browser or added under Connections in your settings.` : '' }
 /** A few random posts with one of these tags. */
 export async function random({ queries, hide, sensitive, explicit }: Pick<DanbooruQuery, 'queries' | 'hide' | 'sensitive' | 'explicit'>): Promise<Page<Art>> {
   const allowed = ratings(sensitive, explicit), q = queries[Math.floor(Math.random() * queries.length)] ?? ''

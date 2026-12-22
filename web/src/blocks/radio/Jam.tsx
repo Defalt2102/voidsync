@@ -12,7 +12,7 @@ import { roomCall, serverNow } from '../../state/rooms.ts'
 import { useSession } from '../../state/session.ts'
 import { called } from '../../state/social.ts'
 import { useLinked } from '../../state/spotify.ts'
-import { useUI } from '../../state/ui.ts'
+import { openProfile } from '../../state/ui.ts'
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 const at = (n: NonNullable<Jam['now']>) => Math.min(n.duration, n.pos + (n.playing ? Math.max(0, serverNow() - n.at) / 1000 : 0))
@@ -57,7 +57,7 @@ export function JamCard({ room, jam }: { room: Room; jam: Jam }) {
         <span className="tag">{mine ? 'Your Spotify Jam' : `${host ? called(host) : 'Someone'}’s Spotify Jam`}</span>
         {now ? <><b title={now.title}>{now.title}</b><small>{now.artist}</small>
           <div className="time"><i style={{ '--at': now.duration ? pos / now.duration : 0 } as any} /><span>{now.playing ? clock(pos) : <Pause size={12} fill="currentColor" aria-label="Paused" />}</span><span>{clock(now.duration)}</span></div></>
-          : <><b>Listen together in Spotify</b><small>{!mine ? 'The music plays in your Spotify app.' : linked ? 'Play something in Spotify, and everyone here sees it.' : possible ? <>Link Spotify, and everyone here sees what’s playing. <button type="button" className="link" onClick={() => useUI.setState({ panel: 'profile' })}>Open your profile</button></> : 'The others can join with the button below.'}</small></>}
+          : <><b>Listen together in Spotify</b><small>{!mine ? 'The music plays in your Spotify app.' : linked ? 'Play something in Spotify, and everyone here sees it.' : possible ? <>Link Spotify, and everyone here sees what’s playing. <button type="button" className="link" onClick={() => openProfile('connections')}>Open Connections</button></> : 'The others can join with the button below.'}</small></>}
         <div className="row"><button type="button" className="btn primary" onClick={() => openWindow(jam.url)}>{mine ? 'Open the Jam' : 'Join the Jam'}<ExternalLink size={14} /></button>
           <button type="button" className="btn ghost" onClick={() => void roomCall('DELETE', `${room.id}/jam`)}>Back to the radio</button></div>
         {now && <a href={now.url} target="_blank" rel="noreferrer">Song on Spotify</a>}

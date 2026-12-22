@@ -52,6 +52,7 @@ const profile = z.object({
   displayName: z.string().trim().min(1, 'Your display name can’t be empty.').max(32, 'Keep your display name under 32 characters.').optional(),
   hue: z.number().int().min(0).max(359).optional(),
   theme: z.enum(['dark', 'light']).optional(),
+  accent: z.number().int().min(0).max(359).optional(),
   explicit: z.boolean().optional(),
   offered: z.boolean().optional(),
   mode: z.enum(['on', 'away', 'dnd']).optional(),
@@ -153,8 +154,8 @@ export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me:
   router.patch('/me', requireUser, (req: Request, res: Response) => {
     const p = parse(profile, req.body)
     const m = { ...req.user, ...p }
-    db.prepare('UPDATE users SET display_name = ?, hue = ?, theme = ?, seen_version = ?, explicit = ?, mode = ?, status = ?, bio = ?, watching = ?, discord_offered = ? WHERE id = ?').run(m.displayName, m.hue, m.theme, m.seen, m.explicit ? 1 : 0, m.mode, m.status, m.bio, m.watching ? 1 : 0, m.offered ? 1 : 0, m.id)
-    on.change(m, Object.keys(p).some(k => !['theme', 'explicit', 'seen', 'offered'].includes(k)))
+    db.prepare('UPDATE users SET display_name = ?, hue = ?, theme = ?, accent = ?, seen_version = ?, explicit = ?, mode = ?, status = ?, bio = ?, watching = ?, discord_offered = ? WHERE id = ?').run(m.displayName, m.hue, m.theme, m.accent, m.seen, m.explicit ? 1 : 0, m.mode, m.status, m.bio, m.watching ? 1 : 0, m.offered ? 1 : 0, m.id)
+    on.change(m, Object.keys(p).some(k => !['theme', 'accent', 'explicit', 'seen', 'offered'].includes(k)))
     res.json(m)
   })
 

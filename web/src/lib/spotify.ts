@@ -65,7 +65,7 @@ function connect() {
     const sdk: Sdk = new (window as any).Spotify.Player({ name: 'VoidSync', volume: 0.7, getOAuthToken: (cb: (t: string) => void) => { spotifyToken().then(cb, () => {}) } })
     const no = (e: string, why: string) => sdk.addListener(e, () => { fail(new Error(why)); give(why) })
     no('account_error', 'Whole songs need Spotify Premium.')
-    no('authentication_error', 'Spotify didn’t accept the sign-in. Link it again in your profile.')
+    no('authentication_error', 'Spotify didn’t accept the sign-in. Link it again under Connections in your settings.')
     no('initialization_error', 'This browser can’t play Spotify’s protected songs.')
     sdk.addListener('ready', d => done({ sdk, id: d.device_id }))
     sdk.addListener('autoplay_failed', () => refused())

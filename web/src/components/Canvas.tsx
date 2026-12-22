@@ -9,7 +9,7 @@ import { wheelZoom } from '../lib/wheelZoom.ts'
 import { toggleTheme, useSession } from '../state/session.ts'
 import { addBlock, addStarter, camera, fit, fly, isStacked, onCamera, setCamera, tidy, toWorld, useBoard, zoomAt } from '../state/board.ts'
 import { drawGroup } from '../state/groups.ts'
-import { useUI } from '../state/ui.ts'
+import { openProfile, useUI } from '../state/ui.ts'
 import { BlockFrame } from './BlockFrame.tsx'
 import { Mat } from './Mat.tsx'
 
@@ -21,7 +21,7 @@ function menu(e: MouseEvent) {
     [{ label: 'Add a block here', icon: Plus, more: blockOrder.filter(t => t !== 'group' || !isStacked()).map(t => ({ label: meta[t].name, icon: registry[t].icon as LucideIcon, run: () => addBlock(t, {}, at) })) }],
     [{ label: 'Tidy up', icon: LayoutGrid, run: tidy }, { label: 'Show everything', icon: Maximize, run: fit }],
     [{ label: dark ? 'Use light mode' : 'Use dark mode', icon: dark ? Sun : Moon, run: () => toggleTheme(new DOMRect(x, y)) },
-      { label: 'Your profile', icon: UserRound, run: () => useUI.setState({ panel: 'profile' }) }, { label: 'What’s new', icon: Sparkles, run: () => useUI.setState({ notes: true }) }])
+      { label: 'Your profile', icon: UserRound, run: () => openProfile() }, { label: 'What’s new', icon: Sparkles, run: () => useUI.setState({ notes: true }) }])
 }
 
 /** What reacts to the pointer itself. Everywhere else, dragging moves the canvas. */

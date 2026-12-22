@@ -127,7 +127,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     limitRequests(String(req.user.id))
     const other = db.prepare('SELECT * FROM users WHERE username = ?').get(username.replace(/^@/, '')) as any
     const bars = other ? (db.prepare('SELECT user_id FROM barred WHERE (user_id = ?1 AND other = ?2) OR (user_id = ?2 AND other = ?1)').all(req.user.id, other.id) as any[]).map(b => b.user_id) : []
-    if (bars.includes(req.user.id)) throw new HttpError(400, `You blocked ${other.display_name}. Unblock them first, in your profile.`)
+    if (bars.includes(req.user.id)) throw new HttpError(400, `You blocked ${other.display_name}. Unblock them first, in your settings under Privacy and content.`)
     // Someone who blocked this person looks like nobody.
     if (!other || bars.length) throw new HttpError(404, `Nobody here is called “${username}”. Check the spelling.`)
     const me = req.user.id

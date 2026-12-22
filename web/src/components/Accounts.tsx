@@ -1,4 +1,4 @@
-/** Linked accounts in the profile panel. */
+/** Everything VoidSync connects to: the category Connections in the settings. */
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { alreadyIn } from '../../../sources/danbooru.ts'
@@ -77,7 +77,7 @@ export function Accounts() {
   const added = (name: string, text: string, clear: Keys) => <Row name={name} text={text}><button className="btn" onClick={() => setKeys(clear)}>Remove</button></Row>
   return (
     <section className="accounts">
-      <h3>Linked accounts</h3>
+      <h3>Linked to your profile</h3>
       <Row name="Discord" text={discord !== null ? `Linked as ${discord}` : features.discord
         ? 'Brings your banner and picture here, and helps you find people you know.' : 'Not set up on this server yet.'}>
         {discord !== null ? <button className="btn" disabled={busy} onClick={() => void run(() => api('DELETE', '/discord'))}>Unlink</button>
@@ -85,7 +85,7 @@ export function Accounts() {
       </Row>
       <Spotify />
       {!features.serverFeeds && !features.demo && <>
-        <h3>Feeds</h3>
+        <h3>Sites in this browser</h3>
         <p className="dim">Feeds load from your own browser and connection. Sign-ins and keys stay in this browser and never reach the VoidSync server.</p>
         <Companion version={version} />
         {version && features.relay && (['Danbooru', 'Pixiv'] as const).filter(s => (blocked[s] ?? 0) > Date.now()).map(s => (
@@ -104,7 +104,6 @@ export function Accounts() {
           <Row name="Holodex" text="Optional. A free key lists every VTuber who’s live, not only the channels you add. It’s in your account settings on holodex.net." />
           <KeyForm fields={[['holodex', 'Holodex API key']]} /></>)}
       </>}
-      <p className="dim">VoidSync {__VERSION__}. <button className="link" onClick={() => useUI.setState({ notes: true })}>See what’s new</button></p>
     </section>
   )
 }

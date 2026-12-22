@@ -1,15 +1,16 @@
 import { create } from 'zustand'
 import { flushSync } from 'react-dom'
-import type { Features, Me, Theme } from '../../../shared/types.ts'
+import { ACCENT, type Features, type Me, type Theme } from '../../../shared/types.ts'
 import { api, errorText, get, whenClosed, whenSignedOut } from '../lib/api.ts'
 import { connect, disconnect, onLive } from '../lib/live.ts'
-import { wantPicture } from '../lib/discord.ts'
-import { toast, useUI } from './ui.ts'
+import { pictureWaits, wantPicture } from '../lib/discord.ts'
+import { openProfile, toast } from './ui.ts'
 
-interface Session { me: Me | null; ready: boolean; error?: string; features: Features; theme: Theme; /** Why VoidSync is closed right now. */ closed: string | null }
+interface Session { me: Me | null; ready: boolean; error?: string; features: Features; theme: Theme; /** The hue of the accent colour. */ accent: number; /** Why VoidSync is closed right now. */ closed: string | null }
 export const useSession = create<Session>(() => ({
   me: null, ready: false, closed: null, features: { demo: false, serverFeeds: false, holodex: false, discord: false, klipyKey: null, maxUpload: 50 * 1048576, relay: false, maintenance: false, spotify: null },
   theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
+  accent: Number(document.documentElement.style.getPropertyValue('--hue') || ACCENT),
 }))
 
 function paint(theme: Theme) {
@@ -18,8 +19,15 @@ function paint(theme: Theme) {
   useSession.setState({ theme })
 }
 
+/** Everything takes its accent colour from --hue, unless it has its own. */
+export function paintAccent(accent: number) {
+  document.documentElement.style.setProperty('--hue', String(accent))
+  try { localStorage.setItem('voidsync-accent', String(accent)) } catch { /* private mode */ }
+  useSession.setState({ accent })
+}
+
 async function enter(me: Me) {
-  paint(me.theme)
+  paint(me.theme); paintAccent(me.accent)
   if (me.mustChange) return useSession.setState({ me, ready: true, error: undefined })
   const features = await get<Session['features']>('/features').catch(() => useSession.getState().features)
   useSession.setState({ me, ready: true, error: undefined, features, closed: null })
@@ -35,9 +43,11 @@ function returned() {
   const result = new URLSearchParams(location.search).get('discord')
   if (!result) return
   history.replaceState(null, '', '/')
+  // The picture is waiting to be cropped on the first page.
+  const picture = result === 'linked' && pictureWaits()
   if (result !== 'linked') wantPicture(false)
   if (outcomes[result]) toast(outcomes[result])
-  useUI.setState({ panel: 'profile' })
+  openProfile(picture ? null : 'connections')
 }
 function leave() { disconnect(); useSession.setState({ me: null, ready: true }) }
 whenSignedOut(leave)
@@ -91,4 +101,5 @@ onLive(e => {
   if (e.t !== 'me') return
   useSession.setState({ me: e.me })
   if (e.me.theme !== useSession.getState().theme) paint(e.me.theme)
+  if (e.me.accent !== useSession.getState().accent) paintAccent(e.me.accent)
 })

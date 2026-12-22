@@ -4,6 +4,7 @@ import { api } from './api.ts'
 const KEY = 'voidsync-discord-picture'
 /** Remembered while the browser is away at Discord. */
 export function wantPicture(on: boolean) { try { if (on) sessionStorage.setItem(KEY, '1'); else sessionStorage.removeItem(KEY) } catch { /* storage is blocked */ } }
+export const pictureWaits = () => { try { return sessionStorage.getItem(KEY) === '1' } catch { return false } }
 /** Whether it was asked for. Only says so once. */
 export function pictureWanted() { try { const on = sessionStorage.getItem(KEY) === '1'; wantPicture(false); return on } catch { return false } }
 

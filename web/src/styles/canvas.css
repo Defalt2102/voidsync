@@ -34,6 +34,7 @@ body:is(.moving, .grabbed) iframe { pointer-events: none }
 .block-settings .scroll { flex: 1; height: auto }
 .block-settings footer { display: flex; justify-content: space-between; padding: 10px 14px; border-top: 1px solid var(--line) }
 .swatches { display: flex; gap: 9px }
+.swatches .site { outline: 2px dashed var(--line); outline-offset: 3px }
 .swatches button { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; transition: transform .4s var(--spring) }
 .swatches button:hover, .swatches [aria-checked=true] { transform: scale(1.15) }
 

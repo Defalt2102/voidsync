@@ -4,7 +4,7 @@
  */
 import { create } from 'zustand'
 import { useSession } from './session.ts'
-import { toast, useUI } from './ui.ts'
+import { openProfile, toast } from './ui.ts'
 
 interface Link { client: string; name: string; access: string; refresh: string; expires: number }
 /** `trouble` is why whole songs don't play here although it's linked. Spotify's own player takes over then. */
@@ -46,7 +46,7 @@ class Ended extends Error {}
 async function askToken(fields: Record<string, string>) {
   const res = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', body: new URLSearchParams(fields), signal: AbortSignal.timeout(15_000) }).catch(() => { throw new Error('Can’t reach Spotify right now.') })
   const b = await res.json().catch(() => null)
-  if (b?.error === 'invalid_grant') throw new Ended('Spotify ended the link. Link it again in your profile.')
+  if (b?.error === 'invalid_grant') throw new Ended('Spotify ended the link. Link it again under Connections in your settings.')
   if (!res.ok) throw new Error(b?.error === 'invalid_client' ? 'Spotify doesn’t know this server’s client ID. Whoever runs VoidSync can check it in the admin panel.' : 'Spotify didn’t answer as expected. Try again in a moment.')
   return b as { access_token: string; refresh_token?: string; expires_in: number }
 }
@@ -74,7 +74,7 @@ async function returned() {
   history.replaceState(null, '', '/')
   let left: { verifier: string; state: string; client: string } | null = null
   try { left = JSON.parse(sessionStorage.getItem(LEFT) ?? 'null'); sessionStorage.removeItem(LEFT) } catch { /* storage is blocked */ }
-  useUI.setState({ panel: 'profile' })
+  openProfile('connections')
   if (!code) return toast('Spotify wasn’t linked.')
   if (!left || left.state !== q.get('state')) return toast('That took too long. Try linking Spotify again.')
   try {

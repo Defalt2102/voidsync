@@ -793,6 +793,13 @@ test('guessing: looks, own hints, handing over and closing', async () => {
   assert.deepEqual([(await a.call('GET', '/games')).body, (await c.call('GET', '/games')).body], [[], []])
 })
 
+test('the accent colour is kept with the account', async () => {
+  const a = await signUp('hue_a')
+  assert.equal((await a.call('GET', '/me')).body.accent, 300)
+  for (const accent of [-1, 360, 1.5, 'red']) assert.equal((await a.call('PATCH', '/me', { accent })).status, 400)
+  await a.call('PATCH', '/me', { accent: 0 }); assert.equal((await a.call('GET', '/me')).body.accent, 0)
+})
+
 test('radio: Spotify songs, previews, and a shared Jam', async () => {
   const a = await signUp('sp_a'), b = await signUp('sp_b'), c = await signUp('sp_c')
   const r = (await a.call('POST', '/rooms', { name: 'Mix', radio: true })).body, at = `/rooms/${r.id}`

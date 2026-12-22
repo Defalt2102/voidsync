@@ -1,5 +1,16 @@
 # Release notes
 
+## 1.35.0
+
+### Your profile
+
+- **Appearance comes first.** Your profile opens with the theme and your accent colour.
+- **Pick an accent colour for all of VoidSync.** It changes buttons, links, dots and the void, on all your devices.
+  - Six colours, or any other with the slider.
+  - Blocks and groups with a colour of their own keep it. In a block's settings, "Your accent colour" makes it follow yours again.
+- **Everything else is behind the Settings button.** It's sorted into Connections, Notifications, Privacy and content, and Account.
+  - All linked accounts are under Connections.
+
 ## 1.32.0
 
 ### Spotify in the radio
