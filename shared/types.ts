@@ -74,6 +74,8 @@ export interface Block {
   title?: string; accent?: string; config: Record<string, any>
   /** The group it's on. That one may be gone. */
   group?: string
+  /** The board it's on. Missing on blocks from before 1.25, which are on `main`. */
+  board?: string
 }
 
 export interface Gif { id: string; title: string; src: string; thumb: string; w: number; h: number }
@@ -136,6 +138,8 @@ export interface RoomVideo { id: string; url: string }
 export interface RoomState { video: RoomVideo | null; playing: boolean; pos: number; rate: number; at: number; rev: number; by: number | null; now: number }
 export interface Room extends Joint { queue: RoomVideo[]; state: RoomState; /** Who has it open right now. */ here: number[] }
 
+/** One of a user's canvases. The first is always `main`. */
+export interface BoardInfo { id: string; name: string }
 export interface BoardPatch { upsert: Block[]; remove: string[] }
 export type FeedKind = 'danbooru' | 'pixiv' | 'twitter' | 'news' | 'streams'
 
@@ -170,6 +174,7 @@ export type ServerEvent =
   | { t: 'presence'; userId: number; online: boolean }
   | { t: 'typing'; conversationId: number; userId: number }
   | { t: 'board'; patch: BoardPatch; origin: string }
+  | { t: 'boards'; boards: BoardInfo[] }
   | { t: 'follow'; follow: Follow; on: boolean }
   | { t: 'save'; key: string; art: Art | null }
   | { t: 'emotes'; servers: EmoteServer[] }

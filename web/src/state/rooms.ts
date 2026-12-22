@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import type { Room, RoomState } from '../../../shared/types.ts'
 import { api, errorText, get } from '../lib/api.ts'
 import { announceRooms, onLive, onReconnect } from '../lib/live.ts'
-import { addBlock, flyTo, useBoard } from './board.ts'
+import { addBlock, flyTo, seek } from './board.ts'
 import { useSession } from './session.ts'
 import { toast } from './ui.ts'
 
@@ -59,7 +59,7 @@ export function needRooms() { if (!useRooms.getState().loaded && !loading) reloa
 
 /** Goes to the block showing this room, or adds one. */
 export function openRoom(id: number) {
-  const b = Object.values(useBoard.getState().blocks).find(b => b.type === 'room' && b.config.room === id)
+  const b = seek(b => b.type === 'room' && b.config.room === id)
   if (b) flyTo(b)
   else addBlock('room', { room: id })
 }

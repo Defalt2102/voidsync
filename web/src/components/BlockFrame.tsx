@@ -1,6 +1,6 @@
 import { memo, Suspense, useCallback, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { Boxes, CopyPlus, Focus, Plus, Settings2, Trash2, Pin, PinOff, Ungroup } from 'lucide-react'
+import { Boxes, CopyPlus, Focus, LayoutDashboard, Plus, Settings2, Trash2, Pin, PinOff, Ungroup } from 'lucide-react'
 import { meta } from '../blocks/meta.ts'
 import { registry, type ViewType } from '../blocks/registry.ts'
 import { ripple } from '../lib/dots.ts'
@@ -9,7 +9,7 @@ import { matAt, middle } from '../lib/mats.ts'
 import { offer, type Item } from '../lib/menu.ts'
 import { inCinema, grabPin, nudgePin, togglePin, useLift, usePinned } from '../lib/pins.ts'
 import { ghost, place } from '../lib/ghost.ts'
-import { camera, duplicateBlock, edgePan, flyTo, GRID, isStacked, raise, removeBlock, snap, toWorld, updateConfig, useBoard, type Rect } from '../state/board.ts'
+import { camera, duplicateBlock, edgePan, flyTo, GRID, isStacked, moveToBoard, raise, removeBlock, snap, toWorld, updateConfig, useBoard, type Rect } from '../state/board.ts'
 import { invite, nameOf, putOn, settle, takeOff, wrap } from '../state/groups.ts'
 import { useUI } from '../state/ui.ts'
 import { BlockSettings } from './BlockSettings.tsx'
@@ -30,6 +30,15 @@ function groupItem(b: Block): Item | null {
   const mats = Object.values(blocks).filter(m => m.type === 'group').slice(0, 12)
   return { label: 'Put in a group', icon: Boxes, more: [{ label: 'New group', icon: Plus, run: () => wrap(b.id) }, ...mats.map(m => ({ label: nameOf(m), run: () => putOn(b.id, m.id) }))] }
 }
+
+export function boardItem(b: Block): Item | null {
+  const { boards, board } = useBoard.getState()
+  return boards.length < 2 ? null : { label: 'Move to another board', icon: LayoutDashboard, more: boards.filter(x => x.id !== board).map(x => ({ label: x.name, icon: LayoutDashboard, run: () => moveToBoard(b.id, x.id) })) }
+}
+/** The name of another board under the pointer, bottom left. */
+const tabAt = (p: { x: number; y: number }) => { const t = document.elementsFromPoint(p.x, p.y).find(e => (e as HTMLElement).dataset?.board) as HTMLElement | undefined; return t?.dataset.board === useBoard.getState().board ? undefined : t }
+let landing: HTMLElement | undefined
+function light(t?: HTMLElement) { if (t === landing) return; landing?.classList.remove('landing'); t?.classList.add('landing'); landing = t }
 
 export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
   const block = useBoard(s => s.blocks[id])
@@ -88,6 +97,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
       }
       now = { ...now, x: b.x + dx, y: b.y + dy }
       const v = voidCenter(), near = Math.hypot(pointer.x - v.x, pointer.y - v.y) < v.reach
+      light(near ? undefined : tabAt(pointer))
       if (near !== over) { over = near; useUI.setState({ drag: { over } }); node.classList.toggle('doomed', over) }
       tilt += (Math.max(-7, Math.min(7, (now.x - lastX) * 0.35)) - tilt) * 0.18
       lastX = now.x
@@ -114,10 +124,13 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
       node.classList.remove('dragging', 'resizing', 'doomed')
       document.body.classList.remove('moving')
       ghost(null); invite()
+      const tab = landing?.dataset.board
+      light()
       if (!started) return
       useUI.setState({ drag: null })
       // Continue from where the shrunken block is seen.
       if (over) return swallow({ ...now, x: now.x + (hold.x - b.w / 2) * 0.65, y: now.y + (hold.y - b.h / 2) * 0.65 }, 0.35)
+      if (tab && !edges) { node.style.transform = place(b.x, b.y); return moveToBoard(id, tab) }
       const done = edges
         ? { w: Math.max(m.minW, snap(now.w)), h: Math.max(m.minH, snap(now.h)) }
         : { x: snap(now.x), y: snap(now.y) }
@@ -169,7 +182,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
       onPointerDownCapture={() => raise(id)}
       onContextMenu={e => offer(e, [
         !(pinned && inCinema()) && { label: 'Block settings', icon: Settings2, run: () => useBoard.setState({ settings: id }) }, pin, !spot && !pinned && { label: 'Zoom to this block', icon: Focus, run: () => flyTo(block) },
-        { label: 'Duplicate block', icon: CopyPlus, run: () => duplicateBlock(id) }, !pinned && groupItem(block), { label: 'Remove block', icon: Trash2, danger: true, run: () => swallow(shown) }])}>
+        { label: 'Duplicate block', icon: CopyPlus, run: () => duplicateBlock(id) }, !pinned && groupItem(block), !pinned && !spot && boardItem(block), { label: 'Remove block', icon: Trash2, danger: true, run: () => swallow(shown) }])}>
       <div className="shell">
         <header className="block-head" tabIndex={0} onPointerDown={e => grab(e, null)} onKeyDown={keys}
           onDoubleClick={e => { if (!(e.target as Element).closest('button') && !pinned) flyTo(block) }}

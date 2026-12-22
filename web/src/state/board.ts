@@ -1,10 +1,11 @@
 /** The canvas: blocks, camera, and syncing both with everything else. */
 import { create } from 'zustand'
-import type { Art, Block, BoardPatch, BlockType } from '../../../shared/types.ts'
+import type { Art, Block, BoardInfo, BoardPatch, BlockType } from '../../../shared/types.ts'
 import { api, clientId, errorText, get } from '../lib/api.ts'
 import { around, byPlace, looseIn, matAt, membersOf } from '../lib/mats.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
 import { meta } from '../blocks/meta.ts'
+import { record, undoLast, type Before } from './history.ts'
 import { useSession } from './session.ts'
 import { toast } from './ui.ts'
 
@@ -13,12 +14,14 @@ export const snap = (n: number) => Math.round(n / GRID) * GRID
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface Camera { x: number; y: number; s: number }
 
-interface Board { blocks: Record<string, Block>; order: string[]; loaded: boolean; spawned: Set<string>; settings: string | null
+interface Board { /** On the board that's shown, and chats pinned to the screen. */ blocks: Record<string, Block>; /** On the other boards. */ elsewhere: Record<string, Block>
+  boards: BoardInfo[]; board: string; order: string[]; loaded: boolean; spawned: Set<string>; settings: string | null
   /** The group whose name is being typed. */
   naming: string | null
   /** The group everything else makes room for, and where it and its blocks are shown. See groups.ts. */
   focus: { id: string; scale: number; rects: Record<string, Rect> } | null }
-const blank: Board = { blocks: {}, order: [], loaded: false, spawned: new Set(), settings: null, naming: null, focus: null }
+const shown = () => { try { return localStorage.getItem('voidsync-board') ?? 'main' } catch { return 'main' } }
+const blank: Board = { blocks: {}, elsewhere: {}, boards: [{ id: 'main', name: 'Home' }], board: shown(), order: [], loaded: false, spawned: new Set(), settings: null, naming: null, focus: null }
 export const useBoard = create<Board>(() => blank)
 
 /* ---------- Sync ---------- */
@@ -34,15 +37,15 @@ function schedule(now = false) {
 async function flush(leaving = false) {
   clearTimeout(timer)
   if (!dirty.size && !removed.size) return
-  const { blocks } = useBoard.getState()
+  const blocks = everything()
   const ids = [...dirty], gone = [...removed]
   const patch: BoardPatch = { upsert: ids.flatMap(id => blocks[id] ?? []), remove: gone }
   dirty.clear(); removed.clear()
   try { await api('PATCH', '/board', patch, leaving) } catch (e: any) {
     // A refused change won't pass later either. Anything else is retried.
     if (e.status >= 400 && e.status < 500 && e.status !== 429) return toast(errorText(e))
-    for (const id of ids) if (useBoard.getState().blocks[id]) dirty.add(id)
-    for (const id of gone) if (!useBoard.getState().blocks[id]) removed.add(id)
+    for (const id of ids) if (everything()[id]) dirty.add(id)
+    for (const id of gone) if (!everything()[id]) removed.add(id)
     clearTimeout(timer)
     timer = window.setTimeout(() => void flush(), 3000)
   }
@@ -56,29 +59,50 @@ function commit(blocks: Record<string, Block>) {
   const next = [...order.filter(id => blocks[id]), ...ids.filter(id => !order.includes(id))]
   useBoard.setState({ blocks, order: next })
 }
+export const everything = () => ({ ...useBoard.getState().elsewhere, ...useBoard.getState().blocks })
+/** Blocks of a board that's gone are on the first one. */
+export const boardOf = (b: Block) => (b.board && useBoard.getState().boards.some(x => x.id === b.board) ? b.board : 'main')
+/** Sorts all blocks into the board that's shown and the others. */
+function spreadOut(all: Record<string, Block>) {
+  const { board } = useBoard.getState(), here: Record<string, Block> = {}, elsewhere: Record<string, Block> = {}
+  for (const b of Object.values(all)) (b.config.pin || boardOf(b) === board ? here : elsewhere)[b.id] = b
+  useBoard.setState({ elsewhere })
+  commit(here)
+}
+function setBoards(boards: BoardInfo[]) {
+  const all = everything()
+  useBoard.setState({ boards })
+  if (!boards.some(b => b.id === useBoard.getState().board)) return switchBoard('main')
+  spreadOut(all)
+}
 export async function loadBoard() {
   await flush()
-  const list = await get<Block[]>('/board')
-  commit(Object.fromEntries(list.filter(b => meta[b.type]).map(b => [b.id, b])))
+  const [list, boards] = await Promise.all([get<Block[]>('/board'), get<BoardInfo[]>('/boards')])
+  useBoard.setState({ boards, ...(!boards.some(b => b.id === useBoard.getState().board) && { board: 'main' }) })
+  spreadOut(Object.fromEntries(list.filter(b => meta[b.type]).map(b => [b.id, b])))
   useBoard.setState({ loaded: true })
 }
 onLive(e => {
+  if (e.t === 'boards') return setBoards(e.boards)
   if (e.t !== 'board' || e.origin === clientId) return
-  const blocks = { ...useBoard.getState().blocks }
+  const blocks = everything()
   for (const b of e.patch.upsert) if (!dirty.has(b.id) && meta[b.type]) blocks[b.id] = b
   for (const id of e.patch.remove) delete blocks[id]
-  commit(blocks)
+  spreadOut(blocks)
 })
 onReconnect(() => void loadBoard().catch(() => {}))
-useSession.subscribe((s, p) => { if (!s.me && p.me) { dirty.clear(); removed.clear(); useBoard.setState(blank) } })
+useSession.subscribe((s, p) => { if (!s.me && p.me) { dirty.clear(); removed.clear(); useBoard.setState({ ...blank, board: shown() }) } })
 
 /* ---------- Editing ---------- */
 
 /** Several at once, so they move together everywhere. */
+const placing = ['x', 'y', 'w', 'h', 'group', 'board'] as const
 export function change(patches: Record<string, Partial<Block>>, now = false) {
   const blocks = { ...useBoard.getState().blocks }
+  const moved = Object.entries(patches).filter(([id, p]) => blocks[id] && placing.some(k => k in p && p[k] !== blocks[id][k]))
+  if (moved.length) record(Object.fromEntries(moved.map(([id]) => [id, blocks[id]])))
   for (const [id, p] of Object.entries(patches)) if (blocks[id]) { blocks[id] = { ...blocks[id], ...p }; dirty.add(id) }
-  commit(blocks)
+  if (moved.some(([, p]) => 'board' in p)) spreadOut({ ...useBoard.getState().elsewhere, ...blocks }); else commit(blocks)
   schedule(now)
 }
 export const updateBlock = (id: string, p: Partial<Block>, now = false) => change({ [id]: p }, now)
@@ -91,7 +115,9 @@ export function raise(id: string) {
   if (b && b.z < topZ()) updateBlock(id, { z: topZ() + 1 })
 }
 
-export function insert(list: Block[]) {
+export function insert(given: Block[]) {
+  const list = given.map(b => ({ ...b, board: b.board ?? useBoard.getState().board }))
+  record(Object.fromEntries(list.map(b => [b.id, null])))
   useBoard.setState(s => ({ spawned: new Set([...s.spawned, ...list.map(b => b.id)]) }))
   commit({ ...useBoard.getState().blocks, ...Object.fromEntries(list.map(b => [b.id, b])) })
   for (const b of list) { dirty.add(b.id); removed.delete(b.id) }
@@ -99,6 +125,7 @@ export function insert(list: Block[]) {
 }
 export function removeAll(list: Block[]) {
   const blocks = { ...useBoard.getState().blocks }
+  record(Object.fromEntries(list.map(b => [b.id, b])))
   for (const { id } of list) { delete blocks[id]; dirty.delete(id); removed.add(id) }
   commit(blocks)
   schedule(true)
@@ -107,7 +134,88 @@ export function removeBlock(id: string) {
   const gone = useBoard.getState().blocks[id]
   if (!gone) return
   removeAll([gone])
-  toast(`${gone.title || meta[gone.type].name} fell into the void.`, { label: 'Undo', run: () => insert([gone]) })
+  toast(`${gone.title || meta[gone.type].name} fell into the void.`, { label: 'Undo', run: undoLast() })
+}
+/** Puts blocks back to how they were, and returns how they are now, for the way back. */
+export function restore(before: Before): Before {
+  const all = everything(), inverse: Before = {}, back: string[] = []
+  for (const [id, b] of Object.entries(before)) {
+    const now = all[id] ?? null
+    inverse[id] = now
+    if (!b) { delete all[id]; dirty.delete(id); removed.add(id); continue }
+    // What's in it may have changed since. That stays.
+    all[id] = now ? { ...now, x: b.x, y: b.y, w: b.w, h: b.h, group: b.group, board: b.board } : b
+    dirty.add(id); removed.delete(id)
+    if (!now) back.push(id)
+  }
+  useBoard.setState(s => ({ spawned: new Set([...s.spawned, ...back]) }))
+  spreadOut(all)
+  schedule(true)
+  // Shows what came back, or where something went.
+  const one = Object.keys(before).map(id => all[id]).find(b => b && !b.config.pin)
+  if (one && boardOf(one) !== useBoard.getState().board) switchBoard(boardOf(one))
+  const v = viewRect()
+  if (one && (one.x + one.w < v.x || one.y + one.h < v.y || one.x > v.x + v.w || one.y > v.y + v.h)) setTimeout(() => flyTo(one), 60)
+  return inverse
+}
+
+/* ---------- Boards ---------- */
+
+export function switchBoard(id: string) {
+  const { board, focus } = useBoard.getState()
+  if (id === board) return
+  const all = everything()
+  clearTimeout(saveCamera); cancelAnimationFrame(flight)
+  if (!focus) keepCamera(board)
+  useBoard.setState({ board: id, settings: null, naming: null, focus: null })
+  try { localStorage.setItem('voidsync-board', id) } catch { /* private mode */ }
+  spreadOut(all)
+  const c = savedCamera(id)
+  if (c) setCamera(c, true); else { setCamera({ x: 0, y: 0, s: 1 }, true); if (useBoard.getState().order.length) fit() }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelector('.world')?.animate({ opacity: [0, 1] }, { duration: 260, easing: 'ease-out' })
+}
+const boardCall = (method: string, id: string, body?: unknown) => api(method, `/boards/${id}`, body).catch(async e => { toast(errorText(e)); await loadBoard().catch(() => {}) })
+export function addBoard() {
+  const { boards } = useBoard.getState()
+  if (boards.length >= 12) return void toast('You can have up to 12 boards. Delete one first.')
+  let n = boards.length + 1
+  while (boards.some(b => b.name === `Board ${n}`)) n++
+  const b = { id: newId(), name: `Board ${n}` }
+  setBoards([...boards, b])
+  switchBoard(b.id)
+  void boardCall('PUT', b.id, { name: b.name })
+  return b.id
+}
+export function renameBoard(id: string, name: string) {
+  const { boards } = useBoard.getState()
+  if (boards.find(b => b.id === id)?.name === name) return
+  setBoards(boards.map(b => (b.id === id ? { ...b, name } : b)))
+  void boardCall('PUT', id, { name })
+}
+export async function removeBoard(id: string) {
+  const board = useBoard.getState().boards.find(b => b.id === id), gone = Object.values(everything()).filter(b => boardOf(b) === id && !b.config.pin)
+  if (!board) return
+  await flush()
+  if (useBoard.getState().board === id) switchBoard('main')
+  await boardCall('DELETE', id)
+  toast(`${board.name} is deleted.`, { label: 'Undo', run: async () => { await boardCall('PUT', id, { name: board.name }); if (!useBoard.getState().boards.some(b => b.id === id)) setBoards([...useBoard.getState().boards, board]); if (gone.length) insert(gone); switchBoard(id) } })
+}
+/** Moves a block, or a group with what's on it, to another board. It keeps its place there if that's free. */
+export function moveToBoard(id: string, to: string) {
+  const { blocks, elsewhere, boards } = useBoard.getState(), b = blocks[id]
+  if (!b || boardOf(b) === to) return
+  const there = Object.values(elsewhere).filter(o => boardOf(o) === to), on = b.type === 'group' ? membersOf(blocks, id) : []
+  if (there.length + on.length + 1 > 60) return toast('A board holds up to 60 blocks.')
+  let dx = 0
+  while (there.some(o => hits({ ...b, x: b.x + dx }, o))) dx += GRID * 2
+  change({ [id]: { x: b.x + dx, board: to, ...(b.type !== 'group' && { group: undefined }) }, ...Object.fromEntries(on.map(m => [m.id, { x: m.x + dx, board: to }])) }, true)
+  toast(`Moved to ${boards.find(x => x.id === to)?.name}.`, { label: 'Go there', run: () => switchBoard(to) })
+}
+/** The block that fits best, on this board or else on another, which is then shown. */
+export function seek(fits: (b: Block) => boolean) {
+  const { blocks, elsewhere } = useBoard.getState(), here = Object.values(blocks).find(fits), there = here ? undefined : Object.values(elsewhere).find(fits)
+  if (there) switchBoard(boardOf(there))
+  return here ?? there
 }
 
 const GAP = GRID
@@ -133,7 +241,7 @@ export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(9)),
 /** Whether that many more fit. Says so if not. */
 export function roomFor(n: number) {
   if (Object.keys(useBoard.getState().blocks).length + n <= 60) return true
-  toast('A canvas holds up to 60 blocks. Drop one into the void first.')
+  toast('A board holds up to 60 blocks. Drop one into the void first.')
   return false
 }
 /** A new mat. Blocks lying there that aren't in a group yet go onto it, or only those in `take`. */
@@ -205,7 +313,7 @@ export function showArtist({ source, artistKey, artist }: Art) {
 /** With `open`, that conversation is shown in it. */
 export function showChat(open?: number) {
   const all = Object.values(useBoard.getState().blocks).filter(b => b.type === 'chat')
-  const chat = all.find(b => open && b.config.open === open) ?? all[0]
+  const chat = (open ? seek(b => b.type === 'chat' && b.config.open === open) : undefined) ?? all[0] ?? seek(b => b.type === 'chat')
   if (!chat) return void addBlock('chat', open ? { open } : {})
   if (open && chat.config.open !== open) updateConfig(chat.id, { open })
   flyTo(chat)
@@ -244,10 +352,13 @@ export function tidy() {
 
 /* ---------- Camera. Kept outside React: it moves every frame. ---------- */
 
-export const camera: Camera = (() => {
-  try { const c = JSON.parse(localStorage.getItem('voidsync-camera') ?? ''); if (Number.isFinite(c.x + c.y + c.s) && c.s > 0) return c } catch { /* first visit */ }
-  return { x: 0, y: 0, s: 1 }
-})()
+const cameraKey = (board: string) => (board === 'main' ? 'voidsync-camera' : `voidsync-camera-${board}`)
+function savedCamera(board: string): Camera | null {
+  try { const c = JSON.parse(localStorage.getItem(cameraKey(board)) ?? ''); if (Number.isFinite(c.x + c.y + c.s) && c.s > 0) return c } catch { /* first visit */ }
+  return null
+}
+const keepCamera = (board: string) => { try { localStorage.setItem(cameraKey(board), JSON.stringify(camera)) } catch { /* private mode */ } }
+export const camera: Camera = savedCamera(shown()) ?? { x: 0, y: 0, s: 1 }
 const cameraListeners = new Set<() => void>()
 export const onCamera = (fn: () => void) => { cameraListeners.add(fn); fn(); return () => { cameraListeners.delete(fn) } }
 let saveCamera = 0
@@ -262,7 +373,7 @@ export function setCamera(c: Partial<Camera>, sure = false) {
   cameraListeners.forEach(f => f())
   clearTimeout(saveCamera)
   if (focus) return
-  saveCamera = window.setTimeout(() => { try { localStorage.setItem('voidsync-camera', JSON.stringify(camera)) } catch { /* private mode */ } }, 400)
+  saveCamera = window.setTimeout(() => keepCamera(useBoard.getState().board), 400)
 }
 export const viewRect = (): Rect => ({ x: -camera.x / camera.s, y: -camera.y / camera.s, w: innerWidth / camera.s, h: innerHeight / camera.s })
 export const toWorld = (px: number, py: number) => ({ x: (px - camera.x) / camera.s, y: (py - camera.y) / camera.s })

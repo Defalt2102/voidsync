@@ -33,6 +33,11 @@ export function openDb(path: string): DB {
       id TEXT NOT NULL, data TEXT NOT NULL,
       PRIMARY KEY (user_id, id)
     );
+    CREATE TABLE IF NOT EXISTS boards (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      id TEXT NOT NULL, name TEXT NOT NULL,
+      PRIMARY KEY (user_id, id)
+    );
     CREATE TABLE IF NOT EXISTS follows (
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       source TEXT NOT NULL, value TEXT NOT NULL, label TEXT NOT NULL,

@@ -1,0 +1,8 @@
+.bar.boards { left: 16px; bottom: 16px; max-width: calc(50vw - 110px); overflow-x: auto; scrollbar-width: none }
+.boards .btn { flex: none; max-width: 180px; padding: 7px 12px; font-size: 14px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background .2s, color .2s, scale .3s var(--spring) }
+.boards .btn[aria-current=true] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent) }
+.boards .btn.landing { color: var(--ink); background: color-mix(in srgb, var(--accent) 34%, transparent); scale: 1.08 }
+.boards input { flex: none; width: 140px; padding: 5px 10px; font-size: 14px }
+.boards .icon-btn { flex: none }
+.focusing .boards { opacity: 0; pointer-events: none }
+@media (max-width: 720px) { .bar.boards { left: 10px; bottom: 10px; max-width: calc(50vw - 62px) } }

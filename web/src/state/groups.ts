@@ -3,7 +3,8 @@ import type { Block } from '../../../shared/types.ts'
 import { meta } from '../blocks/meta.ts'
 import { ghost } from '../lib/ghost.ts'
 import { around, byPlace, HEAD, looseIn, matAt, membersOf, middle, PAD, spread } from '../lib/mats.ts'
-import { addGroup, camera, change, fly, freeSpot, GRID, hits, insert, isStacked, pack, removeAll, roomFor, setCamera, snap, toWorld, useBoard, type Camera, type Rect } from './board.ts'
+import { addGroup, camera, change, fly, freeSpot, GRID, hits, isStacked, pack, removeAll, roomFor, setCamera, snap, toWorld, useBoard, type Camera, type Rect } from './board.ts'
+import { undoLast } from './history.ts'
 import { toast, useUI } from './ui.ts'
 
 const all = () => useBoard.getState().blocks
@@ -67,7 +68,7 @@ export function tidyGroup(id: string) {
 export function removeGroup(id: string, blocks: boolean) {
   const mat = all()[id], gone = [mat, ...(blocks ? membersOf(all(), id) : [])]
   removeAll(gone)
-  toast(blocks ? `${nameOf(mat)} fell into the void.` : `${nameOf(mat)} is ungrouped.`, { label: 'Undo', run: () => insert(gone) })
+  toast(blocks ? `${nameOf(mat)} fell into the void.` : `${nameOf(mat)} is ungrouped.`, { label: 'Undo', run: undoLast() })
 }
 
 /** Lights up the mat a dragged block would land on. */

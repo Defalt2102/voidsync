@@ -1,5 +1,21 @@
 # Release notes
 
+## 1.25.0
+
+### Boards
+
+- **Several boards:** press + at the bottom left, for example one for art and one for streams.
+  - Double-click a board's name to rename it. Right-click it to delete it.
+  - Drag a block onto a board's name to move it there, or right-click the block.
+- **A chat pinned to the screen** stays with you on every board.
+
+---
+
+### Faster
+
+- **Quick search:** press Ctrl+K to jump to any block, chat or friend, or to add a block.
+- **Undo:** Ctrl+Z brings back deleted and moved blocks. Ctrl+Shift+Z does it again.
+
 ## 1.24.0
 
 ### Friends

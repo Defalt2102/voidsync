@@ -23,6 +23,9 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Dragging, resizing, spawn and void animations | `web/src/components/BlockFrame.tsx` |
 | Groups: joining, moving, focus | `web/src/state/groups.ts`, `web/src/components/Mat.tsx`, `web/src/lib/mats.ts` (arithmetic) |
 | Camera, tidy, board sync | `web/src/state/board.ts` |
+| Several boards: switching, moving blocks (`blocks` is only the one shown, `everything()` is all) | `web/src/state/board.ts`, `web/src/components/Boards.tsx`, `server/board.ts` |
+| Undo and redo | `web/src/state/history.ts` |
+| Quick search (Ctrl+K) | `web/src/components/QuickSearch.tsx` |
 | Block menu, dragging out of it | `web/src/components/VoidDock.tsx` |
 | Dotted background, ripples | `web/src/lib/dots.ts` |
 | Sign-in screen and its sky | `web/src/components/AuthScreen.tsx`, `web/src/lib/starfield.ts` |

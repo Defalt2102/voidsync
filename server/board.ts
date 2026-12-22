@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
-import type { BoardPatch, Folder, Folders } from '../shared/types.ts'
+import type { BoardInfo, BoardPatch, Folder, Folders } from '../shared/types.ts'
 import { tx, type DB } from './db.ts'
 import { HttpError, parse } from './http.ts'
 import type { Hub } from './hub.ts'
@@ -13,6 +13,7 @@ const block = z.object({
   title: z.string().max(60).optional(),
   accent: z.string().max(20).optional(),
   group: z.string().max(40).optional(),
+  board: z.string().max(40).optional(),
   config: z.record(z.string(), z.unknown()),
 })
 const https = z.url({ protocol: /^https$/ }).max(1000)
@@ -39,7 +40,7 @@ const follow = z.object({
   label: z.string().trim().min(1).max(200),
 })
 
-const MAX_BLOCKS = 60
+const MAX_BLOCKS = 60, MAX_BOARDS = 12, MAX_AT_ONCE = MAX_BLOCKS * MAX_BOARDS
 
 export function board(db: DB, hub: Hub) {
   const r = Router()
@@ -49,17 +50,47 @@ export function board(db: DB, hub: Hub) {
   })
   // Per-block patches, so two devices editing different blocks never overwrite each other.
   r.patch('/board', (req, res) => {
-    const patch = parse(z.object({ upsert: z.array(block).max(MAX_BLOCKS), remove: z.array(z.string().max(40)).max(MAX_BLOCKS) }), req.body)
+    const patch = parse(z.object({ upsert: z.array(block).max(MAX_AT_ONCE), remove: z.array(z.string().max(40)).max(MAX_AT_ONCE) }), req.body)
     const me = req.user.id
     tx(db, () => {
       const del = db.prepare('DELETE FROM blocks WHERE user_id = ? AND id = ?')
       const put = db.prepare('INSERT INTO blocks VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET data = excluded.data')
       for (const id of patch.remove) del.run(me, id)
       for (const b of patch.upsert) put.run(me, b.id, JSON.stringify(b))
-      const { n } = db.prepare('SELECT count(*) n FROM blocks WHERE user_id = ?').get(me) as any
-      if (n > MAX_BLOCKS) throw new HttpError(400, `A canvas holds up to ${MAX_BLOCKS} blocks.`)
+      // A deleted board's leftovers count for the first one, where they're shown.
+      const most = db.prepare(`SELECT count(*) n FROM blocks b LEFT JOIN boards o ON o.user_id = b.user_id AND o.id = json_extract(b.data, '$.board')
+        WHERE b.user_id = ? GROUP BY coalesce(o.id, 'main') ORDER BY n DESC LIMIT 1`).get(me) as any
+      if (most?.n > MAX_BLOCKS && patch.upsert.length) throw new HttpError(400, `A board holds up to ${MAX_BLOCKS} blocks.`)
     })
     hub.send([me], { t: 'board', patch: patch as BoardPatch, origin: req.get('x-client') ?? '' })
+    res.status(204).end()
+  })
+
+  const boardsOf = (me: number): BoardInfo[] => {
+    const rows = db.prepare('SELECT id, name FROM boards WHERE user_id = ? ORDER BY rowid').all(me) as unknown as BoardInfo[]
+    return [rows.find(b => b.id === 'main') ?? { id: 'main', name: 'Home' }, ...rows.filter(b => b.id !== 'main')]
+  }
+  const toldBoards = (me: number) => hub.send([me], { t: 'boards', boards: boardsOf(me) })
+  r.get('/boards', (req, res) => { res.json(boardsOf(req.user.id)) })
+  // Adds or renames one. The browser picks the id, so it can show the board before this is done.
+  r.put('/boards/:id', (req, res) => {
+    const me = req.user.id, id = parse(z.string().regex(/^[\w-]{1,40}$/), req.params.id)
+    const { name } = parse(z.object({ name: z.string().trim().min(1, 'Give the board a name.').max(30, 'Keep the name under 30 characters.') }), req.body), all = boardsOf(me)
+    if (!all.some(b => b.id === id) && all.length >= MAX_BOARDS) throw new HttpError(400, `You can have up to ${MAX_BOARDS} boards.`)
+    db.prepare('INSERT INTO boards VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET name = excluded.name').run(me, id, name)
+    toldBoards(me)
+    res.status(204).end()
+  })
+  r.delete('/boards/:id', (req, res) => {
+    const me = req.user.id, { id } = req.params
+    if (id === 'main') throw new HttpError(400, 'The first board stays.')
+    const gone = tx(db, () => {
+      db.prepare('DELETE FROM boards WHERE user_id = ? AND id = ?').run(me, id)
+      // A pinned chat is on every board, so it stays.
+      return (db.prepare("DELETE FROM blocks WHERE user_id = ? AND json_extract(data, '$.board') = ? AND json_extract(data, '$.config.pin') IS NULL RETURNING id").all(me, id) as any[]).map(b => b.id as string)
+    })
+    if (gone.length) hub.send([me], { t: 'board', patch: { upsert: [], remove: gone }, origin: '' })
+    toldBoards(me)
     res.status(204).end()
   })
 

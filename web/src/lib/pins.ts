@@ -4,7 +4,7 @@
  */
 import { useLayoutEffect, useSyncExternalStore, type PointerEvent as Press, type RefObject } from 'react'
 import type { Block } from '../../../shared/types.ts'
-import { camera, isStacked, toWorld, updateConfig, useBoard, viewRect, flyTo, type Rect } from '../state/board.ts'
+import { camera, isStacked, toWorld, updateBlock, updateConfig, useBoard, viewRect, flyTo, type Rect } from '../state/board.ts'
 import { place } from './ghost.ts'
 
 /** Measured from the nearest edges, so it keeps its corner when the window changes its size. */
@@ -36,6 +36,8 @@ const seen = new Map<string, DOMRect>()
 export function togglePin(b: Block) {
   const at = boxOf(b.id)
   if (at) seen.set(b.id, at)
+  // A pinned chat is on every board. It comes down on the one that's shown.
+  if (b.config.pin) updateBlock(b.id, { board: useBoard.getState().board })
   // Above the zoom buttons, and above a player's own buttons in fullscreen.
   updateConfig(b.id, { pin: b.config.pin ? null : { x: MARGIN, y: 140, w: Math.min(b.w, 372), h: Math.min(b.h, 480), right: true, bottom: true } })
   const v = viewRect()

@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import type { Album, AlbumArt, Art } from '../../../shared/types.ts'
 import { api, errorText, get } from '../lib/api.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
-import { addBlock, flyTo, updateConfig, useBoard } from './board.ts'
+import { addBlock, flyTo, seek, updateConfig } from './board.ts'
 import { useSession } from './session.ts'
 import { shareable } from './social.ts'
 import { toast } from './ui.ts'
@@ -38,7 +38,7 @@ export async function takeFromAlbum(id: number, key: string) {
 }
 /** Shows a shared folder in the collection block, or adds one. */
 export function openAlbum(id: number) {
-  const all = Object.values(useBoard.getState().blocks).filter(b => b.type === 'saved'), folder = `a${id}`, b = all.find(b => b.config.folder === folder) ?? all[0]
+  const folder = `a${id}`, b = seek(b => b.type === 'saved' && b.config.folder === folder) ?? seek(b => b.type === 'saved')
   if (!b) return void addBlock('saved', { folder })
   updateConfig(b.id, { folder })
   flyTo(b)

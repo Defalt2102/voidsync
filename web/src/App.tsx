@@ -1,12 +1,14 @@
 import { useEffect } from 'react'
 import { MotionConfig } from 'motion/react'
 import { AuthScreen } from './components/AuthScreen.tsx'
+import { Boards } from './components/Boards.tsx'
 import { Canvas } from './components/Canvas.tsx'
 import { CompanionGuide } from './components/CompanionGuide.tsx'
 import { Closed, NewPassword } from './components/Gates.tsx'
 import { ContextMenu } from './components/ContextMenu.tsx'
 import { Lightbox } from './components/Lightbox.tsx'
 import { ProfileCard } from './components/ProfileCard.tsx'
+import { QuickSearch } from './components/QuickSearch.tsx'
 import { SidePanel } from './components/SidePanel.tsx'
 import { Sky } from './components/Sky.tsx'
 import { Toasts } from './components/Toasts.tsx'
@@ -44,7 +46,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      {id ? <><Canvas /><TopBar /><VoidDock /><SidePanel /><Lightbox /><Viewer /><WhatsNew /><CompanionGuide /><ContextMenu /><ProfileCard /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
+      {id ? <><Canvas /><TopBar /><VoidDock /><Boards /><QuickSearch /><SidePanel /><Lightbox /><Viewer /><WhatsNew /><CompanionGuide /><ContextMenu /><ProfileCard /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
         <main className="offline"><p>{error}</p><button className="btn primary" onClick={() => void boot()}>Try again</button></main>
       )}
       <Toasts />

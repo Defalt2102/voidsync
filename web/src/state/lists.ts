@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import type { Checklist, ListItem } from '../../../shared/types.ts'
 import { api, ApiError, errorText, get } from '../lib/api.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
-import { addBlock, flyTo, useBoard } from './board.ts'
+import { addBlock, flyTo, seek } from './board.ts'
 import { useSession } from './session.ts'
 import { toast } from './ui.ts'
 
@@ -89,7 +89,7 @@ export function needLists() { if (!useLists.getState().loaded && !loading) reloa
 
 /** Goes to the block showing this list, or adds one. */
 export function openList(id: number) {
-  const b = Object.values(useBoard.getState().blocks).find(b => b.type === 'checklist' && b.config.list === id)
+  const b = seek(b => b.type === 'checklist' && b.config.list === id)
   if (b) flyTo(b)
   else addBlock('checklist', { list: id })
 }
