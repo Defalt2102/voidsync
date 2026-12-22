@@ -8,7 +8,7 @@ import type { Hub } from './hub.ts'
 const coord = z.number().finite().min(-1e6).max(1e6)
 const block = z.object({
   id: z.string().min(1).max(40),
-  type: z.enum(['danbooru', 'pixiv', 'twitter', 'news', 'streams', 'video', 'chat', 'saved', 'note', 'clock', 'checklist', 'room', 'group']),
+  type: z.enum(['danbooru', 'pixiv', 'twitter', 'news', 'streams', 'video', 'chat', 'saved', 'note', 'clock', 'checklist', 'room', 'group', 'activity', 'draw', 'calendar', 'radio', 'countdown', 'pick', 'guess']),
   x: coord, y: coord, w: z.number().min(100).max(20000), h: z.number().min(80).max(20000), z: z.number().int(),
   title: z.string().max(60).optional(),
   accent: z.string().max(20).optional(),
@@ -121,12 +121,13 @@ export function board(db: DB, hub: Hub) {
     const a = parse(art, req.body)
     const { n } = db.prepare('SELECT count(*) n FROM saves WHERE user_id = ?').get(req.user.id) as any
     if (n >= 2000) throw new HttpError(400, 'Your collection is full (2,000 artworks). Remove some first.')
-    db.prepare('INSERT OR IGNORE INTO saves (user_id, key, data, created) VALUES (?, ?, ?, ?)').run(req.user.id, a.key, JSON.stringify(a), Date.now())
+    if (db.prepare('INSERT OR IGNORE INTO saves (user_id, key, data, created) VALUES (?, ?, ?, ?)').run(req.user.id, a.key, JSON.stringify(a), Date.now()).changes) hub.did(req.user.id, 'saved', a.key, { art: a })
     hub.send([req.user.id], { t: 'save', key: a.key, art: a })
     res.status(204).end()
   })
   r.delete('/saves/:key', (req, res) => {
     db.prepare('DELETE FROM saves WHERE user_id = ? AND key = ?').run(req.user.id, req.params.key)
+    hub.undid(req.user.id, 'saved', req.params.key)
     hub.send([req.user.id], { t: 'save', key: req.params.key, art: null })
     res.status(204).end()
   })

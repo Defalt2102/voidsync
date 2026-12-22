@@ -11,6 +11,7 @@ import { parseVideo, type Playable } from '../lib/video.ts'
 import { useBoard } from '../state/board.ts'
 import { focusOn, leaveFocus } from '../state/groups.ts'
 import { control, createRoom, enterRoom, joinRoom, needRooms, roomCall, spot, useRooms } from '../state/rooms.ts'
+import { useWatched } from '../state/activity.ts'
 import { useSession } from '../state/session.ts'
 import { called } from '../state/social.ts'
 import type { BlockProps } from './registry.ts'
@@ -18,17 +19,18 @@ import './room.css'
 
 const kit: Kit<Room> = {
   noun: 'watchroom', path: 'rooms', example: 'Movie night, clips…', icon: TvMinimalPlay, detail: r => (r.here.length ? `${r.here.length} watching` : ''),
-  create: createRoom, join: joinRoom, outgoing: room => ({ room }),
+  create: name => createRoom(name), join: joinRoom, outgoing: room => ({ room }),
 }
+const useWatchrooms = () => { const all = useRooms(s => s.rooms); return Object.fromEntries(Object.entries(all).filter(([, r]) => !r.radio)) }
 export function View({ block, config, setConfig }: BlockProps) {
-  const room = useRooms(s => s.rooms[config.room]), all = useRooms(s => s.rooms), loaded = useRooms(s => s.loaded)
+  const room = useRooms(s => s.rooms[config.room]), all = useWatchrooms(), loaded = useRooms(s => s.loaded)
   useEffect(needRooms, [])
   if (!loaded) return null
   if (room) return <Inside key={room.id} room={room} blockId={block.id} />
   return <div className="scroll pad"><Start kit={kit} mine={all} gone={!!config.room} onPick={room => setConfig({ room })} /></div>
 }
 export function Settings({ config, setConfig }: BlockProps) {
-  const all = useRooms(s => s.rooms)
+  const all = useWatchrooms()
   return <Manage kit={kit} mine={all} id={config.room} onPick={room => setConfig({ room })} />
 }
 
@@ -45,6 +47,7 @@ function Inside({ room, blockId }: { room: Room; blockId: string }) {
   const [share, setShare] = useState(false), [text, setText] = useState(''), [error, setError] = useState(''), [dragging, setDragging] = useState(false)
   const { state, queue } = room, here = room.members.filter(m => room.here.includes(m.id))
   useEffect(() => enterRoom(room.id), [room.id])
+  useWatched(state.video?.url, (state.video && parseVideo(state.video.url)?.label) ?? 'Video', state.playing)
 
   // Frames swallow what's dragged over them, so something lies on top while a link is in the air.
   useEffect(() => {

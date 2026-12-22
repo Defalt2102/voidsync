@@ -40,8 +40,8 @@ export function Friends({ onOpen }: { onOpen: (id: number) => void }) {
       {incoming.map(u => row(u, undefined, 'wants to be friends', <>
         <IconButton className="yes" label={`Accept ${u.displayName}`} onClick={() => attempt(api('POST', `/friends/${u.id}/accept`))}><Check size={17} /></IconButton>
         <IconButton label={`Decline ${u.displayName}`} onClick={() => remove(u)}><X size={17} /></IconButton></>))}
-      {friends.some(f => watching[f.id]) && <h4 className="label people-title">Watching now</h4>}
-      {friends.filter(f => watching[f.id]).map(u => <div className="person" key={`w${u.id}`}><Avatar user={u} online={u.online} /><span className="grow"><b>{watching[u.id].name}</b><small>{u.displayName} is in this watchroom</small></span><button className="btn primary" onClick={() => attempt(joinFriend(u.id))}>Join</button></div>)}
+      {friends.some(f => watching[f.id]) && <h4 className="label people-title">{friends.every(f => !watching[f.id]?.radio) ? 'Watching now' : friends.every(f => !watching[f.id] || watching[f.id].radio) ? 'Listening now' : 'Watching and listening now'}</h4>}
+      {friends.filter(f => watching[f.id]).map(u => <div className="person" key={`w${u.id}`}><Avatar user={u} online={u.online} /><span className="grow"><b>{watching[u.id].name}</b><small>{u.displayName} {watching[u.id].radio ? 'is listening to this radio' : 'is in this watchroom'}</small></span><button className="btn primary" onClick={() => attempt(joinFriend(u.id))}>Join</button></div>)}
       {friends.some(f => watching[f.id]) && <h4 className="label people-title">Friends</h4>}
       {[...friends].sort((a, b) => Number(b.online) - Number(a.online) || a.displayName.localeCompare(b.displayName)).map(u => row(u, u.online, leaving === u.id ? 'Remove this friend?' : u.status || (u.online ? modes[u.mode] : `@${u.username}`), leaving === u.id
         ? <><button className="btn danger" onClick={() => { setLeaving(null); void remove(u) }}>Remove</button><button className="btn" onClick={() => setLeaving(null)}>Keep</button></>

@@ -23,7 +23,7 @@ function keep(r: Room) {
   useRooms.setState(s => { const old = s.rooms[r.id]?.state; return { rooms: { ...s.rooms, [r.id]: old && old.rev > r.state.rev ? { ...r, state: old } : r } } })
 }
 
-export async function createRoom(name: string) { const r = await api<Room>('POST', '/rooms', { name }); keep(r); return r.id }
+export async function createRoom(name: string, radio = false) { const r = await api<Room>('POST', '/rooms', { name, radio }); keep(r); return r.id }
 export async function joinRoom(code: string) { const r = await api<Room>('POST', '/rooms/join', { code }); keep(r); return r.id }
 /** Into the watchroom a friend is in. */
 export async function joinFriend(user: number) { const r = await api<Room>('POST', `/friends/${user}/room`); keep(r); openRoom(r.id) }
@@ -59,9 +59,9 @@ export function needRooms() { if (!useRooms.getState().loaded && !loading) reloa
 
 /** Goes to the block showing this room, or adds one. */
 export function openRoom(id: number) {
-  const b = seek(b => b.type === 'room' && b.config.room === id)
+  const type = useRooms.getState().rooms[id]?.radio ? 'radio' : 'room', b = seek(b => b.type === type && b.config.room === id)
   if (b) flyTo(b)
-  else addBlock('room', { room: id })
+  else addBlock(type, { room: id })
 }
 
 onLive(e => {

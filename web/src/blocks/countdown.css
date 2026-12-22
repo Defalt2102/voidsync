@@ -1,0 +1,12 @@
+.countdown { container-type: size }
+.countdown .left { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 6px 12px 14px; text-align: center }
+.countdown .units { display: flex; gap: clamp(10px, 4cqw, 34px) }
+.countdown .units span { display: grid; justify-items: center }
+.countdown .units b { font: 400 clamp(26px, min(10.5cqw, 34cqh), 92px)/1.1 var(--display); font-variant-numeric: tabular-nums; min-width: 1.35em }
+.countdown .units span:first-child b { color: var(--accent) }
+.countdown .units small { color: var(--dim); font-size: 13px }
+.countdown .left strong { font: 400 clamp(28px, 13cqw, 84px)/1.15 var(--display); color: var(--accent) }
+.countdown .date { color: var(--dim); font-size: 13.5px; padding: 3px 9px; border-radius: 9px }
+.countdown .date:hover { background: var(--raised); color: var(--ink) }
+.countdown .when { flex: 1; min-height: 0; overflow: auto; display: grid; align-content: start; gap: 14px; padding: 10px 16px 16px }
+.countdown header [aria-pressed=true] { color: var(--accent) }

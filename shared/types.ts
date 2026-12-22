@@ -17,7 +17,11 @@ export type Mode = 'on' | 'away' | 'dnd'
 /** A profile, opened by clicking a name. */
 export interface Card extends User { bio: string; since: number }
 /** `discord` is the name on the linked Discord account. */
-export interface Me extends User { theme: Theme; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean; admin: boolean; /** Signed in with a temporary password. */ mustChange: boolean; /** Shows others what you've read in chats, and you what they have. */ receipts: boolean; bio: string; /** Lets friends see which watchroom you're in, and join it. */ watching: boolean }
+export interface Me extends User { theme: Theme; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean; admin: boolean; /** Signed in with a temporary password. */ mustChange: boolean; /** Shows others what you've read in chats, and you what they have. */ receipts: boolean; bio: string; /** Lets friends see which watchroom you're in, and join it. */ watching: boolean; /** What friends see in their activity block. Empty unless chosen. */ shares: Share[] }
+/** Artworks saved, videos watched, checklist entries ticked off. */
+export type Share = 'saved' | 'watched' | 'finished'
+/** Something a friend did. `art` for saved, `url` for watched, `title` and `place` (the checklist) for finished. */
+export interface Activity { id: number; user: User; kind: Share; at: number; art?: Art; url?: string; title?: string; place?: string }
 export interface AdminUser extends User { created: number; admin: boolean; locked: boolean; /** Hasn't replaced the temporary password yet. */ waiting: boolean }
 export interface AdminView { users: AdminUser[]; /** What people see while VoidSync is closed. Null while it's open. */ maintenance: string | null }
 /** What the server can do, and the limits the browser should know. */
@@ -67,6 +71,7 @@ export interface Follow { source: FollowSource; value: string; label: string }
 
 export type BlockType =
   | 'danbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist' | 'room'
+  | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess'
   /** A mat other blocks lie on. It's stored like a block, so it syncs like one. */
   | 'group'
 export interface Block {
@@ -86,14 +91,17 @@ export type Attachment =
   | ({ kind: 'gif' } & Gif)
   /** An invitation to a checklist. */
   | { kind: 'list'; list: number; code: string; title: string }
-  /** An invitation to a watchroom. */
-  | { kind: 'room'; room: number; code: string; title: string }
+  /** An invitation to a watchroom, or to a radio. */
+  | { kind: 'room'; room: number; code: string; title: string; radio?: boolean }
+  | { kind: 'drawing'; drawing: number; code: string; title: string }
+  | { kind: 'countdown'; countdown: number; code: string; title: string }
+  | { kind: 'game'; game: number; code: string; title: string }
   /** An invitation to a shared folder. */
   | { kind: 'album'; album: number; code: string; title: string }
   /** `title` is the question. Who voted for what is in the message's `votes`. */
   | { kind: 'poll'; title: string; options: string[]; multi: boolean }
 /** What the browser sends: an upload by its id, or a GIF or artwork as it is. */
-export type Outgoing = { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { poll: { title: string; options: string[]; multi: boolean } }
+export type Outgoing = { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { poll: { title: string; options: string[]; multi: boolean } }
 export interface Reaction { emoji: string; users: number[] }
 /** The message a reply answers, shortened. `kind` tells what was attached. */
 export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null }
@@ -117,7 +125,7 @@ export interface Friend extends User { online: boolean }
 /** Someone else who linked Discord. */
 export interface Suggested extends User { mutual: number }
 /** A watchroom a friend is in. */
-export interface Watching { id: number; name: string }
+export interface Watching { id: number; name: string; radio?: boolean }
 export interface Social { blocked: User[]; /** Names and notes only you see, by user. */ notes: Record<number, { nick: string; note: string }>; /** Friends in a watchroom who share that. */ watching: Record<number, Watching>; /** Friends and people in your groups who are here right now. */ online: number[];  suggested: Suggested[]; friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[] }
 
 /** What people own together, and join with a code. */
@@ -130,13 +138,29 @@ export interface Checklist extends Joint { items: ListItem[] }
 export interface Album extends Joint { count: number }
 export interface AlbumArt { art: Art; /** Who added it. */ by: number | null }
 
-export interface RoomVideo { id: string; url: string }
+/** `title` is what its player calls it, on radios. */
+export interface RoomVideo { id: string; url: string; title?: string }
 /**
  * What a watchroom plays. While `playing`, the video is at `pos` seconds plus the time since `at`, times `rate`.
  * `at` and `now` (when this was sent) are the server's clock. `by` is who changed it last.
  */
 export interface RoomState { video: RoomVideo | null; playing: boolean; pos: number; rate: number; at: number; rev: number; by: number | null; now: number }
-export interface Room extends Joint { queue: RoomVideo[]; state: RoomState; /** Who has it open right now. */ here: number[] }
+/** A radio keeps its whole playlist in `queue`, what's playing included. A watchroom only what's next. */
+export interface Room extends Joint { radio: boolean; queue: RoomVideo[]; state: RoomState; /** Who has it open right now. */ here: number[] }
+
+/** Strokes load separately. */
+export type Drawing = Joint
+/** On a sheet of 1600 by 1000. `points` is x, y and pressure in percent, over and over. */
+export interface Stroke { id: string; by: number | null; color: string; size: number; erase: boolean; points: number[] }
+
+/** `at` is null until someone picks a time. */
+export interface Countdown extends Joint { at: number | null; yearly: boolean }
+
+export interface Character { id: number; name: string; first: string; native: string; others: string[]; image: string; url: string; series: string; kind: string; gender: string; /** How many people on AniList like them. */ fans: number }
+export interface Guess { id: string; by: number; text: string; answer: 'yes' | 'no' | 'partly' | 'right' | null }
+export interface Hints { series?: string; gender?: string; letters?: string; picture?: { src: string; step: number } }
+/** `secret` is only there for the host, until it's `open`. */
+export interface Game extends Joint { round: number; host: number | null; on: boolean; open: boolean; secret: Character | null; winner: number | null; hints: Hints; guesses: Guess[]; wins: Record<number, number>; /** Characters this game has had. Only for the host. */ used: number[] }
 
 /** One of a user's canvases. The first is always `main`. */
 export interface BoardInfo { id: string; name: string }
@@ -162,6 +186,18 @@ export type ServerEvent =
   | { t: 'album'; album: Album }
   | { t: 'album-art'; album: number; key: string; item: AlbumArt | null; count: number }
   | { t: 'album-gone'; id: number }
+  | { t: 'drawing'; drawing: Drawing }
+  /** A finished stroke, or one taken back. Without an id, all are gone. */
+  | { t: 'stroke'; drawing: number; id: string | null; stroke: Stroke | null }
+  /** More of a stroke someone is drawing right now. */
+  | { t: 'ink'; drawing: number; stroke: Stroke }
+  | { t: 'drawing-gone'; id: number }
+  | { t: 'countdown'; countdown: Countdown }
+  | { t: 'countdown-gone'; id: number }
+  | { t: 'game'; game: Game }
+  | { t: 'game-gone'; id: number }
+  | { t: 'activity'; entry: Activity }
+  | { t: 'activity-gone'; ids: number[] }
   | { t: 'watching'; userId: number; room: Watching | null }
   | { t: 'social' }
   /** Something in the admin panel changed. */
@@ -190,3 +226,4 @@ export type ClientEvent =
   | { t: 'watch'; feeds: string[] }
   /** Every watchroom open in this tab. */
   | { t: 'rooms'; ids: number[] }
+  | { t: 'ink'; drawing: number; stroke: Omit<Stroke, 'by'> }

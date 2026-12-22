@@ -19,7 +19,7 @@ const ROUTES = [
     /<link rel="canonical" href="[^"]+">/, /"isLiveNow":(true|false)/, /"isUpcoming":true/, /"startTimestamp":"[^"]+"/, /<meta name="title" content="[^"]*"/, /"ownerChannelName":"(?:[^"\\]|\\.)*"/, /"originalViewCount":"\d+"/] },
   { host: 'www.twitch.tv', paths: /^\/\w{2,40}$/, only: [/<script[^>]+type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>/, /<meta[^>]+property="og:title"[^>]*>/, /<meta[^>]+property="og:image"[^>]*>/, /<meta[^>]+property="og:description"[^>]*>/] },
   { host: 'kick.com', paths: /^\/api\/v2\/channels\/[\w-]{2,40}$/ },
-  { host: 'holodex.net', paths: /^\/api\/v2\/live$/ },
+  { host: 'holodex.net', paths: /^\/api\/v2\/(live|users\/live)$/ },
   { host: 'news.google.com', paths: /^\/rss\/search$/ },
   { host: 'www.reddit.com', paths: /^\/r\/\w+\/hot\.rss$/ },
 ]
@@ -168,6 +168,44 @@ async function unwrap(url) {
   return to ? to.replace(/&amp;/g, '&') : url
 }
 
+/**
+ * Reminders for streams and countdowns, set in a connected page. They come as a whole list and stay in this browser,
+ * so they show up on time even while the page is closed.
+ */
+const reminders = async () => (await chrome.storage.local.get({ reminders: {} })).reminders
+async function plan() {
+  const all = await reminders()
+  for (const a of await chrome.alarms.getAll()) if (a.name.startsWith('remind ')) await chrome.alarms.clear(a.name)
+  for (const [origin, list] of Object.entries(all)) for (const r of list) await chrome.alarms.create(`remind ${origin} ${r.id}`, { when: Math.max(r.at, Date.now() + 500) })
+}
+async function remember(origin, list) {
+  const clean = list.slice(0, 200).filter(r => typeof r?.id === 'string' && Number.isFinite(r.at))
+    .map(r => ({ id: r.id.slice(0, 1000), at: r.at, title: String(r.title).slice(0, 200), text: String(r.text).slice(0, 200), ...(/^https:\/\//.test(r.url) && { url: String(r.url).slice(0, 1000) }) }))
+  await chrome.storage.local.set({ reminders: { ...(await reminders()), [origin]: clean } })
+  await plan()
+  return { reminders: clean.length }
+}
+chrome.alarms.onAlarm.addListener(async ({ name }) => {
+  if (!name.startsWith('remind ')) return
+  const all = await reminders(), origin = name.split(' ')[1], r = all[origin]?.find(r => name === `remind ${origin} ${r.id}`)
+  if (!r || !(await sites()).includes(origin)) return
+  await chrome.storage.local.set({ reminders: { ...all, [origin]: all[origin].filter(x => x !== r) }, [`shown ${name}`]: r })
+  // The computer may have been asleep.
+  const late = Date.now() - r.at > 5 * 60_000
+  await chrome.notifications.create(name, { type: 'basic', iconUrl: 'icon.png', title: r.title, message: late ? `Was due at ${new Date(r.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : r.text })
+})
+/** Goes to the VoidSync page, which then plays the stream. */
+chrome.notifications.onClicked.addListener(async name => {
+  const origin = name.split(' ')[1], key = `shown ${name}`, r = (await chrome.storage.local.get(key))[key]
+  await chrome.notifications.clear(name)
+  await chrome.storage.local.remove(key)
+  const tab = (await chrome.tabs.query({ url: `${origin.replace(/:\d+$/, '')}/*` })).filter(t => t.url && new URL(t.url).origin === origin).sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0]
+  if (!tab) return void chrome.tabs.create({ url: origin })
+  await chrome.tabs.update(tab.id, { active: true }); await chrome.windows.update(tab.windowId, { focused: true })
+  if (r?.url) chrome.tabs.sendMessage(tab.id, { open: r.url }, { frameId: 0 }).catch(() => {})
+})
+chrome.notifications.onClosed.addListener(name => void chrome.storage.local.remove(`shown ${name}`))
+
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   (async () => {
     // A link clicked in X's page, inside a connected VoidSync page.
@@ -176,7 +214,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       return (await sites()).includes(to) ? { to, url: await unwrap(m.leave).catch(() => m.leave) } : {}
     }
     if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || !(await sites()).includes(sender.origin)) return { error: 'This page isn’t connected.' }
-    return m.hello ? { version: chrome.runtime.getManifest().version } : m.x ? prepareX(sender, m.x) : m.article ? article(m.url) : load(m)
+    return m.hello ? { version: chrome.runtime.getManifest().version } : m.x ? prepareX(sender, m.x) : Array.isArray(m.reminders) ? remember(sender.origin, m.reminders) : m.article ? article(m.url) : load(m)
   })().then(reply, e => reply({ error: e.message }))
   return true
 })
@@ -224,6 +262,7 @@ chrome.runtime.onInstalled.addListener(async () => {
   const list = await sites()
   if (home && !list.includes(home.origin)) await chrome.storage.local.set({ sites: [...list, home.origin] })
   await apply()
+  await plan()
   const connected = await sites()
   const tabs = (await chrome.tabs.query({ url: ['http://*/*', 'https://*/*'] })).filter(t => t.url && connected.includes(new URL(t.url).origin))
   for (const t of tabs) await chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['bridge.js'] }).catch(() => {})
@@ -231,7 +270,7 @@ chrome.runtime.onInstalled.addListener(async () => {
   const back = home && tabs.filter(t => new URL(t.url).origin === home.origin).sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0]
   if (back) { await chrome.tabs.update(back.id, { active: true }); await chrome.windows.update(back.windowId, { focused: true }) }
 })
-chrome.runtime.onStartup.addListener(() => void apply())
+chrome.runtime.onStartup.addListener(() => { void apply(); void plan() })
 
 /** A click on the button connects the open page, or disconnects it. */
 chrome.action.onClicked.addListener(async tab => {
@@ -246,7 +285,9 @@ chrome.action.onClicked.addListener(async tab => {
   else {
     const { [u.origin]: key, ...rest } = await jars()
     if (key) await empty(key)
-    await chrome.storage.local.set({ jars: rest })
+    const { [u.origin]: _, ...others } = await reminders()
+    await chrome.storage.local.set({ jars: rest, reminders: others })
+    await plan()
     await chrome.tabs.reload(tab.id)
   }
   await chrome.action.setBadgeBackgroundColor({ color: '#8b5cf6' })

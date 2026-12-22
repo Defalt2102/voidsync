@@ -1,9 +1,9 @@
 /** How a user looks to others, and who gets to see changes to them. */
 import type { DB } from './db.ts'
-import type { Me, User } from '../shared/types.ts'
+import type { Me, Share, User } from '../shared/types.ts'
 
 /** What people can own together (joint.ts). The tables are named after these: `lists` and `list_members`, and so on. */
-export const JOINTS = ['list', 'room', 'album'] as const
+export const JOINTS = ['list', 'room', 'album', 'drawing', 'countdown', 'game'] as const
 
 export const toUser = (r: any): User => ({
   id: r.id, username: r.username, displayName: r.display_name, hue: r.hue,
@@ -11,7 +11,7 @@ export const toUser = (r: any): User => ({
   avatar: r.avatar ? `/api/files/${r.avatar}` : null,
   banner: r.discord_banner ? `/api/users/${r.id}/banner?v=${r.discord_banner}` : r.discord_accent != null ? `#${r.discord_accent.toString(16).padStart(6, '0')}` : null,
 })
-export const toMe = (r: any): Me => ({ ...toUser(r), theme: r.theme, discord: r.discord_name, seen: r.seen_version, explicit: !!r.explicit, admin: !!r.admin, mustChange: !!r.must_change, receipts: !!r.receipts, bio: r.bio, watching: !!r.watching })
+export const toMe = (r: any): Me => ({ ...toUser(r), theme: r.theme, discord: r.discord_name, seen: r.seen_version, explicit: !!r.explicit, admin: !!r.admin, mustChange: !!r.must_change, receipts: !!r.receipts, bio: r.bio, watching: !!r.watching, shares: (r.shares || '').split(',').filter(Boolean) as Share[] })
 export const findUser = (db: DB, id: number) => db.prepare('SELECT * FROM users WHERE id = ?').get(id) as any
 
 /** Who sees whether someone is here: friends, and everyone in the same group chat, unless one of them blocked the other. */

@@ -57,6 +57,8 @@ body:is(.moving, .grabbed) iframe { pointer-events: none }
 .grip.nw { left: -8px; top: -8px; cursor: nwse-resize }
 .grip.ne { right: -8px; top: -8px; cursor: nesw-resize }
 .grip.sw { left: -8px; bottom: -8px; cursor: nesw-resize }
+/* A radio goes on playing, but doesn't cover the video. */
+.cinema .block-radio.pinned { opacity: 0; pointer-events: none }
 /* A pinned chat over a player in fullscreen: only what's needed to follow and write. `--clear` is 0 to 1, from Glass.tsx. */
 .glass { display: none }
 .cinema .block.pinned { --solid: calc(100% - var(--clear) * 100%); --pill: color-mix(in srgb, var(--void) calc(48% + var(--solid) * .4), transparent); color: var(--ink) }

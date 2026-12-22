@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ListPlus, Play, SkipForward, X } from 'lucide-react'
 import { IconButton } from '../components/ui.tsx'
 import { parseVideo } from '../lib/video.ts'
+import { useWatched } from '../state/activity.ts'
 import type { BlockProps } from './registry.ts'
 import './video.css'
 
@@ -10,6 +11,7 @@ export function View({ config, setConfig }: BlockProps) {
   const [error, setError] = useState('')
   const queue: string[] = config.queue ?? []
   const now = config.url ? parseVideo(config.url, !!config.play) : null
+  useWatched(config.url || undefined, now?.label ?? 'Video', !!config.play)
   const next = () => setConfig({ url: queue[0] ?? '', queue: queue.slice(1), play: true })
   const take = (later: boolean) => {
     if (!text.trim()) return

@@ -65,9 +65,21 @@ export interface DanbooruQuery { trend?: keyof typeof trends; queries: string[];
 
 /** How many tags one search may have depends on the account: two, or more with Gold. Danbooru decides. */
 const tooMany = (e: any) => { const n = e?.upstream === 422 && e.said?.match(/more than (\d+) tags/)?.[1]; return n ? `Danbooru lets you search ${n} tags at a time here. More takes a Gold account, signed in on Danbooru in this browser or added in your profile.` : '' }
+/** A few random posts with one of these tags. */
+export async function random({ queries, hide, sensitive, explicit }: Pick<DanbooruQuery, 'queries' | 'hide' | 'sensitive' | 'explicit'>): Promise<Page<Art>> {
+  const allowed = ratings(sensitive, explicit), q = queries[Math.floor(Math.random() * queries.length)] ?? ''
+  const raw = await ask({ tags: `${q} rating:${allowed.join(',')} random:30`.trim(), limit: '30' }).catch(e => { const why = tooMany(e); throw why ? new HttpError(422, why) : e })
+  return { items: fitting((raw as any[]).map(toArt).filter(a => a !== null), allowed, hide), next: null }
+}
+const ratings = (sensitive: boolean, explicit: boolean) => ['g', ...(sensitive ? ['s'] : []), ...(explicit ? ['q', 'e'] : [])]
+function fitting(all: NonNullable<ReturnType<typeof toArt>>[], allowed: string[], hide: string[]): Art[] {
+  const hidden = new Set(hide)
+  return all.filter(a => allowed.includes(a.rating) && !a.all.some(t => hidden.has(t) || (a.rating !== 'g' && MINORS.has(t))))
+    .map(({ rating, all: _a, ...a }): Art => ({ ...a, explicit: rating === 'q' || rating === 'e' }))
+}
 /** One request per followed tag, merged. */
 export async function posts({ trend, queries, hide, sensitive, explicit, page }: DanbooruQuery): Promise<Page<Art>> {
-  const allowed = ['g', ...(sensitive ? ['s'] : []), ...(explicit ? ['q', 'e'] : [])]
+  const allowed = ratings(sensitive, explicit)
   // Asked for by rating, or the few general posts would be lost among the rest.
   const asked = trend ? [`${trends[trend]} rating:${allowed.join(',')}`] : queries.length ? queries : ['']
   let limited = ''
@@ -76,10 +88,7 @@ export async function posts({ trend, queries, hide, sensitive, explicit, page }:
       const raw = await ask({ tags: q, limit: String(LIMIT), page: String(page) }).catch(e => { limited = tooMany(e) || limited; throw limited ? new HttpError(422, limited) : e })
       return { full: raw.length >= LIMIT, items: (raw as any[]).map(toArt).filter(a => a !== null) }
     }))
-  const hidden = new Set(hide)
-  const items = results.flatMap(r => r.items)
-    .filter(a => allowed.includes(a.rating) && !a.all.some(t => hidden.has(t) || (a.rating !== 'g' && MINORS.has(t))))
-    .map(({ rating, all: _a, ...a }): Art => ({ ...a, explicit: rating === 'q' || rating === 'e' }))
+  const items = fitting(results.flatMap(r => r.items), allowed, hide)
   const unique = uniqueBy(items, a => a.key)
   return {
     items: trend ? unique : unique.sort(byDate),

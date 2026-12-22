@@ -1,4 +1,5 @@
-/** Watchrooms: one video, at the same spot for everyone. The server keeps the time, browsers follow it (web/src/lib/together.ts). */
+/** Watchrooms: one video, at the same spot for everyone. Radios are the same with a playlist that stays.
+ * The server keeps the time, browsers follow it (web/src/lib/together.ts). */
 import { randomBytes } from 'node:crypto'
 import type { WebSocket } from 'ws'
 import { z } from 'zod'
@@ -9,7 +10,7 @@ import { idOf, joint, jointFor, jointPeople, type JointRow } from './joint.ts'
 import { findUser } from './users.ts'
 import type { Room, RoomState, RoomVideo, Watching } from '../shared/types.ts'
 
-const MAX_QUEUE = 100
+const MAX_QUEUE = 100, MAX_TRACKS = 300
 /** How long a room keeps playing with nobody there, so a reload or a lost connection doesn't pause it. */
 const EMPTY = 12_000
 
@@ -24,7 +25,8 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
   const spot = (s: RoomState) => s.pos + (s.playing ? ((Date.now() - s.at) / 1000) * s.rate : 0)
 
   const { router: r, people, changed, add } = joint<Room>(db, hub, 'room', {
-    full: (base, row) => ({ ...base, queue: queueOf(row), state: stateOf(row), here: hereIn(row.id) }),
+    full: (base, row) => ({ ...base, queue: queueOf(row), state: stateOf(row), here: hereIn(row.id), radio: !!row.radio }),
+    made: (id, body) => { if (body.radio === true) db.prepare('UPDATE rooms SET radio = 1 WHERE id = ?').run(id) },
     event: room => ({ t: 'room', room }), gone: id => ({ t: 'room-gone', id }),
     left: (id, user) => { for (const o of open.values()) if (o.user === user) o.ids.delete(id); here(id); tellFriends(user) },
   })
@@ -58,7 +60,8 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
   hub.watching = (user): Watching | null => {
     const id = [...open.values()].filter(o => o.user === user).flatMap(o => [...o.ids]).at(-1)
     if (id === undefined || !findUser(db, user)?.watching) return null
-    return (db.prepare('SELECT id, name FROM rooms WHERE id = ?').get(id) as unknown as Watching | undefined) ?? null
+    const room = db.prepare('SELECT id, name, radio FROM rooms WHERE id = ?').get(id) as any
+    return room ? { id: room.id, name: room.name, radio: !!room.radio } : null
   }
   const tellFriends = (user: number) => { if (findUser(db, user)?.watching) hub.send(friendIds(db, user), { t: 'watching', userId: user, room: hub.watching(user) }) }
   // One click, no code: straight into the room a friend is in.
@@ -93,7 +96,11 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
     const p = parse(z.object({ url: z.string().max(1000).regex(/^https?:\/\/\S+$/i, 'That isn’t a link.'), later: z.boolean() }), req.body)
     limit(String(req.user.id))
     const video = { id: randomBytes(8).toString('hex'), url: p.url }, queue = queueOf(row)
-    if (p.later && stateOf(row).video) {
+    if (row.radio) {
+      if (queue.length >= MAX_TRACKS) throw new HttpError(400, `A playlist holds up to ${MAX_TRACKS} songs.`)
+      saveQueue(row.id, [...queue, video])
+      if (!p.later || !stateOf(row).video) start(row, video, req.user.id)
+    } else if (p.later && stateOf(row).video) {
       if (queue.length >= MAX_QUEUE) throw new HttpError(400, `The list holds up to ${MAX_QUEUE} videos.`)
       saveQueue(row.id, [...queue, video])
     } else start(row, video, req.user.id)
@@ -103,11 +110,12 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
   // On to the next one, or to a certain one. When a video ends, every browser asks for this, and only the first counts.
   r.post('/rooms/:id/next', (req, res) => {
     const row = jointFor(db, 'room', idOf(req.params.id), req.user.id)
-    const p = parse(z.object({ from: videoId.nullable(), to: videoId.optional(), ended: z.boolean().optional() }), req.body)
+    const p = parse(z.object({ from: videoId.nullable(), to: videoId.optional(), ended: z.boolean().optional(), rev: z.number().int().optional() }), req.body)
     limit(String(req.user.id))
-    const queue = queueOf(row), next = p.to ? queue.find(v => v.id === p.to) : queue[0]
-    if ((stateOf(row).video?.id ?? null) === p.from && (next || !p.to)) {
-      saveQueue(row.id, queue.filter(v => v !== next))
+    // A playlist goes round and round.
+    const queue = queueOf(row), s = stateOf(row), next = p.to ? queue.find(v => v.id === p.to) : row.radio ? queue[(queue.findIndex(v => v.id === s.video?.id) + 1) % queue.length] : queue[0]
+    if ((s.video?.id ?? null) === p.from && (p.rev === undefined || p.rev === s.rev) && (next || !p.to)) {
+      if (!row.radio) saveQueue(row.id, queue.filter(v => v !== next))
       start(row, next ?? null, p.ended ? null : req.user.id)
       changed(row.id)
     }
@@ -115,7 +123,26 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
   })
   r.delete('/rooms/:id/videos/:video', (req, res) => {
     const row = jointFor(db, 'room', idOf(req.params.id), req.user.id)
-    saveQueue(row.id, queueOf(row).filter(v => v.id !== req.params.video))
+    const queue = queueOf(row), rest = queue.filter(v => v.id !== req.params.video)
+    saveQueue(row.id, rest)
+    if (row.radio && stateOf(row).video?.id === req.params.video) start(row, rest[queue.findIndex(v => v.id === req.params.video) % (rest.length || 1)] ?? null, req.user.id)
+    changed(row.id)
+    res.status(204).end()
+  })
+  // The player knows what a song is called. The first browser to hear it tells the others.
+  r.patch('/rooms/:id/videos/:video', (req, res) => {
+    const row = jointFor(db, 'room', idOf(req.params.id), req.user.id), { title } = parse(z.object({ title: z.string().trim().min(1).max(200) }), req.body)
+    limit(String(req.user.id))
+    const queue = queueOf(row), it = queue.find(v => v.id === req.params.video)
+    if (it && it.title !== title) { saveQueue(row.id, queue.map(v => (v === it ? { ...v, title } : v))); changed(row.id) }
+    res.status(204).end()
+  })
+  // Another order. Songs someone added or removed in the meantime are fine.
+  r.put('/rooms/:id/order', (req, res) => {
+    const row = jointFor(db, 'room', idOf(req.params.id), req.user.id), { ids } = parse(z.object({ ids: z.array(videoId).max(MAX_TRACKS) }), req.body)
+    limit(String(req.user.id))
+    const at = (v: RoomVideo) => { const i = ids.indexOf(v.id); return i < 0 ? ids.length : i }
+    saveQueue(row.id, queueOf(row).sort((a, b) => at(a) - at(b)))
     changed(row.id)
     res.status(204).end()
   })

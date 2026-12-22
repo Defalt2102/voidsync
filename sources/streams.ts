@@ -60,10 +60,10 @@ export function parseKick(raw: any, slug: string): Stream {
   }
 }
 
-const holodex = (params: Record<string, string>) => {
+const holodex = (params: Record<string, string>, path = 'live', keep = 25_000) => {
   const qs = new URLSearchParams(params).toString()
-  return cached(`holodex:${qs}`, 25_000, async () =>
-    parseHolodex(await getJson('Holodex', `https://holodex.net/api/v2/live?${qs}`, { 'X-APIKEY': keys.holodex! })))
+  return cached(`holodex:${path}${qs}`, keep, async () =>
+    parseHolodex(await getJson('Holodex', `https://holodex.net/api/v2/${path}?${qs}`, { 'X-APIKEY': keys.holodex! })))
 }
 const english = { 'Accept-Language': 'en', Cookie: 'SOCS=CAI' }
 async function youtube(id: string, many: boolean): Promise<Stream[]> {
@@ -84,9 +84,12 @@ function channel(key: string, many: boolean): Promise<Stream[]> {
 
 const rank = { live: 0, upcoming: 1, video: 2, channel: 3 }
 /** `everyone` lists all VTubers Holodex knows, next to the given channels. */
-export async function streams(o: { org: string; everyone: boolean; channels: string[] }): Promise<Page<Stream>> {
+export async function streams(o: { org: string; everyone: boolean; channels: string[]; week?: boolean }): Promise<Page<Stream>> {
   const tubers = keys.holodex && (o.everyone || o.channels.some(c => c.startsWith('UC')))
-    ? await holodex({ status: 'live,upcoming', type: 'stream', max_upcoming_hours: '48', limit: '100', ...(o.everyone && o.org ? { org: o.org } : {}) }).catch(e => { if (!o.channels.length) throw e; return [] }) : []
+    ? await holodex({ status: 'live,upcoming', type: 'stream', max_upcoming_hours: o.week ? '168' : '48', limit: '100', ...(o.everyone && o.org ? { org: o.org } : {}) }).catch(e => { if (!o.channels.length) throw e; return [] }) : []
+  // Everything these channels have planned. Companions before 1.7 don't ask this, then YouTube names only the next stream of each.
+  const ours = o.channels.filter(c => c.startsWith('UC'))
+  if (o.week && keys.holodex && ours.length) tubers.push(...await holodex({ channels: ours.join(',') }, 'users/live', 110_000).catch(() => []))
   const { results, failed } = await gather(o.channels, c => channel(c, o.channels.length > 15)).catch(e => { if (!tubers.length) throw e; return { results: [], failed: o.channels } })
   // What comes later wins: a stream is also in the list of videos, where it doesn't say that it's live.
   const all = uniqueBy([...results.flat().sort((a, b) => rank[b.status] - rank[a.status]), ...tubers.filter(s => o.everyone || o.channels.includes(s.channelId))], s => s.url)

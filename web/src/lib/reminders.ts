@@ -1,0 +1,52 @@
+/**
+ * Reminders for streams and countdowns. They live in the blocks' settings, so they follow you everywhere, and are handed to
+ * the companion, which shows them even while VoidSync is closed. This only keeps the companion's list up to date.
+ */
+import type { Block } from '../../../shared/types.ts'
+import { nextOf } from './countdown.ts'
+import { setReminders, useCompanion } from './companion.ts'
+import { everything, playVideo, useBoard } from '../state/board.ts'
+import { countdowns } from '../state/joints.ts'
+import { useSession } from '../state/session.ts'
+import { useUI } from '../state/ui.ts'
+
+export interface Reminder { id: string; /** When to show it. */ at: number; title: string; text: string; url?: string }
+export const AHEAD: [string, string][] = [['0', 'When it starts'], ['10', '10 minutes'], ['60', '1 hour'], ['1440', '1 day']]
+const NEEDS = [1, 7]
+export const canRemind = (version: string | null) => { const [a, b] = (version ?? '0.0').split('.').map(Number); return a > NEEDS[0] || (a === NEEDS[0] && b >= NEEDS[1]) }
+/** True if reminders work here. If not, opens the guide. */
+export function readyToRemind() {
+  if (canRemind(useCompanion.getState().version)) return true
+  useUI.setState({ guide: true })
+  return false
+}
+const before = (min: number) => (min >= 1440 ? 'Tomorrow at this time' : min >= 60 ? 'In an hour' : min > 0 ? `In ${min} minutes` : 'Now')
+
+function collect(blocks: Block[]): Reminder[] {
+  const all = new Map<string, Reminder>(), { all: known } = countdowns.use.getState()
+  const add = (id: string, start: number, min: number, title: string, url?: string) => { const at = start - min * 60_000; if (at > Date.now()) all.set(id, { id, at, title: title.slice(0, 200), text: before(min), url }) }
+  for (const b of blocks) {
+    if (b.type === 'calendar') for (const [url, s] of Object.entries((b.config.remind ?? {}) as Record<string, { at: number; title: string }>)) add(url, s.at, Number(b.config.ahead ?? 10), s.title, url)
+    const c = b.type === 'countdown' && b.config.remind !== undefined && b.config.remind !== 'off' ? known[b.config.id] : null, when = c && nextOf(c)
+    if (c && when) add(`countdown-${c.id}`, when, Number(b.config.remind), c.name)
+  }
+  return [...all.values()].sort((a, b) => a.at - b.at).slice(0, 200)
+}
+let timer = 0, told = ''
+function soon() {
+  clearTimeout(timer)
+  timer = window.setTimeout(() => {
+    const { version } = useCompanion.getState(), { loaded } = useBoard.getState()
+    if (!loaded || !canRemind(version) || !useSession.getState().me) return
+    const blocks = Object.values(everything()), due = blocks.some(b => b.type === 'countdown' && b.config.remind !== undefined)
+    // An unfinished list would take reminders away.
+    if (due && !countdowns.use.getState().loaded) return countdowns.need()
+    const list = collect(blocks), key = JSON.stringify(list)
+    if (key === told) return
+    setReminders(list).then(() => { told = key }, () => {})
+  }, 600)
+}
+useBoard.subscribe((s, p) => { if (s.blocks !== p.blocks || s.elsewhere !== p.elsewhere || s.loaded !== p.loaded) soon() })
+countdowns.use.subscribe(soon)
+useCompanion.subscribe((s, p) => { if (s.version !== p.version || s.starts !== p.starts) { told = ''; soon() } if (s.open && s.open !== p.open) playVideo(s.open.url) })
+useSession.subscribe((s, p) => { if (!s.me && p.me) { told = ''; if (canRemind(useCompanion.getState().version)) void setReminders([]).catch(() => {}) } })

@@ -1,0 +1,12 @@
+.random { height: 100%; display: flex; flex-direction: column }
+.random > .state { flex: 1; min-height: 0 }
+.random-pic { position: relative; flex: 1; min-height: 0; opacity: 0; scale: .97; transition: opacity .5s, scale .7s var(--spring) }
+.random-pic.in { opacity: 1; scale: 1 }
+.random-pic > button:first-child { position: absolute; inset: 0; display: grid; place-items: center; width: 100% }
+.random-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
+.random-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-top: 1px solid var(--line) }
+.random-bar .btn { flex: none }
+.random-bar > small { flex: none; color: var(--dim); font-variant-numeric: tabular-nums }
+.random-bar .about { flex: 1; min-width: 0; display: grid; text-align: right; font-size: 13px }
+.random-bar .about > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.random-bar .about small { color: var(--dim) }

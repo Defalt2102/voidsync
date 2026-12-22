@@ -80,13 +80,14 @@ export function news(): Page<NewsItem> {
     html: `<img src="/api/demo/art/${i + 40}-600x400.svg" alt=""><p>This is a sample article. In real use, the text and pictures of the story you clicked appear here, without the menus, ads and pop-ups around them.</p><p>Links inside an article open here too.</p>`, source: pick(rng(title), ['Sample Daily', 'Orbit Press', 'r/sample']), createdAt: ago(i * 140 + 12) })) }
 }
 
-export function streams(q: { everyone: boolean; channels: string[] }): Page<Stream> {
+export function streams(q: { everyone: boolean; channels: string[]; week?: boolean }): Page<Stream> {
   const names = ['Nova Kisaragi', 'Hoshino Rill', 'Umbra Vael', 'Pip Comet', 'Aoi Tessera', 'Lumi Crater']
   const titles = ['Morning coffee and chatting', 'Unarchived karaoke', 'Finishing the ice temple tonight', 'Drawing your OCs', 'Endurance: no sleep until final boss', 'Members’ movie night']
   const all = names.map((channel, i): Stream => ({
     id: 'aqz-KE-bpKQ', url: `https://www.youtube.com/watch?v=aqz-KE-bpKQ&n=${i}`, title: titles[i], channel, channelId: `demo${i}`, thumb: `/api/demo/art/${i * 77 + 5}-320x180.svg`,
     status: (i < 3 ? 'live' : i < 5 ? 'upcoming' : 'video') as Stream['status'], start: ago(i < 3 ? 50 + i * 31 : i < 5 ? -i * 47 : 400), viewers: i < 3 ? 14200 - i * 5100 : undefined,
   }))
+  if (q.week) all.push(...names.flatMap((channel, i) => [1, 2, 3].map((n): Stream => ({ ...all[i], channel, id: `w${i}${n}`, url: `https://www.youtube.com/watch?v=aqz-KE-bpKQ&w=${i}${n}`, title: titles[(i + n) % 6], status: 'upcoming', start: new Date(Math.ceil(Date.now() / 3600_000) * 3600_000 + (n * 26 + i * 7) * 3600_000).toISOString(), viewers: undefined }))))
   const chosen = q.channels.map((key, i): Stream => {
     const [site, name] = key.includes(':') ? key.split(':') : ['youtube', key], live = i % 2 === 0
     return { ...all[i % 6], channelId: key, channel: site === 'youtube' ? names[i % 6] : name, title: live ? titles[i % 6] : name, url: site === 'youtube' ? `https://www.youtube.com/watch?v=aqz-KE-bpKQ&c=${key}` : `https://${site === 'kick' ? 'kick.com' : 'www.twitch.tv'}/${name}`, status: live ? 'live' : site === 'youtube' ? 'video' : 'channel' }
@@ -96,6 +97,6 @@ export function streams(q: { everyone: boolean; channels: string[] }): Page<Stre
 export const tagHits = (q: string) => [...ARTISTS.map(value => ({ value, count: 120, kind: 'artist' })), ...TAGS.map(value => ({ value, count: 52000, kind: 'tag' })), { value: 'virtual_youtuber', count: 410000, kind: 'tag' }].filter(t => t.value.includes(q)).slice(0, 8)
 
 export const samples: Record<FeedKind, (q: any) => Page<unknown>> = {
-  danbooru: q => art('danbooru', q.q.join(), q.page), pixiv: q => art('pixiv', q.mode + q.ranking + q.q.join(), q.page),
+  danbooru: q => q.random ? { items: art('danbooru', q.q.join() + q.random, 1).items, next: null, demo: true } : art('danbooru', q.q.join(), q.page), pixiv: q => art('pixiv', q.mode + q.ranking + q.q.join(), q.page),
   twitter: q => tweets(q.q), news: () => news(), streams: q => streams(q),
 }

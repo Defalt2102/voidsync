@@ -10,6 +10,7 @@ export interface Reading {
   /** It never started, so it shows its own big play button. */
   idle: boolean
   ended: boolean; live: boolean; pos: number; duration: number; rate: number
+  title?: string
   /** What the player itself said last, and when. `pos` goes on from there. */
   said: { pos: number; t: number }
 }
@@ -17,13 +18,15 @@ export interface Player {
   read: () => Reading | null
   play: (refused: () => void) => void; pause: () => void; seek: (pos: number) => void; rate: (rate: number) => void
   destroy: () => void; onChange: () => void
+  /** From 0 to 1, only for this person. */
+  volume: (v: number) => void
   /** Can be moved by fractions of a second. */
   exact: boolean
   /** Runs a little faster or slower to make up for `off` seconds. */
   nudge: (off: number, rate: number) => void; readonly nudged: boolean
 }
 
-export function filePlayer(el: HTMLVideoElement): Player {
+export function filePlayer(el: HTMLMediaElement): Player {
   const events = ['play', 'playing', 'pause', 'seeking', 'seeked', 'ended', 'ratechange', 'loadedmetadata'], heard = () => p.onChange()
   let refusedOnce = false
   /** The speed set by `nudge`, until the person picks one. */
@@ -35,7 +38,7 @@ export function filePlayer(el: HTMLVideoElement): Player {
       pos: el.currentTime, duration: el.duration || 0, rate: el.playbackRate, said: { pos: el.currentTime, t: performance.now() },
     },
     play: refused => { el.play().then(() => { refusedOnce = false }, e => { if (e?.name === 'NotAllowedError') { refusedOnce = true; refused() } }) },
-    pause: () => el.pause(), seek: pos => { el.currentTime = pos }, rate: r => { nudge = 0; el.playbackRate = r },
+    pause: () => el.pause(), seek: pos => { el.currentTime = pos }, rate: r => { nudge = 0; el.playbackRate = r }, volume: v => { el.volume = v },
     nudge: (off, rate) => {
       const next = off ? rate * (1 + Math.max(-0.06, Math.min(0.06, off * 0.4))) : rate
       if (Math.abs(el.playbackRate - next) < 0.004) return
@@ -47,18 +50,20 @@ export function filePlayer(el: HTMLVideoElement): Player {
   return p
 }
 
-type Site = 'youtube' | 'vimeo' | 'twitch'
-const ORIGIN: Record<Site, string> = { youtube: 'https://www.youtube-nocookie.com', vimeo: 'https://player.vimeo.com', twitch: 'https://player.twitch.tv' }
+type Site = 'youtube' | 'vimeo' | 'twitch' | 'soundcloud'
+const ORIGIN: Record<Site, string> = { youtube: 'https://www.youtube-nocookie.com', vimeo: 'https://player.vimeo.com', twitch: 'https://player.twitch.tv', soundcloud: 'https://w.soundcloud.com' }
 /** Which way of steering fits, if any. Live channels and playlists run by themselves. */
 export function siteOf(v: Playable): Site | null {
   const u = new URL(v.src)
   if (u.origin === ORIGIN.youtube) return u.pathname === '/embed/videoseries' ? null : 'youtube'
   if (u.origin === ORIGIN.vimeo) return 'vimeo'
+  if (u.origin === ORIGIN.soundcloud) return 'soundcloud'
   return u.origin === ORIGIN.twitch && u.searchParams.has('video') ? 'twitch' : null
 }
 /** The frame's address, opened near the right spot so it needn't jump first. */
 export function frameSrc(v: Playable, playing: boolean, pos: number) {
   const u = new URL(v.src), site = siteOf(v), at = Math.floor(pos)
+  if (site === 'soundcloud') { u.searchParams.set('auto_play', String(playing)); return u.href }
   u.searchParams.set('autoplay', /twitch|kick/.test(u.host) ? String(playing) : playing ? '1' : '0')
   if (site === 'youtube') { u.searchParams.set('enablejsapi', '1'); u.searchParams.set('origin', location.origin); if (at > 2) u.searchParams.set('start', String(at)) }
   if (site === 'twitch' && at > 2) u.searchParams.set('time', `${at}s`)
@@ -72,6 +77,7 @@ export function framePlayer(frame: HTMLIFrameElement, site: Site): Player {
   const send = (m: unknown) => frame.contentWindow?.postMessage(m, ORIGIN[site])
   const youtube = (func: string, ...args: unknown[]) => send(JSON.stringify({ event: 'command', func, args, id: 1, channel: 'widget' }))
   const vimeo = (method: string, value?: unknown) => send(value === undefined ? { method } : { method, value })
+  const soundcloud = (method: string, value?: unknown) => send(JSON.stringify({ method, value }))
   const twitch = (eventName: number, params?: unknown) => send({ eventName, params, namespace: 'twitch-embed-player-proxy' })
   const know = (d: Partial<Reading>) => {
     s = { playing: null, idle: true, ended: false, live: false, pos: 0, duration: 0, rate: 1, said: { pos: 0, t: now() }, ...s, ...d }
@@ -88,7 +94,7 @@ export function framePlayer(frame: HTMLIFrameElement, site: Site): Player {
       if (typeof i.currentTime === 'number') n.pos = i.currentTime
       if (typeof i.duration === 'number') n.duration = i.duration
       if (typeof i.playbackRate === 'number') n.rate = i.playbackRate
-      if (i.videoData) n.live = !!i.videoData.isLive
+      if (i.videoData) { n.live = !!i.videoData.isLive; if (i.videoData.title) n.title = i.videoData.title }
       if (Object.keys(n).length) know(n)
     },
     vimeo: d => {
@@ -105,6 +111,20 @@ export function framePlayer(frame: HTMLIFrameElement, site: Site): Player {
       if (typeof v.duration === 'number') n.duration = v.duration
       if (typeof v.playbackRate === 'number') n.rate = v.playbackRate
       know(n)
+    },
+    // Times are in milliseconds. It never says how long a song is unless asked.
+    soundcloud: d => {
+      const v = d.value
+      if (d.method === 'ready') { for (const e of ['play', 'pause', 'finish', 'playProgress', 'seek']) soundcloud('addEventListener', e); soundcloud('getDuration'); soundcloud('getCurrentSound'); return know({ playing: false }) }
+      if (!s) return
+      if (d.method === 'getDuration' && typeof v === 'number') return know({ duration: v / 1000 })
+      if (d.method === 'getCurrentSound' && v?.title) return know({ title: String(v.title) })
+      const at = typeof v?.currentPosition === 'number' ? { pos: v.currentPosition / 1000 } : {}
+      if (d.method === 'play') { if (!s.duration) { soundcloud('getDuration'); soundcloud('getCurrentSound') } return know({ playing: true, idle: false, ended: false, ...at }) }
+      if (d.method === 'pause' && !s.ended) return know({ playing: false, idle: false, ...at })
+      if (d.method === 'finish') return know({ playing: false, ended: true })
+      if (d.method === 'playProgress') return know({ playing: true, idle: false, ended: false, ...at })
+      if (d.method === 'seek') know({ ended: false, ...at })
     },
     twitch: d => {
       if (d.namespace !== 'twitch-embed-player-proxy' || d.eventName !== 'UPDATE_STATE' || !d.params) return
@@ -127,15 +147,18 @@ export function framePlayer(frame: HTMLIFrameElement, site: Site): Player {
     if (s) return clearInterval(hello)
     if (site === 'youtube') send(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }))
     if (site === 'vimeo') vimeo('ping')
+    // Answers once it's there, in case its "ready" was missed.
+    if (site === 'soundcloud') for (const e of ['ready', 'play', 'pause', 'finish', 'playProgress', 'seek']) soundcloud('addEventListener', e)
   }, 300)
   const p: Player = {
     exact: false, nudged: false, nudge: () => {}, onChange: () => {},
     // Between two reports the video goes on.
     read: () => s && { ...s, pos: s.said.pos + (s.playing ? Math.min(2, (now() - s.said.t) / 1000) * s.rate : 0) },
-    play: () => ({ youtube: () => youtube('playVideo'), vimeo: () => vimeo('play'), twitch: () => twitch(3) })[site](),
-    pause: () => ({ youtube: () => youtube('pauseVideo'), vimeo: () => vimeo('pause'), twitch: () => twitch(2) })[site](),
-    seek: pos => ({ youtube: () => youtube('seekTo', pos, true), vimeo: () => vimeo('setCurrentTime', pos), twitch: () => twitch(4, pos) })[site](),
+    play: () => ({ youtube: () => youtube('playVideo'), vimeo: () => vimeo('play'), soundcloud: () => soundcloud('play'), twitch: () => twitch(3) })[site](),
+    pause: () => ({ youtube: () => youtube('pauseVideo'), vimeo: () => vimeo('pause'), soundcloud: () => soundcloud('pause'), twitch: () => twitch(2) })[site](),
+    seek: pos => ({ youtube: () => youtube('seekTo', pos, true), vimeo: () => vimeo('setCurrentTime', pos), soundcloud: () => soundcloud('seekTo', Math.round(pos * 1000)), twitch: () => twitch(4, pos) })[site](),
     rate: r => { if (site === 'youtube') youtube('setPlaybackRate', r); if (site === 'vimeo') vimeo('setPlaybackRate', r) },
+    volume: v => { if (site === 'youtube') youtube('setVolume', Math.round(v * 100)); if (site === 'vimeo') vimeo('setVolume', v); if (site === 'soundcloud') soundcloud('setVolume', Math.round(v * 100)) },
     destroy: () => { removeEventListener('message', listen); clearInterval(hello) },
   }
   return p

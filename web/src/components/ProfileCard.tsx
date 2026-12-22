@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
-import { Ban, Check, MessageCircle, NotebookPen, TvMinimalPlay, UserMinus, UserPlus, UsersRound } from 'lucide-react'
+import { Ban, Check, MessageCircle, NotebookPen, RadioTower, TvMinimalPlay, UserMinus, UserPlus, UsersRound } from 'lucide-react'
 import type { Card, User } from '../../../shared/types.ts'
 import { api, errorText, get } from '../lib/api.ts'
 import { layer, usePopover, type Spot } from '../lib/popover.ts'
@@ -44,7 +44,7 @@ function Profile({ user, at }: { user: User; at: Spot }) {
       <p className="now"><i className={here ? u.mode : 'off'} />{u.status || (here ? modes[u.mode] : 'Offline')}</p>
       {gone && <p className="error">{gone}</p>}
       {card?.bio && <p className="bio">{card.bio}</p>}
-      {room && <div className="row watch"><TvMinimalPlay size={17} /><span>In {room.name}</span><button type="button" className="btn primary" onClick={() => { close(); attempt(joinFriend(id)) }}>Join</button></div>}
+      {room && <div className="row watch">{room.radio ? <RadioTower size={17} /> : <TvMinimalPlay size={17} />}<span>{room.radio ? 'Listening to' : 'In'} {room.name}</span><button type="button" className="btn primary" onClick={() => { close(); attempt(joinFriend(id)) }}>Join</button></div>}
       {groups.length > 0 && <><span className="label">Groups you share</span><div className="to-chats">{groups.map(g => <button key={g.id} type="button" className="btn" onClick={() => { close(); showChat(g.id) }}><UsersRound size={14} />{g.name}</button>)}</div></>}
       {card && <small className="dim">Here since {new Date(card.since).toLocaleDateString('en', { month: 'long', year: 'numeric' })}</small>}
       {mine ? <button type="button" className="btn" onClick={() => { close(); useUI.setState({ panel: 'profile' }) }}>Edit your profile</button> : <>

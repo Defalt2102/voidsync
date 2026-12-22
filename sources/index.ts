@@ -34,8 +34,10 @@ const registry: Record<FeedKind, Def<any>> = {
       trend: z.enum(['now', 'week', 'month']).optional(),
       q: csv(/^[^\s,]+( [^\s,]+){0,11}$/, 40, 'has too many tags. Up to 12 fit in one search.'),
       hide: csv(/^[^\s,]+$/, 100, 'isn’t a single tag.'), sensitive: flag, explicit: flag, page,
+      /** Another value for each new draw. */
+      random: z.string().max(20).optional(),
     }),
-    load: q => danbooru.posts({ trend: q.trend, queries: q.q, hide: q.hide, sensitive: q.sensitive, explicit: q.explicit, page: q.page }),
+    load: q => q.random ? danbooru.random({ queries: q.q, hide: q.hide, sensitive: q.sensitive, explicit: q.explicit }) : danbooru.posts({ trend: q.trend, queries: q.q, hide: q.hide, sensitive: q.sensitive, explicit: q.explicit, page: q.page }),
   }),
   pixiv: define({
     every: 120_000,
@@ -60,6 +62,8 @@ const registry: Record<FeedKind, Def<any>> = {
     every: 30_000,
     query: z.object({
       org: z.enum(['', 'Hololive', 'Nijisanji', 'VSpo', 'Phase Connect', 'Independents']).default(''),
+      /** Looks a week ahead, for the calendar. */
+      week: flag,
       everyone: flag, channels: csv(/^(UC[\w-]{22}|(twitch|kick):[\w-]{2,40})$/, 60, 'isn’t a channel VoidSync knows.'),
     }),
     load: q => streams(q),

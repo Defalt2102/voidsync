@@ -40,6 +40,8 @@ export function lists(db: DB, hub: Hub) {
     const item = toItem(db.prepare('UPDATE list_items SET text = ?, done = ?, done_by = ?, pos = ?, rev = rev + 1 WHERE list_id = ? AND id = ? RETURNING *')
       .get(p.text ?? old.text, +done, by, p.pos ?? old.pos, l.id, old.id))
     send(l.id, item.id, item)
+    // Only from their own checklists: what others wrote elsewhere isn't theirs to show.
+    if (l.owner_id === req.user.id && done !== !!old.done) { if (done) hub.did(req.user.id, 'finished', `${l.id}/${item.id}`, { title: item.text, place: l.name }); else hub.undid(req.user.id, 'finished', `${l.id}/${item.id}`) }
     res.json(item)
   })
   r.delete('/lists/:id/items/:item', (req, res) => {

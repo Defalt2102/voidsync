@@ -8,6 +8,7 @@ import { errorText } from '../lib/api.ts'
 import { useOverlay } from '../lib/overlay.ts'
 import { addBlock, boardOf, everything, fit, flyTo, isStacked, showChat, switchBoard, tidy, useBoard } from '../state/board.ts'
 import { undo } from '../state/history.ts'
+import { countdowns, drawings, games } from '../state/joints.ts'
 import { useLists } from '../state/lists.ts'
 import { useRooms } from '../state/rooms.ts'
 import { toggleTheme, useSession } from '../state/session.ts'
@@ -28,7 +29,8 @@ function detailOf(b: Block, me: number) {
   const c = b.config
   if (b.type === 'chat') { const chat = useSocial.getState().conversations.find(x => x.id === c.open); return chat && titleOf(chat, me) }
   if (b.type === 'checklist') return useLists.getState().lists[c.list]?.name
-  if (b.type === 'room') return useRooms.getState().rooms[c.room]?.name
+  if (b.type === 'draw' || b.type === 'countdown' || b.type === 'guess') return ({ draw: drawings, countdown: countdowns, guess: games }[b.type].use.getState().all as Record<number, { name: string }>)[c.id]?.name
+  if (b.type === 'room' || b.type === 'radio') return useRooms.getState().rooms[c.room]?.name
   if (b.type === 'note') return String(c.text ?? '').trim().slice(0, 60)
   if (b.type === 'danbooru' || b.type === 'pixiv') return c.artist?.name ?? (c.mode === 'tags' ? c.tags?.join(' ') : undefined)
 }

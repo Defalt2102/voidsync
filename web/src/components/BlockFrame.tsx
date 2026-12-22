@@ -160,7 +160,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
   if (!block) return null
   const { icon: Icon, View } = registry[block.type as ViewType]
   const title = block.title || meta[block.type].name, shown = pinned ?? spot ?? block, away = dim && !pinned
-  const pin = block.type === 'chat' && !isStacked() && { label: pinned ? 'Put back on the canvas' : 'Pin to the screen', icon: pinned ? PinOff : Pin, run: () => togglePin(block) }
+  const pin = (block.type === 'chat' || block.type === 'radio') && !isStacked() && { label: pinned ? 'Put back on the canvas' : 'Pin to the screen', icon: pinned ? PinOff : Pin, run: () => togglePin(block) }
 
   function keys(e: KeyboardEvent) {
     if (e.target !== e.currentTarget) return
@@ -187,7 +187,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
         <header className="block-head" tabIndex={0} onPointerDown={e => grab(e, null)} onKeyDown={keys}
           onDoubleClick={e => { if (!(e.target as Element).closest('button') && !pinned) flyTo(block) }}
           aria-label={`${title}. Arrow keys move, Shift and arrow keys resize, Delete removes.`}>
-          {pinned && <Glass block={block} />}
+          {pinned && block.type === 'chat' && <Glass block={block} />}
           <Icon size={16} /><h2>{title}</h2>
           {pin && <IconButton className="pin" label={pin.label} aria-pressed={!!pinned} onClick={pin.run}><pin.icon size={16} /></IconButton>}
           <IconButton label={settings ? 'Close settings' : 'Block settings'} aria-expanded={settings} onClick={() => useBoard.setState({ settings: settings ? null : id })}><Settings2 size={16} /></IconButton>

@@ -7,6 +7,9 @@ import helmet from 'helmet'
 import { admin } from './admin.ts'
 import { auth } from './auth.ts'
 import { board } from './board.ts'
+import { countdowns } from './countdowns.ts'
+import { drawings } from './drawings.ts'
+import { games } from './games.ts'
 import { openDb } from './db.ts'
 import { discord } from './discord.ts'
 import { emotes } from './emotes.ts'
@@ -16,6 +19,7 @@ import { csrfGuard, HttpError } from './http.ts'
 import { Hub } from './hub.ts'
 import { lists } from './lists.ts'
 import { rooms } from './rooms.ts'
+import { activity } from './activity.ts'
 import { albums } from './albums.ts'
 import { people } from './people.ts'
 import { social } from './social.ts'
@@ -51,8 +55,8 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
         imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
         mediaSrc: ["'self'", 'blob:', 'https:'],
         fontSrc: ["'self'", 'data:'],
-        connectSrc: ["'self'", 'ws:', 'wss:', 'https://api.klipy.com', 'https://danbooru.donmai.us'],
-        frameSrc: ['https://www.youtube-nocookie.com', 'https://player.twitch.tv', 'https://clips.twitch.tv', 'https://player.kick.com', 'https://player.vimeo.com', 'https://player.bilibili.com', 'https://embed.nicovideo.jp', 'https://syndication.twitter.com', 'https://platform.twitter.com', 'https://x.com'],
+        connectSrc: ["'self'", 'ws:', 'wss:', 'https://api.klipy.com', 'https://danbooru.donmai.us', 'https://graphql.anilist.co'],
+        frameSrc: ['https://www.youtube-nocookie.com', 'https://player.twitch.tv', 'https://clips.twitch.tv', 'https://player.kick.com', 'https://player.vimeo.com', 'https://player.bilibili.com', 'https://embed.nicovideo.jp', 'https://syndication.twitter.com', 'https://platform.twitter.com', 'https://x.com', 'https://w.soundcloud.com', 'https://open.spotify.com'],
         objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"],
       },
     },
@@ -74,7 +78,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   const emoji = emotes(hub, process.env.DISCORD_BOT_TOKEN, o.discordGateway)
   const api = express.Router()
   api.use(csrfGuard, express.json({ limit: '300kb' }), boss.gate, router)
-  api.use(requireUser, boss.router, board(db, hub), uploads.router, social(db, hub, uploads), gifs(db, hub), lists(db, hub), rooms(db, hub), albums(db, hub), people(db, hub), emoji.router, discord(db, hub, changed).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null), ...(relaying(feeds) ? [relay()] : []))
+  api.use(requireUser, boss.router, board(db, hub), uploads.router, social(db, hub, uploads), gifs(db, hub), lists(db, hub), rooms(db, hub), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), activity(db, hub), people(db, hub), emoji.router, discord(db, hub, changed).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null), ...(relaying(feeds) ? [relay()] : []))
   api.use(() => { throw new HttpError(404, 'There’s nothing at this address.') })
   app.use('/api', api)
 

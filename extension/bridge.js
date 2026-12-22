@@ -11,10 +11,10 @@ if (!globalThis.voidsyncBridge?.()) {
     if (e.source !== window || e.origin !== location.origin || left) return
     if (e.data?.voidsync === 'hello') void hello()
     if (e.data?.voidsync !== 'request2') return
-    const { id, url, headers, article, x } = e.data
+    const { id, url, headers, article, x, reminders } = e.data
     if (!alive()) { left = true; return tell({ voidsync: 'gone', id }) }
-    ask({ url, headers, article, x }).then(r => tell({ voidsync: 'answer', id, ...r }), () => tell({ voidsync: 'gone', id }))
+    ask({ url, headers, article, x, reminders }).then(r => tell({ voidsync: 'answer', id, ...r }), () => tell({ voidsync: 'gone', id }))
   })
-  chrome.runtime.onMessage.addListener(m => { if ('x' in m) tell({ voidsync: 'x', signedIn: m.x }) })
+  chrome.runtime.onMessage.addListener(m => { if ('x' in m) tell({ voidsync: 'x', signedIn: m.x }); if ('open' in m) tell({ voidsync: 'open', url: m.open }) })
   void hello()
 }

@@ -45,6 +45,14 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Collection and its folders (server / client) | `server/board.ts` / `web/src/state/library.ts`, `web/src/blocks/saved.tsx` |
 | Watchrooms (server / client) | `server/rooms.ts` / `web/src/state/rooms.ts`, `web/src/blocks/room.tsx` |
 | Keeping players in step / steering YouTube, Vimeo, Twitch, files | `web/src/lib/together.ts` / `web/src/lib/players.ts` |
+| Radio: a room with `radio: true` and a playlist that stays / which links it takes | `server/rooms.ts`, `web/src/blocks/radio.tsx` / `web/src/lib/tracks.ts` |
+| Drawing board (server / client) | `server/drawings.ts` / `web/src/blocks/draw.tsx`, `web/src/lib/ink.ts` (strokes on a canvas) |
+| Guess the character (server / client) | `server/games.ts`, `shared/guess.ts` (is it the right name) / `web/src/blocks/guess.tsx`, `web/src/lib/anilist.ts` (characters, how niche) |
+| Countdowns (server / client) | `server/countdowns.ts` / `web/src/blocks/countdown.tsx`, `web/src/lib/countdown.ts` |
+| Friend activity (server / client) | `server/activity.ts` (called through `hub.did`) / `web/src/state/activity.ts`, `web/src/components/Shares.tsx` |
+| Reminders | `web/src/lib/reminders.ts` (collects them from the blocks), `extension/background.js` (shows them) |
+| Random pick / stream calendar | `web/src/blocks/pick.tsx`, `random` in `sources/danbooru.ts` / `web/src/blocks/calendar.tsx`, `week` in `sources/streams.ts` |
+| Client state of drawing boards, countdowns, games | `web/src/state/joints.ts` |
 | Codes, members, sharing of what people own together, such as checklists (server / client) | `server/joint.ts` / `web/src/components/Joint.tsx` |
 | Checklists (server / client) | `server/lists.ts` / `web/src/state/lists.ts`, `web/src/blocks/checklist.tsx` |
 | Emoji picker, floating things | `web/src/components/EmojiPicker.tsx`, `web/src/lib/emoji.json` (names from emojibase, MIT), `web/src/lib/popover.ts` |

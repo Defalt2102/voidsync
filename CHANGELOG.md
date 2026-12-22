@@ -1,5 +1,48 @@
 # Release notes
 
+## 1.26.0
+
+### Together
+
+- **Radio:** a playlist you share with friends, in step for everyone listening.
+  - Takes YouTube, SoundCloud, Vimeo, audio files and internet radio.
+  - Pin it to the screen, and it plays on every board.
+  - Spotify playlists play in Spotify's own player, so each person starts them for themselves.
+- **Drawing board:** draw on one sheet together and see every line as it's drawn.
+- **Guess the character:** one person gets an anime character, the others guess.
+  - Pick how well known the characters are, from famous to deep cuts.
+  - The host can give hints, such as a blurred picture.
+
+---
+
+### Around your friends
+
+- **Friend activity:** what friends saved, watched or finished.
+  - Off for everyone until they turn it on, one by one.
+- **Countdown** to a stream, birthday or release. Share it like a checklist.
+
+---
+
+### Pictures and streams
+
+- **Random pick:** a surprise picture from your tags or collection.
+  - Get a new one with a click, or by itself every few seconds, minutes or hours.
+- **Stream calendar:** what your YouTube channels have planned, in your own time.
+
+---
+
+### Reminders
+
+- **Click the bell** on a stream or countdown, and you're told in time, even with VoidSync closed.
+  - Only a browser extension can do that, so this takes a new companion, version 1.7.
+  - Everything else works with the one you have.
+
+---
+
+### Fixed
+
+- **Block menu on phones:** it was squashed and hard to read.
+
 ## 1.25.0
 
 ### Boards

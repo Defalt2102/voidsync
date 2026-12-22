@@ -1,0 +1,57 @@
+/** What people let their friends see of what they do. Nothing is kept for those who haven't turned it on. */
+import { Router } from 'express'
+import { z } from 'zod'
+import { sharedArt } from './board.ts'
+import type { DB } from './db.ts'
+import { parse, rateLimiter } from './http.ts'
+import { friendIds, type Hub } from './hub.ts'
+import { findUser, toMe, toUser } from './users.ts'
+import type { Activity, Share } from '../shared/types.ts'
+
+const KEEP = 100, SHOW = 150
+/** The same thing isn't told twice within this time. */
+const AGAIN = 12 * 3600_000
+const kinds = z.array(z.enum(['saved', 'watched', 'finished'])).max(3).transform(k => [...new Set(k)])
+
+export function activity(db: DB, hub: Hub) {
+  const r = Router()
+  const limit = rateLimiter(60, 60_000, 'That’s a lot at once. Wait a moment and try again.')
+  const toEntry = (x: any): Activity => ({ id: x.id, user: toUser(findUser(db, x.user_id)), kind: x.kind, at: x.created, ...JSON.parse(x.data) })
+  const shares = (user: number) => String(findUser(db, user)?.shares ?? '').split(',')
+
+  hub.did = (user, kind, key, what) => {
+    if (!shares(user).includes(kind)) return
+    // Pictures only from the sites the blocks show, as everywhere others see them.
+    if (what.art) { const ok = sharedArt.safeParse(what.art); if (!ok.success) return; what = { art: ok.data } }
+    if (db.prepare('SELECT 1 FROM activity WHERE user_id = ? AND kind = ? AND key = ? AND created > ?').get(user, kind, key, Date.now() - AGAIN)) return
+    const row = db.prepare('INSERT INTO activity (user_id, kind, key, data, created) VALUES (?, ?, ?, ?, ?) RETURNING *').get(user, kind, key, JSON.stringify(what), Date.now())
+    db.prepare('DELETE FROM activity WHERE user_id = ?1 AND id NOT IN (SELECT id FROM activity WHERE user_id = ?1 ORDER BY id DESC LIMIT ?2)').run(user, KEEP)
+    hub.send(friendIds(db, user), { t: 'activity', entry: toEntry(row) })
+  }
+  hub.undid = (user, kind, key) => {
+    const gone = db.prepare('DELETE FROM activity WHERE user_id = ? AND kind = ? AND key = ? RETURNING id').all(user, kind, key) as any[]
+    if (gone.length) hub.send(friendIds(db, user), { t: 'activity-gone', ids: gone.map(g => g.id) })
+  }
+
+  r.get('/activity', (req, res) => {
+    const from = friendIds(db, req.user.id)
+    res.json((db.prepare('SELECT * FROM activity WHERE user_id IN (SELECT value FROM json_each(?)) ORDER BY id DESC LIMIT ?').all(JSON.stringify(from), SHOW) as any[]).map(toEntry))
+  })
+  // What isn't shared any longer is also taken back.
+  r.put('/activity/shares', (req, res) => {
+    const me = req.user.id, on = parse(z.object({ shares: kinds }), req.body).shares
+    const row = db.prepare('UPDATE users SET shares = ? WHERE id = ? RETURNING *').get(on.join(), me)
+    const gone = db.prepare('DELETE FROM activity WHERE user_id = ? AND kind NOT IN (SELECT value FROM json_each(?)) RETURNING id').all(me, JSON.stringify(on)) as any[]
+    if (gone.length) hub.send(friendIds(db, me), { t: 'activity-gone', ids: gone.map(g => g.id) })
+    hub.send([me], { t: 'me', me: toMe(row) })
+    res.json(toMe(row))
+  })
+  // Only the browser knows what's on. It says so after a minute.
+  r.post('/activity/watched', (req, res) => {
+    const p = parse(z.object({ url: z.string().max(1000).regex(/^https?:\/\/\S+$/i), title: z.string().trim().max(200) }), req.body)
+    limit(String(req.user.id))
+    hub.did(req.user.id, 'watched' satisfies Share, p.url, p)
+    res.status(204).end()
+  })
+  return r
+}

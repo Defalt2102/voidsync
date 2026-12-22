@@ -1,0 +1,16 @@
+.draw .desk { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; margin: 0 10px }
+.draw .sheet { position: relative; width: min(100cqw, 160cqh); aspect-ratio: 1.6; border-radius: 10px; overflow: hidden; background: var(--paper); cursor: none; touch-action: none; outline-offset: 1px; box-shadow: 0 0 0 1px var(--line) }
+.draw canvas { position: absolute; inset: 0; width: 100%; height: 100% }
+.draw .sheet > i { position: absolute; aspect-ratio: 1; min-width: 4px; border-radius: 50%; border: 1px solid #0009; box-shadow: 0 0 0 1px #fffc; translate: -50% -50%; opacity: 0; pointer-events: none }
+.draw .tags { position: absolute; inset: 0; pointer-events: none }
+.draw .tags span { position: absolute; translate: 10px 8px; padding: 2px 8px; border-radius: 99px; background: oklch(.55 .17 var(--h)); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap }
+.draw .tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 10px }
+.draw .tools input[type=range] { width: 90px; margin: 0 6px; accent-color: var(--accent) }
+.draw .tools [aria-pressed=true] { color: var(--accent); background: var(--raised) }
+.draw .tools .btn { padding: 5px 10px; font-size: 13px }
+.draw .paints { display: flex; flex-wrap: wrap; gap: 5px; margin-right: auto }
+.draw .paints > * { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1px #ffffff30; transition: scale .3s var(--spring) }
+.draw .paints > [aria-checked=true], .draw .paints > .own { outline: 2px solid var(--accent); outline-offset: 2px }
+.draw .paints > :hover { scale: 1.15 }
+.draw .paints label { position: relative; overflow: hidden; background: var(--c, conic-gradient(red, #ff0, lime, cyan, blue, #f0f, red)); cursor: pointer }
+.draw .paints label input { position: absolute; inset: 0; opacity: 0; padding: 0; cursor: pointer }

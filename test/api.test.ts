@@ -645,3 +645,114 @@ test('boards: up to 60 blocks each, and deleting one takes its blocks along', as
   const left = (await a.call('GET', '/board')).body.map((x: any) => x.id)
   assert.deepEqual([left.length, left.includes('x'), left.includes('p')], [60, false, true])
 })
+
+const pals = async (a: any, b: any, name: string) => { await a.call('POST', '/friends', { username: name }); await b.call('POST', `/friends/${a.id}/accept`) }
+
+test('activity: only for friends, only what was turned on, and gone once turned off', async () => {
+  const a = await signUp('ac_a'), b = await signUp('ac_b'), c = await signUp('ac_c')
+  await pals(a, b, 'ac_b')
+  const seen = async (who: any) => (await who.call('GET', '/activity')).body.map((x: any) => [x.kind, x.art?.key ?? x.url ?? x.title])
+  const art = (n: number, host = 'cdn.donmai.us') => ({ key: `danbooru:${n}`, source: 'danbooru', title: 'Sky', artist: 'someone', artistKey: 'someone', tags: ['sky'], thumb: `https://${host}/a.jpg`, full: `https://${host}/b.jpg`, url: `https://danbooru.donmai.us/posts/${n}`, w: 10, h: 10, createdAt: '2026-01-01T00:00:00Z' })
+  const watch = { url: 'https://youtu.be/aqz-KE-bpKQ', title: 'Bunny' }
+  // Nothing before it's turned on.
+  await a.call('PUT', '/saves', art(1)); await a.call('POST', '/activity/watched', watch)
+  assert.deepEqual([await seen(b), (await a.call('GET', '/me')).body.shares], [[], []])
+  assert.equal((await a.call('PUT', '/activity/shares', { shares: ['everything'] })).status, 400)
+  assert.deepEqual((await a.call('PUT', '/activity/shares', { shares: ['saved', 'finished'] })).body.shares, ['saved', 'finished'])
+  await a.call('PUT', '/saves', art(2)); await a.call('PUT', '/saves', art(3)); await a.call('PUT', '/saves', art(4, 'evil.example')); await a.call('POST', '/activity/watched', watch)
+  await a.call('DELETE', '/saves/danbooru:2')
+  assert.deepEqual([await seen(b), await seen(c), await seen(a)], [[['saved', 'danbooru:3']], [], []])
+  // Checklist entries, but only from their own lists.
+  const mine = (await a.call('POST', '/lists', { name: 'Shows' })).body, theirs = (await b.call('POST', '/lists', { name: 'Secret' })).body
+  await a.call('POST', '/lists/join', { code: theirs.code })
+  const x = (await a.call('POST', `/lists/${mine.id}/items`, { id: 'entry-one', text: 'Frieren', pos: 1 })).body, y = (await b.call('POST', `/lists/${theirs.id}/items`, { id: 'entry-two', text: 'Hidden', pos: 1 })).body
+  await a.call('PATCH', `/lists/${mine.id}/items/${x.id}`, { done: true }); await a.call('PATCH', `/lists/${theirs.id}/items/${y.id}`, { done: true })
+  assert.deepEqual(await seen(b), [['finished', 'Frieren'], ['saved', 'danbooru:3']])
+  await a.call('PUT', '/activity/shares', { shares: ['watched'] }); await a.call('POST', '/activity/watched', watch); await a.call('POST', '/activity/watched', watch)
+  assert.deepEqual(await seen(b), [['watched', watch.url]])
+  await a.call('DELETE', `/friends/${b.id}`)
+  assert.deepEqual(await seen(b), [])
+})
+
+test('drawings: strokes for members, own ones can be taken back, only the owner clears', async () => {
+  const a = await signUp('dr_a'), b = await signUp('dr_b'), c = await signUp('dr_c')
+  const d = (await a.call('POST', '/drawings', { name: 'Doodles' })).body, at = `/drawings/${d.id}/strokes`
+  await b.call('POST', '/drawings/join', { code: d.code })
+  const stroke = (id: string, more = {}) => ({ id, color: '#7c3aed', size: 6, erase: false, points: [1, 2, 100, 30, 40, 100], ...more })
+  assert.equal((await a.call('POST', at, stroke('stroke-a'))).status, 204)
+  assert.equal((await b.call('POST', at, stroke('stroke-b'))).status, 204)
+  assert.equal((await b.call('POST', at, stroke('stroke-b'))).status, 204)
+  assert.equal((await b.call('POST', at, stroke('stroke-c', { points: [1, 2] }))).status, 400)
+  assert.equal((await b.call('POST', at, stroke('stroke-c', { color: 'url(x)' }))).status, 400)
+  assert.equal((await c.call('POST', at, stroke('stroke-c'))).status, 404)
+  assert.equal((await c.call('GET', at)).status, 404)
+  await b.call('DELETE', `${at}/stroke-a`)
+  assert.deepEqual((await a.call('GET', at)).body.map((s: any) => [s.id, s.by]), [['stroke-a', a.id], ['stroke-b', b.id]])
+  await b.call('DELETE', `${at}/stroke-b`)
+  assert.equal((await b.call('DELETE', at)).status, 403)
+  assert.equal((await a.call('GET', at)).body.length, 1)
+  assert.equal((await a.call('DELETE', at)).status, 204)
+  assert.deepEqual((await a.call('GET', at)).body, [])
+})
+
+test('countdowns: anyone in it sets the time', async () => {
+  const a = await signUp('co_a'), b = await signUp('co_b')
+  const c = (await a.call('POST', '/countdowns', { name: 'Concert' })).body
+  assert.deepEqual([c.at, c.yearly], [null, false])
+  assert.equal((await b.call('PUT', `/countdowns/${c.id}/when`, { at: 1, yearly: true })).status, 404)
+  await b.call('POST', '/countdowns/join', { code: c.code })
+  assert.equal((await b.call('PUT', `/countdowns/${c.id}/when`, { at: 1_900_000_000_000, yearly: true })).status, 204)
+  const got = (await a.call('GET', '/countdowns')).body[0]
+  assert.deepEqual([got.at, got.yearly], [1_900_000_000_000, true])
+})
+
+test('guessing: only the host knows the character until it’s out', async () => {
+  const a = await signUp('gu_a'), b = await signUp('gu_b'), c = await signUp('gu_c')
+  const g = (await a.call('POST', '/games', { name: 'Who' })).body, at = `/games/${g.id}`
+  for (const x of [b, c]) await x.call('POST', '/games/join', { code: g.code })
+  const who = { id: 5, name: 'Edward Elric', first: 'Edward', native: 'エドワード・エルリック', others: ['Fullmetal Alchemist'], image: 'https://s4.anilist.co/file/x.png', url: 'https://anilist.co/character/5', series: 'Fullmetal Alchemist', kind: 'Anime', gender: 'Male', fans: 9 }
+  const now = async (x: any) => (await x.call('GET', '/games')).body[0]
+  assert.equal((await a.call('PUT', `${at}/character`, { ...who, image: 'https://evil.example/x.png' })).status, 400)
+  assert.equal((await a.call('PUT', `${at}/character`, who)).status, 204)
+  assert.equal((await now(a)).secret.name, 'Edward Elric')
+  assert.ok(!JSON.stringify((await b.call('GET', '/games')).body).includes('Elric'))
+  assert.deepEqual([(await now(b)).on, (await now(b)).used], [true, []])
+  assert.equal((await a.call('POST', `${at}/guesses`, { text: 'Edward' })).status, 400)
+  await b.call('POST', `${at}/guesses`, { text: 'Does he have blond hair?' })
+  const first = (await now(b)).guesses[0]
+  assert.equal((await b.call('PATCH', `${at}/guesses/${first.id}`, { answer: 'yes' })).status, 403)
+  assert.equal((await b.call('POST', `${at}/hint`, { hint: 'series' })).status, 403)
+  await a.call('PATCH', `${at}/guesses/${first.id}`, { answer: 'yes' }); await a.call('POST', `${at}/hint`, { hint: 'letters' })
+  assert.deepEqual([(await now(c)).guesses[0].answer, (await now(c)).hints], ['yes', { letters: 'E_____ E____' }])
+  await c.call('POST', `${at}/guesses`, { text: 'Elric?' })
+  assert.equal((await now(c)).open, false)
+  await c.call('POST', `${at}/guesses`, { text: 'is it edward elric??' })
+  const end = await now(b)
+  assert.deepEqual([end.open, end.winner, end.wins, end.secret.name], [true, c.id, { [c.id]: 1 }, 'Edward Elric'])
+  assert.equal((await b.call('POST', `${at}/guesses`, { text: 'Edward' })).status, 409)
+  // A host who leaves gives it away.
+  await b.call('PUT', `${at}/character`, { ...who, id: 6, name: 'Alphonse Elric', first: 'Alphonse' })
+  await b.call('DELETE', `${at}/members/${b.id}`)
+  assert.deepEqual([(await now(a)).open, (await now(a)).secret.name], [true, 'Alphonse Elric'])
+})
+
+test('radio: the playlist stays and goes round', async () => {
+  const a = await signUp('ra_a')
+  const r = (await a.call('POST', '/rooms', { name: 'Mix', radio: true })).body, at = `/rooms/${r.id}`
+  assert.equal(r.radio, true)
+  for (const v of ['aqz-KE-bpKQ', 'dQw4w9WgXcQ', 'jNQXAC9IVRw']) await a.call('POST', `${at}/videos`, { url: `https://youtu.be/${v}`, later: true })
+  const now = async () => (await a.call('GET', '/rooms')).body.find((x: any) => x.id === r.id)
+  let s = await now()
+  const [x, y, z] = s.queue.map((v: any) => v.id)
+  assert.deepEqual([s.queue.length, s.state.video.id], [3, x])
+  // Two browsers report the same end.
+  await a.call('POST', `${at}/next`, { from: x, ended: true, rev: s.state.rev }); await a.call('POST', `${at}/next`, { from: x, ended: true, rev: s.state.rev })
+  s = await now(); assert.deepEqual([s.queue.length, s.state.video.id], [3, y])
+  await a.call('PUT', `${at}/order`, { ids: [y, x, z] }); await a.call('PATCH', `${at}/videos/${x}`, { title: 'Big Buck Bunny' })
+  s = await now(); assert.deepEqual(s.queue.map((v: any) => [v.id, v.title]), [[y, undefined], [x, 'Big Buck Bunny'], [z, undefined]])
+  await a.call('POST', `${at}/next`, { from: y, to: z }); await a.call('POST', `${at}/next`, { from: z })
+  assert.equal((await now()).state.video.id, y)
+  await a.call('DELETE', `${at}/videos/${y}`); assert.equal((await now()).state.video.id, x)
+  await a.call('DELETE', `${at}/videos/${x}`); await a.call('DELETE', `${at}/videos/${z}`)
+  s = await now(); assert.deepEqual([s.queue, s.state.video], [[], null])
+})

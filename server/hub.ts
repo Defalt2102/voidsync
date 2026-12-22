@@ -1,7 +1,7 @@
 /** WebSocket hub: every live update to a browser goes through here. */
 import type { IncomingMessage, Server } from 'node:http'
 import { WebSocketServer, type WebSocket } from 'ws'
-import type { ClientEvent, ServerEvent, Watching } from '../shared/types.ts'
+import type { Activity, ClientEvent, ServerEvent, Share, Watching } from '../shared/types.ts'
 import { sessionFrom } from './auth.ts'
 import type { DB } from './db.ts'
 import { sameOrigin } from './http.ts'
@@ -17,6 +17,11 @@ export class Hub {
   onRooms: (ws: WebSocket, userId: number, ids: number[]) => void = () => {}
   /** Set by rooms.ts. The watchroom someone is in, if they share that with friends. */
   watching: (userId: number) => Watching | null = () => null
+  /** Set by activity.ts. Someone did something friends may see, or took it back. */
+  did: (userId: number, kind: Share, key: string, what: Pick<Activity, 'art' | 'url' | 'title' | 'place'>) => void = () => {}
+  undid: (userId: number, kind: Share, key: string) => void = () => {}
+  /** Set by drawings.ts. Passes on what's being drawn. */
+  onInk: (userId: number, m: { drawing: number; stroke: unknown }) => void = () => {}
   /** Set by admin.ts. False for people VoidSync is closed for. */
   welcome: (id: number) => boolean = () => true
   constructor(db: DB, watcher: Watcher) { this.db = db; this.watcher = watcher }
@@ -76,12 +81,17 @@ export class Hub {
     group.set(ws, hash)
     ws.on('pong', () => { ws.dead = false })
     ws.on('error', () => ws.terminate())
-    let lastTyping = 0
+    let lastTyping = 0, second = 0, inks = 0
     ws.on('message', raw => {
       try {
         const m = JSON.parse(String(raw)) as ClientEvent
         if (m.t === 'watch' && Array.isArray(m.feeds)) return this.watcher.set(ws, m.feeds.filter(f => typeof f === 'string').slice(0, 60))
         if (m.t === 'rooms' && Array.isArray(m.ids)) return this.onRooms(ws, id, m.ids.filter(Number.isInteger).slice(0, 20))
+        if (m.t === 'ink') {
+          const now = Math.floor(Date.now() / 1000)
+          if (now !== second) { second = now; inks = 0 }
+          return ++inks > 40 ? undefined : this.onInk(id, m)
+        }
         if (m.t !== 'typing' || !Number.isInteger(m.conversationId) || Date.now() - lastTyping < 800) return
         lastTyping = Date.now()
         const ids = memberIds(this.db, m.conversationId)

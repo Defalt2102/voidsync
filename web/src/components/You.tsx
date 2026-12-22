@@ -5,6 +5,7 @@ import { api, errorText } from '../lib/api.ts'
 import { choosePassword, updateMe, useSession } from '../state/session.ts'
 import { useSocial } from '../state/social.ts'
 import { toast } from '../state/ui.ts'
+import { Shares } from './Shares.tsx'
 import { Avatar, modes, Segmented, Toggle } from './ui.tsx'
 
 export function Status() {
@@ -24,7 +25,8 @@ export function Sharing() {
   const me = useSession(s => s.me)!
   return (
     <section className="accounts"><h3>What friends see</h3>
-      <Toggle label="Show which watchroom I’m in" hint="Friends can join you there with one click." on={me.watching} onChange={watching => void updateMe({ watching })} />
+      <Toggle label="Show which watchroom or radio I’m in" hint="Friends can join you there with one click." on={me.watching} onChange={watching => void updateMe({ watching })} />
+      <Shares />
       <Toggle label="Show what I’ve read" hint="Small pictures under messages show who has read them. If you turn this off, you don’t see others’ either." on={me.receipts} onChange={receipts => void updateMe({ receipts })} />
     </section>
   )

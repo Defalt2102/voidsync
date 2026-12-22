@@ -26,7 +26,7 @@ const boxOf = (id: string) => document.querySelector(`[data-block="${id}"]`)?.ge
 
 /** Where a pinned block is on the screen. Null for all others, and on phones, where blocks are one column. */
 export function usePinned(b?: Block): Rect | null {
-  const pin: Pin | null = b?.type === 'chat' && b.config.pin || null
+  const pin: Pin | null = (b?.type === 'chat' || b?.type === 'radio') && b.config.pin || null
   const size = useSyncExternalStore(changed => { addEventListener('resize', changed); return () => removeEventListener('resize', changed) }, () => (pin && !isStacked() ? `${innerWidth},${innerHeight}` : ''))
   return pin && size ? rectOf(pin) : null
 }
@@ -80,7 +80,7 @@ function cutHoles() {
   if (!around || !waiting) return
   let path = ''
   // Drawn with "evenodd": the chat is cut out, its inside put back, and what's in it cut out again.
-  if (!over) for (const el of document.querySelectorAll('.pinned .shell')) {
+  if (!over) for (const el of document.querySelectorAll('.block-chat.pinned .shell')) {
     const { left: l, top: t, right: r, bottom: b } = el.getBoundingClientRect(), list = el.querySelector('.messages, .people .scroll')?.getBoundingClientRect()
     path += hole(l, t, r, b, Array(4).fill(18)) + hole(l + RING, t + RING, r - RING, b - RING, Array(4).fill(18 - RING))
     for (const part of el.querySelectorAll(SOLID)) {
@@ -108,7 +108,7 @@ function cinema(on: boolean) {
 export const inCinema = () => document.documentElement.classList.contains('cinema')
 const takeOver = () => document.documentElement.requestFullscreen({ navigationUI: 'hide' })
 /** In a hole, nothing but the page is found. Browsers that let the chat be used anyway find the chat itself. */
-const chatAt = (e: MouseEvent) => (waiting && [document.documentElement, document.body, around].includes(e.target as HTMLElement) ? [...document.querySelectorAll('.pinned .shell')].find(el => { const r = el.getBoundingClientRect(), g = 7; return e.clientX > r.x - g && e.clientX < r.right + g && e.clientY > r.y - g && e.clientY < r.bottom + g }) : undefined)
+const chatAt = (e: MouseEvent) => (waiting && [document.documentElement, document.body, around].includes(e.target as HTMLElement) ? [...document.querySelectorAll('.block-chat.pinned .shell')].find(el => { const r = el.getBoundingClientRect(), g = 7; return e.clientX > r.x - g && e.clientX < r.right + g && e.clientY > r.y - g && e.clientY < r.bottom + g }) : undefined)
 
 /** Does what the click that took over was meant for. */
 function passOn() {
@@ -156,7 +156,7 @@ document.addEventListener('fullscreenchange', () => {
   // The player was left. The page goes with it.
   if (around === full && !waiting) { around = null; return void document.exitFullscreen().catch(() => {}) }
   stopWaiting()
-  if (!document.querySelector('.pinned') || full.closest('.pinned')) { cinema(false); return void (around = null) }
+  if (!document.querySelector('.block-chat.pinned') || full.closest('.pinned')) { cinema(false); return void (around = null) }
   cinema(true)
   around = full
   waiting = true
