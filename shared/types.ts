@@ -157,7 +157,7 @@ export interface Stroke { id: string; by: number | null; color: string; size: nu
 export interface Countdown extends Joint { at: number | null; yearly: boolean }
 
 export interface Character { id: number; name: string; first: string; native: string; others: string[]; image: string; url: string; series: string; /** The series' name in Japanese, if it goes by another. */ alt?: string; kind: string; gender: string; /** What they look like. Null if nobody knows, missing until it's looked up. */ traits?: Traits | null; /** How many people on AniList like them. */ fans: number }
-export interface Guess { id: string; by: number; text: string; answer: 'yes' | 'no' | 'partly' | 'right' | null; /** Answered by VoidSync, not the host. */ auto?: boolean; /** What they asked about the looks, and what came back. */ trait?: Trait; reply?: string }
+export interface Guess { id: string; by: number; text: string; answer: 'yes' | 'no' | 'partly' | 'right' | null; /** Answered by VoidSync, not the host. */ auto?: boolean; /** What they asked about the looks, and what came back. */ trait?: Trait; reply?: string; /** Not a guess: the host gave this hint. */ hint?: boolean }
 export type Trait = 'hair' | 'eyes' | 'length' | 'style' | 'features' | 'clothes'
 /** Looks, in the words of shared/looks.ts. `unsure` is what only some pictures show. */
 export type Traits = Partial<Record<Trait, string[]>> & { unsure: string[] }

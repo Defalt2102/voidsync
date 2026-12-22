@@ -752,6 +752,7 @@ test('guessing: looks, own hints, handing over and closing', async () => {
   assert.equal((await b.call('POST', `${p}/asks`, { trait: 'eyes' })).status, 409); assert.equal((await b.call('POST', `${p}/asks`, { trait: 'clothes' })).status, 400); assert.equal((await a.call('POST', `${p}/asks`, { trait: 'hair' })).status, 400)
   assert.equal((await a.call('POST', `${p}/hint`, { hint: 'looks', trait: 'hair' })).status, 204); assert.equal((await b.call('POST', `${p}/hint`, { hint: 'own', text: 'x' })).status, 403); assert.equal((await a.call('POST', `${p}/hint`, { hint: 'own', text: ' ' })).status, 400)
   await a.call('POST', `${p}/hint`, { hint: 'own', text: 'She has two jobs' }); assert.deepEqual((await now(b)).hints, { traits: { eyes: 'Red', hair: 'Black' }, own: ['She has two jobs'] })
+  s = await now(b); const told = s.guesses.filter((x: any) => x.hint); assert.deepEqual(told.map((x: any) => [x.by, x.text, x.reply]), [[a.id, 'Hair colour', 'Black'], [a.id, '', 'She has two jobs']]); assert.equal((await a.call('PATCH', `${p}/guesses/${told[0].id}`, { answer: 'right' })).status, 404)
   // Handing over.
   assert.equal((await a.call('PUT', `${p}/next`, { to: b.id })).status, 409); await a.call('POST', `${p}/reveal`)
   assert.equal((await b.call('PUT', `${p}/next`, { to: b.id })).status, 403); assert.equal((await a.call('PUT', `${p}/next`, { to: 99999 })).status, 404)

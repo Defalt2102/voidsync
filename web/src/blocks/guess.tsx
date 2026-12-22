@@ -56,6 +56,19 @@ function Looks({ look, onChange }: { look: Look; onChange: (l: Look) => void }) 
       {picky(look) && <button type="button" className="btn" onClick={() => onChange(NOTHING)}>Any looks</button>}</div>
   </>
 }
+/** What to say about a hint, in one line. */
+const news = (g: Guess, who: string) => <span><b>{who}</b> {g.hint ? 'gave a hint' : `asked about ${g.text.replace('?', '').toLowerCase()}`}{(g.hint && g.text || g.reply) && ': '}{g.hint && g.text}{g.hint && g.text && g.reply && ', '}{g.reply && <b className={g.text === 'First letters' ? 'letters' : ''}>{g.reply}</b>}</span>
+/** Shows up for a moment when someone uses a hint. */
+function Announce({ it, name }: { it: Game; name: (id: number) => string }) {
+  const last = it.guesses.at(-1), told = useRef(new Set(it.guesses.map(g => g.id))), [now, setNow] = useState<Guess | null>(null)
+  useEffect(() => {
+    const fresh = it.guesses.filter(g => !told.current.has(g.id)); for (const g of fresh) told.current.add(g.id)
+    const g = fresh.findLast(g => g.hint || g.trait)
+    if (g) setNow(g)
+  }, [last?.id])
+  useEffect(() => { if (!now) return; const t = setTimeout(() => setNow(null), 5000); return () => clearTimeout(t) }, [now])
+  return <div className="announce" role="status">{now && it.guesses.includes(now) && <p key={now.id}><Lightbulb size={16} />{news(now, name(now.by))}</p>}</div>
+}
 const Told = ({ t }: { t: Traits | null | undefined }) => (known(t).length ? <ul className="looks">{known(t).map(k => <li key={k}><small>{TRAITS.find(x => x[0] === k)![1]}</small>{tell(t!, k)}</li>)}</ul> : null)
 
 function Table({ it, config, setConfig }: { it: Game } & Pick<BlockProps, 'config' | 'setConfig'>) {
@@ -78,6 +91,7 @@ function Table({ it, config, setConfig }: { it: Game } & Pick<BlockProps, 'confi
   }, [missing, secret?.id])
   useEffect(() => { if (!going) setOwn(null) }, [going])
   async function tellOwn() { const t = own?.trim(); if (t && await games.call('POST', `${it.id}/hint`, { hint: 'own', text: t })) setOwn(null) }
+  const byName = (id: number) => { const u = who(id); return id === me.id ? 'You' : u ? called(u) : 'Someone who left' }
   const pass = (to: number | null) => () => void games.call('PUT', `${it.id}/next`, { to })
   const passTo = [...it.members].filter(m => m.id !== me.id).sort((a, b) => +(b.id === it.winner) - +(a.id === it.winner))
   if (picking) return <Picker it={it} config={config} setConfig={setConfig} onDone={() => setPicking(false)} />
@@ -85,6 +99,7 @@ function Table({ it, config, setConfig }: { it: Game } & Pick<BlockProps, 'confi
     <div className="joint guess" onContextMenu={e => offer(e, [shareItem({ attachment: { game: it.id } }), copyItem('Copy code', it.code)])}>
       <Head kit={kit} it={it} share={share} onShare={setShare} />
       {it.on && <Overview it={it} />}
+      <Announce it={it} name={byName} />
       {share && <Share kit={kit} it={it} />}
       <div className="stage">
         {it.secret ? <Face c={it.secret} />
@@ -108,10 +123,9 @@ function Table({ it, config, setConfig }: { it: Game } & Pick<BlockProps, 'confi
       {going && hosting && own !== null && <form className="own-hint" onSubmit={e => { e.preventDefault(); void tellOwn() }}><input value={own} autoFocus maxLength={200} placeholder="Write a hint for everyone" aria-label="Your hint" autoComplete="off" onChange={e => setOwn(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setOwn(null) } }} /><button className="btn primary" disabled={!own.trim()}>Give hint</button><IconButton label="Cancel" type="button" onClick={() => setOwn(null)}><X size={16} /></IconButton></form>}
       {wins.length > 0 && <div className="wins"><Trophy size={14} />{wins.slice(0, 8).map(([id, n]) => <span key={id}>{called(who(+id)!)} <b>{n}</b></span>)}</div>}
       <div className="guesses" ref={list} aria-live="polite">
-        {it.guesses.map(g => { const u = who(g.by); return (
+        {it.guesses.map(g => { const u = who(g.by); return g.hint || g.trait ? <p key={g.id} className="used-hint"><Lightbulb size={14} />{news(g, byName(g.by))}</p> : (
           <div key={g.id} className={`said-guess ${g.answer ?? ''}`}>{u && <Avatar user={u} size={24} />}<p><small>{u ? called(u) : 'Someone who left'}</small>{g.text}</p>
-            {g.reply && <em>{g.reply}</em>}
-            {g.reply ? null : hosting && going ? <span className="answers">{([['yes', 'Yes'], ['partly', 'Partly'], ['no', 'No']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={g.answer === k} title={g.auto && g.answer === k ? 'Answered by VoidSync. Pick another if it’s wrong' : undefined} onClick={() => answer(g, k)}>{l}</button>)}<IconButton label="That’s right, they win" onClick={() => answer(g, 'right')}><Trophy size={15} /></IconButton></span>
+            {hosting && going ? <span className="answers">{([['yes', 'Yes'], ['partly', 'Partly'], ['no', 'No']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={g.answer === k} title={g.auto && g.answer === k ? 'Answered by VoidSync. Pick another if it’s wrong' : undefined} onClick={() => answer(g, k)}>{l}</button>)}<IconButton label="That’s right, they win" onClick={() => answer(g, 'right')}><Trophy size={15} /></IconButton></span>
               : g.answer && <em title={g.auto ? 'Answered by VoidSync' : undefined}>{{ yes: 'Yes', no: 'No', partly: 'Partly', right: 'Correct' }[g.answer]}</em>}</div>) })}
         {going && !it.guesses.length && <p className="dim">{hosting ? (it.members.length > 1 ? 'Waiting for the first guess.' : 'Share the game, so there’s someone to guess.') : 'Is it a hero? Do they have blue hair? Go on.'}</p>}
       </div>

@@ -68,7 +68,7 @@ export function games(db: DB, hub: Hub) {
   // The host's browser found out what they look like. What was asked in the meantime gets its answer.
   r.put('/games/:id/traits', (req, res) => {
     const { row, s, secret } = hosted(req.params.id, req.user.id), p = parse(z.object({ of: z.number(), traits }), req.body)
-    if (p.of === secret.id) change(row, { secret: { ...secret, traits: p.traits }, guesses: s.guesses.map(g => { const answer = g.answer || g.reply ? null : answerTo(g.text, p.traits, secret.gender); return answer ? { ...g, answer, auto: true } : g }) })
+    if (p.of === secret.id) change(row, { secret: { ...secret, traits: p.traits }, guesses: s.guesses.map(g => { const answer = g.answer || g.reply || g.hint ? null : answerTo(g.text, p.traits, secret.gender); return answer ? { ...g, answer, auto: true } : g }) })
     res.status(204).end()
   })
   const told = (s: State, k: Trait): Hints => {
@@ -89,7 +89,7 @@ export function games(db: DB, hub: Hub) {
   })
   r.patch('/games/:id/guesses/:guess', (req, res) => {
     const { row, s } = hosted(req.params.id, req.user.id)
-    const { answer } = parse(z.object({ answer: z.enum(['yes', 'no', 'partly', 'right']).nullable() }), req.body), g = s.guesses.find(x => x.id === req.params.guess)
+    const { answer } = parse(z.object({ answer: z.enum(['yes', 'no', 'partly', 'right']).nullable() }), req.body), g = s.guesses.find(x => x.id === req.params.guess && !x.hint)
     if (!g) throw new HttpError(404, 'That guess is gone.')
     change(row, { guesses: s.guesses.map(x => (x === g ? { ...g, answer, auto: undefined } : x)), ...(answer === 'right' && won(s, g.by)) })
     res.status(204).end()
@@ -110,7 +110,10 @@ export function games(db: DB, hub: Hub) {
     if (hint === 'letters') hints.letters = secret.name.split(/\s+/).map(w => `${[...w][0]}${'_'.repeat(Math.max(0, [...w].length - 1))}`).join(' ')
     // Blurred at first, clearer each time.
     if (hint === 'picture') hints.picture = { src: secret.image, step: Math.min(3, (hints.picture?.step ?? 0) + 1) }
-    change(row, { hints })
+    // Everyone gets to hear about it, among the guesses.
+    const [text, reply] = p.hint === 'looks' ? [TRAITS.find(t => t[0] === p.trait)![1], hints.traits![p.trait]] : p.hint === 'own' ? ['', p.text]
+      : { series: ['Series', hints.series], gender: ['Gender', hints.gender], letters: ['First letters', hints.letters], picture: [hints.picture?.step === 1 ? 'A blurred picture' : 'A clearer picture', undefined] }[p.hint]
+    change(row, { hints, guesses: [...s.guesses, { id: randomBytes(6).toString('hex'), by: req.user.id, text: text!, answer: null, hint: true, ...(reply && { reply }) }] })
     res.status(204).end()
   })
   r.post('/games/:id/reveal', (req, res) => { const { row } = hosted(req.params.id, req.user.id); change(row, { open: true }); res.status(204).end() })

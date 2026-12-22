@@ -1,5 +1,10 @@
 # Release notes
 
+## 1.29.1
+
+- **Guess the character: hints are announced.** When someone gives a hint or asks about a trait, everyone sees it pop up in the block.
+  - It also stays in the list of guesses.
+
 ## 1.29.0
 
 ### Guess the character: looks

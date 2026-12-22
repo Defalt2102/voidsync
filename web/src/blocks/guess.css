@@ -16,6 +16,15 @@
 .guess .wins b { color: var(--ink) }
 .guess .guesses { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--line) }
 .guess .guesses > .dim { margin: auto; text-align: center; font-size: 14px }
+/* A hint was used: in the list for good, and for a moment on top of everything. */
+.guess .used-hint { display: flex; justify-content: center; align-items: center; gap: 7px; padding: 5px 10px; font-size: 13.5px; text-align: center; overflow-wrap: anywhere; user-select: text; animation: drop .3s var(--ease) }
+.guess .used-hint svg, .guess .announce svg { flex: none; color: var(--ember) }
+.guess .used-hint span { min-width: 0; color: var(--dim) }
+.guess .used-hint b { color: var(--ink) }
+.guess .letters { font-family: ui-monospace, monospace; letter-spacing: .1em }
+.guess .announce { position: absolute; z-index: 4; inset: 10px 12px auto; pointer-events: none }
+.guess .announce p { display: flex; align-items: center; gap: 9px; padding: 11px 14px; border-radius: 14px; background: var(--raised); border: 1px solid color-mix(in srgb, var(--ember) 55%, var(--line)); box-shadow: var(--shadow); font-size: 14.5px; overflow-wrap: anywhere; animation: announce 5s var(--ease) both }
+@keyframes announce { from { translate: 0 -14px; scale: .94; opacity: 0 } 7%, 93% { translate: 0; scale: 1; opacity: 1 } to { translate: 0 -8px; opacity: 0 } }
 .said-guess { display: flex; align-items: center; gap: 9px; padding: 6px 9px; border-radius: 12px; animation: drop .3s var(--ease) }
 .said-guess p { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14.5px; user-select: text }
 .said-guess p small { display: block; color: var(--dim); font-size: 12px }
