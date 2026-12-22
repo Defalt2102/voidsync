@@ -10,7 +10,9 @@ import { copyItem, offer } from '../../lib/menu.ts'
 import type { Spot } from '../../lib/popover.ts'
 import { useSession } from '../../state/session.ts'
 import { deleteMessage, gist, react, useOnline } from '../../state/social.ts'
+import { splitPosts } from '../../lib/posts.ts'
 import { Attachment } from './Attachment.tsx'
+import { PostCard } from './PostCard.tsx'
 
 /** Links, and the names of people who were pinged. */
 function linkify(s: string, pinged: User[], me: number): ReactNode[] {
@@ -30,6 +32,7 @@ export const Message = memo(function Message({ m, lead, group, people, readOnly,
 }) {
   const me = useSession(s => s.me!.id), mine = m.userId === me
   const [sure, setSure] = useState(false), online = useOnline(m.userId)
+  const { posts, rest } = splitPosts(m.body)
   const who = people.get(m.userId) ?? former
   const nameOf = (id: number) => (id === me ? 'You' : people.get(id)?.displayName ?? former.displayName)
   // Keeps the cursor in the message box.
@@ -43,7 +46,8 @@ export const Message = memo(function Message({ m, lead, group, people, readOnly,
       {!mine && group && (lead ? <Avatar user={who} online={people.has(m.userId) ? online : undefined} size={26} /> : <i className="pad-avatar" />)}
       <div className="bubble">{!mine && lead && group && <small>{who.displayName}</small>}
         {m.reply && <button type="button" className="quote" title="Go to this message" onClick={() => on.jump(m.reply!.id)}><b>{nameOf(m.reply.userId)}</b><span>{gist(m.reply)}</span></button>}
-        {m.body && <p className={onlyEmotes(m.body) ? 'big' : ''} title={new Date(m.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}>{linkify(m.body, m.mentions.flatMap(id => people.get(id) ?? []), me)}</p>}
+        {rest && <p className={onlyEmotes(rest) ? 'big' : ''} title={new Date(m.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}>{linkify(rest, m.mentions.flatMap(id => people.get(id) ?? []), me)}</p>}
+        {posts.map(p => <PostCard key={p.id} post={p} />)}
         {m.attachment && <Attachment a={m.attachment} mine={mine} />}
         {m.reactions.length > 0 && <div className="reactions">{m.reactions.map(r => {
           const names = r.users.map(nameOf).join(', ')

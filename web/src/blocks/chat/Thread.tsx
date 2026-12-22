@@ -54,6 +54,14 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
   // A reaction makes its message taller.
   useLayoutEffect(() => { if (stick.current) list.current!.scrollTop = list.current!.scrollHeight }, [messages])
 
+  // The chat changed its size, or a post from X did.
+  useEffect(() => {
+    const el = list.current!, keep = () => { if (stick.current) el.scrollTop = el.scrollHeight }
+    const ro = new ResizeObserver(keep)
+    ro.observe(el); el.addEventListener('grew', keep)
+    return () => { ro.disconnect(); el.removeEventListener('grew', keep) }
+  }, [])
+
   /** Shows the message a reply answers, loading back to it when needed. */
   async function jump(id: number) {
     const el = list.current!, find = () => el.querySelector<HTMLElement>(`[data-id="${id}"]`)
@@ -80,7 +88,7 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
     await loadOlder(chat.id)
   }
   return (
-    <div className="thread" onDragOver={e => { if (!readOnly && accepts(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true) } }}
+    <div className={`thread ${over ? 'over' : ''}`} onDragOver={e => { if (!readOnly && accepts(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true) } }}
       onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) }}
       onDrop={e => { setOver(false); if (!readOnly && accepts(e)) { e.preventDefault(); composer.current?.drop(e.dataTransfer) } }}>
       {over && <div className="drop-here">Drop to share</div>}

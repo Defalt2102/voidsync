@@ -16,8 +16,8 @@
 .mat.focused { z-index: 1; background: color-mix(in srgb, var(--accent) 7%, color-mix(in srgb, var(--void) 78%, transparent)) }
 .mat.focused .mat-head { zoom: var(--unit); cursor: default }
 .block.dimmed, .mat.dimmed { opacity: .09; z-index: 0 !important; pointer-events: none }
-.focusing .grip { display: none }
-.focusing .block-head { cursor: default }
+.focusing :not(.pinned) > .grip { display: none }
+.focusing :not(.pinned) > .shell > .block-head { cursor: default }
 .focusing .viewport { cursor: default }
 .dock, .bar.zoom { transition: opacity .3s, visibility .3s }
 .focusing :is(.dock, .bar.zoom) { opacity: 0; visibility: hidden }

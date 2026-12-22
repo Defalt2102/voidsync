@@ -30,8 +30,10 @@ export function wheelZoom(el: HTMLElement) {
     const pinch = e.ctrlKey || e.metaKey
     // Moving onto a block mid-zoom doesn't turn the zoom into a scroll.
     const zooming = e.timeStamp - last < 250
-    if (!pinch && !zooming && scrolls(e.target as Element)) return
+    if (!pinch && (!zooming || (e.target as Element).closest('.pinned')) && scrolls(e.target as Element)) return
     e.preventDefault()
+    // It isn't on the canvas.
+    if ((e.target as Element).closest('.pinned')) return
     const unit = e.deltaMode === 1 ? 33 : 1
     if (e.shiftKey && !pinch) return setCamera({ x: camera.x - (e.deltaX || e.deltaY) * unit })
     last = e.timeStamp

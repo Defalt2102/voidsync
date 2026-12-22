@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react'
 import type { Art } from '../../../shared/types.ts'
 import { artItems, offer } from '../lib/menu.ts'
+import { useOverlay } from '../lib/overlay.ts'
 import { imageUrl, useRemoteImage } from '../lib/remoteImage.ts'
 import { toggleFollow, useFollowing } from '../state/library.ts'
 import { useUI } from '../state/ui.ts'
@@ -51,16 +52,13 @@ export function Lightbox() {
     setDir(d)
     useUI.setState({ lightbox: { ...box, index: box.index + d } })
   }
-  useEffect(() => {
-    const d = dialog.current!
-    if (open && !d.open) { setDir(0); d.showModal() }
-    if (!open && d.open) d.close()
-  }, [open])
+  useEffect(() => { if (open) setDir(0) }, [open])
+  useOverlay(dialog, open, close)
   const next = box?.items[box.index + 1]
   useEffect(() => { if (next) new Image().src = imageUrl(next.full) }, [next])
   const art = box?.items[box.index]
   return (
-    <dialog ref={dialog} className="lightbox" onClose={close} aria-label={art?.title}
+    <dialog ref={dialog} tabIndex={-1} className="lightbox" onClose={close} aria-label={art?.title}
       onContextMenu={e => { if (art) offer(e, ...artItems(art)) }}
       onKeyDown={e => { if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1) }}
       onClick={e => { if (e.target === e.currentTarget || (e.target as Element).classList.contains('stage')) close() }}>

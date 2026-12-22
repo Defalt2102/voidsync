@@ -33,6 +33,8 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Pings: who's meant / sound, notifications / name list | `shared/mentions.ts` / `web/src/state/pings.ts`, `web/src/components/Pings.tsx` / `chat/Mentions.tsx` |
 | Explicit pictures: blur / marking / the setting | `chat/Attachment.tsx` (`Veiled`) / `Composer.tsx`, `rated` in `web/src/state/social.ts`, `explicit` in `sources/danbooru.ts` / `SidePanel.tsx` |
 | Who's online, and who may see it | `watcherIds` in `server/users.ts`, `server/hub.ts` / `useOnline` in `web/src/state/social.ts` |
+| Pinned chats: place, dragging, staying above fullscreen | `web/src/lib/pins.ts` (used by `BlockFrame.tsx`), `web/src/lib/overlay.ts` (dialogs beside them) |
+| Posts from X in a chat | `web/src/lib/posts.ts` (finding links), `chat/PostCard.tsx`, `Composer.tsx` (dropping), `web/src/lib/carry.ts` with `extension/x-frame.js` (out of the real X: browsers block drags from other sites' frames) |
 | One message: replies, reactions, deleting | `web/src/blocks/chat/Message.tsx`, `Thread.tsx` (jumping to a reply), `server/social.ts` |
 | Collection and its folders (server / client) | `server/board.ts` / `web/src/state/library.ts`, `web/src/blocks/saved.tsx` |
 | Watchrooms (server / client) | `server/rooms.ts` / `web/src/state/rooms.ts`, `web/src/blocks/room.tsx` |

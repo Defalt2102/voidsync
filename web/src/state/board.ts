@@ -171,6 +171,7 @@ export function duplicateBlock(id: string) {
   let x = b.x + b.w + GAP
   while (Object.values(blocks).some(o => o !== mat && hits({ x, y: b.y, w: b.w, h: b.h }, o))) x += GRID
   const copy: Block = { ...structuredClone(b), id: newId(), x, z: topZ() + 1 }
+  if (copy.config.pin) copy.config.pin = null
   insert([copy])
   if (mat) change({ [mat.id]: around(mat, [copy]) }, true)
   setTimeout(() => flyTo(copy), 60)
@@ -230,7 +231,7 @@ export function pack(list: { w: number; h: number }[]): Rect[] {
 /** Packs everything into a gapless layout, keeping the rough reading order. A group moves as a whole. */
 export function tidy() {
   const { blocks } = useBoard.getState()
-  const list = Object.values(blocks).filter(b => b.type === 'group' || !blocks[b.group ?? '']).sort(byPlace)
+  const list = Object.values(blocks).filter(b => (b.type === 'group' || !blocks[b.group ?? '']) && !b.config.pin).sort(byPlace)
   if (!list.length) return
   const patches: Record<string, Partial<Block>> = {}
   pack(list).forEach((r, i) => {
@@ -296,6 +297,7 @@ function frame(r: Rect, maxScale: number) {
 }
 export const isStacked = () => matchMedia('(max-width: 720px)').matches
 export function flyTo(b: Block) {
+  if (b.config.pin && !isStacked()) return void document.querySelector(`[data-block="${b.id}"] .shell`)?.animate({ scale: [1, 1.05, 1] }, { duration: 380, easing: 'ease-out' })
   const { focus } = useBoard.getState()
   if (focus?.rects[b.id]) return
   if (focus) useBoard.setState({ focus: null })
@@ -304,7 +306,7 @@ export function flyTo(b: Block) {
 }
 export function fit() {
   useBoard.setState({ focus: null })
-  const all = Object.values(useBoard.getState().blocks)
+  const all = Object.values(useBoard.getState().blocks).filter(b => !b.config.pin)
   if (!all.length) return fly({ x: 0, y: 0, s: 1 })
   const x = Math.min(...all.map(b => b.x)), y = Math.min(...all.map(b => b.y))
   frame({ x, y, w: Math.max(...all.map(b => b.x + b.w)) - x, h: Math.max(...all.map(b => b.y + b.h)) - y }, 1)

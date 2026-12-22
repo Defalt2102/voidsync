@@ -5,7 +5,7 @@
 .viewport.panning .block, body.moving .block:not(.dragging, .resizing) { pointer-events: none }
 .dots { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
 body.moving *, .viewport.panning * { user-select: none; -webkit-user-select: none }
-body.moving iframe { pointer-events: none }
+body:is(.moving, .grabbed) iframe { pointer-events: none }
 .world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0 }
 
 #ghost { position: absolute; border-radius: 18px; border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); opacity: 0; z-index: 1; transition: transform .22s var(--ease), width .22s var(--ease), height .22s var(--ease), opacity .2s; pointer-events: none }
@@ -43,6 +43,23 @@ body.moving iframe { pointer-events: none }
 .grip.se { right: -7px; bottom: -7px; width: 26px; height: 26px; cursor: nwse-resize }
 .grip.se::after { content: ''; position: absolute; right: 7px; bottom: 7px; width: 17px; height: 17px; border: solid var(--accent); border-width: 0 3px 3px 0; border-radius: 0 0 17px 0; opacity: 0; scale: .5; transform-origin: 100% 100%; transition: .35s var(--spring) }
 .block:hover .grip.se::after, .block.resizing .grip.se::after { opacity: 1; scale: 1 }
+
+/* Pinned to the screen: see lib/pins.ts. */
+.block.pinned { position: fixed; inset: 0 auto auto 0; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible }
+.block.pinned::backdrop { display: none }
+.pinned .shell { box-shadow: 0 18px 50px -12px #000a, 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent) }
+.pinned .block-settings { height: 100% }
+.block-head .pin { margin-right: -5px }
+.block-head .pin[aria-pressed=true] { color: var(--accent); opacity: 1 }
+.grip.w { left: -6px; top: 20px; bottom: 20px; width: 12px; cursor: ew-resize }
+.grip.n { top: -6px; left: 20px; right: 20px; height: 12px; cursor: ns-resize }
+.grip:is(.nw, .ne, .sw) { width: 22px; height: 22px }
+.grip.nw { left: -8px; top: -8px; cursor: nwse-resize }
+.grip.ne { right: -8px; top: -8px; cursor: nesw-resize }
+.grip.sw { left: -8px; bottom: -8px; cursor: nesw-resize }
+/* Makes way for the panel at the side. */
+.pinned { translate: 0; transition: transform .6s var(--spring), width .45s var(--spring), height .45s var(--spring), translate .45s var(--ease) }
+@media (min-width: 1000px) { body:has(.side) .pinned.on-right { translate: -392px } }
 
 .empty { position: absolute; left: 50%; bottom: 158px; translate: -50%; width: max-content; max-width: 90vw; text-align: center; cursor: default; display: grid; gap: 12px; justify-items: center }
 .empty p { color: var(--dim); font-size: 16px; text-wrap: balance }

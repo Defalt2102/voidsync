@@ -1,12 +1,13 @@
 import { memo, Suspense, useCallback, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { Boxes, CopyPlus, Focus, Plus, Settings2, Trash2, Ungroup } from 'lucide-react'
+import { Boxes, CopyPlus, Focus, Plus, Settings2, Trash2, Pin, PinOff, Ungroup } from 'lucide-react'
 import { meta } from '../blocks/meta.ts'
 import { registry, type ViewType } from '../blocks/registry.ts'
 import { ripple } from '../lib/dots.ts'
 import type { Block } from '../../../shared/types.ts'
 import { matAt, middle } from '../lib/mats.ts'
 import { offer, type Item } from '../lib/menu.ts'
+import { grabPin, nudgePin, togglePin, useLift, usePinned } from '../lib/pins.ts'
 import { ghost, place } from '../lib/ghost.ts'
 import { camera, duplicateBlock, edgePan, flyTo, GRID, isStacked, raise, removeBlock, snap, toWorld, updateConfig, useBoard, type Rect } from '../state/board.ts'
 import { invite, nameOf, putOn, settle, takeOff, wrap } from '../state/groups.ts'
@@ -34,6 +35,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
   const settings = useBoard(s => s.settings === id)
   /** Where it's shown while it or its group is in focus. */
   const spot = useBoard(s => s.focus?.rects[id]), dim = useBoard(s => !!s.focus && !s.focus.rects[id])
+  const pinned = usePinned(block)
   const el = useRef<HTMLElement>(null)
   const stop = useRef<(() => void) | null>(null)
 
@@ -42,7 +44,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
     const { spawned, blocks } = useBoard.getState()
     if (!spawned.delete(id)) return
     const b = blocks[id], node = el.current!
-    if (isStacked() || matchMedia('(prefers-reduced-motion: reduce)').matches) return void node.animate({ opacity: [0, 1] }, 250)
+    if (b.config.pin || isStacked() || matchMedia('(prefers-reduced-motion: reduce)').matches) return void node.animate({ opacity: [0, 1] }, 250)
     const v = voidCenter(), at = toWorld(v.x, v.y)
     const delay = Math.random() * 180
     node.animate([
@@ -53,14 +55,16 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
     setTimeout(() => ripple(v.x, v.y, 0.6), delay)
   }, [id])
   useLayoutEffect(() => () => stop.current?.(), [])
+  useLift(el, id, !!pinned)
 
   const setConfig = useCallback((c: Record<string, unknown>) => updateConfig(id, c), [id])
 
   function grab(e: PointerEvent, edges: { x: number; y: number } | null) {
-    if (e.button || spot || isStacked() || (e.target as Element).closest('button')) return
+    if (e.button || (spot && !pinned) || isStacked() || (e.target as Element).closest('button')) return
     e.preventDefault()
     const node = el.current!
     node.querySelector<HTMLElement>('.block-head')!.focus({ preventScroll: true })
+    if (pinned) return void (stop.current = grabPin(e, id, node, edges))
     raise(id)
     const b = useBoard.getState().blocks[id]
     const from = toWorld(e.clientX, e.clientY)
@@ -129,7 +133,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
 
   function swallow(from: Rect, scale = 1) {
     const node = el.current
-    if (!node || isStacked()) return removeBlock(id)
+    if (!node || pinned || isStacked()) return removeBlock(id)
     const v = voidCenter(), at = toWorld(v.x, v.y)
     node.style.pointerEvents = 'none'
     node.animate([
@@ -141,12 +145,14 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
 
   if (!block) return null
   const { icon: Icon, View } = registry[block.type as ViewType]
-  const title = block.title || meta[block.type].name, shown = spot ?? block
+  const title = block.title || meta[block.type].name, shown = pinned ?? spot ?? block, away = dim && !pinned
+  const pin = block.type === 'chat' && !isStacked() && { label: pinned ? 'Put back on the canvas' : 'Pin to the screen', icon: pinned ? PinOff : Pin, run: () => togglePin(block) }
 
   function keys(e: KeyboardEvent) {
     if (e.target !== e.currentTarget) return
     const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[e.key]
     const m = meta[block.type]
+    if (d && pinned) { nudgePin(id, d[0] * GRID, d[1] * GRID, e.shiftKey); return e.preventDefault() }
     if (d && spot) return
     if (d && e.shiftKey) settle(id, { w: Math.max(m.minW, block.w + d[0] * GRID), h: Math.max(m.minH, block.h + d[1] * GRID) })
     else if (d) settle(id, { x: block.x + d[0] * GRID, y: block.y + d[1] * GRID })
@@ -157,17 +163,18 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
   }
 
   return (
-    <article ref={el} className={`block block-${block.type} ${dim ? 'dimmed' : ''}`} inert={dim} data-block={id} aria-label={title}
+    <article ref={el} className={`block block-${block.type} ${away ? 'dimmed' : ''} ${pinned ? `pinned ${pinned.x + pinned.w > innerWidth - 392 ? 'on-right' : ''}` : ''}`} popover={pinned ? 'manual' : undefined} inert={away} data-block={id} aria-label={title}
       style={{ transform: place(shown.x, shown.y), width: shown.w, height: shown.h, zIndex: spot ? block.z + 2 : block.z, order: Math.round(block.y / 200) * 1000 + Math.round(block.x / 24), ...(block.accent && { '--hue': accents[block.accent] }) } as any}
       onPointerDownCapture={() => raise(id)}
       onContextMenu={e => offer(e, [
-        { label: 'Block settings', icon: Settings2, run: () => useBoard.setState({ settings: id }) }, !spot && { label: 'Zoom to this block', icon: Focus, run: () => flyTo(block) },
-        { label: 'Duplicate block', icon: CopyPlus, run: () => duplicateBlock(id) }, groupItem(block), { label: 'Remove block', icon: Trash2, danger: true, run: () => swallow(shown) }])}>
+        { label: 'Block settings', icon: Settings2, run: () => useBoard.setState({ settings: id }) }, pin, !spot && !pinned && { label: 'Zoom to this block', icon: Focus, run: () => flyTo(block) },
+        { label: 'Duplicate block', icon: CopyPlus, run: () => duplicateBlock(id) }, !pinned && groupItem(block), { label: 'Remove block', icon: Trash2, danger: true, run: () => swallow(shown) }])}>
       <div className="shell">
         <header className="block-head" tabIndex={0} onPointerDown={e => grab(e, null)} onKeyDown={keys}
-          onDoubleClick={e => { if (!(e.target as Element).closest('button')) flyTo(block) }}
+          onDoubleClick={e => { if (!(e.target as Element).closest('button') && !pinned) flyTo(block) }}
           aria-label={`${title}. Arrow keys move, Shift and arrow keys resize, Delete removes.`}>
           <Icon size={16} /><h2>{title}</h2>
+          {pin && <IconButton className="pin" label={pin.label} aria-pressed={!!pinned} onClick={pin.run}><pin.icon size={16} /></IconButton>}
           <IconButton label={settings ? 'Close settings' : 'Block settings'} aria-expanded={settings} onClick={() => useBoard.setState({ settings: settings ? null : id })}><Settings2 size={16} /></IconButton>
         </header>
         <div className="block-body">
@@ -177,6 +184,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
           </Boundary>
         </div>
       </div>
+      {pinned && ([['w', -1, 0], ['n', 0, -1], ['nw', -1, -1], ['ne', 1, -1], ['sw', -1, 1]] as const).map(([k, x, y]) => <i key={k} className={`grip ${k}`} onPointerDown={e => grab(e, { x, y })} />)}
       <i className="grip e" onPointerDown={e => grab(e, { x: 1, y: 0 })} />
       <i className="grip s" onPointerDown={e => grab(e, { x: 0, y: 1 })} />
       <i className="grip se" onPointerDown={e => grab(e, { x: 1, y: 1 })} />

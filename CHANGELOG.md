@@ -1,5 +1,25 @@
 # Release notes
 
+## 1.17.0
+
+### Pinned chats
+
+- **Pin a chat to the screen.** Use the pin at the top right of a chat block.
+  - Drag it by its title, or throw it into a corner. Every edge resizes it.
+  - It keeps its place when you move around the canvas or come back later.
+- **Watch in fullscreen and keep chatting.** A pinned chat stays above the player.
+- **The same pin puts it back** where it was on the canvas.
+
+---
+
+### Posts from X in chats
+
+- **Drag a post from an X block into a chat.** It shows up as the post itself.
+  - Grab it anywhere, move it over the chat and let go.
+  - **This needs the new companion, 1.5.0.** Browsers block dragging out of X's page, so the companion has to help.
+  - Everything else works with the companion you have.
+- **Links to posts show the post too.** Pasting one works without the new companion.
+
 ## 1.16.0
 
 ### Chat

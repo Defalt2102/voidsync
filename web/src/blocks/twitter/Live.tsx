@@ -1,6 +1,7 @@
 /** The real X inside a block, with your own sign-in. The companion makes X's page available here. */
 import { useEffect, useRef, useState } from 'react'
 import { openInside } from '../../lib/inside.ts'
+import { carryPost, stopCarrying } from '../../lib/carry.ts'
 import { useX } from '../../state/x.ts'
 
 const X = 'https://x.com'
@@ -25,10 +26,12 @@ export function Live({ watch }: { watch: string[] | null }) {
   const src = !watch ? `${X}/home` : one ? pageOf(one) : watch.length === 1 ? pageOf(watch[0]) : searchUrl(watch)
   useEffect(() => {
     const open = (e: MessageEvent) => {
-      if (e.source === frame.current?.contentWindow && e.origin === X && e.data?.voidsync === 'open' && typeof e.data.url === 'string') openInside(e.data.url)
+      if (e.source !== frame.current?.contentWindow || e.origin !== X || typeof e.data?.url !== 'string') return
+      if (e.data.voidsync === 'open') openInside(e.data.url)
+      if (e.data.voidsync === 'drag') carryPost(frame.current!, e.data)
     }
     addEventListener('message', open)
-    return () => removeEventListener('message', open)
+    return () => { removeEventListener('message', open); stopCarrying() }
   }, [])
   return (
     <div className="embeds">

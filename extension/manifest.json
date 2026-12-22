@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "VoidSync companion",
   "description": "Lets your VoidSync page load feeds from your own browser, with your own sign-ins.",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAh+iX6zDR8slL0YnYdpn34MiRny8JTnmLyJyqLXSETZX0Cp+Dr+lAuB1jNiNgPCCJDNzEWfRElROfAni4yVdntCKOlcRXH9MZotmxd6rVJEZ7XwkMKcAnCERjoyfmSwndhdkTx0Uvg9y07TLa7+n7CsAnLiXV90JJ1H6G14qICwVV3LG4pkdipkcxP1xRvXtfbpgcznJvzwaCvw6fLP1LTE/GujbmTxdjtf8N6lX4XBgJ14blV4NgS91Yef67TO+GWaceBkvu++yPZXMNmfhKqKJKBtCU59wPf+ET02vvKLLbn/z98Y62mYhY7owRRZYYF19/xh2W+JEjqhZYSQqffwIDAQAB",
   "minimum_chrome_version": "132",
   "icons": { "128": "icon.png" },

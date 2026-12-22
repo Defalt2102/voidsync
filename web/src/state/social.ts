@@ -6,6 +6,7 @@ import { inWords } from '../../../shared/emotes.ts'
 import { api, errorText, get } from '../lib/api.ts'
 import { loadFeed } from '../lib/feeds.ts'
 import { address } from '../lib/useFeed.ts'
+import { splitPosts } from '../lib/posts.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
 import { showChat } from './board.ts'
 import { clearPing, ping } from './pings.ts'
@@ -103,7 +104,7 @@ export async function react(m: Message, emoji: string) {
 /** You can only write to people who are still your friends. */
 export const writable = (c: Conversation, me: number, friends: Friend[]) => c.type === 'group' || c.members.some(m => m.id !== me && friends.some(f => f.id === m.id))
 /** One line for the chat list. */
-export const gist = (m: Message | Quote) => inWords(m.body) || { image: 'Image', video: 'Video', gif: 'GIF', art: 'Artwork', list: 'Checklist', room: 'Watchroom' }[('kind' in m ? m.kind : m.attachment?.kind) ?? 'image']
+export const gist = (m: Message | Quote) => inWords(splitPosts(m.body).rest) || (m.body && 'Post on X') || { image: 'Image', video: 'Video', gif: 'GIF', art: 'Artwork', list: 'Checklist', room: 'Watchroom' }[('kind' in m ? m.kind : m.attachment?.kind) ?? 'image']
 export async function openDm(userId: number) {
   const { id } = await api<{ id: number }>('POST', '/conversations', { type: 'dm', userId })
   await loadSocial()

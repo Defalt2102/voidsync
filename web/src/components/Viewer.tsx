@@ -1,7 +1,8 @@
 /** The overlay for articles, posts, videos and shared pictures. */
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import { lazy, Suspense, useRef } from 'react'
 import { AppWindow, X } from 'lucide-react'
 import { openWindow } from '../lib/inside.ts'
+import { useOverlay } from '../lib/overlay.ts'
 import { useRemoteImage } from '../lib/remoteImage.ts'
 import { useSession } from '../state/session.ts'
 import { useUI, type View } from '../state/ui.ts'
@@ -26,12 +27,8 @@ export function Viewer() {
   const view = useUI(s => s.viewer)
   const dialog = useRef<HTMLDialogElement>(null)
   const close = () => useUI.setState({ viewer: null })
-  useEffect(() => {
-    const d = dialog.current!
-    // Focus stays out of embedded pages, which would swallow the Escape key.
-    if (view && !d.open) { d.showModal(); d.focus() }
-    if (!view && d.open) d.close()
-  }, [view])
+  // Focus stays out of embedded pages, which would swallow the Escape key.
+  useOverlay(dialog, !!view, close)
   const outside = view && !view.url.startsWith(location.origin) ? view.url : null
   return (
     <dialog ref={dialog} tabIndex={-1} className={`viewer ${view?.kind ?? ''}`} onClose={close} aria-label="Viewer" onClick={e => { if (e.target === e.currentTarget) close() }}>

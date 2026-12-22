@@ -18,10 +18,12 @@ import { gist, sendMessage } from '../../state/social.ts'
 import { toast } from '../../state/ui.ts'
 import { encode, findEmotes, typed } from '../../state/emotes.ts'
 import { matching, Mentions, typing, type Choice } from './Mentions.tsx'
+import { postIn, type XPost } from '../../lib/posts.ts'
+import { XLogo } from '../XLogo.tsx'
 import { GifPicker } from './GifPicker.tsx'
 
 export interface Handle { drop: (data: DataTransfer) => void; focus: () => void }
-interface Item { key: number; preview: string; video: boolean; part: number; explicit?: boolean; out?: Outgoing; stop: AbortController }
+interface Item { key: number; preview: string; video: boolean; part: number; explicit?: boolean; out?: Outgoing; /** A post on X. It's sent as its link, and shown as itself. */ post?: XPost; stop: AbortController }
 let keys = 0
 const free = (i: Item) => { i.stop.abort(); if (i.preview.startsWith('blob:')) URL.revokeObjectURL(i.preview) }
 
@@ -69,8 +71,9 @@ export function Composer({ chatId, people, focus, reply, replyName, onReply, onS
       }
       // Dragging a post can bring a picture along. The post is worth more.
       const note = data.getData(NOTE), uri = data.getData('text/uri-list')
-      const post = /^https:\/\/(x|twitter)\.com\/\w+\/status\/\d+/.test(uri)
-      if (!note && !post && data.files.length) return void add([...data.files])
+      const post = postIn(note || uri || data.getData('text/plain'))
+      if (post) return setItems(all => (all.some(i => i.post?.id === post.id) ? all : [...all, { key: ++keys, preview: '', video: false, part: 1, stop: new AbortController(), post }].slice(0, 10)))
+      if (!note && data.files.length) return void add([...data.files])
       const link = note || uri || data.getData('text/plain')
       if (link) setText(t => (t ? `${t} ${link}` : link).slice(0, 2000))
     },
@@ -87,7 +90,7 @@ export function Composer({ chatId, people, focus, reply, replyName, onReply, onS
     flushSync(() => { setText(t => `${t.slice(0, start)}${word} ${t.slice(end).replace(/^ /, '')}`.slice(0, 2000)); setAt(null) })
     el.setSelectionRange(next, next)
   }
-  const waiting = items.some(i => !i.out)
+  const waiting = items.some(i => !i.out && !i.post)
   const ready = !waiting && !sending && (!!text.trim() || items.length > 0)
   async function send() {
     if (!ready) return
@@ -97,7 +100,14 @@ export function Composer({ chatId, people, focus, reply, replyName, onReply, onS
     try {
       // One message per file. The text goes with the first.
       if (!all.length) await sendMessage(chatId, body, undefined, to?.id)
-      for (const i of all) { await sendMessage(chatId, said ? '' : body, i.out && 'file' in i.out ? { ...i.out, explicit: !!i.explicit } : i.out, said ? undefined : to?.id); said = true; remove(i.key) }
+      for (const i of all) {
+        if (i.post) {
+          const { url } = i.post, fits = !said && !!body && body.length + url.length < 2000
+          if (!said && body && !fits) { await sendMessage(chatId, body, undefined, to?.id); said = true }
+          await sendMessage(chatId, fits ? `${body}\n${url}` : url, undefined, said ? undefined : to?.id); said = true; remove(i.key)
+          continue
+        }
+        await sendMessage(chatId, said ? '' : body, i.out && 'file' in i.out ? { ...i.out, explicit: !!i.explicit } : i.out, said ? undefined : to?.id); said = true; remove(i.key) }
     } catch (e) { if (!said) { setText(t => t || typedText); onReply(to) } toast(errorText(e)) } finally { setSending(false) }
   }
   function sendGif(g: Gif, q: string) {
@@ -121,10 +131,10 @@ export function Composer({ chatId, people, focus, reply, replyName, onReply, onS
       {names.length > 0 && <Mentions list={names} active={Math.min(active, names.length - 1)} onPick={mention} onPoint={setActive} />}
       {items.length > 0 && <ul className="pending"><AnimatePresence mode="popLayout">{items.map(i => (
         <motion.li key={i.key} layout initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={spring}>
-          {i.video ? <video src={i.preview} muted preload="metadata" /> : <img src={i.preview} alt="" draggable={false} referrerPolicy="no-referrer" />}
-          {!i.out && <progress value={i.part} aria-label="Uploading" />}
+          {i.post ? <span className="post-chip"><XLogo size={18} /><small>{i.post.handle ? `@${i.post.handle}` : 'Post'}</small></span> : i.video ? <video src={i.preview} muted preload="metadata" /> : <img src={i.preview} alt="" draggable={false} referrerPolicy="no-referrer" />}
+          {!i.out && !i.post && <progress value={i.part} aria-label="Uploading" />}
           {/* Danbooru says so itself. For your own files, you do. */}
-          {i.out && 'art' in i.out ? i.explicit && <span className="mark on" title="Explicit. It’s blurred for people who haven’t turned that on"><EyeOff size={13} /></span>
+          {i.post ? null : i.out && 'art' in i.out ? i.explicit && <span className="mark on" title="Explicit. It’s blurred for people who haven’t turned that on"><EyeOff size={13} /></span>
             : <button type="button" className={`mark ${i.explicit ? 'on' : ''}`} aria-pressed={!!i.explicit} aria-label="Mark as explicit" title={i.explicit ? 'Explicit. It’s blurred for people who haven’t turned that on' : 'Mark as explicit, so it’s blurred'} onClick={() => patch(i.key, { explicit: !i.explicit })}><EyeOff size={13} /></button>}
           <button type="button" aria-label="Remove this file" onClick={() => remove(i.key)}><X size={13} /></button>
         </motion.li>))}</AnimatePresence></ul>}

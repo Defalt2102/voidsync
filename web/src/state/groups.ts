@@ -99,6 +99,8 @@ export function drawGroup(e: PointerEvent) {
 /* ---------- Focus. Nothing is saved: the blocks are only shown elsewhere for a while. ---------- */
 
 let before: Camera | null = null
+/** Pinned chats aren't on the mat for now. */
+const present = (blocks: Record<string, Block>, id: string) => membersOf(blocks, id).filter(b => !b.config.pin)
 function arrange(id: string): Camera {
   const blocks = all(), mat = blocks[id]
   const side = innerWidth < 1000 ? 12 : 24, top = 76, gap = 16, w = innerWidth - side * 2, h = innerHeight - top - side, m = middle(mat)
@@ -107,7 +109,7 @@ function arrange(id: string): Camera {
     useBoard.setState({ focus: { id, scale: 1, rects: { [id]: r } } })
     return { s: 1, x: side - r.x, y: top - r.y }
   }
-  const list = membersOf(blocks, id).sort(byPlace).map(b => ({ id: b.id, w: b.w, h: b.h, minW: meta[b.type].minW, minH: meta[b.type].minH }))
+  const list = present(blocks, id).sort(byPlace).map(b => ({ id: b.id, w: b.w, h: b.h, minW: meta[b.type].minW, minH: meta[b.type].minH }))
   const { scale, rects } = spread(list, w - gap * 2, h - HEAD - gap, gap)
   const W = w / scale, H = h / scale, x = m.x - W / 2, y = m.y - H / 2
   // The name keeps its height when everything else shrinks.
@@ -117,7 +119,7 @@ function arrange(id: string): Camera {
 }
 export function focusOn(id: string) {
   if (isStacked()) return
-  if (all()[id].type === 'group' && !membersOf(all(), id).length) return void toast('Drag some blocks onto this group first.')
+  if (all()[id].type === 'group' && !present(all(), id).length) return void toast('Drag some blocks onto this group first.')
   before ??= { ...camera }
   useUI.setState({ voidOpen: false })
   fly(arrange(id))
@@ -131,7 +133,7 @@ useBoard.subscribe((s, p) => {
   if (s.focus !== p.focus) { document.body.classList.toggle('focusing', !!s.focus); if (!s.focus) before = null }
   if (!s.focus || s.blocks === p.blocks) return
   // Blocks came or went, here or in another tab.
-  const { id, rects } = s.focus, on = membersOf(s.blocks, id)
+  const { id, rects } = s.focus, on = present(s.blocks, id)
   if (!s.blocks[id]) leaveFocus()
   else if (s.blocks[id].type !== 'group') return
   else if (!on.length) leaveFocus()
@@ -144,7 +146,7 @@ addEventListener('resize', () => {
 // Heard first, before what's open closes itself with the same key.
 addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !useBoard.getState().focus || useUI.getState().panel || useUI.getState().voidOpen) return
-  if ((e.target as Element).closest?.('input, textarea') || document.querySelector('dialog[open], .menu, .gifs')) return
+  if ((e.target as Element).closest?.('input, textarea') || document.querySelector('dialog[open], dialog:popover-open, .menu, .gifs')) return
   if (useBoard.getState().settings) return useBoard.setState({ settings: null })
   leaveFocus()
 }, true)
