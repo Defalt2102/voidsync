@@ -6,7 +6,6 @@ import { errorText } from '../../lib/api.ts'
 import { joinRoom, needRooms, openRoom, useRooms } from '../../state/rooms.ts'
 import { joinAlbum, openAlbum, useAlbums } from '../../state/albums.ts'
 import { joinList, needLists, openList, useLists } from '../../state/lists.ts'
-import { galleries } from '../../state/galleries.ts'
 import { desks } from '../../state/desks.ts'
 import { countdowns, drawings, games } from '../../state/joints.ts'
 import { showArtist } from '../../state/board.ts'
@@ -44,7 +43,8 @@ function Bare({ a }: { a: Shared }) {
   if (a.kind === 'list') return <ListInvite a={a} />
   if (a.kind === 'room') return <RoomInvite a={a} />
   if (a.kind === 'album') return <AlbumInvite a={a} />
-  if (a.kind === 'drawing' || a.kind === 'countdown' || a.kind === 'game' || a.kind === 'desk' || a.kind === 'gallery') return <JointInvite a={a} />
+  if (a.kind === 'drawing' || a.kind === 'countdown' || a.kind === 'game' || a.kind === 'desk') return <JointInvite a={a} />
+  if (a.kind === 'gallery') return <div className="shared invite"><GalleryThumbnails size={22} /><span><b>{a.title}</b><small>Galleries are shared on shared boards now</small></span></div>
   // Drawn by the message, which has the votes.
   if (a.kind === 'poll') return null
   return a.kind === 'art' && a.art ? <Post art={a.art} /> : <Media a={a} />
@@ -84,8 +84,8 @@ function AlbumInvite({ a }: { a: Extract<Shared, { kind: 'album' }> }) {
   return <Invite icon={FolderHeart} name={album?.name ?? a.title} about={album ? `${album.count} artwork${album.count === 1 ? '' : 's'}` : 'Shared folder'}
     on={!!album} loaded={loaded} open={async () => openAlbum(album ? a.album : await joinAlbum(a.code))} />
 }
-type Joined = Extract<Shared, { kind: 'drawing' | 'countdown' | 'game' | 'desk' | 'gallery' }>
-const JOINED = { drawing: { icon: PencilLine, about: 'Drawing board', store: drawings }, countdown: { icon: Hourglass, about: 'Countdown', store: countdowns }, game: { icon: Drama, about: 'Guess the character', store: games }, desk: { icon: UsersRound, about: 'Shared board', store: desks }, gallery: { icon: GalleryThumbnails, about: 'Gallery', store: galleries } }
+type Joined = Extract<Shared, { kind: 'drawing' | 'countdown' | 'game' | 'desk' }>
+const JOINED = { drawing: { icon: PencilLine, about: 'Drawing board', store: drawings }, countdown: { icon: Hourglass, about: 'Countdown', store: countdowns }, game: { icon: Drama, about: 'Guess the character', store: games }, desk: { icon: UsersRound, about: 'Shared board', store: desks } }
 function JointInvite({ a }: { a: Joined }) {
   const { icon, about } = JOINED[a.kind], store = JOINED[a.kind].store as typeof drawings, id = (a as any)[a.kind] as number
   const it: Joint | undefined = store.use(s => s.all[id]), loaded = store.use(s => s.loaded)

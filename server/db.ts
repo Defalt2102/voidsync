@@ -228,6 +228,8 @@ export function openDb(path: string): DB {
   add('saves', { folder: 'INTEGER REFERENCES folders(id) ON DELETE SET NULL' })
   add('rooms', { radio: 'INTEGER NOT NULL DEFAULT 0', jam: 'TEXT' })
   add('countdowns', { at: 'INTEGER', yearly: 'INTEGER NOT NULL DEFAULT 0' })
+  // Which block a gallery belongs to, on which shared board (none for people's own), and since when that block is gone.
+  add('gallerys', { block: 'TEXT', desk_id: 'INTEGER REFERENCES desks(id) ON DELETE CASCADE', gone: 'INTEGER' })
   add('files', { gallery_id: 'INTEGER REFERENCES gallerys(id) ON DELETE CASCADE' })
   add('games', { state: 'TEXT' })
   add('members', { favorite: 'INTEGER NOT NULL DEFAULT 0', muted: 'INTEGER NOT NULL DEFAULT 0' })

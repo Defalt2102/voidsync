@@ -12,7 +12,7 @@ import { Avatar, IconButton } from './ui.tsx'
 import './joint.css'
 
 export interface Kit<T extends Joint> {
-  noun: string; /** If it's not just with an s. */ many?: string; /** Under /api. */ path: string; example: string; icon: LucideIcon
+  noun: string; /** Under /api. */ path: string; example: string; icon: LucideIcon
   detail: (it: T) => string
   create: (name: string) => Promise<number>; join: (code: string) => Promise<number>; outgoing: (id: number) => Outgoing
   /** What the code is for, if not a block. */ how?: string
@@ -35,7 +35,7 @@ export function Start<T extends Joint>({ kit, mine, gone, current, onPick }: { k
       <label className="label" htmlFor={`${id}-code`}>Join with a code</label>
       <div className="row"><input id={`${id}-code`} className="grow code" value={code} maxLength={12} placeholder="ABCD-2345" autoComplete="off" spellCheck={false} onChange={e => setCode(e.target.value.toUpperCase())} /><button className="btn" disabled={code.replace(/[^A-Z0-9]/g, '').length !== 8}>Join</button></div></form>
     {error && <p className="error" role="alert">{error}</p>}
-    {others.length > 0 && <div className="field"><span className="label">Your {kit.many ?? `${kit.noun}s`}</span>
+    {others.length > 0 && <div className="field"><span className="label">Your {kit.noun}s</span>
       {others.map(l => <button key={l.id} type="button" className="btn pick-list" onClick={() => onPick(l.id)}><Icon size={16} /><span>{l.name}</span><small>{kit.detail(l)}</small></button>)}</div>}
   </>
 }

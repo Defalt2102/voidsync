@@ -102,13 +102,14 @@ export type Attachment =
   | { kind: 'game'; game: number; code: string; title: string }
   /** An invitation to a shared board. */
   | { kind: 'desk'; desk: number; code: string; title: string }
+  /** Only from 1.39.0. */
   | { kind: 'gallery'; gallery: number; code: string; title: string }
   /** An invitation to a shared folder. */
   | { kind: 'album'; album: number; code: string; title: string }
   /** `title` is the question. Who voted for what is in the message's `votes`. */
   | { kind: 'poll'; title: string; options: string[]; multi: boolean }
 /** What the browser sends: an upload by its id, or a GIF or artwork as it is. */
-export type Outgoing = { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { desk: number } | { gallery: number } | { poll: { title: string; options: string[]; multi: boolean } }
+export type Outgoing = { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { desk: number } | { poll: { title: string; options: string[]; multi: boolean } }
 export interface Reaction { emoji: string; users: number[] }
 /** The message a reply answers, shortened. `kind` tells what was attached. */
 export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null }
@@ -163,7 +164,8 @@ export interface Stroke { id: string; by: number | null; color: string; size: nu
 
 /** `src` is an upload, or an address on another website that doesn't hand out copies. `link` is where it's from, `art` the artwork it was. */
 export interface Pic { id: string; src: string; /** Smaller, for the wall. */ thumb?: string; w: number; h: number; title: string; by: number | null; pos: number; link?: string; explicit?: boolean; art?: Art }
-export interface Gallery extends Joint { pics: Pic[] }
+/** Belongs to one block, on someone's own board or on the shared one `desk`. */
+export interface Gallery extends Joint { block: string | null; desk: number | null; pics: Pic[] }
 
 /** `at` is null until someone picks a time. */
 export interface Countdown extends Joint { at: number | null; yearly: boolean }

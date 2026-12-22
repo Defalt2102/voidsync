@@ -1,22 +1,97 @@
-/** Galleries: pictures several people keep together. The files are in files.ts, codes and members in joint.ts. Tables and addresses are called `gallerys`, as those are made from the kind. */
+/**
+ * Galleries: the pictures of a gallery block. On a person's own boards they're theirs alone, on a shared board they belong
+ * to everyone there. So each is tied to one block in one place, and becomes another one when the block is copied or taken elsewhere.
+ * The files are in files.ts. Tables and addresses are called `gallerys`, like the others in joint.ts.
+ */
+import { Router } from 'express'
 import { z } from 'zod'
-import type { DB } from './db.ts'
+import { tx, type DB } from './db.ts'
 import { sharedArt } from './board.ts'
 import type { files } from './files.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
 import type { Hub } from './hub.ts'
-import { idOf, joint, jointFor } from './joint.ts'
-import { tx } from './db.ts'
+import { idOf, jointFor, jointPeople, newCode, type JointRow } from './joint.ts'
+import { toUser } from './users.ts'
 import type { Gallery, Pic } from '../shared/types.ts'
 
-const MAX_PICS = 500
+const MAX_PICS = 500, MAX_MINE = 300, DAY = 24 * 3600_000
+/** How long pictures stay after their block was removed. */
+const KEPT = 30 * DAY
 const toPic = (r: any): Pic => ({ ...JSON.parse(r.data), id: r.id, by: r.by, pos: r.pos })
 const fileOf = (src?: string) => src?.match(/^\/api\/files\/([0-9a-f]{32})$/)?.[1]
 
-export function galleries(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof files>, 'keep' | 'letGo'>) {
-  const { router: r, people } = joint<Gallery>(db, hub, 'gallery', {
-    full: (base, g) => ({ ...base, pics: (db.prepare('SELECT * FROM gallery_pics WHERE gallery_id = ? ORDER BY pos, id').all(g.id) as any[]).map(toPic) }),
-    event: gallery => ({ t: 'gallery', gallery }), gone: id => ({ t: 'gallery-gone', id }),
+export function galleries(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof files>, 'keep' | 'letGo' | 'again'>) {
+  const r = Router()
+  const people = (id: number) => jointPeople(db, 'gallery', id)
+  const rowOf = (id: number) => db.prepare('SELECT * FROM gallerys WHERE id = ?').get(id) as JointRow | undefined
+  const picsOf = (id: number) => db.prepare('SELECT * FROM gallery_pics WHERE gallery_id = ? ORDER BY pos, id').all(id) as any[]
+  const full = (g: JointRow): Gallery => ({
+    id: g.id, name: g.name, code: g.code, ownerId: g.owner_id, block: g.block, desk: g.desk_id, pics: picsOf(g.id).map(toPic),
+    members: (db.prepare('SELECT u.* FROM gallery_members m JOIN users u ON u.id = m.user_id WHERE m.gallery_id = ? ORDER BY m.rowid').all(g.id) as any[]).map(toUser),
+  })
+  /** Exactly these people have it from now on. */
+  function belong(id: number, who: number[]) {
+    const before = people(id)
+    for (const u of before) if (!who.includes(u)) db.prepare('DELETE FROM gallery_members WHERE gallery_id = ? AND user_id = ?').run(id, u)
+    for (const u of who) db.prepare('INSERT OR IGNORE INTO gallery_members VALUES (?, ?)').run(id, u)
+    return before.filter(u => !who.includes(u))
+  }
+  const tell = (id: number, out: number[]) => { hub.send(out, { t: 'gallery-gone', id }); hub.send(people(id), { t: 'gallery', gallery: full(rowOf(id)!) }) }
+  /** Whether the block it belongs to is still there. */
+  const alive = (g: JointRow) => !!g.block && !!(g.desk_id ? db.prepare('SELECT 1 FROM desk_blocks WHERE desk_id = ? AND id = ?').get(g.desk_id, g.block) : db.prepare('SELECT 1 FROM blocks WHERE user_id = ? AND id = ?').get(g.owner_id, g.block))
+  const at = (me: number, block: string, desk: number | null) => (desk ? db.prepare('SELECT * FROM gallerys WHERE desk_id = ? AND block = ?').get(desk, block) : db.prepare('SELECT * FROM gallerys WHERE desk_id IS NULL AND owner_id = ? AND block = ?').get(me, block)) as JointRow | undefined
+
+  /** The gallery of a block where it is now. `from` is the one it had elsewhere, or had been copied from: that one comes along, or a copy of it if it's still needed there. */
+  function bind(me: number, block: string, desk: number | null, from: number | null): Gallery {
+    const src = from ? rowOf(from) : undefined, had = at(me, block, desk), who = desk ? jointPeople(db, 'desk', desk) : [me]
+    // Back from another place, it brings what it has now.
+    if (had && !(src && src.id !== had.id && src.block === block && src.desk_id !== desk && people(src.id).includes(me))) return full(had)
+    if (from && (!src || !people(src.id).includes(me))) throw new HttpError(404, 'The pictures of this gallery aren’t yours to see.')
+    const now = src && people(src.id), free = src && (src.block === block || !alive(src))
+    const move = !!src && (src.desk_id ? src.desk_id === desk && free : now!.length === 1 ? free : !src.block && !!desk && now!.every(u => who.includes(u)))
+    const made: string[] = []
+    try {
+      const [id, out] = tx(db, () => {
+        if (had) db.prepare('UPDATE gallerys SET block = NULL, gone = ? WHERE id = ?').run(Date.now(), had.id)
+        if (move) {
+          db.prepare('UPDATE gallerys SET block = ?, desk_id = ?, gone = NULL WHERE id = ?').run(block, desk, src!.id)
+          return [src!.id, belong(src!.id, who)] as const
+        }
+        if ((db.prepare('SELECT count(*) n FROM gallerys WHERE owner_id = ?').get(me) as any).n >= MAX_MINE) throw new HttpError(400, `You have ${MAX_MINE} galleries. That’s as many as fit.`)
+        const { id } = db.prepare('INSERT INTO gallerys (name, code, owner_id, block, desk_id, created) VALUES (?, ?, ?, ?, ?, ?) RETURNING id').get('Gallery', newCode(), me, block, desk, Date.now()) as any
+        belong(id, who)
+        for (const p of src ? picsOf(src.id) : []) {
+          const data = JSON.parse(p.data), copy = (url?: string) => { const f = fileOf(url); if (!f) return url; const n = uploads.again(f, id, me); if (n) made.push(n); return n && `/api/files/${n}` }
+          const src = copy(data.src)
+          if (src) db.prepare('INSERT INTO gallery_pics (gallery_id, id, data, by, pos) VALUES (?, ?, ?, ?, ?)').run(id, p.id, JSON.stringify({ ...data, src, thumb: copy(data.thumb) }), p.by, p.pos)
+        }
+        return [id as number, [] as number[]] as const
+      })
+      tell(id, out)
+      return full(rowOf(id)!)
+    } catch (e) { made.forEach(uploads.letGo); throw e }
+  }
+  hub.gallery = bind
+  // Whoever joins a shared board gets its galleries, whoever leaves it doesn't keep them.
+  hub.deskPeople = desk => { const who = jointPeople(db, 'desk', desk); for (const g of db.prepare('SELECT id FROM gallerys WHERE desk_id = ?').all(desk) as any[]) tell(g.id, belong(g.id, who)) }
+
+  function tidy() {
+    const now = Date.now()
+    for (const g of db.prepare('SELECT * FROM gallerys WHERE block IS NOT NULL OR gone IS NOT NULL').all() as unknown as JointRow[]) {
+      if (alive(g)) { if (g.gone) db.prepare('UPDATE gallerys SET gone = NULL WHERE id = ?').run(g.id) }
+      else if (!g.gone) db.prepare('UPDATE gallerys SET gone = ? WHERE id = ?').run(now, g.id)
+      else if (g.gone < now - KEPT) { const who = people(g.id); db.prepare('DELETE FROM gallerys WHERE id = ?').run(g.id); hub.send(who, { t: 'gallery-gone', id: g.id }) }
+    }
+  }
+  tidy()
+  setInterval(tidy, DAY).unref()
+
+  r.get('/gallerys', (req, res) => { res.json((db.prepare('SELECT t.* FROM gallerys t JOIN gallery_members m ON m.gallery_id = t.id WHERE m.user_id = ? ORDER BY t.id').all(req.user.id) as unknown as JointRow[]).map(full)) })
+  r.post('/gallerys', (req, res) => {
+    const n = z.number().int().positive().nullable().default(null), { block, desk, from } = parse(z.object({ block: z.string().min(1).max(40), desk: n, from: n }), req.body)
+    limit(String(req.user.id))
+    if (desk) jointFor(db, 'desk', desk, req.user.id)
+    res.json(bind(req.user.id, block, desk, from))
   })
   const limit = rateLimiter(600, 60_000, 'That’s a lot of changes at once. Wait a moment and try again.')
   const pos = z.number().finite().min(-1e9).max(1e9), side = z.number().int().min(1).max(20_000)

@@ -1,5 +1,16 @@
 # Release notes
 
+## 1.40.0
+
+### Galleries
+
+- **Private on your own boards, shared on shared boards.** There are no codes or invitations anymore.
+  - Move a gallery to a shared board, and everyone there gets its pictures.
+  - Take one off a shared board, and you keep a copy of your own.
+- **Every gallery is separate.** Duplicating a block copies its pictures, so changing one leaves the other alone.
+  - Galleries you shared with a code before now go separate ways too. Everyone keeps the pictures.
+- **Removed a gallery by accident?** A new gallery block offers its pictures for 30 days.
+
 ## 1.39.0
 
 ### Gallery, a new block

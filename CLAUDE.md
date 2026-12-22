@@ -58,7 +58,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Radio: a room with `radio: true` and a playlist that stays / which links it takes | `server/rooms.ts`, `web/src/blocks/radio.tsx` / `web/src/lib/tracks.ts` |
 | Spotify: linking (stays in the browser), the client ID / its API and the player for linked accounts / its own player for everyone else | `web/src/state/spotify.ts`, `server/admin.ts`, `web/src/components/Admin.tsx` / `web/src/lib/spotify.ts` / `web/src/lib/players.ts` |
 | Jams in a radio (a card, as Spotify has no way to embed them) | `web/src/blocks/radio/Jam.tsx`, `shared/jam.ts`, `server/rooms.ts` |
-| Galleries (server, addresses under `/gallerys` / client) / what can be dropped, and how it's copied | `server/galleries.ts`, `keep` in `server/files.ts` / `web/src/state/galleries.ts`, `web/src/blocks/gallery.tsx` / `web/src/lib/pictures.ts` |
+| Galleries: one per block and board, copied when a block is copied or leaves a shared board, `bind` (server, addresses under `/gallerys` / client) / what can be dropped, and how it's copied | `server/galleries.ts`, `keep` in `server/files.ts` / `web/src/state/galleries.ts`, `web/src/blocks/gallery.tsx` / `web/src/lib/pictures.ts` |
 | Drawing board (server / client) | `server/drawings.ts` / `web/src/blocks/draw.tsx`, `web/src/lib/ink.ts` (strokes on a canvas) |
 | Guess the character (server / client) | `server/games.ts`, `shared/guess.ts` (is it the right name) / `web/src/blocks/guess.tsx`, `web/src/lib/anilist.ts` (characters, how niche) |
 | Its looks: words and questions answered by themselves / counting Danbooru's tags / filter / answers beside the block | `shared/looks.ts` / `sources/looks.ts` / `web/src/lib/looks.ts` / `web/src/blocks/guess/Overview.tsx` |

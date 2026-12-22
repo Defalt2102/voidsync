@@ -1,6 +1,6 @@
 /** Uploaded avatars, images and videos shared in chats, and pictures in galleries. The files sit next to the database. */
 import { randomBytes } from 'node:crypto'
-import { createWriteStream, mkdirSync } from 'node:fs'
+import { copyFileSync, createWriteStream, linkSync, mkdirSync } from 'node:fs'
 import { readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Transform } from 'node:stream'
@@ -144,5 +144,16 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     if (!db.prepare('UPDATE files SET used = 1 WHERE id = ? AND gallery_id = ? AND used = 0 RETURNING id').get(id, gallery)) throw new HttpError(400, 'That upload has expired. Add the picture again.')
   }
   const letGo = (id: string) => void db.prepare('UPDATE files SET used = 0, created = ? WHERE id = ?').run(Date.now(), id)
-  return { router: r, claim, release, keep, letGo }
+  /** The same file once more, for a copied gallery. Null if it's gone. */
+  function again(id: string, gallery: number, userId: number): string | null {
+    const f = db.prepare('SELECT * FROM files WHERE id = ?').get(id) as any, copy = randomBytes(16).toString('hex')
+    if (!f) return null
+    const { used } = db.prepare('SELECT coalesce(sum(size), 0) used FROM files WHERE user_id = ?').get(userId) as any
+    if (used + f.size > QUOTA) throw new HttpError(413, 'You’ve used up your 2 GB of uploads on this server, so these pictures can’t be copied.')
+    // Two names for the same file take no more room, where the disk can do that.
+    try { linkSync(join(dir, id), join(dir, copy)) } catch { try { copyFileSync(join(dir, id), join(dir, copy)) } catch { return null } }
+    db.prepare('INSERT INTO files (id, user_id, gallery_id, type, size, w, h, used, created) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)').run(copy, userId, gallery, f.type, f.size, f.w, f.h, Date.now())
+    return copy
+  }
+  return { router: r, claim, release, keep, letGo, again }
 }

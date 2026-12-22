@@ -30,6 +30,9 @@ export class Hub {
   lookers: (key: string) => number[] = () => []
   /** Set by joint.ts. Puts someone on a checklist, watchroom and so on. */
   adders: Record<string, (id: number, userId: number) => unknown> = {}
+  /** Set by galleries.ts. The gallery of a block on a shared board, and who has those of a board. */
+  gallery: (by: number, block: string, desk: number | null, from: number | null) => { id: number } = () => ({ id: 0 })
+  deskPeople: (desk: number) => void = () => {}
   /** Set by admin.ts. False for people VoidSync is closed for. */
   welcome: (id: number) => boolean = () => true
   constructor(db: DB, watcher: Watcher) { this.db = db; this.watcher = watcher }

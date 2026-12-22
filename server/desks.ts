@@ -16,6 +16,7 @@ export function desks(db: DB, hub: Hub) {
   const blocksOf = (id: number) => (db.prepare('SELECT data FROM desk_blocks WHERE desk_id = ? ORDER BY rowid').all(id) as any[]).map(r => JSON.parse(r.data) as Block)
   /** A checklist, watchroom and so on placed here is open to everyone here, as long as whoever placed it is on it. */
   function open(b: Block, by: number, people: number[]) {
+    if (b.type === 'gallery') return
     const it = jointOf(b)
     if (!it || !jointPeople(db, ...it).includes(by)) return
     // Someone who can't have more of them doesn't get this one.
@@ -24,7 +25,8 @@ export function desks(db: DB, hub: Hub) {
   const { router: r, people } = joint<Desk>(db, hub, 'desk', {
     full: (base, d) => ({ ...base, blocks: (db.prepare('SELECT count(*) n FROM desk_blocks WHERE desk_id = ?').get(d.id) as any).n }),
     event: desk => ({ t: 'desk', desk }), gone: id => ({ t: 'desk-gone', id }),
-    joined: (id, user) => { for (const row of db.prepare('SELECT data, by FROM desk_blocks WHERE desk_id = ? AND by IS NOT NULL').all(id) as any[]) open(JSON.parse(row.data), row.by, [user]) },
+    joined: (id, user) => { for (const row of db.prepare('SELECT data, by FROM desk_blocks WHERE desk_id = ? AND by IS NOT NULL').all(id) as any[]) open(JSON.parse(row.data), row.by, [user]); hub.deskPeople(id) },
+    left: id => hub.deskPeople(id),
   })
   const limit = rateLimiter(600, 60_000, 'That’s a lot of changes at once. Wait a moment and try again.')
 
@@ -64,6 +66,11 @@ export function desks(db: DB, hub: Hub) {
     })
     const on = people(d.id)
     for (const b of placed) open(b, me, on)
+    // A gallery placed here becomes everyone's, or a copy of it does.
+    for (const b of placed) if (b.type === 'gallery') try {
+      const { id } = hub.gallery(me, b.id, d.id, b.config.id as number)
+      if (id !== b.config.id) { b.config.id = id; db.prepare('UPDATE desk_blocks SET data = ? WHERE desk_id = ? AND id = ?').run(JSON.stringify(b), d.id, b.id) }
+    } catch { /* the block says so */ }
     hub.send(on, { t: 'desk-blocks', desk: d.id, by: me, patch: { upsert, remove: patch.remove.filter(x => !upsert.some(b => b.id === x)) } })
     res.status(204).end()
   })

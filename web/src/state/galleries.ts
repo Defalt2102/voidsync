@@ -1,4 +1,4 @@
-/** Galleries: adding, arranging and removing pictures. Shown at once, then sent. */
+/** Galleries: which one a block has, and adding, arranging and removing pictures. Shown at once, then sent. */
 import { create } from 'zustand'
 import type { Gallery, Pic } from '../../../shared/types.ts'
 import { api, errorText } from '../lib/api.ts'
@@ -19,6 +19,14 @@ export const galleries = store<Gallery>('gallerys', 'gallery', (e): Gallery | nu
 })
 function here(id: number): Gallery | undefined { return galleries.use.getState().all[id] }
 const put = (gallery: number, id: string, pic: Pic | null) => galleries.use.setState(s => (s.all[gallery] ? { all: { ...s.all, [gallery]: withPic(s.all[gallery], id, pic) } } : s))
+/** Each block has its own, for the board it's on. See server/galleries.ts. */
+export const galleryOf = (all: Record<number, Gallery>, block: string, desk: number | null) => Object.values(all).find(g => g.block === block && g.desk === desk)
+/** Makes the one for a block, or brings along what it had elsewhere. */
+export async function bindGallery(block: string, desk: number | null, from: number | null = null) {
+  const g = await api<Gallery>('POST', '/gallerys', { block, desk, from })
+  galleries.use.setState(s => ({ all: { ...s.all, [g.id]: g } }))
+  return g.id
+}
 const find = (gallery: number, id: string) => galleries.use.getState().all[gallery]?.pics.find(p => p.id === id)
 
 /** On their way up. Only this page sees them. */

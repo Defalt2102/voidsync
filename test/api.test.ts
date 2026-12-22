@@ -899,22 +899,45 @@ test('templates: only the layout is kept, and a code hands over a copy', async (
   assert.equal((await a.call('POST', '/templates', { name: 'Empty', notes: false, blocks: [] })).status, 400)
 })
 
-test('galleries: pictures, who sees them, undoing a removal, avatars stay apart', async () => {
-  const [a, b, c] = await Promise.all(['gala', 'galb', 'galc'].map(async n => signUp(n)))
-  const g = (await a.call('POST', '/gallerys', { name: 'Trip' })).body
-  const up = async (who: Client) => (await (await raw(who, 'POST', `/gallerys/${g.id}/files?w=4&h=3`, PNG)).json() as any).id as string
-  const file = await up(a), src = `/api/files/${file}`, pic = { id: 'picture-1', pos: 1, src, w: 4, h: 3 }
+test('galleries: private on own boards, shared on shared ones, copies are separate', async () => {
+  const [a, b, c] = await Promise.all(['gala', 'galb', 'galc'].map(n => signUp(n)))
+  const block = (id: string, config = {}) => ({ id, type: 'gallery', x: 0, y: 0, w: 480, h: 480, z: 1, config })
+  await a.call('PATCH', '/board', { upsert: [block('g1')], remove: [] })
+  const g = (await a.call('POST', '/gallerys', { block: 'g1' })).body
+  assert.equal((await a.call('POST', '/gallerys', { block: 'g1' })).body.id, g.id)
+  const up = await raw(a, 'POST', `/gallerys/${g.id}/files?w=4&h=3`, PNG), file = (await up.json() as any).id as string, src = `/api/files/${file}`, pic = { id: 'picture-1', pos: 1, src, w: 4, h: 3 }
   assert.equal((await raw(b, 'POST', `/gallerys/${g.id}/files?w=4&h=3`, PNG)).status, 404)
   assert.equal((await a.call('POST', `/gallerys/${g.id}/pics`, pic)).status, 201)
   assert.equal((await a.call('POST', `/gallerys/${g.id}/pics`, { ...pic, id: 'picture-2' })).status, 400)
   for (const bad of ['http://x.example/a.png', 'javascript:alert(1)', '/api/files/../x']) assert.equal((await a.call('POST', `/gallerys/${g.id}/pics`, { ...pic, id: 'picture-3', src: bad })).status, 400)
-  assert.equal((await raw(b, 'GET', `/files/${file}`)).status, 404)
-  await b.call('POST', '/gallerys/join', { code: g.code })
-  assert.equal((await raw(b, 'GET', `/files/${file}`)).status, 200); assert.equal((await raw(c, 'GET', `/files/${file}`)).status, 404)
   assert.deepEqual((await a.call('GET', '/me/avatars')).body, [])
-  assert.equal((await c.call('DELETE', `/gallerys/${g.id}/pics/picture-1`)).status, 404)
-  assert.equal((await b.call('DELETE', `/gallerys/${g.id}/pics/picture-1`)).status, 204)
-  assert.equal((await b.call('POST', `/gallerys/${g.id}/pics`, pic)).status, 201)
+  // No way in from outside.
+  assert.equal((await b.call('POST', '/gallerys/join', { code: g.code })).status, 404); assert.equal((await b.call('POST', '/gallerys', { block: 'mine', from: g.id })).status, 404)
+  // A copied block gets pictures of its own.
+  const copy = (await a.call('POST', '/gallerys', { block: 'g2', from: g.id })).body
+  assert.notEqual(copy.id, g.id); assert.notEqual(copy.pics[0].src, src); assert.equal((await raw(a, 'GET', copy.pics[0].src.slice(4))).status, 200)
+  // Onto a shared board: it comes along, and everyone there has it.
+  const d = (await a.call('POST', '/desks', { name: 'Ours' })).body
+  await b.call('POST', '/desks/join', { code: d.code })
+  await a.call('PATCH', `/desks/${d.id}/blocks`, { add: [block('g1', { id: g.id })], change: [], remove: [] }); await a.call('PATCH', '/board', { upsert: [], remove: ['g1'] })
+  const seen = async (who: Client) => (await who.call('GET', '/gallerys')).body.map((x: any) => [x.id, x.desk, x.block, x.pics.length])
+  assert.deepEqual(await seen(b), [[g.id, d.id, 'g1', 1]]); assert.equal((await raw(b, 'GET', `/files/${file}`)).status, 200); assert.equal((await raw(c, 'GET', `/files/${file}`)).status, 404)
+  // Someone who joins later has it too.
+  await c.call('POST', '/desks/join', { code: d.code }); assert.equal((await seen(c)).length, 1)
+  // Removing and undoing that.
+  assert.equal((await b.call('DELETE', `/gallerys/${g.id}/pics/picture-1`)).status, 204); assert.equal((await b.call('POST', `/gallerys/${g.id}/pics`, pic)).status, 201)
   assert.equal((await b.call('PATCH', `/gallerys/${g.id}/pics/picture-1`, { pos: 5, explicit: true })).body.explicit, true)
-  assert.deepEqual((await a.call('GET', '/gallerys')).body[0].pics.map((p: any) => [p.id, p.pos, p.src]), [['picture-1', 5, src]])
+  // A second one on the board, made from the first, is separate and named in the block.
+  await b.call('PATCH', `/desks/${d.id}/blocks`, { add: [block('g3', { id: g.id })], change: [], remove: [] })
+  const third = (await a.call('GET', `/desks/${d.id}/blocks`)).body.find((x: any) => x.id === 'g3').config.id; assert.notEqual(third, g.id)
+  // Taken off again, bob has a copy, and it stays private.
+  await b.call('PATCH', `/desks/${d.id}/blocks`, { add: [], change: [], remove: ['g1'] }); await b.call('PATCH', '/board', { upsert: [block('g1', { id: g.id })], remove: [] })
+  const his = (await b.call('POST', '/gallerys', { block: 'g1', from: g.id })).body
+  assert.notEqual(his.id, g.id); assert.deepEqual([his.desk, his.members.length, his.pics.length], [null, 1, 1])
+  await b.call('DELETE', `/gallerys/${his.id}/pics/picture-1`)
+  // Put back, it brings what it has now.
+  await b.call('PATCH', `/desks/${d.id}/blocks`, { add: [block('g1', { id: his.id })], change: [], remove: [] })
+  assert.deepEqual((await seen(c)).filter((x: any) => x[2] === 'g1'), [[his.id, d.id, 'g1', 0]])
+  // Leaving the board means leaving its pictures.
+  await c.call('DELETE', `/desks/${d.id}/members/${c.id}`); assert.deepEqual(await seen(c), []); assert.equal((await raw(c, 'GET', `/files/${file}`)).status, 404)
 })
