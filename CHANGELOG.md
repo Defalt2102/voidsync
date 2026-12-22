@@ -1,5 +1,18 @@
 # Release notes
 
+## 1.12.1
+
+### X
+
+- **Your own searches stay put:** X no longer reloads again and again after you search for something in the block
+  - The same goes for posts you open there
+
+---
+
+### Companion
+
+- **Update needed** for this fix
+
 ## 1.12.0
 
 ### Chat

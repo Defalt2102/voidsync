@@ -18,6 +18,10 @@ if (window !== window.top && window.name === 'voidsync-x') (() => {
   }).observe({ type: 'resource', buffered: true })
   addEventListener('DOMContentLoaded', () => new IntersectionObserver(l => { visible = l.at(-1).isIntersecting }).observe(document.documentElement))
 
+  // Only what runs newest first gets new posts: a timeline, an account, a search sorted by "Latest".
+  // Other searches and opened posts stay as they are.
+  const live = () => (location.pathname === '/search' ? new URLSearchParams(location.search).get('f') === 'live' : /^\/\w+\/?$/.test(location.pathname))
+  const place = () => location.pathname + new URLSearchParams(location.search).get('q'), start = place()
   const busy = () => document.hidden || !visible || scrollY > 60 || document.querySelector('[role="dialog"]') || document.activeElement?.closest('input, textarea, [contenteditable="true"]')
   function press() {
     for (const [type, code] of [['keydown', 190], ['keypress', 46], ['keyup', 190]]) {
@@ -26,12 +30,12 @@ if (window !== window.top && window.name === 'voidsync-x') (() => {
   }
   setInterval(() => {
     const now = Date.now()
-    if (now < pausedUntil || now - last < EVERY || busy()) return
+    if (now < pausedUntil || now - last < EVERY || !live() || busy()) return
     last = now
     press()
-    // If X didn't react, the page is loaded again, at most every 10 minutes.
+    // If X didn't react, the page is loaded again, at most every 10 minutes. Never where someone went by themselves.
     setTimeout(() => {
-      if (heard >= now || Date.now() < pausedUntil || busy() || Date.now() - reloaded < 10 * 60_000) return
+      if (heard >= now || Date.now() < pausedUntil || busy() || !live() || place() !== start || Date.now() - reloaded < 10 * 60_000) return
       reloaded = Date.now()
       location.reload()
     }, 10_000)
