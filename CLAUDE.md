@@ -76,7 +76,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Message box, uploads, GIF picker | `web/src/blocks/chat/Composer.tsx`, `GifPicker.tsx`, `web/src/lib/upload.ts`, `klipy.ts` |
 | Which links the streams block takes / live checks | `web/src/lib/channels.ts` / `sources/streams.ts` |
 | Profile picture: cropping, earlier ones | `web/src/components/AvatarCrop.tsx`, `ProfilePicture.tsx`, `web/src/lib/crop.ts` |
-| Stored files, avatars / favourite GIFs | `server/files.ts` / `server/gifs.ts` |
+| Stored files, avatars / favourite GIFs / sending big files in pieces (`PIECE`, proxies refuse more than 1 MB) | `server/files.ts` / `server/gifs.ts` / `/uploads` in `server/files.ts`, `inPieces` in `web/src/lib/upload.ts` |
 | Emotes from Discord servers (server / client) | `server/emotes.ts` (bot connection), `shared/emotes.ts` (how they're written) / `web/src/state/emotes.ts`, `web/src/components/Emote.tsx` |
 | Discord linking / its benefits, shown once per account / using the Discord picture | `server/discord.ts`, `web/src/components/Accounts.tsx` / `web/src/components/DiscordOffer.tsx` / `web/src/lib/discord.ts`, `ProfilePicture.tsx` |
 | What others see of a user | `server/users.ts` |

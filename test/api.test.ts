@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { PIECE } from '../shared/media.ts'
 import type { AddressInfo } from 'node:net'
 import { after, before, test } from 'node:test'
 import { WebSocket } from 'ws'
@@ -965,4 +966,24 @@ test('the look is saved with the account, and nobody else hears about it', async
   assert.equal((await a.call('PATCH', '/me', { look })).status, 200); assert.deepEqual((await a.call('GET', '/me')).body.look, look)
   await a.call('PATCH', '/me', { bio: 'hi' }); assert.deepEqual((await a.call('GET', '/me')).body.look, look)
   for (const bad of [{ clear: 100 }, { back: 'fire' }, { text: 9 }]) assert.equal((await a.call('PATCH', '/me', { look: { ...look, ...bad } })).status, 400)
+})
+test('big files arrive in pieces, in any order', async () => {
+  const [a, b] = await Promise.all(['piea', 'pieb'].map(n => signUp(n))), chat = await befriend(a, b)
+  const film = Buffer.alloc(PIECE * 2 + 5000, 7); Buffer.from('\0\0\0\x20ftypisom', 'latin1').copy(film); film[PIECE] = 1; film[PIECE * 2] = 2
+  const start = async (size: number) => (await a.call('POST', '/uploads', { size })).body.id as string, piece = (n: number) => film.subarray(n * PIECE, (n + 1) * PIECE), at = `/conversations/${chat}/files?w=4&h=3&from=`
+  const id = await start(film.length)
+  assert.equal((await raw(a, 'PUT', `/uploads/${id}/2`, piece(2))).status, 204); assert.equal((await raw(a, 'PUT', `/uploads/${id}/0`, piece(0))).status, 204)
+  assert.equal((await raw(a, 'POST', at + id)).status, 404)
+  // Too short, past the end, or someone else's.
+  assert.equal((await raw(a, 'PUT', `/uploads/${id}/1`, piece(2))).status, 400); assert.equal((await raw(a, 'PUT', `/uploads/${id}/3`, piece(2))).status, 400); assert.equal((await raw(b, 'PUT', `/uploads/${id}/1`, piece(1))).status, 404)
+  // Sent twice does no harm.
+  for (let i = 0; i < 2; i++) assert.equal((await raw(a, 'PUT', `/uploads/${id}/1`, piece(1))).status, 204)
+  assert.equal((await raw(b, 'POST', at + id)).status, 404)
+  const done = await raw(a, 'POST', at + id), file = (await done.json() as any).id; assert.equal(done.status, 201); assert.notEqual(file, id)
+  assert.deepEqual(Buffer.from(await (await raw(a, 'GET', `/files/${file}`)).arrayBuffer()), film); assert.equal((await raw(a, 'POST', at + id)).status, 404)
+  assert.equal((await a.call('POST', `/conversations/${chat}/messages`, { body: '', attachment: { file } })).body.attachment.kind, 'video')
+  // The limits and what may be shared are the same as in one go.
+  assert.equal((await a.call('POST', '/uploads', { size: 60 * 1048576 })).status, 413)
+  const text = await start(20); await raw(a, 'PUT', `/uploads/${text}/0`, Buffer.alloc(20, 65)); assert.equal((await raw(a, 'POST', at + text)).status, 415)
+  const gone = await start(20); assert.equal((await raw(a, 'DELETE', `/uploads/${gone}`)).status, 204); assert.equal((await raw(a, 'PUT', `/uploads/${gone}/0`, Buffer.alloc(20))).status, 404)
 })

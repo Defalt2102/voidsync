@@ -1,6 +1,6 @@
 /** Gets files ready and sends them, with progress. */
 import { drawCut, type Cut } from './crop.ts'
-import { cleanJpeg, HEAD, shareable, sniff } from '../../../shared/media.ts'
+import { cleanJpeg, HEAD, PIECE, shareable, sniff } from '../../../shared/media.ts'
 import { ApiError, clientId } from './api.ts'
 
 /** `preview` is empty for a video this browser can't play. */
@@ -109,21 +109,55 @@ export function cutAvatar(img: ImageBitmap, cut: Cut): Promise<Blob> {
   return canvasBlob(c, 'image/webp', 0.9)
 }
 
-export function upload<T>(method: string, path: string, blob: Blob, onProgress?: (part: number) => void, signal?: AbortSignal): Promise<T> {
+function send<T>(method: string, path: string, body: Blob | null, onProgress?: (loaded: number) => void, signal?: AbortSignal): Promise<T> {
   return new Promise((ok, no) => {
-    const x = new XMLHttpRequest()
+    if (signal?.aborted) return no(new ApiError(0, 'Upload cancelled.'))
+    const x = new XMLHttpRequest(), stop = () => x.abort()
     x.open(method, `/api${path}`)
     x.setRequestHeader('x-client', clientId)
-    x.setRequestHeader('Content-Type', blob.type || 'application/octet-stream')
-    x.upload.onprogress = e => onProgress?.(e.loaded / e.total)
+    if (body) x.setRequestHeader('Content-Type', body.type || 'application/octet-stream')
+    x.upload.onprogress = e => onProgress?.(e.loaded)
     x.onload = () => {
       let data: any
       try { data = JSON.parse(x.responseText) } catch { data = undefined }
-      if (x.status < 300) ok(data); else no(new ApiError(x.status, data?.error ?? 'The upload didn’t work. Try again.'))
+      if (x.status < 300) ok(data); else no(new ApiError(x.status, data?.error ?? `The upload didn’t get through to VoidSync (error ${x.status}). Try again.`))
     }
     x.onerror = () => no(new ApiError(0, 'The upload was cut off. Check your connection and try again.'))
     x.onabort = () => no(new ApiError(0, 'Upload cancelled.'))
-    signal?.addEventListener('abort', () => x.abort())
-    x.send(blob)
+    x.onloadend = () => signal?.removeEventListener('abort', stop)
+    signal?.addEventListener('abort', stop)
+    x.send(body)
   })
+}
+/** A few pieces at a time. One that gets lost on the way is sent again. */
+async function inPieces(blob: Blob, onProgress?: (loaded: number) => void, signal?: AbortSignal) {
+  const { id } = await send<{ id: string }>('POST', '/uploads', new Blob([JSON.stringify({ size: blob.size })], { type: 'application/json' }), undefined, signal), done: number[] = []
+  const stop = new AbortController(), off = () => stop.abort()
+  signal?.addEventListener('abort', off)
+  const told = (n: number, loaded: number) => { done[n] = loaded; onProgress?.(done.reduce((a, b) => a + (b ?? 0), 0)) }
+  let next = 0
+  async function worker() {
+    for (let n = next++; n * PIECE < blob.size; n = next++) {
+      const piece = blob.slice(n * PIECE, (n + 1) * PIECE, 'application/octet-stream')
+      for (let tries = 0; ; tries++) {
+        try { await send('PUT', `/uploads/${id}/${n}`, piece, l => told(n, l), stop.signal); told(n, piece.size); break } catch (e) {
+          const { status } = e as ApiError
+          if (stop.signal.aborted || tries > 3 || (status && status < 500 && status !== 400 && status !== 408 && status !== 429)) throw e
+          await new Promise(r => setTimeout(r, 500 * 2 ** tries))
+        }
+      }
+    }
+  }
+  try { await Promise.all([worker(), worker(), worker()]); return id } catch (e) {
+    stop.abort()
+    void send('DELETE', `/uploads/${id}`, null).catch(() => { /* the server forgets it by itself */ })
+    throw e
+  } finally { signal?.removeEventListener('abort', off) }
+}
+/** Sends a file to an address that takes one. `onProgress` gets how much of it is there, from 0 to 1. */
+export async function upload<T>(method: string, path: string, blob: Blob, onProgress?: (part: number) => void, signal?: AbortSignal): Promise<T> {
+  const part = (loaded: number) => onProgress?.(Math.min(1, loaded / blob.size))
+  if (blob.size <= PIECE) return send<T>(method, path, blob, part, signal)
+  const from = await inPieces(blob, part, signal)
+  return send<T>(method, `${path}${path.includes('?') ? '&' : '?'}from=${from}`, null, undefined, signal)
 }

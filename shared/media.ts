@@ -1,5 +1,7 @@
 /** What a file is, read from how it starts. Names and what a browser claims are often wrong. */
 export const HEAD = 64
+/** Bigger files are sent in pieces of this size. Many servers have a proxy in front that refuses anything over 1 MB. */
+export const PIECE = 900 * 1024
 const at = (b: Uint8Array, from: number, to: number) => String.fromCharCode(...b.subarray(from, to))
 export function sniff(b: Uint8Array): string | null {
   const s = at(b, 0, HEAD)

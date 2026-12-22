@@ -1,5 +1,13 @@
 # Release notes
 
+## 1.41.1
+
+### Videos in chats
+
+- **Uploading works again,** also where a server in between refuses anything over 1 MB.
+  - Files are now sent in small pieces.
+  - If the connection drops for a moment, only the missing piece is sent again.
+
 ## 1.41.0
 
 ### Free layout for galleries

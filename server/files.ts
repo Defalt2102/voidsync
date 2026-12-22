@@ -1,7 +1,7 @@
 /** Uploaded avatars, images and videos shared in chats, and pictures in galleries. The files sit next to the database. */
 import { randomBytes } from 'node:crypto'
 import { copyFileSync, createWriteStream, linkSync, mkdirSync } from 'node:fs'
-import { readdir, rm, stat } from 'node:fs/promises'
+import { open, readdir, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -12,7 +12,7 @@ import { HttpError, parse, rateLimiter } from './http.ts'
 import { idOf, jointFor, jointPeople } from './joint.ts'
 import { memberIds } from './hub.ts'
 import { findUser, toMe } from './users.ts'
-import { HEAD, shareable, sniff } from '../shared/media.ts'
+import { HEAD, PIECE, shareable, sniff } from '../shared/media.ts'
 import type { Attachment, Me } from '../shared/types.ts'
 
 const MB = 1024 * 1024
@@ -30,13 +30,67 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   const limitPics = rateLimiter(1200, 10 * 60_000, 'That’s a lot of pictures. Wait a few minutes and try again.')
   const drop = async (id: string) => { db.prepare('DELETE FROM files WHERE id = ?').run(id); await rm(join(dir, id), { force: true }) }
 
-  /** Streams the request body to disk, so big videos never sit in memory. */
+  /** Files arriving in pieces, in any order. Forgotten after an hour without news. */
+  const arriving = new Map<string, { user: number; size: number; got: Set<number>; seen: number }>()
+  const pathOf = (id: string) => join(dir, id)
+  const used = (user: number) => (db.prepare('SELECT coalesce(sum(size), 0) used FROM files WHERE user_id = ?').get(user) as any).used + [...arriving.values()].reduce((n, a) => n + (a.user === user ? a.size : 0), 0)
+  const tooBig = (max: number) => new HttpError(413, `That file is too big. The limit is ${Math.floor(max / MB)} MB.`)
+  const forget = async (id: string) => { arriving.delete(id); await rm(pathOf(id), { force: true }) }
+  const lost = () => new HttpError(404, 'The upload was cut off. Try again.')
+  function mine(req: Request) {
+    const id = String(req.params.id), a = arriving.get(id)
+    if (!a || a.user !== req.user.id) throw lost()
+    a.seen = Date.now()
+    return { id, a }
+  }
+  r.post('/uploads', async (req, res) => {
+    const { size } = parse(z.object({ size: z.number().int().positive() }), req.body), id = randomBytes(16).toString('hex')
+    for (const [id, a] of arriving) if (a.seen < Date.now() - 3600_000) await forget(id)
+    if (size > maxUpload()) throw tooBig(maxUpload())
+    if (used(req.user.id) + size > QUOTA) throw new HttpError(413, 'You’ve used up your 2 GB of uploads on this server.')
+    if ([...arriving.values()].filter(a => a.user === req.user.id).length >= 30) throw new HttpError(429, 'That’s a lot of uploads at once. Wait until some are done.')
+    arriving.set(id, { user: req.user.id, size, got: new Set(), seen: Date.now() })
+    try { await (await open(pathOf(id), 'wx')).close() } catch (e) { arriving.delete(id); throw e }
+    res.status(201).json({ id })
+  })
+  r.put('/uploads/:id/:n', async (req, res) => {
+    const { id, a } = mine(req), n = parse(z.coerce.number().int().min(0).max(Math.ceil(a.size / PIECE) - 1), req.params.n), want = Math.min(PIECE, a.size - n * PIECE), parts: Buffer[] = []
+    let size = 0
+    try { for await (const c of req) { size += c.length; if (size > want) break; parts.push(c) } } catch { throw lost() }
+    if (size !== want) throw new HttpError(400, 'The upload was cut off. Try again.')
+    const f = await open(pathOf(id), 'r+').catch(() => { throw lost() })
+    try { await f.writev(parts, n * PIECE) } finally { await f.close() }
+    a.got.add(n)
+    res.status(204).end()
+  })
+  r.delete('/uploads/:id', async (req, res) => { await forget(mine(req).id); res.status(204).end() })
+  /** One that arrived in pieces, now that it's all here. */
+  async function whole(req: Request, o: { max: number; type: RegExp; wrong: string }) {
+    const from = String(req.query.from), a = arriving.get(from)
+    if (!a || a.user !== req.user.id || a.got.size !== Math.ceil(a.size / PIECE)) throw lost()
+    // From here on it's this request's.
+    arriving.delete(from)
+    try {
+      if (a.size > o.max) throw tooBig(o.max)
+      const f = await open(pathOf(from)), head = Buffer.alloc(HEAD)
+      try { await f.read(head, 0, HEAD, 0) } finally { await f.close() }
+      const type = sniff(head)
+      if (!shareable(type) || !o.type.test(type)) throw new HttpError(415, o.wrong)
+      // A name nobody has seen before.
+      const id = randomBytes(16).toString('hex')
+      await rename(pathOf(from), pathOf(id))
+      return { id, type, size: a.size }
+    } catch (e) { await forget(from); throw e }
+  }
+
+  /** Streams the request body to disk, so big videos never sit in memory. With `from`, takes one that came in pieces. */
   async function save(req: Request, o: { conversation: number | null; gallery?: number; max: number; type: RegExp; w: number; h: number; wrong: string }) {
     ;(o.gallery ? limitPics : limit)(String(req.user.id))
-    const tooBig = () => new HttpError(413, `That file is too big. The limit is ${Math.floor(o.max / MB)} MB.`)
-    if (Number(req.headers['content-length']) > o.max) throw tooBig()
-    const { used } = db.prepare('SELECT coalesce(sum(size), 0) used FROM files WHERE user_id = ?').get(req.user.id) as any
-    if (used + (Number(req.headers['content-length']) || 0) > QUOTA) throw new HttpError(413, 'You’ve used up your 2 GB of uploads on this server.')
+    const add = (id: string, type: string, size: number) => db.prepare('INSERT INTO files (id, user_id, conversation_id, gallery_id, type, size, w, h, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, req.user.id, o.conversation, o.gallery ?? null, type, size, o.w, o.h, Date.now())
+    if (req.query.from) { const f = await whole(req, o); add(f.id, f.type, f.size); return f.id }
+    if (Number(req.headers['content-length']) > o.max) throw tooBig(o.max)
+    if (used(req.user.id) + (Number(req.headers['content-length']) || 0) > QUOTA) throw new HttpError(413, 'You’ve used up your 2 GB of uploads on this server.')
     const id = randomBytes(16).toString('hex'), path = join(dir, id)
     let size = 0, head = Buffer.alloc(0)
     try {
@@ -44,13 +98,12 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
         transform(chunk: Buffer, _enc, done) {
           size += chunk.length
           if (head.length < HEAD) head = Buffer.concat([head, chunk.subarray(0, HEAD)])
-          done(size > o.max ? tooBig() : null, chunk)
+          done(size > o.max ? tooBig(o.max) : null, chunk)
         },
       }), createWriteStream(path, { flags: 'wx' }))
       const type = sniff(head)
       if (!shareable(type) || !o.type.test(type)) throw new HttpError(415, o.wrong)
-      db.prepare('INSERT INTO files (id, user_id, conversation_id, gallery_id, type, size, w, h, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(id, req.user.id, o.conversation, o.gallery ?? null, type, size, o.w, o.h, Date.now())
+      add(id, type, size)
       return id
     } catch (e) {
       await rm(path, { force: true })
