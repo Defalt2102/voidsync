@@ -42,7 +42,7 @@ const registry: Record<FeedKind, Def<any>> = {
     query: z.object({
       mode: z.enum(['ranking', 'tags', 'artists']),
       ranking: z.enum(['daily', 'weekly', 'monthly', 'rookie', 'original']).default('daily'),
-      q: csv(/^[^,]{1,80}$/, 25, 'is too long.'), sensitive: flag, ai: flag, page,
+      q: csv(/^[^,]{1,80}$/, 25, 'is too long.'), sensitive: flag, explicit: flag, ai: flag, page,
     }).refine(q => q.mode !== 'artists' || q.q.every(id => /^\d{1,12}$/.test(id)), 'Pixiv artists are followed by their numeric ID.'),
     load: async q => (q.mode === 'ranking' ? pixiv.ranking(q.ranking, q) : !q.q.length ? empty : q.mode === 'tags' ? pixiv.byTags(q.q, q) : pixiv.byArtists(q.q, q)),
   }),

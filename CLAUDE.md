@@ -18,6 +18,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Right-click menu | `web/src/lib/menu.ts` (`offer` actions from `onContextMenu`), `web/src/components/ContextMenu.tsx` |
 | What a drag carries into a chat | `web/src/lib/drag.ts`, `web/src/blocks/chat/Composer.tsx`, `Attachment.tsx` |
 | The real X in a block | `web/src/blocks/twitter/Live.tsx`, `web/src/state/x.ts`, `extension/x-frame.js` (looks, links), `x-page.js` (new posts), `background.js` (sign-in) |
+| Pixiv sign-in: noticing it, sensitive and R-18 works | `web/src/state/pixiv.ts`, `web/src/blocks/pixiv.tsx`, `sources/pixiv.ts` |
 | Keys for other accounts | `web/src/state/keys.ts`, `web/src/components/Accounts.tsx` |
 | Dragging, resizing, spawn and void animations | `web/src/components/BlockFrame.tsx` |
 | Groups: joining, moving, focus | `web/src/state/groups.ts`, `web/src/components/Mat.tsx`, `web/src/lib/mats.ts` (arithmetic) |

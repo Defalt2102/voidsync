@@ -1,5 +1,5 @@
-import { useState } from 'react'
 import type { Art } from '../../../shared/types.ts'
+import { AdultToggle } from '../components/AdultToggle.tsx'
 import { ListInput, Segmented, Toggle } from '../components/ui.tsx'
 import { suggestTags } from '../lib/tags.ts'
 import { address, useFeed } from '../lib/useFeed.ts'
@@ -38,7 +38,6 @@ const cleanTag = (raw: string) => {
 }
 const pretty = (t: string) => t.replace(/ /g, ' + ').replace(/_/g, ' ')
 export function Settings({ config, setConfig }: BlockProps) {
-  const [asking, setAsking] = useState(false)
   return <>
     <Segmented label="Show" value={config.mode} onChange={mode => setConfig({ mode, artist: null })} options={[['following', 'Following'], ['trending', 'Trending'], ['tags', 'Chosen tags']]} />
     {config.mode === 'trending' && <div className="field"><span className="label">Popular</span><Segmented label="Popular" value={config.trend ?? 'now'} onChange={trend => setConfig({ trend, artist: null })} options={[['now', 'Right now'], ['week', 'This week'], ['month', 'This month']]} /></div>}
@@ -46,10 +45,6 @@ export function Settings({ config, setConfig }: BlockProps) {
     <ListInput label="Hide posts with" items={config.hide} display={pretty} placeholder="spider" suggest={suggestTags} clean={r => r.trim().toLowerCase().replace(/\s+/g, '_')} onChange={hide => setConfig({ hide })} />
     <div className="field"><span className="label">Image size</span><Segmented label="Image size" value={config.size} options={sizes} onChange={size => setConfig({ size })} /></div>
     <Toggle label="Include sensitive posts" hint="Swimwear and similar." on={!!config.sensitive} onChange={sensitive => setConfig({ sensitive })} />
-    <Toggle label="Include explicit posts" hint="Questionable and explicit ratings. Adults only." on={!!config.explicit} onChange={on => (on ? setAsking(true) : setConfig({ explicit: false }))} />
-    {asking && !config.explicit && (
-      <div className="field" role="alert"><span>Are you 18 or older?</span>
-        <div className="row"><button className="btn primary" onClick={() => { setAsking(false); setConfig({ explicit: true }) }}>Yes, show explicit posts</button><button className="btn" onClick={() => setAsking(false)}>No</button></div></div>
-    )}
+    <AdultToggle label="Include explicit posts" hint="Questionable and explicit ratings. Adults only." yes="Yes, show explicit posts" on={!!config.explicit} onChange={explicit => setConfig({ explicit })} />
   </>
 }

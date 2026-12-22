@@ -1,5 +1,16 @@
 # Release notes
 
+## 1.20.0
+
+### Pixiv
+
+- **VoidSync now shows whether you're signed in to Pixiv.** It notices by itself when you sign in.
+  - Your profile no longer offers to sign in when you already are.
+- **Sensitive and R-18 works.** Signed-in people can turn on each of them in the block settings.
+  - R-18 works are for adults only, and your Pixiv account has to allow them. R-18G never appears.
+  - Rankings include R-18 works for today and this week. Pixiv has no others.
+- **Fixed: "Include sensitive works" did nothing without a sign-in.** Pixiv keeps them back then, so the settings offer the sign-in instead.
+
 ## 1.19.0
 
 ### Danbooru

@@ -81,6 +81,34 @@ test('pixiv filters restricted and AI works', async () => {
   assert.equal(r.next, 2)
 })
 
+test('pixiv shows R-18 works only when asked, and never minors', async () => {
+  const w = (id: string, x: object = {}) => ({ id, title: 't', url: 'https://i.pximg.net/c/250x250_80_a2/img-master/img/2026/01/02/03/04/05/1_p0_square1200.jpg', userName: 'n', userId: '7', width: 1, height: 1, tags: ['moon'], createDate: '2026-01-01T00:00:00+09:00', xRestrict: 0, sl: 2, aiType: 1, ...x })
+  const asked: string[] = []
+  answer(u => { asked.push(u); return { error: false, body: { illustManga: { lastPage: 1, data: [w('1'), w('2', { sl: 4 }), w('3', { xRestrict: 1, sl: 6 }), w('4', { xRestrict: 2, sl: 6 }), w('5', { xRestrict: 1, sl: 6, tags: ['ロリ巨乳'] }), w('6', { sl: 4, tags: ['JK'] }), w('7', { xRestrict: 1, isMasked: true })] } } } })
+  const run = async (o: object) => (await pixiv.byTags(['adult'], { page: 1, sensitive: false, ai: false, ...o })).items
+  const ids = async (o: object) => (await run(o)).map(i => i.key.slice(6)).sort().join()
+  assert.equal(await ids({}), '1')
+  assert.equal(await ids({ sensitive: true }), '1,2')
+  assert.equal(await ids({ explicit: true }), '1,3')
+  assert.equal(await ids({ sensitive: true, explicit: true }), '1,2,3')
+  assert.equal((await run({ explicit: true })).find(i => i.key === 'pixiv:3')!.explicit, true)
+  assert.deepEqual(asked.map(u => new URL(u).searchParams.get('mode')), ['safe', 'all'])
+})
+
+test('pixiv rankings mix in R-18 works, and work without them', async () => {
+  const w = (id: number, x: object = {}) => ({ illust_id: id, title: 't', url: 'https://i.pximg.net/c/480x960/img-master/img/2026/01/02/03/04/05/1_p0_master1200.jpg', user_name: 'n', user_id: 7, width: 1, height: 1, tags: [], illust_upload_timestamp: 1760000000, illust_content_type: { sexual: 0, lo: false }, ...x })
+  answer(u => ({ next: false, contents: u.includes('_r18') ? [w(3), w(4, { illust_content_type: { sexual: 2, lo: true } })] : [w(1), w(2)] }))
+  const o = { page: 1, sensitive: false, ai: false }
+  assert.deepEqual((await pixiv.ranking('daily', o)).items.map(i => i.key), ['pixiv:1', 'pixiv:2'])
+  const r = await pixiv.ranking('daily', { ...o, explicit: true })
+  assert.deepEqual(r.items.map(i => [i.key, i.explicit]), [['pixiv:1', false], ['pixiv:3', true], ['pixiv:2', false]])
+  mock.restoreAll()
+  answer(u => (u.includes('_r18') ? new Response('', { status: 403 }) : { next: false, contents: [w(1)] }))
+  const without = await pixiv.ranking('weekly', { ...o, explicit: true })
+  assert.equal(without.items.length, 1)
+  assert.match(without.notice!, /R-18/)
+})
+
 test('news reads RSS and Atom, and drops unsafe links', () => {
   const rss = parseNews(`<rss><channel><item><title>Big &amp; bold - Paper</title><link>https://n.example/1</link><guid>1</guid><pubDate>Mon, 05 Jan 2026 10:00:00 GMT</pubDate><source url="https://p">Paper</source></item><item><title>x</title><link>javascript:alert(1)</link></item></channel></rss>`, 'Google News')
   assert.deepEqual(rss, [{ id: '1', title: 'Big & bold', url: 'https://n.example/1', source: 'Paper', createdAt: '2026-01-05T10:00:00.000Z' }])

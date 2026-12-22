@@ -4,20 +4,17 @@ import { ExternalLink } from 'lucide-react'
 import type { Keys } from '../../../sources/keys.ts'
 import { api, errorText } from '../lib/api.ts'
 import { useCompanion, viaCompanion } from '../lib/companion.ts'
-import { sourcesChanged } from '../lib/feeds.ts'
 import { tryDirect, useBlocked } from '../lib/relay.ts'
 import { setKeys, useKeys } from '../state/keys.ts'
 import { useSession } from '../state/session.ts'
 import { toast, useUI } from '../state/ui.ts'
+import { signInToPixiv, usePixivState } from '../state/pixiv.ts'
 import { signInToX, useX } from '../state/x.ts'
 import { outdated } from './CompanionGuide.tsx'
 
 const Row = ({ name, text, children }: { name: string; text: ReactNode; children?: ReactNode }) => (
   <div className="account"><span><b>{name}</b><small>{text}</small></span>{children}</div>
 )
-const SignIn = ({ href }: { href: string }) => <a className="btn" href={href} target="_blank" rel="noreferrer"
-  // Coming back from the sign-in window, feeds load again with the new session.
-  onClick={() => addEventListener('focus', () => void sourcesChanged(() => {}), { once: true })}>Sign in<ExternalLink size={14} /></a>
 
 /** Keys are typed in once and shown afterwards only as "added". */
 function KeyForm({ fields, onSave }: { fields: [keyof Keys, string][]; onSave?: (k: Keys) => Promise<void> }) {
@@ -58,7 +55,7 @@ function Companion({ version }: { version: string | null }) {
 
 export function Accounts() {
   const discord = useSession(s => s.me!.discord), features = useSession(s => s.features)
-  const blocked = useBlocked(), keys = useKeys(), version = useCompanion(s => s.version), x = useX(s => s.state)
+  const blocked = useBlocked(), keys = useKeys(), version = useCompanion(s => s.version), x = useX(s => s.state), pixiv = usePixivState().state
   const [busy, setBusy] = useState(false)
   async function run(job: () => Promise<unknown>) { setBusy(true); try { await job() } catch (e) { toast(errorText(e)) } finally { setBusy(false) } }
   const added = (name: string, text: string, clear: Keys) => <Row name={name} text={text}><button className="btn" onClick={() => setKeys(clear)}>Remove</button></Row>
@@ -77,7 +74,9 @@ export function Accounts() {
         {version && features.relay && (['Danbooru', 'Pixiv'] as const).filter(s => (blocked[s] ?? 0) > Date.now()).map(s => (
           <Row key={s} name={`${s} is blocked here`} text={`Your country or provider seems to block it, so it comes through your VoidSync server, without your ${s} account.`}><button className="btn" onClick={() => tryDirect(s)}>Try directly</button></Row>))}
         {version && <>
-          <Row name="Pixiv" text="Sign in on pixiv.net in this browser. The companion uses that."><SignIn href="https://accounts.pixiv.net/login" /></Row>
+          {pixiv !== 'none' && <Row name="Pixiv" text={pixiv === 'in' ? 'Signed in. Pixiv blocks can show sensitive and R-18 works, if you turn them on in the block settings.' : pixiv === 'checking' ? 'Checking…'
+            : pixiv === 'out' ? 'Not signed in. You sign in on pixiv.net itself, and VoidSync notices by itself.' : 'VoidSync couldn’t tell whether you’re signed in.'}>
+            {(pixiv === 'out' || pixiv === 'unsure') && <button className="btn" onClick={signInToPixiv}>Sign in<ExternalLink size={14} /></button>}</Row>}
           <Row name="X / Twitter" text={x === 'in' ? 'Signed in. X blocks show your real X feed.' : 'Sign in on x.com in this browser, and X blocks show your real X feed. X may object to being shown inside other apps, so this is at your own risk.'}>
             {x === 'out' && <button className="btn" onClick={signInToX}>Sign in<ExternalLink size={14} /></button>}</Row>
         </>}
