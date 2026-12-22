@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "VoidSync drag test",
+  "version": "0.1.0",
+  "description": "A test: drag full-size pictures from Danbooru straight into other programs, such as Discord.",
+  "minimum_chrome_version": "116",
+  "icons": { "128": "icon.png" },
+  "action": { "default_popup": "popup.html", "default_icon": "icon.png" },
+  "permissions": ["storage"],
+  "content_scripts": [{ "matches": ["https://danbooru.donmai.us/*"], "js": ["drag.js"], "run_at": "document_idle" }]
+}
