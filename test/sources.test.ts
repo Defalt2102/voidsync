@@ -75,6 +75,14 @@ test('a danbooru key is only given up for good reason', async () => {
     assert.equal((await run('l2')).notice, undefined)
     assert.equal((await run('l3')).notice, undefined)
     mock.restoreAll()
+    // Signed in to Danbooru in the same browser: that counts, and there's nothing to complain about.
+    let both = 0
+    answer(u => (u.includes('api_key') ? (both++, Response.json({ success: false, message: 'Requests can’t include both an API key and a login cookie.' }, { status: 401 })) : [post(1)]))
+    keys.danbooruKey = 'fine'
+    for (const q of ['c1', 'c2']) { const r = await run(q); assert.equal(r.items.length, 1); assert.equal(r.notice, undefined) }
+    assert.equal(both, 1)
+    keys.danbooruKey = 'limited'
+    mock.restoreAll()
     // Danbooru's own words are passed on.
     answer(u => (u.includes('api_key') ? Response.json({ success: false, message: 'Access denied' }, { status: 403 }) : [post(1)]))
     assert.match((await run('l4')).notice!, /“Access denied”.*HTTP 403.*limited/)

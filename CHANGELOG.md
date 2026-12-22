@@ -1,5 +1,11 @@
 # Release notes
 
+## 1.20.2
+
+### Danbooru
+
+- **Fixed: an API key was refused if you're also signed in to Danbooru in the same browser.** Your sign-in is used then, and the key only when you're signed out.
+
 ## 1.20.1
 
 ### Danbooru

@@ -1,6 +1,7 @@
 /** Linked accounts in the profile panel. */
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
+import { alreadyIn } from '../../../sources/danbooru.ts'
 import type { Keys } from '../../../sources/keys.ts'
 import { api, errorText } from '../lib/api.ts'
 import { useCompanion, viaCompanion } from '../lib/companion.ts'
@@ -37,8 +38,13 @@ async function checkDanbooru(k: Keys) {
     const url = `https://danbooru.donmai.us/${path}.json?${new URLSearchParams({ login: k.danbooruLogin!, api_key: k.danbooruKey!, ...params })}`
     return (useCompanion.getState().version ? viaCompanion(url) : fetch(url)).catch(() => { throw new Error('Can’t reach Danbooru right now.') })
   }
-  // Reading posts is all that's needed, so that's what is tried. Keys can be limited to parts of Danbooru.
-  const res = await ask('posts', { limit: '1' })
+  // The companion asks for this one without your Danbooru sign-in, so it's about the key alone.
+  let res = await ask('profile', { only: 'id,name' })
+  // Keys can be limited to parts of Danbooru. Reading posts is all that's needed.
+  if (res.status === 403) {
+    res = await ask('posts', { limit: '1' })
+    if (res.status === 401 && alreadyIn(await res.clone().text())) return
+  }
   if (res.status === 403) throw new Error('This key isn’t allowed to read posts. On Danbooru, let it read posts from any IP address, or add one without limits.')
   if (res.status === 401) throw new Error('Danbooru doesn’t accept this name and key. It takes your user name, not your email address, and a key from your profile there, not your password.')
   if (!res.ok) throw new Error(`Danbooru couldn’t check this right now (HTTP ${res.status}). Try again.`)

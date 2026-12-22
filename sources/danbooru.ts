@@ -11,6 +11,8 @@ const pretty = (tag: string) => tag.replace(/_/g, ' ')
 
 /** A key Danbooru turned away, and its words. Everything public still loads without it, and now and then the key gets another chance. */
 let refused = { key: '', at: 0, why: '' }
+/** Someone signed in to Danbooru in this browser is signed in here too, through the companion. Danbooru wants either that or a key, so the key isn't needed. */
+export const alreadyIn = (said = '') => /login cookie/i.test(said)
 const AGAIN = 10 * 60_000
 const mine = () => (keys.danbooruLogin && keys.danbooruKey ? `${keys.danbooruLogin}:${keys.danbooruKey}` : '')
 async function ask(params: Record<string, string>) {
@@ -24,12 +26,12 @@ async function ask(params: Record<string, string>) {
     if (e?.upstream !== 401 && e?.upstream !== 403) throw e
     const raw = await plain()
     // Only Danbooru itself answers with data. A page is a protection in between, and says nothing about the key.
-    if (e.said !== undefined) refused = { key, at: Date.now(), why: `Danbooru answered “${e.said || 'Refused'}” (HTTP ${e.upstream}) for the name ${keys.danbooruLogin}, so this loads without your key. ${
+    if (e.said !== undefined) refused = { key, at: Date.now(), why: alreadyIn(e.said) ? '' : `Danbooru answered “${e.said || 'Refused'}” (HTTP ${e.upstream}) for the name ${keys.danbooruLogin}, so this loads without your key. ${
       e.upstream === 403 ? 'The key may be limited: on Danbooru, let it read posts from any IP address.' : 'You can add both again in your profile.'}` }
     return raw
   }
 }
-const keyNotice = () => (refused.key && refused.key === mine() ? refused.why : undefined)
+const keyNotice = () => (refused.key && refused.key === mine() && refused.why || undefined)
 
 function endpoint(path: string, params: Record<string, string>) {
   const url = new URL(path, BASE)
