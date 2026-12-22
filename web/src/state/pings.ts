@@ -2,6 +2,7 @@
 import { create } from 'zustand'
 import type { Conversation, Message, User } from '../../../shared/types.ts'
 import { inWords } from '../../../shared/emotes.ts'
+import file from '../sounds/ping.mp3'
 import { toast } from './ui.ts'
 
 /** Kept per browser, as the permission is. `asked` is when someone answered the offer to turn it on. */
@@ -23,27 +24,28 @@ export async function allow(): Promise<Access> {
 
 /* ---------- Sound. Browsers want one click on the page before it may make any. ---------- */
 
-let audio: AudioContext | null = null
+let audio: AudioContext | null = null, sound: AudioBuffer | null = null, loading = false
+/** Ready before the first click, which may be the one that asks to hear it. Reading a sound needs no permission, only playing does. */
+async function load() {
+  if (sound || loading) return
+  loading = true
+  try { sound = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await (await fetch(file)).arrayBuffer()) } catch { /* tried again on the next click */ } finally { loading = false }
+}
+void load()
 function wake() {
   audio ??= new AudioContext()
+  void load()
   if (audio.state === 'suspended') void audio.resume().catch(() => {})
 }
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, wake, { capture: true, passive: true })
 const canPlay = () => audio?.state === 'running'
-/** Two bell notes, a fifth apart. */
+/** The ping sound: `sounds/ping.mp3`. False when it can't be heard, so the system's own can step in. */
 export function chime() {
-  if (!audio || !canPlay()) return false
-  const out = audio.createDynamicsCompressor(), t0 = audio.currentTime + 0.02
-  out.connect(audio.destination)
-  for (const [at, pitch] of [[0, 880], [0.15, 1318.5], [0.55, 880], [0.7, 1318.5]]) for (const [times, loud] of [[1, 0.4], [2, 0.13], [3.01, 0.05]]) {
-    const tone = audio.createOscillator(), volume = audio.createGain(), t = t0 + at
-    tone.frequency.value = pitch * times
-    volume.gain.setValueAtTime(0, t)
-    volume.gain.linearRampToValueAtTime(loud, t + 0.008)
-    volume.gain.exponentialRampToValueAtTime(0.0005, t + 0.7 / times)
-    tone.connect(volume).connect(out)
-    tone.start(t); tone.stop(t + 0.75)
-  }
+  if (!audio || !sound || !canPlay()) return false
+  const play = audio.createBufferSource()
+  play.buffer = sound
+  play.connect(audio.destination)
+  play.start()
   return true
 }
 

@@ -1,5 +1,11 @@
 # Release notes
 
+## 1.22.1
+
+### Pings
+
+- **A new sound when someone pings you.** Hear it with “Try it” in your profile.
+
 ## 1.21.0
 
 ### Posts from X in chats
