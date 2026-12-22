@@ -11,29 +11,48 @@ if (window !== window.top && window.name === 'voidsync-x' && !globalThis.voidsyn
   // Browsers don't let anything be dragged from a frame of another site into the page around it.
   // So VoidSync is told where the pointer goes, and does the dropping. It learns the post's address, nothing else.
   let held = null
-  const tell = (step, e) => { const { url, to } = held, { clientX: x = 0, clientY: y = 0 } = e; to.then(origin => { if (origin) parent.postMessage({ voidsync: 'drag', step, url, x, y }, origin) }) }
+  const POST = /\/status\/\d{5,}/
+  /** The address of the post at `el`. X changes how its page is built now and then, so nothing but links to posts is relied on. */
+  const postAt = el => {
+    const links = box => [...box.querySelectorAll('a[href*="/status/"]')].filter(a => POST.test(a.href))
+    const pick = all => (all.find(a => a.querySelector('time')) ?? all[0])?.href
+    const box = el.closest('article, [data-testid="tweet"], [data-testid="cellInnerDiv"]'), found = box && pick(links(box))
+    if (found) return found
+    for (let up = el; up && up !== document.body; up = up.parentElement) {
+      const all = links(up)
+      // Several posts at once is the list around them.
+      if (all.length) return new Set(all.map(a => a.href.match(POST)[0])).size < 3 ? pick(all) : null
+    }
+    return POST.test(location.pathname) ? location.href : null
+  }
+  const tell = (step, e) => { const { url, to } = held, { clientX: x = 0, clientY: y = 0 } = e; to.then(origin => { if (origin) parent.postMessage({ voidsync: 'drag', step, url: url ?? '', x, y }, origin) }) }
   const letGo = (step, e) => { if (held?.on) { tell(step, e); document.documentElement.style.cursor = '' } held = null }
+  // With Alt, text can be selected as usual.
   addEventListener('pointerdown', e => {
     held = null
-    if (e.button || e.pointerType !== 'mouse' || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.target.closest?.('button, input, textarea, [contenteditable="true"], [role="slider"]')) return
-    const url = e.target.closest?.('article')?.querySelector('a[href*="/status/"] time')?.closest('a').href
-    if (url) held = { url, x: e.clientX, y: e.clientY, text: !!e.target.closest('[data-testid="tweetText"]'), on: false }
+    if (e.button || e.pointerType !== 'mouse' || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !e.target.closest || e.target.closest('button, input, textarea, select, [contenteditable="true"], [role="slider"], [role="textbox"]')) return
+    held = { url: postAt(e.target), x: e.clientX, y: e.clientY, on: false }
   }, true)
   addEventListener('pointermove', e => {
     if (!held) return
     if (!(e.buttons & 1)) return letGo('cancel', e)
     if (!held.on) {
-      // Text can still be selected. It becomes a drag on leaving the block.
+      if (Math.hypot(e.clientX - held.x, e.clientY - held.y) < 7) return
       const inside = e.clientX >= 0 && e.clientY >= 0 && e.clientX < innerWidth && e.clientY < innerHeight
-      if (Math.hypot(e.clientX - held.x, e.clientY - held.y) < 7 || held.text && inside) return
+      if (!held.url && inside) return
+      let to
+      // Fails in a page that was open while the companion was updated.
+      try { to = chrome.runtime.sendMessage({ leave: held.url ?? location.href }) } catch { return void (held = null) }
+      held.to = to.then(r => r?.to, () => null)
+      // Something was pulled out that isn't recognised as a post. Better said than silent.
+      if (!held.url) { tell('lost', e); return void (held = null) }
       held.on = true
-      held.to = chrome.runtime.sendMessage({ leave: held.url }).then(r => r?.to, () => null)
       document.documentElement.style.cursor = 'grabbing'
     }
     getSelection().removeAllRanges()
     tell('move', e)
   }, true)
-  addEventListener('dragstart', e => { if (held) e.preventDefault() }, true)
+  for (const type of ['dragstart', 'selectstart']) addEventListener(type, e => { if (held?.url) e.preventDefault() }, true)
   addEventListener('pointerup', e => {
     if (!held?.on) return void (held = null)
     letGo('drop', e)

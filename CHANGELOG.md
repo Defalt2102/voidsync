@@ -1,5 +1,15 @@
 # Release notes
 
+## 1.21.0
+
+### Posts from X in chats
+
+- **Drag a post by any part of it, its text included.** Before, pressing on the text only selected it.
+  - To select text in the X block, hold Alt while dragging.
+  - If a post isn't recognised, VoidSync now says so.
+- **This takes the new companion, 1.6.0.** Browsers only let the companion see the mouse inside X's page.
+  - Everything else keeps working with the one you have.
+
 ## 1.20.3
 
 ### Danbooru

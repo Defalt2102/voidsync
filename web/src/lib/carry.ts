@@ -30,6 +30,7 @@ function dropInto(row: Element, url: string) {
   requestAnimationFrame(look)
 }
 export function carryPost(frame: HTMLIFrameElement, { step, url, x, y }: Step) {
+  if (step === 'lost') { stopCarrying(); return toast('VoidSync couldn’t tell which post that is. In X, use Share, then Copy link, and paste it into the chat.') }
   const post = postIn(url)
   if (!post || step === 'cancel') return stopCarrying()
   // The canvas may be zoomed.
