@@ -17,7 +17,7 @@ export function TopBar() {
   const percent = useRef<HTMLSpanElement>(null)
   useEffect(() => onCamera(() => { if (percent.current) percent.current.textContent = `${Math.round(camera.s * 100)}%` }), [])
   const zoom = (f: number) => zoomAt(innerWidth / 2, innerHeight / 2, f)
-  const toggle = (panel: 'follows' | 'profile' | 'admin') => useUI.setState(s => ({ panel: s.panel === panel ? null : panel }))
+  const toggle = (panel: 'follows' | 'profile' | 'admin') => useUI.setState(s => ({ panel: s.panel === panel ? null : panel, section: null }))
   return (
     <>
       <div className="brand"><img src="/logo.svg" alt="" /><span>VoidSync</span>

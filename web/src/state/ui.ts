@@ -10,10 +10,13 @@ export type View = { url: string } & (
   | { kind: 'tweet'; id: string }
   | { kind: 'image'; src: string; title: string })
 export interface Toast { id: number; text: string; action?: { label: string; run: () => void } }
+export type Section = 'all' | 'connections' | 'notifications' | 'privacy' | 'account'
 interface UI {
   online: boolean
   toasts: Toast[]
   panel: 'follows' | 'profile' | 'admin' | null
+  /** The page of your profile. `null` is its start, `all` the list of categories. */
+  section: Section | null
   voidOpen: boolean
   /** Where on the canvas the next block goes, after a double-click there. */
   spot: { x: number; y: number } | null
@@ -30,7 +33,8 @@ interface UI {
   /** What linking Discord is good for, before leaving for it. */
   discord: boolean
 }
-export const useUI = create<UI>(() => ({ online: true, toasts: [], panel: null, voidOpen: false, spot: null, drag: null, lightbox: null, viewer: null, notes: false, search: false, guide: false, discord: false }))
+export const useUI = create<UI>(() => ({ online: true, toasts: [], panel: null, section: null, voidOpen: false, spot: null, drag: null, lightbox: null, viewer: null, notes: false, search: false, guide: false, discord: false }))
+export const openProfile = (section: Section | null = null) => useUI.setState({ panel: 'profile', section })
 whenStatus(online => useUI.setState({ online }))
 
 let n = 0

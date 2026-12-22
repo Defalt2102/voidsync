@@ -29,6 +29,18 @@ test('gelbooru reads lists, and never shows sexualised minors', async () => {
   assert.equal(all.items[2].explicit, true)
 })
 
+test('gelbooru shows all of its content on request, still without sexualised minors', async () => {
+  const sent: any[] = []
+  asked.length = 0; mock.method(globalThis, 'fetch', async (u: string | URL, o: any) => { asked.push(new URL(u)); sent.push(o?.headers); return new Response([tile(9, 'general', 'moon'), tile(8, 'explicit', 'moon'), tile(7, 'general', 'loli'), tile(6, 'general', 'child'), tile(5, 'explicit', 'shotacon'), tile(4, 'questionable', 'aged_down'), tile(3, 'general', 'spider')].join('')) })
+  const feed = createFeeds()('gelbooru?q=c&hide=spider&explicit=1&all=1')!
+  assert.deepEqual((await feed.load()).items.map((i: any) => i.key), ['gelbooru:9', 'gelbooru:8'])
+  const { searchParams: q } = asked[0]
+  assert.equal(q.get('fringeBenefits'), 'yup'); assert.equal(sent[0].Cookie, 'fringeBenefits=yup')
+  for (const t of ['-loli', '-shota', '-child', '-toddlercon', '-rating:sensitive']) assert.ok(q.get('tags')!.split(' ').includes(t), t)
+  await createFeeds()('gelbooru?q=c&hide=spider&explicit=1')!.load()
+  assert.equal(asked[1].searchParams.get('fringeBenefits'), null); assert.equal(sent[1].Cookie, undefined)
+})
+
 test('gelbooru asks for single tags together', () => {
   assert.deepEqual(gelbooru.together(['a', 'b', 're:zero', 'c d', '-x', 'aliii~ce']), ['{a ~ b}', 're:zero', 'c d', '-x', 'aliii~ce'])
   assert.equal(gelbooru.together(Array.from({ length: 30 }, (_, i) => `t${i}`)).length, 3)

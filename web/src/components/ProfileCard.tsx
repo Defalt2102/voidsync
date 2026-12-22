@@ -10,7 +10,7 @@ import { showChat } from '../state/board.ts'
 import { joinFriend } from '../state/rooms.ts'
 import { useSession } from '../state/session.ts'
 import { openDm, useSocial } from '../state/social.ts'
-import { toast, useUI } from '../state/ui.ts'
+import { openProfile, toast } from '../state/ui.ts'
 import { Avatar, bannerStyle, modes } from './ui.tsx'
 import './profile-card.css'
 
@@ -47,7 +47,7 @@ function Profile({ user, at }: { user: User; at: Spot }) {
       {room && <div className="row watch">{room.radio ? <RadioTower size={17} /> : <TvMinimalPlay size={17} />}<span>{room.radio ? 'Listening to' : 'In'} {room.name}</span><button type="button" className="btn primary" onClick={() => { close(); attempt(joinFriend(id)) }}>Join</button></div>}
       {groups.length > 0 && <><span className="label">Groups you share</span><div className="to-chats">{groups.map(g => <button key={g.id} type="button" className="btn" onClick={() => { close(); showChat(g.id) }}><UsersRound size={14} />{g.name}</button>)}</div></>}
       {card && <small className="dim">Here since {new Date(card.since).toLocaleDateString('en', { month: 'long', year: 'numeric' })}</small>}
-      {mine ? <button type="button" className="btn" onClick={() => { close(); useUI.setState({ panel: 'profile' }) }}>Edit your profile</button> : <>
+      {mine ? <button type="button" className="btn" onClick={() => { close(); openProfile() }}>Edit your profile</button> : <>
         {writing ? <Notes id={id} nick={kept?.nick ?? ''} note={kept?.note ?? ''} /> : null}
         {asking ? <div className="field" role="alert"><span>{asking === 'remove' ? 'Remove this friend? Your chat stays, but becomes read-only.' : 'Block them? They can’t write to you or add you, you won’t see their messages in groups, and they aren’t told.'}</span>
           <div className="row"><button type="button" className="btn danger" autoFocus onClick={() => act(asking === 'remove' ? api('DELETE', `/friends/${id}`) : api('PUT', `/users/${id}/block`))}>{asking === 'remove' ? 'Remove' : 'Block'}</button><button type="button" className="btn" onClick={() => ask(null)}>Keep</button></div></div>

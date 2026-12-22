@@ -47,9 +47,9 @@ const registry: Record<FeedKind, Def<any>> = {
       post: z.coerce.number().int().positive().optional(),
       trend: z.enum(['now', 'week', 'month']).optional(),
       q: csv(/^[^\s,]+( [^\s,]+){0,11}$/, 40, 'has too many tags. Up to 12 fit in one search.'),
-      hide: csv(/^[^\s,]+$/, 100, 'isn’t a single tag.'), sensitive: flag, explicit: flag, page,
+      hide: csv(/^[^\s,]+$/, 100, 'isn’t a single tag.'), sensitive: flag, explicit: flag, all: flag, page,
     }),
-    load: async q => (q.post ? { items: [await gelbooru.post(q.post)], next: null } : gelbooru.posts({ trend: q.trend, queries: q.q, hide: q.hide, sensitive: q.sensitive, explicit: q.explicit, page: q.page })),
+    load: async q => (q.post ? { items: [await gelbooru.post(q.post)], next: null } : gelbooru.posts({ trend: q.trend, queries: q.q, hide: q.hide, sensitive: q.sensitive, explicit: q.explicit, all: q.all, page: q.page })),
   }),
   pixiv: define({
     every: 120_000,

@@ -115,6 +115,6 @@ export function Settings({ config, setConfig }: BlockProps) {
       <ul className="chips">{links.map(l => <li key={l.key ?? l.url}>{l.name}{l.key && !l.key.startsWith('UC') ? ` (${siteOf(l.url)})` : ''}<button type="button" aria-label={`Remove ${l.name}`} onClick={() => setConfig({ links: links.filter(x => x !== l) })}><X size={13} /></button></li>)}</ul></div>}
     {mode === 'all' && holodex && <label className="field"><span className="label">Agency</span>
       <select value={config.org} onChange={e => setConfig({ org: e.target.value })}><option value="">All VTubers</option>{['Hololive', 'Nijisanji', 'VSpo', 'Phase Connect', 'Independents'].map(o => <option key={o}>{o}</option>)}</select></label>}
-    {mode === 'all' && !holodex && <p className="dim">This shows a few popular channels. A free Holodex key, added in your profile, lists every VTuber who’s live.</p>}
+    {mode === 'all' && !holodex && <p className="dim">This shows a few popular channels. A free Holodex key, added under Connections in your settings, lists every VTuber who’s live.</p>}
   </>
 }

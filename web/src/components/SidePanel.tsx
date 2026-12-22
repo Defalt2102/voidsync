@@ -1,22 +1,19 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { LogOut, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import type { FollowSource } from '../../../shared/types.ts'
 import { errorText } from '../lib/api.ts'
 import { pixivArtist, youtubeChannel } from '../lib/feeds.ts'
 import { suggest } from '../lib/tags.ts'
 import { toggleFollow, useLibrary } from '../state/library.ts'
-import { signOut, updateMe, useSession } from '../state/session.ts'
+import { useSession } from '../state/session.ts'
 import { useUI } from '../state/ui.ts'
-import { Accounts } from './Accounts.tsx'
 import { part } from '../lib/fresh.ts'
-import { PingSettings } from './Pings.tsx'
-import { ProfilePicture } from './ProfilePicture.tsx'
-import { Blocked, Password, Sharing, Status } from './You.tsx'
-import { Avatar, bannerStyle, IconButton, spring, SuggestInput, Toggle } from './ui.tsx'
+import { Back, Profile, sectionName } from './Profile.tsx'
+import { IconButton, spring, SuggestInput } from './ui.tsx'
 
 const Admin = lazy(() => part(() => import('./Admin.tsx')).then(m => ({ default: m.Admin })))
-const titles = { follows: 'Following', profile: 'Your profile', admin: 'Admin' }
+const titles = { follows: 'Following', admin: 'Admin' }
 
 type Found = { value: string; label: string }
 const byTag = async (raw: string) => {
@@ -78,49 +75,9 @@ function Follows({ source }: { source: FollowSource }) {
   )
 }
 
-function ExplicitSetting() {
-  const on = useSession(s => s.me!.explicit), [asking, setAsking] = useState(false)
-  return (
-    <section className="accounts">
-      <h3>Explicit pictures</h3>
-      <Toggle label="Show explicit pictures in chats" hint="Adults only. While this is off, they’re blurred with a warning." on={on} onChange={want => (want ? setAsking(true) : void updateMe({ explicit: false }))} />
-      {asking && !on && <div className="field" role="alert"><span>Are you 18 or older?</span>
-        <div className="row"><button className="btn primary" onClick={() => { setAsking(false); void updateMe({ explicit: true }) }}>Yes, show them</button><button className="btn" onClick={() => setAsking(false)}>No</button></div></div>}
-    </section>
-  )
-}
-
-function Profile() {
-  const me = useSession(s => s.me)!
-  const [name, setName] = useState(me.displayName)
-  const [hue, setHue] = useState(me.hue)
-  const [bio, setBio] = useState(me.bio)
-  useEffect(() => { setName(me.displayName); setHue(me.hue); setBio(me.bio) }, [me.displayName, me.hue, me.bio])
-  return (
-    <>
-      <div className={`profile ${me.banner ? 'bannered' : ''}`} style={bannerStyle(me)}><Avatar user={{ displayName: name || me.username, hue, avatar: me.avatar }} size={76} /><div><b>{me.displayName}</b><span className="dim">@{me.username}</span></div></div>
-      <Status />
-      <ProfilePicture />
-      <p className="dim">Friends add you with your username.</p>
-      <form className="field" onSubmit={e => { e.preventDefault(); void updateMe({ displayName: name.trim(), hue, bio: bio.trim() }) }}>
-        <label className="field"><span className="label">Display name</span><input value={name} maxLength={32} required onChange={e => setName(e.target.value)} /></label>
-        <label className="field"><span className="label">About you</span><textarea value={bio} maxLength={300} rows={3} placeholder="Shown when someone clicks your name" onChange={e => setBio(e.target.value)} /></label>
-        <label className="field"><span className="label">Colour without a picture</span><input className="hue" type="range" min={0} max={359} value={hue} onChange={e => setHue(+e.target.value)} /></label>
-        <button className="btn primary" disabled={!name.trim() || (name.trim() === me.displayName && hue === me.hue && bio.trim() === me.bio)}>Save profile</button>
-      </form>
-      <ExplicitSetting />
-      <PingSettings />
-      <Sharing />
-      <Accounts />
-      <Password />
-      <Blocked />
-      <button className="btn" onClick={() => { useUI.setState({ panel: null }); void signOut() }}><LogOut size={16} />Sign out</button>
-    </>
-  )
-}
-
 export function SidePanel() {
   const asked = useUI(s => s.panel), admin = useSession(s => s.me!.admin), panel = asked === 'admin' && !admin ? null : asked
+  const section = useUI(s => s.section), title = panel === 'profile' ? sectionName(section) : panel ? titles[panel] : ''
   const close = () => useUI.setState({ panel: null })
   useEffect(() => {
     if (!panel) return
@@ -131,14 +88,14 @@ export function SidePanel() {
   return (
     <AnimatePresence>
       {panel && (
-        <motion.aside key="panel" className="side" aria-label={titles[panel]} initial={{ x: '110%' }} animate={{ x: 0 }} exit={{ x: '110%' }} transition={{ type: 'spring', stiffness: 340, damping: 34 }}>
-          <header><h2>{titles[panel]}</h2><IconButton label="Close" onClick={close}><X size={18} /></IconButton></header>
-          <div className="scroll pad">
-            {panel === 'profile' ? <Profile /> : panel === 'admin' ? <Suspense><Admin /></Suspense> : <>
+        <motion.aside key="panel" className="side" aria-label={title} initial={{ x: '110%' }} animate={{ x: 0 }} exit={{ x: '110%' }} transition={{ type: 'spring', stiffness: 340, damping: 34 }}>
+          <header>{panel === 'profile' && section && <Back from={section} />}<h2>{title}</h2><IconButton label="Close" onClick={close}><X size={18} /></IconButton></header>
+          {panel === 'profile' ? <Profile /> : <div className="scroll pad">
+            {panel === 'admin' ? <Suspense><Admin /></Suspense> : <>
               <p className="dim">Blocks set to “Following” show new work from everything listed here.</p>
               {(Object.keys(sources) as FollowSource[]).map(s => <Follows key={s} source={s} />)}
             </>}
-          </div>
+          </div>}
         </motion.aside>
       )}
     </AnimatePresence>

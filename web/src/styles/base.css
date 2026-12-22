@@ -2,7 +2,7 @@
 :root, .cinema .block.pinned {
   --void: #0c0716; --surface: #171026; --raised: #231938; --line: #30244a;
   --ink: #efe9fb; --dim: #a99cc9; --ember: #ffb56b; --bad: #ff8b9a;
-  --dot: #43355f; --dot-lit: #b98cff;
+  --dot: #43355f; --dot-lit: oklch(var(--al) var(--ac) var(--hue));
   --al: .72; --ac: .17; --accent-ink: #160830;
   --shadow: 0 1px 0 #ffffff0d inset, 0 18px 50px -12px #000c;
   --display: 'Dela Gothic One', 'Onest Variable', sans-serif;
@@ -13,7 +13,7 @@
 [data-theme=light] {
   --void: #f4f0fb; --surface: #fcfaff; --raised: #f0eafa; --line: #dbd0ee;
   --ink: #1e1236; --dim: #655680; --ember: #a84a08; --bad: #b3203a;
-  --dot: #c3b5de; --dot-lit: #7a35ee;
+  --dot: #c3b5de;
   --al: .5; --ac: .22; --accent-ink: #fff;
   --shadow: 0 1px 0 #fff inset, 0 18px 44px -16px #4b2a8a4d;
   color-scheme: light;

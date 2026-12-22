@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Art } from '../../../shared/types.ts'
+import { AdultToggle } from '../components/AdultToggle.tsx'
 import { useCompanion } from '../lib/companion.ts'
 import { look, useDetailed } from '../lib/details.ts'
 import { onServer } from '../lib/feeds.ts'
@@ -13,6 +14,8 @@ import type { BlockProps } from './registry.ts'
 
 /** Older companions don't read Gelbooru. */
 const NEEDS = '1.8.0'
+/** Older ones can't ask Gelbooru for all of its content. */
+const ALL_NEEDS = '1.9.0'
 
 /** Gelbooru doesn't say how big pictures are, so their thumbnails are measured before they get a place on the wall. */
 const shapes = new Map<string, { w: number; h: number }>(), measuring = new Set<string>()
@@ -47,5 +50,12 @@ export function View({ config, setConfig }: BlockProps) {
     <div className="state"><p>Gelbooru takes the newest VoidSync companion.</p><p className="dim">It only shows its pictures with it.</p><button className="btn primary" onClick={() => useUI.setState({ guide: true })}>Update it</button></div>)
   return <BooruWall site="gelbooru" config={config} setConfig={setConfig}>{feed => <Wall feed={feed} size={config.size} />}</BooruWall>
 }
-export const Settings = ({ config, setConfig }: BlockProps) => <BooruSettings site="gelbooru" config={config} setConfig={setConfig} now="Today"
-  hint="Put a space between tags to find posts with all of them. No account needed." />
+export function Settings({ config, setConfig }: BlockProps) {
+  const version = useCompanion(s => s.version), old = config.all && version && newer(ALL_NEEDS, version) && !onServer()
+  return (
+    <BooruSettings site="gelbooru" config={config} setConfig={setConfig} now="Today" hint="Put a space between tags to find posts with all of them. No account needed.">
+      <AdultToggle label="Display all content" hint="Also what Gelbooru leaves out by default, such as gore. The ratings above still count, and sexualised minors stay blocked." yes="Yes, display everything" on={!!config.all} onChange={all => setConfig({ all })} />
+      {old && <div className="field" role="status"><small>This takes the newest VoidSync companion. Until then, you see what Gelbooru shows by default.</small><button type="button" className="btn" onClick={() => useUI.setState({ guide: true })}>Update it</button></div>}
+    </BooruSettings>
+  )
+}

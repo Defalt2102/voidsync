@@ -17,7 +17,7 @@ import { control, createRoom, enterRoom, joinRoom, needRooms, roomCall, spot, us
 import { called } from '../state/social.ts'
 import { useLinked, useSpotify } from '../state/spotify.ts'
 import { useSession } from '../state/session.ts'
-import { toast, useUI } from '../state/ui.ts'
+import { openProfile, toast } from '../state/ui.ts'
 import { JamCard } from './radio/Jam.tsx'
 import type { BlockProps } from './registry.ts'
 import './radio.css'
@@ -91,7 +91,7 @@ function Station({ room }: { room: Room }) {
             <span><Power size={26} /></span>{now || queue.length ? 'Tune in' : 'Add a song below'}</button>}
         <div className="song"><b title={now ? nameOf(queue[i] ?? now) : ''}>{now ? nameOf(queue[i] ?? now) : 'Nothing is on'}</b>
           <small>{typeof track === 'string' ? track : track?.alone ? `Spotify plays this by itself for each person. ${possible ? 'Add it with your Spotify account linked, and the songs play together.' : 'Add single songs to hear them together.'}`
-            : track?.spotify && tuned && !linked && preview ? <>You hear a preview. {possible ? <>Link Spotify Premium for whole songs. <button type="button" className="link" onClick={() => useUI.setState({ panel: 'profile' })}>Open your profile</button></> : 'Sign in to Spotify in this browser, and whole songs may play.'}</>
+            : track?.spotify && tuned && !linked && preview ? <>You hear a preview. {possible ? <>Link Spotify Premium for whole songs. <button type="button" className="link" onClick={() => openProfile('connections')}>Open Connections</button></> : 'Sign in to Spotify in this browser, and whole songs may play.'}</>
             : track?.spotify && linked && trouble ? trouble : now ? `${track?.site}${here.length ? `, ${here.length} listening` : ''}` : 'The playlist is shared by everyone here.'}</small>
           <div className="row">
             <IconButton label="Previous song" disabled={queue.length < 2} onClick={() => go(queue[(i - 1 + queue.length) % queue.length].id)}><SkipBack size={17} fill="currentColor" /></IconButton>

@@ -77,7 +77,7 @@ export function startDots(el: HTMLCanvasElement) {
   }
   const away = () => { mouse.target = 0; wake() }
   const watch = new MutationObserver(theme)
-  watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'style'] })
   addEventListener('resize', resize)
   addEventListener('pointermove', move, { passive: true })
   document.documentElement.addEventListener('pointerleave', away)

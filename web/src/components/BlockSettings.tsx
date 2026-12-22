@@ -5,10 +5,12 @@ import type { Block } from '../../../shared/types.ts'
 import { meta } from '../blocks/meta.ts'
 import { registry, type ViewType } from '../blocks/registry.ts'
 import { updateBlock, useBoard } from '../state/board.ts'
+import { useSession } from '../state/session.ts'
 import { accents } from './BlockFrame.tsx'
 import { spring } from './ui.tsx'
 
 export function BlockSettings({ block, setConfig, onRemove }: { block: Block; setConfig: (c: Record<string, unknown>) => void; onRemove: () => void }) {
+  const site = useSession(s => s.accent)
   const { Settings } = registry[block.type as ViewType]
   const close = () => useBoard.setState({ settings: null })
   return (
@@ -20,9 +22,10 @@ export function BlockSettings({ block, setConfig, onRemove }: { block: Block; se
           <input value={block.title ?? ''} maxLength={60} placeholder={meta[block.type].name} onChange={e => updateBlock(block.id, { title: e.target.value || undefined })} /></label>
         <div className="field"><span className="label">Colour</span>
           <div className="swatches" role="radiogroup" aria-label="Colour">
+            <button type="button" role="radio" className="site" aria-checked={!block.accent} aria-label="Your accent colour" title="Your accent colour" style={{ '--hue': site } as any} onClick={() => updateBlock(block.id, { accent: undefined })}>{!block.accent && <Check size={14} />}</button>
             {Object.entries(accents).map(([name, hue]) => (
-              <button key={name} type="button" role="radio" aria-checked={(block.accent ?? 'violet') === name} aria-label={name} title={name} style={{ '--hue': hue } as any}
-                onClick={() => updateBlock(block.id, { accent: name })}>{(block.accent ?? 'violet') === name && <Check size={14} />}</button>
+              <button key={name} type="button" role="radio" aria-checked={block.accent === name} aria-label={name} title={name} style={{ '--hue': hue } as any}
+                onClick={() => updateBlock(block.id, { accent: name })}>{block.accent === name && <Check size={14} />}</button>
             ))}
           </div></div>
       </div>

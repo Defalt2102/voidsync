@@ -69,6 +69,6 @@ export function Settings({ block, config, setConfig }: BlockProps) {
       <small>{canRemind(version) ? 'Your companion shows the reminder, also while VoidSync is closed.' : 'Reminders are shown by the companion, version 1.7 or newer.'}</small></div>
     {holodex ? <><Toggle label="Every VTuber" hint="Next to your own channels, from Holodex." on={!!config.everyone} onChange={everyone => setConfig({ everyone })} />
       {config.everyone && <label className="field"><span className="label">Agency</span><select value={config.org ?? ''} onChange={e => setConfig({ org: e.target.value })}><option value="">All VTubers</option>{['Hololive', 'Nijisanji', 'VSpo', 'Phase Connect', 'Independents'].map(o => <option key={o}>{o}</option>)}</select></label>}</>
-      : <p className="dim">Without a Holodex key, only the next stream of each channel is known. With one, added in your profile, you see everything they have planned.</p>}
+      : <p className="dim">Without a Holodex key, only the next stream of each channel is known. With one, added under Connections in your settings, you see everything they have planned.</p>}
   </>
 }

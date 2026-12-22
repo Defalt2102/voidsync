@@ -1,5 +1,24 @@
 # Release notes
 
+## 1.33.0
+
+### Your profile
+
+- **Pick your accent colour.** It changes buttons, links, dots and the void, on all your devices.
+  - Six colours, or any other with the slider.
+  - Blocks and groups with a colour of their own keep it. In a block's settings, "Your accent colour" makes it follow yours again.
+- **How things look comes first.** Theme, accent colour, picture and name are on the first page.
+- **Everything else is behind the Settings button.** It's sorted into Connections, Notifications, Privacy and content, and Account.
+  - All linked accounts are under Connections.
+
+---
+
+### Gelbooru
+
+- **New switch: Display all content.** It also shows what Gelbooru leaves out by default, such as gore. Find it in the block's settings.
+  - Sexualised minors stay blocked at every rating.
+  - **This switch takes companion 1.9.0.** Gelbooru keeps this choice in a cookie, and only the companion can send it. Everything else works with the older one.
+
 ## 1.32.0
 
 ### Spotify in the radio

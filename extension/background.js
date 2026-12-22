@@ -232,16 +232,18 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
 async function rules(list) {
   // The companion's own address is its id in Chrome, and a random one in Firefox.
   const from = [location.hostname, ...new Set(list.map(s => new URL(s).hostname))]
-  const rule = (id, requestDomains, headers) => ({
-    id, condition: { requestDomains, initiatorDomains: from, resourceTypes: ['image', 'xmlhttprequest', 'other'] },
+  const rule = (id, requestDomains, headers, more) => ({
+    id, condition: { ...more, requestDomains, initiatorDomains: from, resourceTypes: ['image', 'xmlhttprequest', 'other'] },
     action: { type: 'modifyHeaders', requestHeaders: Object.entries(headers).map(([header, value]) => ({ header, operation: 'set', value })) },
   })
   await chrome.declarativeNetRequest.updateDynamicRules({
-    removeRuleIds: [1, 2, 3, 4],
+    removeRuleIds: [1, 2, 3, 4, 5],
     addRules: [
       rule(1, ['i.pximg.net', 'www.pixiv.net'], { referer: 'https://www.pixiv.net/' }),
       rule(2, ['danbooru.donmai.us', 'cdn.donmai.us'], { referer: 'https://danbooru.donmai.us/', 'user-agent': `VoidSync/${chrome.runtime.getManifest().version} (browser companion)` }),
       rule(4, ['gelbooru.com'], { referer: 'https://gelbooru.com/' }),
+      // Gelbooru's own option "Display all site content", for blocks that ask for it. It says nothing about you, and your own option there stays.
+      rule(5, ['gelbooru.com'], { cookie: 'fringeBenefits=yup' }, { regexFilter: '^https://gelbooru\\.com/index\\.php\\?page=post&s=list&.*fringeBenefits=yup' }),
       // X forbids other sites to show its pages. This lifts it for connected VoidSync pages only.
       ...(list.length ? [{
         id: 3, condition: { requestDomains: ['x.com'], initiatorDomains: [...from.slice(1), 'x.com'], resourceTypes: ['sub_frame'] },

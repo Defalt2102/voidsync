@@ -88,7 +88,7 @@ export const Mat = memo(function Mat({ id }: { id: string }) {
       style={{ transform: place(r.x, r.y), width: r.w, height: r.h, '--unit': 1 / scale, ...(mat.accent && { '--hue': accents[mat.accent] }) } as any}
       onContextMenu={e => offer(e, at ? [{ label: 'Leave focus', icon: Minimize2, run: leaveFocus }] : [
         { label: 'Focus on this group', icon: Focus, run: () => focusOn(id) }, { label: 'Zoom to this group', icon: Boxes, run: () => flyTo(mat) }, { label: 'Tidy this group', icon: LayoutGrid, run: () => tidyGroup(id) }, boardItem(mat),
-        { label: 'Rename', icon: Pencil, run: rename }, { label: 'Colour', icon: Palette, more: Object.keys(accents).map(a => ({ label: a[0].toUpperCase() + a.slice(1), run: () => updateBlock(id, { accent: a }) })) }],
+        { label: 'Rename', icon: Pencil, run: rename }, { label: 'Colour', icon: Palette, more: [{ label: 'Your accent colour', run: () => updateBlock(id, { accent: undefined }) }, ...Object.keys(accents).map(a => ({ label: a[0].toUpperCase() + a.slice(1), run: () => updateBlock(id, { accent: a }) }))] }],
         at ? [] : [{ label: 'Ungroup', icon: Ungroup, run: () => removeGroup(id, false) }, count > 0 && { label: 'Remove with its blocks', icon: Trash2, danger: true, run: () => removeGroup(id, true) }])}>
       <header className="mat-head" tabIndex={0} onPointerDown={e => grab(e, null)} onKeyDown={keys} onDoubleClick={e => { if (!(e.target as Element).closest('button, input')) rename() }}
         aria-label={`Group ${name}. Arrow keys move it with its blocks, Shift and arrow keys resize, Enter focuses, F2 renames, Delete ungroups.`}>
