@@ -10,6 +10,7 @@ import { copyItem, offer, openMenu, type Item } from '../lib/menu.ts'
 import { popularShows, searchShows, useShows, watchShows, type Pick, type Show } from '../lib/releases.ts'
 import { canRemind, readyToRemind } from '../lib/reminders.ts'
 import { relative, useNow } from '../lib/time.ts'
+import { deskId } from '../state/desks.ts'
 import type { BlockProps } from './registry.ts'
 import './releases.css'
 
@@ -78,10 +79,11 @@ function Add({ have, onAdd, onDrop, onDone }: { have: Pick[]; onAdd: (s: Show) =
   </>
 }
 
-export function Settings({ config, setConfig }: BlockProps) {
+export function Settings({ block, config, setConfig }: BlockProps) {
   const version = useCompanion(s => s.version)
   return <>
     <Toggle label="Remind me when an episode airs" hint={canRemind(version) ? 'Your companion shows it, also while VoidSync is closed.' : 'The companion shows reminders, version 1.7 or newer.'} on={!!config.remind} onChange={on => { if (!on || readyToRemind()) setConfig({ remind: on }) }} />
+    {deskId(block.board) && <p className="dim">Everyone on this shared board sees the same list. An episode ticked off by one is ticked off for all.</p>}
     <p className="dim">Dates come from AniList and are for the first broadcast in Japan. Streaming sites may take a little longer.</p>
   </>
 }

@@ -2,9 +2,9 @@
 import type { Block } from './types.ts'
 
 /** Never leaves a person's browser on a shared board: which chat is open, reminders, and whether explicit pictures show. */
-export const OWN = ['pin', 'glass', 'open', 'folder', 'explicit', 'sensitive', 'remind', 'play', 'quiet', 'seen']
-/** Points at something of someone's, such as a checklist. A template leaves it out. */
-const TIED = ['list', 'room', 'id', 'url', 'queue', 'artist']
+export const OWN = ['pin', 'glass', 'open', 'folder', 'explicit', 'sensitive', 'remind', 'play', 'quiet']
+/** Points at something of someone's, such as a checklist, or is how far they are. A template leaves it out. */
+const TIED = ['list', 'room', 'id', 'url', 'queue', 'artist', 'seen']
 
 const without = (config: Block['config'], keys: string[]) => Object.fromEntries(Object.entries(config).filter(([k]) => !keys.includes(k)))
 export const common = (b: Block): Block => ({ ...b, config: without(b.config, OWN) })

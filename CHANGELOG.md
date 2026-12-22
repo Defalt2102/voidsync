@@ -1,5 +1,14 @@
 # Release notes
 
+## 1.40.1
+
+### Release tracker
+
+- **The same for everyone on a shared board.** Ticking off an episode now ticks it off for all.
+  - Before, each person had their own ticks, so the lists drifted apart.
+  - This week's episodes may show up once more. Tick them off again.
+- **Want your own?** Put a tracker on one of your own boards.
+
 ## 1.40.0
 
 ### Galleries

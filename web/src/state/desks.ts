@@ -28,7 +28,8 @@ function keepOwn(b: Block) {
   if (Object.keys(it).length) all[b.id] = it; else delete all[b.id]
   try { localStorage.setItem(place(), JSON.stringify(all)) } catch { /* private mode */ }
 }
-const withOwn = (b: Block): Block => ({ ...b, config: { ...b.config, ...mine()[b.id] } })
+/** Only what counts as own today: older versions kept more here. */
+const withOwn = (b: Block): Block => ({ ...b, config: { ...b.config, ...Object.fromEntries(Object.entries(mine()[b.id] ?? {}).filter(([k]) => OWN.includes(k))) } })
 
 /** Hands changes to the server. Everyone on it, this tab too, then hears how the blocks are. */
 export async function pushDesk(id: number, upsert: Block[], remove: string[], leaving: boolean) {
