@@ -66,7 +66,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Profile picture: cropping, earlier ones | `web/src/components/AvatarCrop.tsx`, `ProfilePicture.tsx`, `web/src/lib/crop.ts` |
 | Stored files, avatars / favourite GIFs | `server/files.ts` / `server/gifs.ts` |
 | Emotes from Discord servers (server / client) | `server/emotes.ts` (bot connection), `shared/emotes.ts` (how they're written) / `web/src/state/emotes.ts`, `web/src/components/Emote.tsx` |
-| Discord linking | `server/discord.ts`, `web/src/components/Accounts.tsx` |
+| Discord linking / its benefits, shown once per account / using the Discord picture | `server/discord.ts`, `web/src/components/Accounts.tsx` / `web/src/components/DiscordOffer.tsx` / `web/src/lib/discord.ts`, `ProfilePicture.tsx` |
 | What others see of a user | `server/users.ts` |
 | Profile cards, nicknames and notes, blocking (server / client) | `server/people.ts` / `web/src/components/ProfileCard.tsx`, `called` in `web/src/state/social.ts` |
 | Your own profile: status, sharing, password, blocked people | `web/src/components/You.tsx`, `SidePanel.tsx` |

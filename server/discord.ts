@@ -1,4 +1,4 @@
-/** Linking a Discord account: banner, and suggestions of other people who linked theirs. */
+/** Linking a Discord account: banner, picture, and suggestions of other people who linked theirs. */
 import { randomBytes } from 'node:crypto'
 import { Router, type Request } from 'express'
 import { z } from 'zod'
@@ -30,7 +30,7 @@ const form = (path: string, fields: Record<string, string>) => call(path, {
 })
 const profile = z.object({
   id: z.string().regex(/^\d{5,25}$/), username: z.string(), global_name: z.string().nullish(),
-  banner: z.string().regex(/^\w{10,60}$/).nullish().catch(null), accent_color: z.number().int().min(0).max(0xffffff).nullish().catch(null),
+  banner: z.string().regex(/^\w{10,60}$/).nullish().catch(null), avatar: z.string().regex(/^\w{10,60}$/).nullish().catch(null), accent_color: z.number().int().min(0).max(0xffffff).nullish().catch(null),
 })
 async function whoIs(tokens: any) {
   return { ...profile.parse(await call('/v10/users/@me', { headers: { Authorization: `Bearer ${tokens.access_token}` } })), refresh: String(tokens.refresh_token) }
@@ -39,18 +39,19 @@ async function whoIs(tokens: any) {
 export function discord(db: DB, hub: Hub, changed: (me: Me) => void) {
   const r = Router()
   const limit = rateLimiter(20, HOUR, 'Too many attempts. Try again in an hour.')
+  const limitPicture = rateLimiter(20, HOUR, 'That’s a lot of tries. Take a break and try again in an hour.')
   const states = new Map<string, { session: string; expires: number }>()
   const redirect = (req: Request) => `${(process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '')}/api/discord/callback`
   /** Everyone's suggestions depend on who is linked. */
   const linkedChanged = () => hub.send((db.prepare('SELECT id FROM users WHERE discord_id IS NOT NULL').all() as any[]).map(u => u.id), { t: 'social' })
 
   function store(id: number, p: Awaited<ReturnType<typeof whoIs>>) {
-    db.prepare('UPDATE users SET discord_id = ?, discord_name = ?, discord_banner = ?, discord_accent = ?, discord_refresh = ?, discord_synced = ? WHERE id = ?')
-      .run(p.id, p.global_name || p.username, p.banner ?? null, p.accent_color ?? null, p.refresh, Date.now(), id)
+    db.prepare('UPDATE users SET discord_id = ?, discord_name = ?, discord_banner = ?, discord_avatar = ?, discord_accent = ?, discord_refresh = ?, discord_synced = ? WHERE id = ?')
+      .run(p.id, p.global_name || p.username, p.banner ?? null, p.avatar ?? null, p.accent_color ?? null, p.refresh, Date.now(), id)
     changed(toMe(findUser(db, id)))
   }
   function unlink(id: number) {
-    db.prepare('UPDATE users SET discord_id = NULL, discord_name = NULL, discord_banner = NULL, discord_accent = NULL, discord_refresh = NULL WHERE id = ?').run(id)
+    db.prepare('UPDATE users SET discord_id = NULL, discord_name = NULL, discord_banner = NULL, discord_avatar = NULL, discord_accent = NULL, discord_refresh = NULL WHERE id = ?').run(id)
     changed(toMe(findUser(db, id)))
     linkedChanged()
   }
@@ -100,19 +101,44 @@ export function discord(db: DB, hub: Hub, changed: (me: Me) => void) {
     await passOn(img.body, res)
   })
 
+  /** Your own Discord picture, for choosing it as yours here. It's asked for anew, as it may have changed since. */
+  r.get('/discord/avatar', async (req, res) => {
+    limitPicture(String(req.user.id))
+    const before = findUser(db, req.user.id)
+    if (before.discord_id === null) throw new HttpError(404, 'Link Discord first.')
+    if (discordReady() && before.discord_synced < Date.now() - 60_000) await refresh(before.id).catch(() => {})
+    const u = findUser(db, req.user.id)
+    if (u.discord_id === null) throw new HttpError(409, 'Discord ended the link. Link it again to use your picture.')
+    if (!u.discord_avatar) throw new HttpError(404, 'Your Discord account has no picture of its own.')
+    const kind = u.discord_avatar.startsWith('a_') ? 'gif' : 'png'
+    const img = await fetchImage('Discord', 'https://cdn.discordapp.com', `https://cdn.discordapp.com/avatars/${u.discord_id}/${u.discord_avatar}.${kind}?size=512`)
+    res.set({ 'Content-Type': img.type, 'Cache-Control': 'no-store' })
+    await passOn(img.body, res)
+  })
+
+  /** One at a time per person: a refresh token works only once, and using it twice would end the link. */
+  const refreshing = new Map<number, Promise<void>>()
+  function refresh(id: number) {
+    const job = refreshing.get(id) ?? renew(id).finally(() => refreshing.delete(id))
+    refreshing.set(id, job)
+    return job
+  }
+  async function renew(id: number) {
+    const u = findUser(db, id)
+    if (!u?.discord_refresh) return
+    try {
+      const tokens = await form('/oauth2/token', { grant_type: 'refresh_token', refresh_token: u.discord_refresh })
+      // The old token is spent, so keep the new one even if the next step fails.
+      db.prepare('UPDATE users SET discord_refresh = ?, discord_synced = ? WHERE id = ? AND discord_id IS NOT NULL').run(String(tokens.refresh_token), Date.now(), id)
+      const p = await whoIs(tokens)
+      if (findUser(db, id)?.discord_id === p.id) store(id, p)
+    } catch (e) { if (e instanceof Revoked && findUser(db, id)?.discord_refresh === u.discord_refresh) unlink(id); else throw e }
+  }
   /** Picks up new banners and names while people are online. */
   async function sync() {
     if (!discordReady()) return
-    const due = db.prepare('SELECT id, discord_refresh FROM users WHERE discord_id IS NOT NULL AND discord_synced < ?').all(Date.now() - HOUR) as any[]
-    for (const u of due.filter(u => hub.online(u.id))) {
-      try {
-        const tokens = await form('/oauth2/token', { grant_type: 'refresh_token', refresh_token: u.discord_refresh })
-        // The old token is spent, so keep the new one even if the next step fails.
-        db.prepare('UPDATE users SET discord_refresh = ?, discord_synced = ? WHERE id = ? AND discord_id IS NOT NULL').run(String(tokens.refresh_token), Date.now(), u.id)
-        const p = await whoIs(tokens)
-        if (findUser(db, u.id)?.discord_id === p.id) store(u.id, p)
-      } catch (e) { if (e instanceof Revoked && findUser(db, u.id)?.discord_refresh === u.discord_refresh) unlink(u.id) }
-    }
+    const due = db.prepare('SELECT id FROM users WHERE discord_id IS NOT NULL AND discord_synced < ?').all(Date.now() - HOUR) as any[]
+    for (const u of due.filter(u => hub.online(u.id))) await refresh(u.id).catch(() => {})
   }
   setInterval(() => void sync(), 5 * 60_000).unref()
   return { router: r, sync }

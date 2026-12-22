@@ -1,6 +1,7 @@
 /** Choosing a profile picture, and going back to an earlier one. */
 import { useEffect, useRef, useState } from 'react'
 import { ImageUp, X } from 'lucide-react'
+import { discordPicture, pictureWanted } from '../lib/discord.ts'
 import { api, errorText, get } from '../lib/api.ts'
 import { useSession } from '../state/session.ts'
 import { toast } from '../state/ui.ts'
@@ -15,10 +16,14 @@ export function ProfilePicture() {
   // Every change to the account arrives as a new `me`, from other tabs too.
   useEffect(() => { let here = true; get<string[]>('/me/avatars').then(p => { if (here) setPast(p) }, () => {}); return () => { here = false } }, [me])
   async function run(method: string, path: string) { setBusy(true); try { await api(method, path) } catch (e) { toast(errorText(e)) } finally { setBusy(false) } }
+  async function fromDiscord() { setBusy(true); try { setFile(await discordPicture()) } catch (e) { toast(errorText(e)) } finally { setBusy(false) } }
+  // Asked for before leaving to link Discord.
+  useEffect(() => { if (me.discord !== null && pictureWanted()) void fromDiscord() }, [])
   const idOf = (url: string) => url.split('/').at(-1)!
   return <>
-    <div className="row">
+    <div className="row picture">
       <button className="btn" disabled={busy} onClick={() => input.current!.click()}><ImageUp size={16} />{me.avatar ? 'Change picture' : 'Upload a picture'}</button>
+      {me.discord !== null && <button className="btn" disabled={busy} onClick={() => void fromDiscord()}>Use Discord picture</button>}
       {me.avatar && <button className="btn ghost" disabled={busy} onClick={() => void run('DELETE', '/me/avatar')}>Remove picture</button>}
       <input ref={input} type="file" hidden accept="image/*" onChange={e => { setFile(e.target.files![0] ?? null); e.target.value = '' }} />
     </div>

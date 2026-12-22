@@ -234,11 +234,13 @@ test('discord: linking needs the same session, gives a banner, and suggests othe
   process.env.DISCORD_CLIENT_ID = '1'; process.env.DISCORD_CLIENT_SECRET = 'x'
   t.after(() => { delete process.env.DISCORD_CLIENT_ID; delete process.env.DISCORD_CLIENT_SECRET })
   const real = globalThis.fetch
-  let who = '100001'
+  let who = '100001', face = '0123456789abcdef', tokens = 0
+  const asked: string[] = []
   t.mock.method(globalThis, 'fetch', async (url: any, init: any) => {
     const u = String(url)
-    if (u.endsWith('/oauth2/token')) return Response.json({ access_token: 'a', refresh_token: 'r' })
-    if (u.endsWith('/users/@me')) return Response.json({ id: who, username: `d${who}`, global_name: null, banner: who === '100001' ? 'a_0123456789abcdef' : null, accent_color: 0xff })
+    if (u.endsWith('/oauth2/token') && ++tokens) return Response.json({ access_token: 'a', refresh_token: 'r' })
+    if (u.endsWith('/users/@me')) return Response.json({ id: who, username: `d${who}`, global_name: null, banner: who === '100001' ? 'a_0123456789abcdef' : null, avatar: who === '100001' ? face : null, accent_color: 0xff })
+    if (u.startsWith('https://cdn.discordapp.com/')) { asked.push(u); return new Response(PNG, { headers: { 'content-type': 'image/png' } }) }
     return real(url, init)
   })
   const a = await signUp('disc_a'), b = await signUp('disc_b'), c = await signUp('disc_c')
@@ -254,6 +256,20 @@ test('discord: linking needs the same session, gives a banner, and suggests othe
   assert.deepEqual(await suggested(c), [])
   assert.equal((await a.call('GET', '/me')).body.banner, `/api/users/${a.id}/banner?v=a_0123456789abcdef`)
   assert.equal((await b.call('GET', '/me')).body.banner, '#0000ff')
+  // Their picture, only for themselves, and a changed one is noticed. Asking twice at once spends the token once.
+  who = '100001'
+  assert.deepEqual([(await raw(a, 'GET', '/discord/avatar')).status, asked.at(-1)], [200, 'https://cdn.discordapp.com/avatars/100001/0123456789abcdef.png?size=512'])
+  face = 'a_fedcba9876543210'; const now = Date.now(), before = tokens
+  t.mock.method(Date, 'now', () => now + 120_000)
+  await Promise.all([raw(a, 'GET', '/discord/avatar'), raw(a, 'GET', '/discord/avatar')])
+  assert.deepEqual([tokens - before, asked.at(-1)], [1, 'https://cdn.discordapp.com/avatars/100001/a_fedcba9876543210.gif?size=512'])
+  who = '100002'
+  assert.equal((await raw(b, 'GET', '/discord/avatar')).status, 404)
+  assert.equal((await raw(c, 'GET', '/discord/avatar')).status, 404)
+  // The benefits are shown once.
+  assert.equal((await c.call('GET', '/me')).body.offered, false)
+  await c.call('PATCH', '/me', { offered: true })
+  assert.equal((await c.call('GET', '/me')).body.offered, true)
   await b.call('DELETE', '/discord')
   assert.deepEqual(await suggested(a), [])
 })

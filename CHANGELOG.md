@@ -1,5 +1,12 @@
 # Release notes
 
+## 1.31.0
+
+- **Use your Discord picture here.** Tick it while linking Discord, or press “Use Discord picture” in your profile later.
+  - You can still crop it first, and animated pictures stay animated.
+- **Linking Discord says what it’s good for.** You see the benefits, and what VoidSync gets to know, before you go to Discord.
+  - Accounts without Discord see this once by themselves.
+
 ## 1.30.0
 
 - **Shared blocks show who's really there.** The pictures at the top are now only the people who have the block in view right now.

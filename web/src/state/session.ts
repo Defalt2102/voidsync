@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import type { Features, Me, Theme } from '../../../shared/types.ts'
 import { api, errorText, get, whenClosed, whenSignedOut } from '../lib/api.ts'
 import { connect, disconnect, onLive } from '../lib/live.ts'
+import { wantPicture } from '../lib/discord.ts'
 import { toast, useUI } from './ui.ts'
 
 interface Session { me: Me | null; ready: boolean; error?: string; features: Features; theme: Theme; /** Why VoidSync is closed right now. */ closed: string | null }
@@ -34,6 +35,7 @@ function returned() {
   const result = new URLSearchParams(location.search).get('discord')
   if (!result) return
   history.replaceState(null, '', '/')
+  if (result !== 'linked') wantPicture(false)
   if (outcomes[result]) toast(outcomes[result])
   useUI.setState({ panel: 'profile' })
 }

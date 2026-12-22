@@ -20,3 +20,4 @@
 .past .drop { position: absolute; right: -4px; top: -4px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--raised); border: 1px solid var(--line); opacity: 0; transition: opacity .2s }
 .past li:is(:hover, :focus-within) .drop { opacity: 1 }
 @media (hover: none) { .past .drop { opacity: 1 } }
+.row.picture { flex-wrap: wrap }

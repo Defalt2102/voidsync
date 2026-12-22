@@ -36,6 +36,8 @@ export function WhatsNew() {
       if (!here) return
       const all = parseNotes(m.default), news = updated ? unseen(all, __VERSION__, seen) : all
       setList(news)
+      // An update without notes counts as read.
+      if (updated && !news.length) void updateMe({ seen: __VERSION__ })
       if (news.length && !dialog.current!.open) dialog.current!.showModal()
     }, () => {})
     return () => { here = false }
