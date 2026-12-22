@@ -523,3 +523,52 @@ test('admins: resets, locks and maintenance, and nobody else', async () => {
   await boss.call('PUT', '/admin/maintenance', { on: false })
   assert.equal((await back.call('GET', '/me')).body.username, 'victim')
 })
+
+test('chats: editing, pins, polls, search, muting and who has seen what', async () => {
+  const a = await signUp('ed_a'), b = await signUp('ed_b'), c = await signUp('ed_c')
+  await befriend(a, b); await befriend(a, c)
+  const { id } = (await a.call('POST', '/conversations', { type: 'group', name: 'Talk', members: [b.id] })).body
+  const at = `/conversations/${id}`, say = async (who: Client, body: string, more = {}) => (await who.call('POST', `${at}/messages`, { body, ...more })).body
+  const all = async (who: Client) => (await who.call('GET', `${at}/messages`)).body, chat = async (who: Client) => (await who.call('GET', '/social')).body.conversations.find((x: any) => x.id === id)
+  const m = await say(a, 'Helo wörld https://example.org/x')
+  // Editing: your own, never empty, and pings follow the text.
+  assert.equal((await b.call('PATCH', `${at}/messages/${m.id}`, { body: 'mine now' })).status, 403)
+  assert.equal((await a.call('PATCH', `${at}/messages/${m.id}`, { body: ' ' })).status, 400)
+  assert.equal((await c.call('PATCH', `${at}/messages/${m.id}`, { body: 'x' })).status, 404)
+  assert.equal((await a.call('PATCH', `${at}/messages/${m.id}`, { body: 'Hello Wörld @ed_b https://example.org/x' })).status, 204)
+  const edited = (await all(b))[0]
+  assert.deepEqual([edited.edited, edited.mentions], [true, [b.id]])
+  // Finding: without caring about accents, and only for people in the chat.
+  const find = async (who: Client, q: string) => who.call('GET', `${at}/find?${q}`)
+  for (const [q, n] of [['q=WORLD', 1], ['q=100%25', 0], ['what=links', 1], ['what=media', 0], ['q=', 0]] as const) assert.equal((await find(b, q)).body.length, n, q)
+  assert.equal((await find(c, 'q=world')).status, 404)
+  // Pins are for everyone in the chat.
+  assert.equal((await b.call('PUT', `${at}/messages/${m.id}/pin`)).status, 204)
+  assert.deepEqual((await a.call('GET', `${at}/pins`)).body.map((x: any) => x.id), [m.id])
+  assert.equal((await c.call('GET', `${at}/pins`)).status, 404)
+  await a.call('DELETE', `${at}/messages/${m.id}/pin`)
+  assert.deepEqual((await a.call('GET', `${at}/pins`)).body, [])
+  // Polls.
+  assert.equal((await a.call('POST', `${at}/messages`, { attachment: { poll: { title: 'What?', options: ['One', 'one'], multi: false } } })).status, 400)
+  const p = await say(a, '', { attachment: { poll: { title: 'What do we watch?', options: ['Frieren', 'Mushishi', 'Nichijou'], multi: false } } })
+  assert.deepEqual(p.votes, [[], [], []])
+  const vote = (who: Client, choices: number[]) => who.call('PUT', `${at}/messages/${p.id}/vote`, { choices })
+  assert.equal((await vote(b, [0, 1])).status, 400)
+  assert.equal((await vote(b, [3])).status, 400)
+  assert.equal((await vote(c, [1])).status, 404)
+  await vote(b, [0]); await vote(b, [1]); await vote(a, [1])
+  assert.deepEqual((await all(a)).at(-1).votes, [[], [b.id, a.id], []])
+  await vote(b, [])
+  assert.deepEqual((await all(a)).at(-1).votes, [[], [a.id], []])
+  assert.equal((await find(b, 'q=mushi')).body[0].id, p.id)
+  assert.equal((await b.call('PUT', `${at}/messages/${m.id}/vote`, { choices: [0] })).status, 400)
+  // Muting is yours alone.
+  await b.call('PUT', `${at}/mute`, { muted: 'pings' })
+  assert.deepEqual([(await chat(b)).muted, (await chat(a)).muted], ['pings', 'no'])
+  // Seen by, only between people who both share it.
+  assert.equal((await chat(a)).seen[b.id], 0)
+  await b.call('POST', `${at}/read`)
+  assert.equal((await chat(a)).seen[b.id], p.id)
+  await b.call('PATCH', '/me', { receipts: false })
+  assert.deepEqual([(await chat(a)).seen, (await chat(b)).seen], [{}, {}])
+})

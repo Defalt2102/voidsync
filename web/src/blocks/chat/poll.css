@@ -1,0 +1,17 @@
+.poll-form { position: absolute; z-index: 4; inset: auto 8px calc(100% - 4px); max-height: 70cqh; display: flex; flex-direction: column; gap: 9px; padding: 8px 12px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); animation: drop .2s var(--ease) }
+.poll-form .grow { flex: 1 }
+.poll-form .scroll { display: grid; gap: 8px; height: auto; min-height: 0; padding: 3px }
+.poll-form input { flex: 1; min-width: 0; width: 100% }
+.poll-form .btn { flex: none }
+.shared.poll { display: grid; gap: 6px; width: 270px; padding: 12px }
+.poll > b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere }
+.shared.poll > button:not(.fav, .save) { position: relative; display: flex; align-items: center; gap: 9px; height: auto; padding: 8px 11px; border-radius: 10px; background: var(--surface); text-align: left; overflow: hidden; transition: scale .3s var(--spring) }
+.shared.poll > button:active:not(:disabled) { scale: .97 }
+.poll button > * { position: relative }
+.poll button > i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent) 26%, transparent); transition: width .5s var(--ease) }
+.poll button > em { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border: 1.5px solid var(--dim); border-radius: 50%; color: var(--accent-ink) }
+.poll [role=checkbox] > em { border-radius: 5px }
+.poll [aria-checked=true] > em { background: var(--accent); border-color: var(--accent) }
+.poll button > span { flex: 1; min-width: 0; font-size: 14px; overflow-wrap: anywhere }
+.poll button > small { margin: 0; font-variant-numeric: tabular-nums }
+.poll > small { margin: 0 }

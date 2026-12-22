@@ -1,8 +1,10 @@
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { inWords } from '../shared/emotes.ts'
 
 export type DB = DatabaseSync
+export const fold = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
 
 export function openDb(path: string): DB {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
@@ -131,6 +133,12 @@ export function openDb(path: string): DB {
       PRIMARY KEY (room_id, user_id)
     );
     CREATE INDEX IF NOT EXISTS room_members_user ON room_members(user_id);
+    CREATE TABLE IF NOT EXISTS votes (
+      message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      choice INTEGER NOT NULL,
+      PRIMARY KEY (message_id, user_id, choice)
+    );
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `)
   // Columns added after 1.0. Older databases get them on the next start.
@@ -138,11 +146,13 @@ export function openDb(path: string): DB {
     const has = new Set((db.prepare(`PRAGMA table_info(${table})`).all() as any[]).map(c => c.name))
     for (const [name, type] of Object.entries(columns)) if (!has.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
   }
-  add('users', { admin: 'INTEGER NOT NULL DEFAULT 0', locked: 'INTEGER NOT NULL DEFAULT 0', must_change: 'INTEGER NOT NULL DEFAULT 0', explicit: 'INTEGER NOT NULL DEFAULT 0', seen_version: 'TEXT', avatar: 'TEXT', discord_id: 'TEXT', discord_name: 'TEXT', discord_banner: 'TEXT', discord_accent: 'INTEGER', discord_refresh: 'TEXT', discord_synced: 'INTEGER' })
-  add('messages', { attachment: 'TEXT', reply_to: 'INTEGER', mentions: 'TEXT' })
+  add('users', { admin: 'INTEGER NOT NULL DEFAULT 0', locked: 'INTEGER NOT NULL DEFAULT 0', must_change: 'INTEGER NOT NULL DEFAULT 0', receipts: 'INTEGER NOT NULL DEFAULT 1', explicit: 'INTEGER NOT NULL DEFAULT 0', seen_version: 'TEXT', avatar: 'TEXT', discord_id: 'TEXT', discord_name: 'TEXT', discord_banner: 'TEXT', discord_accent: 'INTEGER', discord_refresh: 'TEXT', discord_synced: 'INTEGER' })
+  add('messages', { attachment: 'TEXT', reply_to: 'INTEGER', mentions: 'TEXT', edited: 'INTEGER', pinned: 'INTEGER' })
   add('saves', { folder: 'INTEGER REFERENCES folders(id) ON DELETE SET NULL' })
-  add('members', { favorite: 'INTEGER NOT NULL DEFAULT 0' })
+  add('members', { favorite: 'INTEGER NOT NULL DEFAULT 0', muted: 'INTEGER NOT NULL DEFAULT 0' })
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_discord ON users(discord_id)')
+  // Finding words in chats: capitals and accents don't matter, and emotes count as their names.
+  db.function('holds', { deterministic: true }, (text: any, q: any) => (text && fold(inWords(String(text))).includes(String(q)) ? 1 : 0))
   return db
 }
 

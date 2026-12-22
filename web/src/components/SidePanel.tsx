@@ -103,6 +103,8 @@ function Profile() {
       </form>
       <ExplicitSetting />
       <PingSettings />
+      <section className="accounts"><h3>Chats</h3>
+        <Toggle label="Show what I’ve read" hint="Small pictures under messages show who has read them. If you turn this off, you don’t see others’ either." on={me.receipts} onChange={receipts => void updateMe({ receipts })} /></section>
       <Accounts />
       <button className="btn" onClick={() => { useUI.setState({ panel: null }); void signOut() }}><LogOut size={16} />Sign out</button>
     </>

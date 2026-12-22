@@ -39,6 +39,8 @@ function Veiled({ a }: { a: Shared & { src: string } }) {
 function Bare({ a }: { a: Shared }) {
   if (a.kind === 'list') return <ListInvite a={a} />
   if (a.kind === 'room') return <RoomInvite a={a} />
+  // Drawn by the message, which has the votes.
+  if (a.kind === 'poll') return null
   return a.kind === 'art' && a.art ? <Post art={a.art} /> : <Media a={a} />
 }
 
@@ -81,7 +83,7 @@ function Invite({ icon: Icon, name, about, on, loaded, open }: { icon: LucideIco
   )
 }
 
-function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' }> }) {
+function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' | 'poll' }> }) {
   const { src, failed, onError } = useRemoteImage(a.src)
   const [gone, setGone] = useState(false)
   if (failed && a.kind === 'art') return <p><a href={a.link} target="_blank" rel="noreferrer">{a.title || 'Open the artwork'}</a></p>

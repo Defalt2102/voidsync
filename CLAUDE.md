@@ -38,6 +38,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Pinned chats over a player in fullscreen: look, see-through slider | `.cinema` in `web/src/styles/canvas.css`, `web/src/components/Glass.tsx` |
 | Posts from X in a chat | `web/src/lib/posts.ts` (finding links), `chat/PostCard.tsx`, `Composer.tsx` (dropping), `web/src/lib/carry.ts` with `extension/x-frame.js` (out of the real X: browsers block drags from other sites' frames) |
 | One message: replies, reactions, deleting | `web/src/blocks/chat/Message.tsx`, `Thread.tsx` (jumping to a reply), `server/social.ts` |
+| Editing, polls / search and shared media / pins, new-messages line, seen by / muting | `chat/Composer.tsx`, `chat/Poll.tsx` / `chat/Finder.tsx` / `chat/Thread.tsx` / `chat/mute.ts`, `loud` in `web/src/state/social.ts` |
 | Collection and its folders (server / client) | `server/board.ts` / `web/src/state/library.ts`, `web/src/blocks/saved.tsx` |
 | Watchrooms (server / client) | `server/rooms.ts` / `web/src/state/rooms.ts`, `web/src/blocks/room.tsx` |
 | Keeping players in step / steering YouTube, Vimeo, Twitch, files | `web/src/lib/together.ts` / `web/src/lib/players.ts` |

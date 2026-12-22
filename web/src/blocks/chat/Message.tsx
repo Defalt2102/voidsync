@@ -1,17 +1,18 @@
 import { Fragment, memo, useState, type MouseEvent, type ReactNode } from 'react'
-import { Reply, SmilePlus, Trash2 } from 'lucide-react'
+import { Ellipsis, Pencil, Pin, PinOff, Reply, SmilePlus, Trash2 } from 'lucide-react'
 import type { Message as Msg, User } from '../../../../shared/types.ts'
 import { mentionPattern } from '../../../../shared/mentions.ts'
 import { inWords } from '../../../../shared/emotes.ts'
 import { withEmotes } from '../../components/Emote.tsx'
 import { onlyEmotes } from '../../state/emotes.ts'
 import { Avatar } from '../../components/ui.tsx'
-import { copyItem, offer } from '../../lib/menu.ts'
+import { copyItem, offer, openMenu, type Section } from '../../lib/menu.ts'
 import type { Spot } from '../../lib/popover.ts'
 import { useSession } from '../../state/session.ts'
-import { deleteMessage, gist, react, useOnline } from '../../state/social.ts'
+import { deleteMessage, gist, pinMessage, react, useOnline } from '../../state/social.ts'
 import { splitPosts } from '../../lib/posts.ts'
 import { Attachment } from './Attachment.tsx'
+import { Poll } from './Poll.tsx'
 import { PostCard } from './PostCard.tsx'
 
 /** Links, and the names of people who were pinged. */
@@ -24,7 +25,7 @@ function linkify(s: string, pinged: User[], me: number): ReactNode[] {
   return s.split(/(https?:\/\/[^\s<>"]+)/).flatMap((p, i) => (i % 2 ? <a key={i} href={p} target="_blank" rel="noreferrer nofollow">{p}</a> : names(p, i)))
 }
 const former = { displayName: 'Former member', hue: 0, avatar: null }
-export interface Actions { reply: (m: Msg) => void; pick: (m: Msg, at: Spot) => void; jump: (id: number) => void }
+export interface Actions { edit: (m: Msg) => void; reply: (m: Msg) => void; pick: (m: Msg, at: Spot) => void; jump: (id: number) => void }
 
 /** One message. `lead` is the first of several in a row. The handlers in `on` never change. */
 export const Message = memo(function Message({ m, lead, group, people, readOnly, on }: {
@@ -37,27 +38,32 @@ export const Message = memo(function Message({ m, lead, group, people, readOnly,
   const nameOf = (id: number) => (id === me ? 'You' : people.get(id)?.displayName ?? former.displayName)
   // Keeps the cursor in the message box.
   const stay = (e: MouseEvent) => e.preventDefault()
+  const more = (): Section[] => [[!readOnly && mine && (!!m.body || !!m.attachment) && m.attachment?.kind !== 'poll' && { label: 'Edit message', icon: Pencil, run: () => on.edit(m) },
+    !readOnly && { label: m.pinned ? 'Unpin message' : 'Pin message', icon: m.pinned ? PinOff : Pin, run: () => pinMessage(m, !m.pinned) },
+    !!m.body && copyItem('Copy message', inWords(m.body)), mine && { label: 'Delete message', icon: Trash2, danger: true, run: () => setSure(true) }]]
+  const time = new Date(m.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
   return (
     <div className={`msg ${mine ? 'mine' : ''} ${lead ? 'lead' : ''} ${m.mentions.includes(me) ? 'to-me' : ''}`} data-id={m.id} tabIndex={-1}
       onContextMenu={e => {
         const at = { x: e.clientX, y: e.clientY }
-        offer(e, [!readOnly && { label: 'Reply', icon: Reply, run: () => on.reply(m) }, !readOnly && { label: 'Add a reaction', icon: SmilePlus, run: () => on.pick(m, at) }, !!m.body && copyItem('Copy message', inWords(m.body)), mine && { label: 'Delete message', icon: Trash2, danger: true, run: () => setSure(true) }])
+        offer(e, [!readOnly && { label: 'Reply', icon: Reply, run: () => on.reply(m) }, !readOnly && { label: 'Add a reaction', icon: SmilePlus, run: () => on.pick(m, at) }, ...more()[0]])
       }}>
       {!mine && group && (lead ? <Avatar user={who} online={people.has(m.userId) ? online : undefined} size={26} /> : <i className="pad-avatar" />)}
       <div className="bubble">{!mine && lead && group && <small>{who.displayName}</small>}
         {m.reply && <button type="button" className="quote" title="Go to this message" onClick={() => on.jump(m.reply!.id)}><b>{nameOf(m.reply.userId)}</b><span>{gist(m.reply)}</span></button>}
-        {rest && <p className={onlyEmotes(rest) ? 'big' : ''} title={new Date(m.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}>{linkify(rest, m.mentions.flatMap(id => people.get(id) ?? []), me)}</p>}
+        {rest && <p className={onlyEmotes(rest) ? 'big' : ''} title={time}>{linkify(rest, m.mentions.flatMap(id => people.get(id) ?? []), me)}{m.edited && <small className="edited">edited</small>}</p>}
         {posts.map(p => <PostCard key={p.id} post={p} />)}
+        {m.attachment?.kind === 'poll' && <Poll m={m} a={m.attachment} people={people} readOnly={readOnly} />}
         {m.attachment && <Attachment a={m.attachment} mine={mine} />}
         {m.reactions.length > 0 && <div className="reactions">{m.reactions.map(r => {
           const names = r.users.map(nameOf).join(', ')
           return <button key={r.emoji} type="button" disabled={readOnly} aria-pressed={r.users.includes(me)} title={names} aria-label={`${inWords(r.emoji)} from ${names}`} onMouseDown={stay} onClick={() => void react(m, r.emoji)}>{withEmotes(r.emoji)}<b key={r.users.length}>{r.users.length}</b></button>
         })}</div>}
         {sure && <div className="sure" role="alert"><span>Delete it for everyone?</span><button type="button" className="btn danger" autoFocus onClick={() => { setSure(false); void deleteMessage(m) }}>Delete</button><button type="button" className="btn" onClick={() => setSure(false)}>Keep</button></div>}
-        {!readOnly && !sure && <div className="tools">
-          <button type="button" aria-label="Add a reaction" title="Add a reaction" onMouseDown={stay} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); on.pick(m, { x: r.x, y: r.bottom + 6, by: e.currentTarget }) }}><SmilePlus size={16} /></button>
-          <button type="button" aria-label="Reply" title="Reply" onMouseDown={stay} onClick={() => on.reply(m)}><Reply size={16} /></button>
-          {mine && <button type="button" aria-label="Delete message" title="Delete message" onClick={() => setSure(true)}><Trash2 size={15} /></button>}
+        {!sure && (!readOnly || mine) && <div className="tools">
+          {!readOnly && <><button type="button" aria-label="Add a reaction" title="Add a reaction" onMouseDown={stay} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); on.pick(m, { x: r.x, y: r.bottom + 6, by: e.currentTarget }) }}><SmilePlus size={16} /></button>
+          <button type="button" aria-label="Reply" title="Reply" onMouseDown={stay} onClick={() => on.reply(m)}><Reply size={16} /></button></>}
+          <button type="button" aria-label="More" title="More" onMouseDown={stay} onClick={e => openMenu(e.currentTarget, ...more())}><Ellipsis size={16} /></button>
         </div>}
       </div>
     </div>

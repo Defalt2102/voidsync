@@ -11,7 +11,7 @@ export interface User {
   banner: string | null
 }
 /** `discord` is the name on the linked Discord account. */
-export interface Me extends User { theme: Theme; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean; admin: boolean; /** Signed in with a temporary password. */ mustChange: boolean }
+export interface Me extends User { theme: Theme; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean; admin: boolean; /** Signed in with a temporary password. */ mustChange: boolean; /** Shows others what you've read in chats, and you what they have. */ receipts: boolean }
 export interface AdminUser extends User { created: number; admin: boolean; locked: boolean; /** Hasn't replaced the temporary password yet. */ waiting: boolean }
 export interface AdminView { users: AdminUser[]; /** What people see while VoidSync is closed. Null while it's open. */ maintenance: string | null }
 /** What the server can do, and the limits the browser should know. */
@@ -80,12 +80,15 @@ export type Attachment =
   | { kind: 'list'; list: number; code: string; title: string }
   /** An invitation to a watchroom. */
   | { kind: 'room'; room: number; code: string; title: string }
+  /** `title` is the question. Who voted for what is in the message's `votes`. */
+  | { kind: 'poll'; title: string; options: string[]; multi: boolean }
 /** What the browser sends: an upload by its id, or a GIF or artwork as it is. */
-export type Outgoing = { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number }
+export type Outgoing = { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { poll: { title: string; options: string[]; multi: boolean } }
 export interface Reaction { emoji: string; users: number[] }
 /** The message a reply answers, shortened. `kind` tells what was attached. */
 export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null }
-export interface Message { id: number; conversationId: number; userId: number; body: string; attachment: Attachment | null; createdAt: number; reply: Quote | null; reactions: Reaction[]; /** Who it pings. */ mentions: number[] }
+export interface Message { id: number; conversationId: number; userId: number; body: string; attachment: Attachment | null; createdAt: number; reply: Quote | null; reactions: Reaction[]; /** Who it pings. */ mentions: number[]; edited: boolean; pinned: boolean; /** For a poll: who chose each option. */ votes?: number[][] }
+export type Muted = 'no' | 'pings' | 'all'
 export interface Conversation {
   id: number; type: 'dm' | 'group'; name: string | null; ownerId: number | null
   members: User[]; last: Message | null; unread: number
@@ -93,6 +96,12 @@ export interface Conversation {
   pings: number
   /** Only yours. Others don't see it. */
   favorite: boolean
+  /** Only yours too. `pings` still lets those through. */
+  muted: Muted
+  /** The last message you've read. */
+  lastRead: number
+  /** The last message others have read, for those who share it. Empty if you don't. */
+  seen: Record<number, number>
 }
 export interface Friend extends User { online: boolean }
 /** Someone else who linked Discord. */
@@ -119,6 +128,10 @@ export type FeedKind = 'danbooru' | 'pixiv' | 'twitter' | 'news' | 'streams'
 /** Pushed from server to browser. */
 export type ServerEvent =
   | { t: 'message'; message: Message; from: User }
+  /** Edited, pinned or voted on. */
+  | { t: 'message-changed'; message: Message }
+  | { t: 'seen'; conversationId: number; userId: number; upTo: number }
+  | { t: 'muted'; conversationId: number; muted: Muted }
   | { t: 'message-gone'; conversationId: number; messageId: number }
   | { t: 'reactions'; conversationId: number; messageId: number; reactions: Reaction[] }
   | { t: 'list'; list: Checklist }

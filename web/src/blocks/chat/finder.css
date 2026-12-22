@@ -1,0 +1,35 @@
+.finder { position: absolute; z-index: 6; inset: 46px 0 0; display: flex; flex-direction: column; background: var(--surface); animation: fade .15s }
+.finder > .row { flex: none; padding: 9px 8px 5px 14px }
+.finder > .row > svg { flex: none; color: var(--dim) }
+.finder > .row input { flex: 1; min-width: 0 }
+.finder .scroll { flex: 1; height: auto; min-height: 0; padding-bottom: 10px }
+.finder .note, .finder .error { padding: 26px 18px; text-align: center }
+.hit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; width: 100%; padding: 8px 14px; text-align: left; transition: background .2s }
+.hit:hover { background: var(--raised) }
+.hit b { font-size: 13px; font-weight: 600; color: var(--accent) }
+.hit time { font-size: 12px; color: var(--dim) }
+.hit span { grid-column: 1 / -1; font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere }
+.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 4px; padding: 6px 10px }
+.tile { position: relative; aspect-ratio: 1; border-radius: 9px; overflow: hidden; background: var(--raised) }
+.tile :is(img, video) { width: 100%; height: 100%; object-fit: cover; transition: scale .4s var(--ease) }
+.tile:hover :is(img, video) { scale: 1.06 }
+.tile.blurred :is(img, video) { filter: blur(16px); scale: 1.2 }
+.tile svg { position: absolute; left: 6px; bottom: 6px; color: #fff; filter: drop-shadow(0 1px 3px #000) }
+.pins { position: relative; flex: none; display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); font-size: 13px; padding-right: 6px }
+.pins > .last { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 8px 4px 8px 13px; text-align: left }
+.pins svg { flex: none }
+.pins > .last svg { color: var(--accent) }
+.pins span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.pins ul { position: absolute; z-index: 5; inset: calc(100% + 1px) 0 auto; max-height: 50cqh; overflow: auto; padding: 5px; background: var(--surface); border-bottom: 1px solid var(--line); box-shadow: var(--shadow) }
+.pins li { display: flex; align-items: center }
+.pins li .hit { flex: 1; min-width: 0; border-radius: 10px }
+.new-line { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; color: var(--ember); font-size: 12px; font-weight: 600 }
+.new-line::before, .new-line::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: .5 }
+.seen { display: flex; align-self: flex-end; gap: 3px; padding: 3px 2px 0; animation: pop .35s var(--spring) }
+.to-end { position: absolute; z-index: 3; right: 14px; bottom: calc(100% + 10px); width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--accent); animation: pop .3s var(--spring) }
+.to-end .badge { position: absolute; top: -7px; right: -5px }
+.edited { font-size: 11px !important; opacity: .7; margin-left: 7px !important; color: inherit !important }
+.foot { position: relative; flex: none }
+.badge.quiet { background: var(--raised); color: var(--dim) }
+.chat-row .person > svg { flex: none; color: var(--dim) }
+@container (max-width: 400px) { .thread > header .star { display: none } }

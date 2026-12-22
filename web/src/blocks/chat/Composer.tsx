@@ -2,7 +2,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { EyeOff, Paperclip, Reply, SendHorizontal, Smile, X } from 'lucide-react'
+import { BarChart3, EyeOff, Image, Pencil, Plus, Reply, SendHorizontal, Smile, X } from 'lucide-react'
 import type { Art, Gif, Message, Outgoing, User } from '../../../../shared/types.ts'
 import { EmojiPicker } from '../../components/EmojiPicker.tsx'
 import { IconButton, spring } from '../../components/ui.tsx'
@@ -14,26 +14,29 @@ import type { Spot } from '../../lib/popover.ts'
 import { imageUrl } from '../../lib/remoteImage.ts'
 import { prepare, upload } from '../../lib/upload.ts'
 import { useSession } from '../../state/session.ts'
-import { gist, sendMessage } from '../../state/social.ts'
+import { editMessage, gist, sendMessage } from '../../state/social.ts'
 import { toast } from '../../state/ui.ts'
 import { encode, findEmotes, typed } from '../../state/emotes.ts'
 import { matching, Mentions, typing, type Choice } from './Mentions.tsx'
 import { postIn, type XPost } from '../../lib/posts.ts'
 import { XLogo } from '../XLogo.tsx'
 import { GifPicker } from './GifPicker.tsx'
+import { PollForm } from './Poll.tsx'
+import { openMenu } from '../../lib/menu.ts'
+import { inWords } from '../../../../shared/emotes.ts'
 
 export interface Handle { drop: (data: DataTransfer) => void; focus: () => void }
 interface Item { key: number; preview: string; video: boolean; part: number; explicit?: boolean; out?: Outgoing; /** A post on X. It's sent as its link, and shown as itself. */ post?: XPost; stop: AbortController }
 let keys = 0
 const free = (i: Item) => { i.stop.abort(); if (i.preview.startsWith('blob:')) URL.revokeObjectURL(i.preview) }
 
-export function Composer({ chatId, people, focus, reply, replyName, onReply, onSent, ref }: {
-  chatId: number; people: User[]; focus: number; reply: Message | null; replyName: string | null; onReply: (m: Message | null) => void; onSent: () => void; ref: Ref<Handle>
+export function Composer({ chatId, people, focus, reply, replyName, editing, onReply, onEdit, onEditLast, onSent, ref }: {
+  chatId: number; people: User[]; focus: number; reply: Message | null; replyName: string | null; editing: Message | null; onEdit: (m: Message | null) => void; onEditLast: () => void; onReply: (m: Message | null) => void; onSent: () => void; ref: Ref<Handle>
 }) {
   const [emoji, setEmoji] = useState<Spot | null>(null)
   const [text, setText] = useState('')
   const [items, setItems] = useState<Item[]>([])
-  const [gifs, setGifs] = useState(false)
+  const [gifs, setGifs] = useState(false), [poll, setPoll] = useState(false)
   const [sending, setSending] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null), file = useRef<HTMLInputElement>(null)
   const live = useRef(items)
@@ -42,6 +45,14 @@ export function Composer({ chatId, people, focus, reply, replyName, onReply, onS
   const focusBox = () => box.current?.focus({ preventScroll: true })
   useEffect(() => { if (focus) focusBox() }, [focus])
   useEffect(() => () => live.current.forEach(free), [])
+  // What was being written waits until the edit is done.
+  const draft = useRef('')
+  useEffect(() => {
+    if (!editing) return
+    draft.current = text; setText(inWords(editing.body)); setAt(null)
+    requestAnimationFrame(() => { focusBox(); box.current?.setSelectionRange(9999, 9999) })
+    return () => setText(draft.current)
+  }, [editing?.id])
 
   const patch = (key: number, p: Partial<Item>) => setItems(all => all.map(i => (i.key === key ? { ...i, ...p } : i)))
   const remove = (key: number) => setItems(all => all.filter(i => { if (i.key === key) free(i); return i.key !== key }))
@@ -91,9 +102,14 @@ export function Composer({ chatId, people, focus, reply, replyName, onReply, onS
     el.setSelectionRange(next, next)
   }
   const waiting = items.some(i => !i.out && !i.post)
-  const ready = !waiting && !sending && (!!text.trim() || items.length > 0)
+  const ready = !waiting && !sending && (!!text.trim() || (editing ? !!editing.attachment : items.length > 0))
   async function send() {
     if (!ready) return
+    if (editing) {
+      setSending(true)
+      try { await editMessage(editing, encode(text.trim())); onEdit(null); focusBox() } catch (e) { toast(errorText(e)) } finally { setSending(false) }
+      return
+    }
     const typedText = text.trim(), body = encode(typedText), all = items, to = reply
     onReply(null); setText(''); setAt(null); setSending(true); focusBox(); onSent()
     let said = false
@@ -126,10 +142,16 @@ export function Composer({ chatId, people, focus, reply, replyName, onReply, onS
   return (
     <div className="compose">
       <AnimatePresence>{gifs && <GifPicker key="gifs" onPick={sendGif} onClose={() => { setGifs(false); focusBox() }} />}</AnimatePresence>
-      {reply && <div className="replying"><Reply size={15} /><span><b>Replying to {replyName}</b> {gist(reply)}</span><IconButton label="Don’t reply" onClick={() => { onReply(null); focusBox() }}><X size={15} /></IconButton></div>}
+      {poll && <PollForm onClose={() => { setPoll(false); focusBox() }} onSend={p => {
+        setPoll(false); focusBox(); onSent()
+        const to = reply
+        onReply(null); sendMessage(chatId, '', { poll: p }, to?.id).catch(e => { onReply(to); toast(errorText(e)) })
+      }} />}
+      {editing && <div className="replying"><Pencil size={15} /><span><b>Editing your message</b></span><IconButton label="Stop editing" onClick={() => { onEdit(null); focusBox() }}><X size={15} /></IconButton></div>}
+      {reply && !editing && <div className="replying"><Reply size={15} /><span><b>Replying to {replyName}</b> {gist(reply)}</span><IconButton label="Don’t reply" onClick={() => { onReply(null); focusBox() }}><X size={15} /></IconButton></div>}
       {emoji && <EmojiPicker at={emoji} onPick={insert} onClose={() => setEmoji(null)} />}
       {names.length > 0 && <Mentions list={names} active={Math.min(active, names.length - 1)} onPick={mention} onPoint={setActive} />}
-      {items.length > 0 && <ul className="pending"><AnimatePresence mode="popLayout">{items.map(i => (
+      {items.length > 0 && !editing && <ul className="pending"><AnimatePresence mode="popLayout">{items.map(i => (
         <motion.li key={i.key} layout initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={spring}>
           {i.post ? <span className="post-chip"><XLogo size={18} /><small>{i.post.handle ? `@${i.post.handle}` : 'Post'}</small></span> : i.video ? <video src={i.preview} muted preload="metadata" /> : <img src={i.preview} alt="" draggable={false} referrerPolicy="no-referrer" />}
           {!i.out && !i.post && <progress value={i.part} aria-label="Uploading" />}
@@ -139,11 +161,11 @@ export function Composer({ chatId, people, focus, reply, replyName, onReply, onS
           <button type="button" aria-label="Remove this file" onClick={() => remove(i.key)}><X size={13} /></button>
         </motion.li>))}</AnimatePresence></ul>}
       <form className="composer" onSubmit={e => { e.preventDefault(); void send() }}>
-        <IconButton label="Add an image or video" onClick={() => file.current!.click()}><Paperclip size={18} /></IconButton>
-        <button type="button" className={`gif-btn ${gifs ? 'on' : ''}`} aria-expanded={gifs} onClick={() => setGifs(!gifs)}>GIF</button>
+        <IconButton label="Add something" disabled={!!editing} onClick={e => openMenu(e.currentTarget, [{ label: 'Image or video', icon: Image, run: () => file.current!.click() }, { label: 'Poll', icon: BarChart3, run: () => { setGifs(false); setPoll(true) } }])}><Plus size={19} /></IconButton>
+        <button disabled={!!editing} type="button" className={`gif-btn ${gifs ? 'on' : ''}`} aria-expanded={gifs} onClick={() => { setPoll(false); setGifs(!gifs) }}>GIF</button>
         <IconButton label="Add an emoji" aria-expanded={!!emoji} onMouseDown={e => { e.preventDefault(); focusBox() }} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setEmoji(emoji ? null : { x: r.x, y: r.y - 380, by: e.currentTarget }) }}><Smile size={18} /></IconButton>
         <input ref={file} type="file" hidden multiple accept="image/png,image/jpeg,image/gif,image/webp,image/avif,video/mp4,video/webm,video/quicktime" onChange={e => { void add([...e.target.files!]); e.target.value = ''; focusBox() }} />
-        <textarea ref={box} rows={1} value={text} maxLength={2000} placeholder="Message" aria-label="Message" aria-controls={names.length ? 'mentions' : undefined} aria-activedescendant={names.length ? `mention-${active}` : undefined}
+        <textarea ref={box} rows={1} value={text} maxLength={2000} placeholder={editing ? 'Edit your message' : 'Message'} aria-label="Message" aria-controls={names.length ? 'mentions' : undefined} aria-activedescendant={names.length ? `mention-${active}` : undefined}
           onSelect={look} onBlur={() => setAt(null)}
           onChange={e => { setText(e.target.value); look(); if (e.target.value) sendLive({ t: 'typing', conversationId: chatId }) }}
           onPaste={e => { if (e.clipboardData.files.length) { e.preventDefault(); void add([...e.clipboardData.files]) } }}
@@ -154,6 +176,8 @@ export function Composer({ chatId, people, focus, reply, replyName, onReply, onS
               if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') { e.preventDefault(); return mention(names[active] ?? names[0]) }
               if (e.key === 'Escape') { e.stopPropagation(); return setAt(null) }
             }
+            if (e.key === 'ArrowUp' && !text && !editing) { e.preventDefault(); return onEditLast() }
+            if (e.key === 'Escape' && editing) { e.stopPropagation(); return onEdit(null) }
             if (e.key === 'Escape' && reply) { e.stopPropagation(); onReply(null) } if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send() } }} />
         <button className="send" aria-label="Send" disabled={!ready}><SendHorizontal size={18} /></button>
       </form>

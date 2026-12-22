@@ -53,6 +53,7 @@ const profile = z.object({
   hue: z.number().int().min(0).max(359).optional(),
   theme: z.enum(['dark', 'light']).optional(),
   explicit: z.boolean().optional(),
+  receipts: z.boolean().optional(),
   seen: z.string().regex(/^\d{1,4}\.\d{1,4}\.\d{1,4}$/).optional(),
 })
 
@@ -146,8 +147,8 @@ export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me:
   router.patch('/me', requireUser, (req: Request, res: Response) => {
     const p = parse(profile, req.body)
     const m = { ...req.user, ...p }
-    db.prepare('UPDATE users SET display_name = ?, hue = ?, theme = ?, seen_version = ?, explicit = ? WHERE id = ?').run(m.displayName, m.hue, m.theme, m.seen, m.explicit ? 1 : 0, m.id)
-    on.change(m, p.displayName !== undefined || p.hue !== undefined)
+    db.prepare('UPDATE users SET display_name = ?, hue = ?, theme = ?, seen_version = ?, explicit = ?, receipts = ? WHERE id = ?').run(m.displayName, m.hue, m.theme, m.seen, m.explicit ? 1 : 0, m.receipts ? 1 : 0, m.id)
+    on.change(m, p.displayName !== undefined || p.hue !== undefined || p.receipts !== undefined)
     res.json(m)
   })
 

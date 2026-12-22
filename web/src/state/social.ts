@@ -1,7 +1,7 @@
 /** Friends, chats, presence, typing. Everything here is driven by live events. */
 import { original } from '../lib/remoteImage.ts'
 import { create } from 'zustand'
-import type { Art, Conversation, Friend, Message, Outgoing, Quote, Reaction, Social, User } from '../../../shared/types.ts'
+import type { Art, Conversation, Friend, Message, Muted, Outgoing, Quote, Reaction, Social, User } from '../../../shared/types.ts'
 import { inWords } from '../../../shared/emotes.ts'
 import { api, errorText, get } from '../lib/api.ts'
 import { loadFeed } from '../lib/feeds.ts'
@@ -14,8 +14,8 @@ import { useSession } from './session.ts'
 import { toast } from './ui.ts'
 
 interface Thread { messages: Message[]; done: boolean }
-interface State extends Social { loaded: boolean; threads: Record<number, Thread>; typing: Record<number, Record<number, number>> }
-const blank: State = { online: [], suggested: [], friends: [], incoming: [], outgoing: [], conversations: [], loaded: false, threads: {}, typing: {} }
+interface State extends Social { loaded: boolean; threads: Record<number, Thread>; typing: Record<number, Record<number, number>>; /** Pinned messages of chats that were opened. */ pins: Record<number, Message[]> }
+const blank: State = { online: [], suggested: [], friends: [], incoming: [], outgoing: [], conversations: [], loaded: false, threads: {}, typing: {}, pins: {} }
 export const useSocial = create<State>(() => blank)
 /** Conversations open on screen right now, so they never count as unread. */
 const open = new Map<number, number>()
@@ -38,18 +38,25 @@ function append(id: number, incoming: Message[], done?: boolean) {
 const patch = (id: number, p: Partial<Conversation>) =>
   useSocial.setState(s => ({ conversations: s.conversations.map(c => (c.id === id ? { ...c, ...p } : c)) }))
 
+const read = (id: number) => {
+  patch(id, { unread: 0, pings: 0, lastRead: useSocial.getState().conversations.find(c => c.id === id)?.last?.id ?? 0 })
+  clearPing(id)
+}
 export async function markRead(id: number) {
   if (!useSocial.getState().conversations.find(c => c.id === id)?.unread) return
-  patch(id, { unread: 0, pings: 0 })
-  clearPing(id)
+  read(id)
   await api('POST', `/conversations/${id}/read`).catch(() => {})
 }
 export function openThread(id: number) {
   open.set(id, (open.get(id) ?? 0) + 1)
-  if (!useSocial.getState().threads[id]) void loadOlder(id)
+  // Back to where reading stopped, which can be further than one page.
+  const c = useSocial.getState().conversations.find(c => c.id === id)
+  if (!useSocial.getState().threads[id]) void loadOlder(id, c && c.unread > 35 ? c.lastRead : undefined)
+  if (!useSocial.getState().pins[id]) void loadPins(id)
   if (reading(id)) void markRead(id)
   return () => { const n = open.get(id)! - 1; if (n) open.set(id, n); else open.delete(id) }
 }
+const loadPins = (id: number) => get<Message[]>(`/conversations/${id}/pins`).then(list => useSocial.setState(s => ({ pins: { ...s.pins, [id]: list } })), () => {})
 /** The previous messages, or with `from`, all of them back to that one. */
 export async function loadOlder(id: number, from?: number) {
   const first = useSocial.getState().threads[id]?.messages[0]
@@ -72,11 +79,30 @@ export async function sendMessage(id: number, body: string, given?: Outgoing, re
   const attachment = await rated(portable(given))
   append(id, [await api<Message>('POST', `/conversations/${id}/messages`, { body, attachment, replyTo })])
 }
+export const editMessage = (m: Message, body: string) => api('PATCH', `/conversations/${m.conversationId}/messages/${m.id}`, { body })
+export const pinMessage = (m: Message, on: boolean) => api(on ? 'PUT' : 'DELETE', `/conversations/${m.conversationId}/messages/${m.id}/pin`).catch(e => toast(errorText(e)))
+export const find = (id: number, q: string, what: string, before?: number) => get<Message[]>(`/conversations/${id}/find?${new URLSearchParams({ q, what, ...(before && { before: String(before) }) })}`)
+function changed(m: Message) {
+  useSocial.setState(s => {
+    const t = s.threads[m.conversationId], pins = s.pins[m.conversationId]
+    return {
+      ...(t && { threads: { ...s.threads, [m.conversationId]: { ...t, messages: t.messages.map(x => (x.id === m.id ? m : x.reply?.id === m.id ? { ...x, reply: { ...x.reply, body: inWords(m.body).slice(0, 160) } } : x)) } } }),
+      ...(pins && { pins: { ...s.pins, [m.conversationId]: !m.pinned ? pins.filter(x => x.id !== m.id) : pins.some(x => x.id === m.id) ? pins.map(x => (x.id === m.id ? m : x)) : [m, ...pins] } }),
+    }
+  })
+  if (useSocial.getState().conversations.find(c => c.id === m.conversationId)?.last?.id === m.id) patch(m.conversationId, { last: m })
+}
+/** Your whole vote. Shown at once, and put back if it didn't count. */
+export async function vote(m: Message, choices: number[]) {
+  const me = useSession.getState().me!.id
+  changed({ ...m, votes: m.votes?.map((v, i) => [...v.filter(u => u !== me), ...(choices.includes(i) ? [me] : [])]) })
+  try { await api('PUT', `/conversations/${m.conversationId}/messages/${m.id}/vote`, { choices }) } catch (e) { changed(m); toast(errorText(e)) }
+}
 /** A message was deleted, here or by whoever wrote it. */
 function gone(id: number, message: number) {
   useSocial.setState(s => {
-    const t = s.threads[id]
-    return t ? { threads: { ...s.threads, [id]: { ...t, messages: t.messages.filter(m => m.id !== message).map(m => (m.reply?.id === message ? { ...m, reply: null } : m)) } } } : s
+    const t = s.threads[id], pins = { ...s.pins, ...(s.pins[id] && { [id]: s.pins[id].filter(m => m.id !== message) }) }
+    return t ? { pins, threads: { ...s.threads, [id]: { ...t, messages: t.messages.filter(m => m.id !== message).map(m => (m.reply?.id === message ? { ...m, reply: null } : m)) } } } : s
   })
   // What's last and unread changed too.
   refresh()
@@ -104,7 +130,7 @@ export async function react(m: Message, emoji: string) {
 /** You can only write to people who are still your friends. */
 export const writable = (c: Conversation, me: number, friends: Friend[]) => c.type === 'group' || c.members.some(m => m.id !== me && friends.some(f => f.id === m.id))
 /** One line for the chat list. */
-export const gist = (m: Message | Quote) => inWords(splitPosts(m.body).rest) || (m.body && 'Post on X') || { image: 'Image', video: 'Video', gif: 'GIF', art: 'Artwork', list: 'Checklist', room: 'Watchroom' }[('kind' in m ? m.kind : m.attachment?.kind) ?? 'image']
+export const gist = (m: Message | Quote) => inWords(splitPosts(m.body).rest) || (m.body && 'Post on X') || { image: 'Image', video: 'Video', gif: 'GIF', art: 'Artwork', list: 'Checklist', room: 'Watchroom', poll: 'Poll' }[('kind' in m ? m.kind : m.attachment?.kind) ?? 'image']
 export async function openDm(userId: number) {
   const { id } = await api<{ id: number }>('POST', '/conversations', { type: 'dm', userId })
   await loadSocial()
@@ -120,8 +146,15 @@ export async function setFavorite(id: number, favorite: boolean) {
   patch(id, { favorite })
   try { await api('PUT', `/conversations/${id}/favorite`, { on: favorite }) } catch (e) { patch(id, { favorite: !favorite }); toast(errorText(e)) }
 }
+export async function setMuted(id: number, muted: Muted) {
+  const before = useSocial.getState().conversations.find(c => c.id === id)?.muted ?? 'no'
+  patch(id, { muted })
+  try { await api('PUT', `/conversations/${id}/mute`, { muted }) } catch (e) { patch(id, { muted: before }); toast(errorText(e)) }
+}
+/** What still asks for your attention in a chat. */
+export const loud = (c: Conversation) => (c.muted === 'no' ? c.unread : c.muted === 'pings' ? c.pings : 0)
 export const titleOf = (c: Conversation, me: number) => c.name ?? c.members.find(m => m.id !== me)?.displayName ?? 'Deleted account'
-export const useUnread = () => useSocial(s => s.conversations.reduce((n, c) => n + c.unread, 0) + s.incoming.length)
+export const useUnread = () => useSocial(s => s.conversations.reduce((n, c) => n + loud(c), 0) + s.incoming.length)
 
 function setTyping(conversationId: number, userId: number, until: number) {
   useSocial.setState(s => ({ typing: { ...s.typing, [conversationId]: { ...s.typing[conversationId], [userId]: until } } }))
@@ -132,9 +165,9 @@ function received(m: Message, from: User) {
   if (s.threads[m.conversationId]) append(m.conversationId, [m])
   setTyping(m.conversationId, m.userId, 0)
   const c = s.conversations.find(c => c.id === m.conversationId), me = useSession.getState().me!.id
-  if (m.mentions.includes(me)) void ping(m, from, c, reading(m.conversationId), () => showChat(m.conversationId))
+  if (m.mentions.includes(me) && c?.muted !== 'all') void ping(m, from, c, reading(m.conversationId), () => showChat(m.conversationId))
   if (!c) return refresh()
-  patch(c.id, { last: m, unread: mine ? 0 : c.unread + 1, pings: mine ? 0 : c.pings + (m.mentions.includes(me) ? 1 : 0) })
+  patch(c.id, { last: m, unread: mine ? 0 : c.unread + 1, pings: mine ? 0 : c.pings + (m.mentions.includes(me) ? 1 : 0), ...(mine && { lastRead: m.id }) })
   if (!mine && reading(c.id)) void markRead(c.id)
 }
 
@@ -142,7 +175,10 @@ onLive(e => {
   if (e.t === 'message') received(e.message, e.from)
   if (e.t === 'reactions') setReactions(e.conversationId, e.messageId, e.reactions)
   if (e.t === 'social') refresh()
-  if (e.t === 'read') { patch(e.conversationId, { unread: 0, pings: 0 }); clearPing(e.conversationId) }
+  if (e.t === 'read') read(e.conversationId)
+  if (e.t === 'message-changed') changed(e.message)
+  if (e.t === 'muted') patch(e.conversationId, { muted: e.muted })
+  if (e.t === 'seen') useSocial.setState(s => ({ conversations: s.conversations.map(c => (c.id === e.conversationId ? { ...c, seen: { ...c.seen, [e.userId]: e.upTo } } : c)) }))
   if (e.t === 'favorite') patch(e.conversationId, { favorite: e.on })
   if (e.t === 'message-gone') gone(e.conversationId, e.messageId)
   if (e.t === 'presence') useSocial.setState(s => ({ online: [...s.online.filter(id => id !== e.userId), ...(e.online ? [e.userId] : [])], friends: s.friends.map(f => (f.id === e.userId ? { ...f, online: e.online } : f)) }))
@@ -154,8 +190,8 @@ onLive(e => {
 onReconnect(() => {
   refresh()
   // Threads may have gaps now. Open ones reload, the rest load when opened.
-  useSocial.setState({ threads: {} })
-  for (const id of open.keys()) void loadOlder(id)
+  useSocial.setState({ threads: {}, pins: {} })
+  for (const id of open.keys()) { void loadOlder(id); void loadPins(id) }
 })
 window.addEventListener('focus', () => { for (const id of open.keys()) void markRead(id) })
 useSession.subscribe((s, p) => { if (!s.me && p.me) useSocial.setState(blank, true) })

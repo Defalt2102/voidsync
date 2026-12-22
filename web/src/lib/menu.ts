@@ -23,6 +23,12 @@ export const useMenu = create<{ open: { x: number; y: number; sections: Item[][]
 const offers = new WeakMap<Event, Section[]>()
 export function offer(e: SyntheticEvent, ...sections: Section[]) { offers.set(e.nativeEvent, [...(offers.get(e.nativeEvent) ?? []), ...sections]) }
 
+/** The same menu, opened by a button. */
+export function openMenu(by: Element, ...sections: Section[]) {
+  const r = by.getBoundingClientRect(), clean = sections.map(s => s.filter(i => !!i)).filter(s => s.length)
+  useMenu.setState({ open: { x: r.x, y: r.bottom + 5, sections: clean } })
+}
+
 /** Runs an action, and says how it went. */
 const doing = (job: () => Promise<unknown>, done?: string) => () => { job().then(() => { if (done) toast(done) }, e => toast(errorText(e))) }
 export const copyItem = (label: string, text: string): Item => ({ label, icon: label === 'Copy link' ? Link2 : Copy, run: doing(() => copyText(text), 'Copied.') })

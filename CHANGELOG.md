@@ -1,5 +1,30 @@
 # Release notes
 
+## 1.23.0
+
+### Writing in chats
+
+- **Edit your messages.** Right-click one, or press the up arrow in an empty message box.
+- **Polls.** Press + next to the message box.
+  - One answer or several, and you can change your vote.
+
+---
+
+### Finding things
+
+- **Search a chat** for words, and jump to where they were said.
+- **Shared media:** every picture, video and link of a chat in one place, under the same button.
+- **Pin messages** to the top of a chat, for everyone in it.
+
+---
+
+### Reading
+
+- **Chats open where you stopped reading,** with a line above what's new.
+- **Seen by:** small pictures show how far others have read.
+  - Turn it off in your profile under Chats. Then you don't see others' either.
+- **Mute a chat,** or let only pings through. It's in the chat's … menu.
+
 ## 1.22.1
 
 ### Pings
