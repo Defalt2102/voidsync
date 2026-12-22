@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, mock, test } from 'node:test'
 import { danbooruImage, pixivImage } from '../server/image.ts'
 import * as danbooru from '../sources/danbooru.ts'
+import { createFeeds } from '../sources/index.ts'
 import { keys } from '../sources/keys.ts'
 import { parseNews } from '../sources/news.ts'
 import { parseHolodex, parseKick, parseTwitch, parseYoutube, parseYoutubeLive, streams } from '../sources/streams.ts'
@@ -87,6 +88,22 @@ test('a danbooru key is only given up for good reason', async () => {
     answer(u => (u.includes('api_key') ? Response.json({ success: false, message: 'Access denied' }, { status: 403 }) : [post(1)]))
     assert.match((await run('l4')).notice!, /“Access denied”.*HTTP 403.*limited/)
   } finally { delete keys.danbooruLogin; delete keys.danbooruKey }
+})
+
+test('searches with more than two tags are up to the account', async () => {
+  const run = (queries: string[]) => danbooru.posts({ queries, hide: [], sensitive: false, explicit: false, page: 1 })
+  const limit = () => Response.json({ message: 'You cannot search for more than 2 tags at a time.' }, { status: 422 })
+  const asked: string[] = []
+  answer(u => { const t = new URL(u).searchParams.get('tags')!; asked.push(t); return t.includes('gold') || !t.includes('c3') ? [post(1)] : limit() })
+  assert.equal((await run(['gold b3 c3 d3 e3 f3'])).items.length, 1)
+  assert.equal(asked[0], 'gold b3 c3 d3 e3 f3')
+  await assert.rejects(run(['a3 b3 c3']), /2 tags at a time.*Gold/)
+  const some = await run(['fine3', 'x3 b3 c3'])
+  assert.equal(some.items.length, 1)
+  assert.match(some.notice!, /x3 b3 c3\. .*Gold/)
+  const feeds = createFeeds()
+  assert.ok(feeds('danbooru?q=a+b+c+d+e+f'))
+  assert.throws(() => feeds('danbooru?q=' + 'a+'.repeat(12) + 'a'), /Up to 12/)
 })
 
 test('one failing tag does not empty the feed, all failing does', async () => {

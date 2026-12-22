@@ -46,8 +46,8 @@ export function Toggle({ label, hint, on, onChange }: { label: string; hint?: st
 export interface Suggestion { value: string; detail?: string }
 
 /** A list you type into. `clean` turns raw input into an entry, or explains why it can't. */
-export function ListInput({ label, items, placeholder, clean, suggest, display = v => v, onChange }: {
-  label: string; items: string[]; placeholder: string
+export function ListInput({ label, items, placeholder, hint, clean, suggest, display = v => v, onChange }: {
+  label: string; items: string[]; placeholder: string; hint?: string
   clean?: (raw: string) => string | { error: string }
   suggest?: (q: string) => Promise<Suggestion[]>
   display?: (v: string) => string
@@ -64,7 +64,7 @@ export function ListInput({ label, items, placeholder, clean, suggest, display =
     <div className="field">
       <span className="label">{label}</span>
       <SuggestInput label={label} placeholder={placeholder} suggest={suggest} onAdd={add} onType={() => setError('')} />
-      {error && <p className="error" role="alert">{error}</p>}
+      {error ? <p className="error" role="alert">{error}</p> : hint && <small>{hint}</small>}
       {items.length > 0 && (
         <ul className="chips">
           {items.map(v => (

@@ -1,4 +1,5 @@
 import type { Art, Page } from '../shared/types.ts'
+import { HttpError } from '../shared/error.ts'
 import { keys } from './keys.ts'
 import { byDate, cached, gather, getJson, uniqueBy } from './upstream.ts'
 
@@ -24,11 +25,10 @@ async function ask(params: Record<string, string>) {
     return raw
   } catch (e: any) {
     if (e?.upstream !== 401 && e?.upstream !== 403) throw e
-    const raw = await plain()
     // Only Danbooru itself answers with data. A page is a protection in between, and says nothing about the key.
     if (e.said !== undefined) refused = { key, at: Date.now(), why: alreadyIn(e.said) ? '' : `Danbooru answered “${e.said || 'Refused'}” (HTTP ${e.upstream}) for the name ${keys.danbooruLogin}, so this loads without your key. ${
       e.upstream === 403 ? 'The key may be limited: on Danbooru, let it read posts from any IP address.' : 'You can add both again in your profile.'}` }
-    return raw
+    return plain()
   }
 }
 const keyNotice = () => (refused.key && refused.key === mine() && refused.why || undefined)
@@ -59,18 +59,21 @@ export function toArt(p: any): (Art & { rating: string; all: string[] }) | null 
   }
 }
 
-/** Danbooru's own order of what's popular lately, or the best scores of a longer time. These don't count towards the two-tag limit. */
+/** Danbooru's own order of what's popular lately, or the best scores of a longer time. These don't count towards the tag limit. */
 export const trends = { now: 'order:rank', week: 'order:score age:<1w', month: 'order:score age:<1mo' }
 export interface DanbooruQuery { trend?: keyof typeof trends; queries: string[]; hide: string[]; sensitive: boolean; explicit: boolean; page: number }
 
-/** One request per followed tag, merged. That also sidesteps the two-tag limit for anonymous access. */
+/** How many tags one search may have depends on the account: two, or more with Gold. Danbooru decides. */
+const tooMany = (e: any) => { const n = e?.upstream === 422 && e.said?.match(/more than (\d+) tags/)?.[1]; return n ? `Danbooru lets you search ${n} tags at a time here. More takes a Gold account, signed in on Danbooru in this browser or added in your profile.` : '' }
+/** One request per followed tag, merged. */
 export async function posts({ trend, queries, hide, sensitive, explicit, page }: DanbooruQuery): Promise<Page<Art>> {
   const allowed = ['g', ...(sensitive ? ['s'] : []), ...(explicit ? ['q', 'e'] : [])]
   // Asked for by rating, or the few general posts would be lost among the rest.
   const asked = trend ? [`${trends[trend]} rating:${allowed.join(',')}`] : queries.length ? queries : ['']
+  let limited = ''
   const { results, failed } = await gather(asked, q =>
     cached(`danbooru:${q}:${page}`, trend ? 5 * 60_000 : 25_000, async () => {
-      const raw = await ask({ tags: q, limit: String(LIMIT), page: String(page) })
+      const raw = await ask({ tags: q, limit: String(LIMIT), page: String(page) }).catch(e => { limited = tooMany(e) || limited; throw limited ? new HttpError(422, limited) : e })
       return { full: raw.length >= LIMIT, items: (raw as any[]).map(toArt).filter(a => a !== null) }
     }))
   const hidden = new Set(hide)
@@ -81,7 +84,7 @@ export async function posts({ trend, queries, hide, sensitive, explicit, page }:
   return {
     items: trend ? unique : unique.sort(byDate),
     next: results.some(r => r.full) && page < 50 ? page + 1 : null,
-    notice: failed.length ? `Couldn’t load: ${failed.join(', ')}` : keyNotice(),
+    notice: failed.length ? `Couldn’t load: ${failed.join(', ')}${limited && `. ${limited}`}` : keyNotice(),
   }
 }
 

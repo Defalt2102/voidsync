@@ -30,7 +30,7 @@ export async function request(name: string, url: string | URL, headers: Record<s
   }
   if (res.ok) return res
   // Some sites say why.
-  const said = [401, 403].includes(res.status) ? await res.json().then(r => (typeof r?.message === 'string' ? r.message.slice(0, 120) : ''), () => undefined) : void await res.body?.cancel()
+  const said = [401, 403, 422].includes(res.status) ? await res.json().then(r => (typeof r?.message === 'string' ? r.message.slice(0, 120) : ''), () => undefined) : void await res.body?.cancel()
   console.warn(`[${name}] HTTP ${res.status} from ${new URL(url).host}`)
   if (res.status === 429) throw new HttpError(503, `${name} is limiting requests right now. It will recover on its own.`)
   if (res.status === 404) throw new HttpError(404, `${name} couldn’t find that.`)

@@ -32,7 +32,7 @@ const registry: Record<FeedKind, Def<any>> = {
     every: 30_000,
     query: z.object({
       trend: z.enum(['now', 'week', 'month']).optional(),
-      q: csv(/^[^\s,]+( [^\s,]+)?$/, 40, 'has too many tags. Danbooru allows two per search.'),
+      q: csv(/^[^\s,]+( [^\s,]+){0,11}$/, 40, 'has too many tags. Up to 12 fit in one search.'),
       hide: csv(/^[^\s,]+$/, 100, 'isn’t a single tag.'), sensitive: flag, explicit: flag, page,
     }),
     load: q => danbooru.posts({ trend: q.trend, queries: q.q, hide: q.hide, sensitive: q.sensitive, explicit: q.explicit, page: q.page }),

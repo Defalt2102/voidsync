@@ -1,5 +1,13 @@
 # Release notes
 
+## 1.20.3
+
+### Danbooru
+
+- **Searches with more than two tags for Gold accounts.** VoidSync used to stop at two for everyone.
+  - Put a space between tags. Danbooru decides how many your account may use.
+- **Suggestions work for every tag of a search,** not only the first.
+
 ## 1.20.2
 
 ### Danbooru
