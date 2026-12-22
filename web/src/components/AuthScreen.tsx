@@ -25,7 +25,7 @@ export function AuthScreen({ only }: { only?: 'login' }) {
       <motion.div className="auth-hero" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}>
         <img className="auth-logo" src="/logo.svg" alt="" />
         <h1>VoidSync</h1>
-        <p>Danbooru, Pixiv, X, VTubers and your friends, live on one endless canvas.</p>
+        <p>Danbooru, Gelbooru, Pixiv, X, VTubers and your friends, live on one endless canvas.</p>
       </motion.div>
       <motion.form className="auth-card" onSubmit={submit} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: 0.25 }}>
         {!only && <Segmented label="Account" value={mode} onChange={m => { setMode(m); setError('') }} options={[['register', 'Create account'], ['login', 'Sign in']]} />}

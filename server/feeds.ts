@@ -7,7 +7,8 @@ import { discordReady } from './discord.ts'
 import { maxUpload } from './files.ts'
 import { HttpError, parse } from './http.ts'
 import { autocomplete } from '../sources/danbooru.ts'
-import { danbooruImage, pixivImage } from './image.ts'
+import { autocomplete as onGelbooru } from '../sources/gelbooru.ts'
+import { danbooruImage, gelbooruImage, pixivImage } from './image.ts'
 import * as demo from './demo.ts'
 import type { Features } from '../shared/types.ts'
 import type { Feeds } from '../sources/index.ts'
@@ -30,16 +31,16 @@ export function feedRoutes(feeds: Feeds | null, isDemo: boolean, closed: () => b
     res.json(await feed.load())
   })
 
-  r.get('/danbooru/tags', async (req, res) => {
+  for (const [path, find] of [['/danbooru/tags', autocomplete], ['/gelbooru/tags', onGelbooru]] as const) r.get(path, async (req, res) => {
     const q = parse(z.string().trim().min(1).max(80), req.query.q).toLowerCase().replace(/ /g, '_')
-    res.json(isDemo ? demo.tagHits(q) : await autocomplete(q))
+    res.json(isDemo ? demo.tagHits(q) : await find(q))
   })
 
   r.get('/pixiv/artist/:id', async (req, res) => {
     const id = parse(z.string().regex(/^\d{1,12}$/, 'Paste a Pixiv profile link or its numeric ID.'), req.params.id)
     res.json({ id, name: isDemo ? `Artist ${id}` : await pixiv.artistName(id) })
   })
-  for (const [path, load] of [['/pixiv/image', pixivImage], ['/danbooru/image', danbooruImage]] as const) r.get(path, async (req, res) => {
+  for (const [path, load] of [['/pixiv/image', pixivImage], ['/danbooru/image', danbooruImage], ['/gelbooru/image', gelbooruImage]] as const) r.get(path, async (req, res) => {
     const img = await load(parse(z.string().max(500), req.query.u))
     res.set({ 'Content-Type': img.type, 'Cache-Control': 'private, max-age=604800, immutable' })
     // A closed tab mid-download is not an error worth reporting.

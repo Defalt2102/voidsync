@@ -4,7 +4,7 @@ import { LogOut, X } from 'lucide-react'
 import type { FollowSource } from '../../../shared/types.ts'
 import { errorText } from '../lib/api.ts'
 import { pixivArtist, youtubeChannel } from '../lib/feeds.ts'
-import { suggestTags } from '../lib/tags.ts'
+import { suggest } from '../lib/tags.ts'
 import { toggleFollow, useLibrary } from '../state/library.ts'
 import { signOut, updateMe, useSession } from '../state/session.ts'
 import { useUI } from '../state/ui.ts'
@@ -18,12 +18,14 @@ const Admin = lazy(() => import('./Admin.tsx').then(m => ({ default: m.Admin }))
 const titles = { follows: 'Following', profile: 'Your profile', admin: 'Admin' }
 
 type Found = { value: string; label: string }
+const byTag = async (raw: string) => {
+  const value = raw.trim().toLowerCase().replace(/ /g, '_')
+  return { value, label: value.replace(/_/g, ' ') }
+}
 /** Each source turns what people paste into something it can follow. */
 const sources: Record<FollowSource, { name: string; what: string; placeholder: string; find: (raw: string) => Promise<Found> }> = {
-  danbooru: { name: 'Danbooru', what: 'Artists, characters or any tag', placeholder: 'Search tags', find: async raw => {
-    const value = raw.trim().toLowerCase().replace(/ /g, '_')
-    return { value, label: value.replace(/_/g, ' ') }
-  } },
+  danbooru: { name: 'Danbooru', what: 'Artists, characters or any tag', placeholder: 'Search tags', find: byTag },
+  gelbooru: { name: 'Gelbooru', what: 'Artists, characters or any tag', placeholder: 'Search tags', find: byTag },
   pixiv: { name: 'Pixiv', what: 'Artists, by profile link or ID', placeholder: 'pixiv.net/users/…', find: async raw => {
     const id = raw.match(/users\/(\d+)/)?.[1] ?? raw.match(/^\s*(\d+)\s*$/)?.[1]
     if (!id) throw new Error('Paste a Pixiv profile link or its numeric ID.')
@@ -60,7 +62,7 @@ function Follows({ source }: { source: FollowSource }) {
   return (
     <section className="follow-group">
       <h3>{s.name}</h3><p className="dim">{s.what}</p>
-      <SuggestInput label={`Follow on ${s.name}`} placeholder={s.placeholder} suggest={source === 'danbooru' ? suggestTags : undefined} onAdd={add} onType={() => setError('')} busy={busy} />
+      <SuggestInput label={`Follow on ${s.name}`} placeholder={s.placeholder} suggest={source === 'danbooru' || source === 'gelbooru' ? suggest[source].tags : undefined} onAdd={add} onType={() => setError('')} busy={busy} />
       {error && <p className="error" role="alert">{error}</p>}
       <ul className="chips">
         <AnimatePresence mode="popLayout">

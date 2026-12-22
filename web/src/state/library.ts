@@ -1,6 +1,7 @@
 /** What you follow and what you saved. Changes show at once and reach your other tabs live. */
 import { create } from 'zustand'
 import type { Art, Folder, Folders, Follow, FollowSource } from '../../../shared/types.ts'
+import { complete } from '../lib/details.ts'
 import { api, errorText, get } from '../lib/api.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
 import { useSession } from './session.ts'
@@ -49,11 +50,13 @@ export async function toggleFollow(f: Follow) {
 }
 export async function toggleSave(art: Art) {
   const on = !useLibrary.getState().saved.has(art.key)
+  if (on) art = await complete(art)
   setSave(art.key, on ? art : null)
   try { await (on ? api('PUT', '/saves', art) : api('DELETE', `/saves/${encodeURIComponent(art.key)}`)) } catch (e) { setSave(art.key, on ? null : art); toast(errorText(e)) }
 }
 /** Moves artworks into a folder, or out of any with null. What isn't in the collection yet is saved first. */
 export async function putInFolder(art: Art, folder: number | null) {
+  art = await complete(art)
   const { saved, places } = useLibrary.getState(), before = places[art.key] ?? null, fresh = !saved.has(art.key)
   if (!fresh && before === folder) return
   setSave(art.key, art); setPlace(art.key, folder)

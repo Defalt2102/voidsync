@@ -14,6 +14,7 @@ import { sendMessage, titleOf, useSocial, writable } from '../state/social.ts'
 import { openArt, toast } from '../state/ui.ts'
 import { errorText } from './api.ts'
 import { useCompanion } from './companion.ts'
+import { complete } from './details.ts'
 import { openInside, openWindow } from './inside.ts'
 import { canCopyPictures, copyPicture, copyText, savePicture } from './save.ts'
 
@@ -61,8 +62,8 @@ export function artItems(art: Art, open?: () => void): Section[] {
       { label: saved ? 'Remove from collection' : 'Save to collection', icon: saved ? StarOff : Star, run: () => toggleSave(art) },
       folderItem(art),
       shareItem({ attachment: { art } }), followItem(art.source, art.artistKey, art.artist)],
-    [reachable && { label: 'Download picture', icon: FolderDown, run: doing(() => savePicture(art.full, `${art.title} by ${art.artist}`)) },
-      reachable && canCopyPictures() && { label: 'Copy picture', icon: Images, run: doing(() => copyPicture(art.full), 'Picture copied.') },
+    [reachable && { label: 'Download picture', icon: FolderDown, run: doing(() => complete(art).then(a => savePicture(a.full, `${a.title} by ${a.artist}`))) },
+      reachable && canCopyPictures() && { label: 'Copy picture', icon: Images, run: doing(() => complete(art).then(a => copyPicture(a.full)), 'Picture copied.') },
       copyItem('Copy link', art.url), windowItem(art.url)],
   ]
 }

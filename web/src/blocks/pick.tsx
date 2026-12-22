@@ -10,7 +10,7 @@ import { NEEDS_COMPANION, loadFeed, useEpoch } from '../lib/feeds.ts'
 import { dragArt } from '../lib/drag.ts'
 import { artItems, offer, openOne } from '../lib/menu.ts'
 import { useRemoteImage, useWalled } from '../lib/remoteImage.ts'
-import { suggestSearch, suggestTags } from '../lib/tags.ts'
+import { suggest } from '../lib/tags.ts'
 import { address } from '../lib/useFeed.ts'
 import { openArts, useAlbums } from '../state/albums.ts'
 import { useLibrary } from '../state/library.ts'
@@ -108,8 +108,8 @@ export function Settings({ block, config, setConfig }: BlockProps) {
     <div className="field"><span className="label">Draw from</span><Segmented label={`Draw from ${block.id}`} value={saved ? 'saved' : 'tags'} onChange={from => setConfig({ from })} options={[['tags', 'Danbooru tags'], ['saved', 'My collection']]} /></div>
     {saved ? <label className="field"><span className="label">Folder</span><select value={String(config.folder ?? 'all')} onChange={e => setConfig({ folder: /^\d+$/.test(e.target.value) ? +e.target.value : e.target.value })}>
       <option value="all">Everything I saved</option>{folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}{Object.values(albums).map(a => <option key={a.id} value={`a${a.id}`}>{a.name} (shared)</option>)}</select></label>
-      : <><ListInput label="Tags" items={config.tags} display={pretty} placeholder="hatsune_miku" hint="Each draw uses one of these. Put a space between tags to combine them." suggest={suggestSearch} clean={clean} onChange={tags => setConfig({ tags })} />
-        <ListInput label="Never with" items={config.hide} display={pretty} placeholder="spider" suggest={suggestTags} clean={r => r.trim().toLowerCase().replace(/\s+/g, '_')} onChange={hide => setConfig({ hide })} />
+      : <><ListInput label="Tags" items={config.tags} display={pretty} placeholder="hatsune_miku" hint="Each draw uses one of these. Put a space between tags to combine them." suggest={suggest.danbooru.search} clean={clean} onChange={tags => setConfig({ tags })} />
+        <ListInput label="Never with" items={config.hide} display={pretty} placeholder="spider" suggest={suggest.danbooru.tags} clean={r => r.trim().toLowerCase().replace(/\s+/g, '_')} onChange={hide => setConfig({ hide })} />
         <Toggle label="Include sensitive posts" hint="Swimwear and similar." on={!!config.sensitive} onChange={sensitive => setConfig({ sensitive })} />
         <AdultToggle label="Include explicit posts" hint="Questionable and explicit ratings. Adults only." yes="Yes, show explicit posts" on={!!config.explicit} onChange={explicit => setConfig({ explicit })} /></>}
     <Toggle label="New picture by itself" on={!!config.timer} onChange={timer => setConfig({ timer, paused: false })} />

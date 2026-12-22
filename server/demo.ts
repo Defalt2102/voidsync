@@ -30,7 +30,7 @@ export function art(source: Source, seed: string, page: number): Page<Art> {
     return {
       key: `${source}:${id}`, source, title: pick(r, SUBJECTS), artist: artist.replace(/_/g, ' '), artistKey: source === 'pixiv' ? String(1000 + ARTISTS.indexOf(artist)) : artist,
       tags: [artist, ...TAGS.filter(() => r() > 0.45)], thumb: src, full: src, w, h,
-      url: source === 'pixiv' ? 'https://www.pixiv.net/' : 'https://danbooru.donmai.us/', createdAt: new Date(n * TICK).toISOString(),
+      url: source === 'pixiv' ? 'https://www.pixiv.net/' : source === 'gelbooru' ? 'https://gelbooru.com/' : 'https://danbooru.donmai.us/', createdAt: new Date(n * TICK).toISOString(),
     }
   })
   return { items, next: page < 8 ? page + 1 : null, demo: true }
@@ -97,6 +97,7 @@ export function streams(q: { everyone: boolean; channels: string[]; week?: boole
 export const tagHits = (q: string) => [...ARTISTS.map(value => ({ value, count: 120, kind: 'artist' })), ...TAGS.map(value => ({ value, count: 52000, kind: 'tag' })), { value: 'virtual_youtuber', count: 410000, kind: 'tag' }].filter(t => t.value.includes(q)).slice(0, 8)
 
 export const samples: Record<FeedKind, (q: any) => Page<unknown>> = {
+  gelbooru: q => art('gelbooru', q.q.join(), q.page),
   danbooru: q => q.random ? { items: art('danbooru', q.q.join() + q.random, 1).items, next: null, demo: true } : art('danbooru', q.q.join(), q.page), pixiv: q => art('pixiv', q.mode + q.ranking + q.q.join(), q.page),
   twitter: q => tweets(q.q), news: () => news(), streams: q => streams(q),
 }

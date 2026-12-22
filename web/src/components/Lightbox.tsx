@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react'
 import type { Art } from '../../../shared/types.ts'
 import { artItems, offer } from '../lib/menu.ts'
+import { look, useDetailed } from '../lib/details.ts'
 import { useOverlay } from '../lib/overlay.ts'
 import { imageUrl, useRemoteImage } from '../lib/remoteImage.ts'
 import { toggleFollow, useFollowing } from '../state/library.ts'
@@ -10,22 +11,22 @@ import { useUI } from '../state/ui.ts'
 import { SaveButton } from './SaveButton.tsx'
 import { IconButton, spring } from './ui.tsx'
 
-function FollowTag({ tag }: { tag: string }) {
-  const on = useFollowing('danbooru', tag)
+function FollowTag({ tag, source }: { tag: string; source: 'danbooru' | 'gelbooru' }) {
+  const on = useFollowing(source, tag)
   const label = tag.replace(/_/g, ' ')
-  return <button className={`tag ${on ? 'on' : ''}`} aria-pressed={on} title={on ? `Unfollow ${label}` : `Follow ${label}`} onClick={() => void toggleFollow({ source: 'danbooru', value: tag, label })}>{label}</button>
+  return <button className={`tag ${on ? 'on' : ''}`} aria-pressed={on} title={on ? `Unfollow ${label}` : `Follow ${label}`} onClick={() => void toggleFollow({ source, value: tag, label })}>{label}</button>
 }
 function Details({ art }: { art: Art }) {
   const on = useFollowing(art.source, art.artistKey)
   return (
     <div className="details">
       <h2>{art.title}</h2>
-      <div className="row"><span>by {art.artist}</span>
+      <div className="row">{art.artist && <span>by {art.artist}</span>}
         {art.artistKey && <button className={`btn ${on ? '' : 'primary'}`} aria-pressed={on} onClick={() => void toggleFollow({ source: art.source, value: art.artistKey, label: art.artist })}>{on ? 'Following' : 'Follow artist'}</button>}</div>
-      <div className="row"><SaveButton art={art} labelled /><a className="btn" href={art.url} target="_blank" rel="noreferrer"><ExternalLink size={16} />Open on {art.source === 'pixiv' ? 'Pixiv' : 'Danbooru'}</a></div>
+      <div className="row"><SaveButton art={art} labelled /><a className="btn" href={art.url} target="_blank" rel="noreferrer"><ExternalLink size={16} />Open on {{ pixiv: 'Pixiv', danbooru: 'Danbooru', gelbooru: 'Gelbooru' }[art.source]}</a></div>
       {art.tags.length > 0 && <>
-        <p className="dim">{art.source === 'danbooru' ? 'Tags. Click one to follow it.' : 'Tags'}</p>
-        <div className="tags">{art.tags.map(t => (art.source === 'danbooru' ? <FollowTag key={t} tag={t} /> : <span key={t} className="tag">{t}</span>))}</div>
+        <p className="dim">{art.source !== 'pixiv' ? 'Tags. Click one to follow it.' : 'Tags'}</p>
+        <div className="tags">{art.tags.map(t => (art.source !== 'pixiv' ? <FollowTag key={t} tag={t} source={art.source} /> : <span key={t} className="tag">{t}</span>))}</div>
       </>}
     </div>
   )
@@ -56,7 +57,8 @@ export function Lightbox() {
   useOverlay(dialog, open, close)
   const next = box?.items[box.index + 1]
   useEffect(() => { if (next) new Image().src = imageUrl(next.full) }, [next])
-  const art = box?.items[box.index]
+  const listed = box?.items[box.index], [art] = useDetailed(listed ? [listed] : [])
+  useEffect(() => { if (listed) void look(listed) }, [listed])
   return (
     <dialog ref={dialog} tabIndex={-1} className="lightbox" onClose={close} aria-label={art?.title}
       onContextMenu={e => { if (art) offer(e, ...artItems(art)) }}

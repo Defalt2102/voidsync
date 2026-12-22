@@ -1,5 +1,5 @@
 /**
- * Images from Danbooru and Pixiv. Both turn some requests away, so there is a
+ * Images from Danbooru, Gelbooru and Pixiv. They turn some requests away, so there is a
  * second way: through the companion, or through a server that loads the feeds.
  */
 import { useEffect, useState } from 'react'
@@ -8,9 +8,11 @@ import { reach, relayed, relayUrl, useBlocked } from './relay.ts'
 import { useCompanion } from './companion.ts'
 import { onServer } from './feeds.ts'
 
-const HOSTS = /^https:\/\/(cdn\.donmai\.us|i\.pximg\.net)\//
+const HOSTS = /^https:\/\/(cdn\.donmai\.us|img\d\.gelbooru\.com|i\.pximg\.net)\//
+/** Gelbooru has no sample of small pictures. Its thumbnail then has to do. */
+export const smaller = (url: string) => { const s = url.replace(/^(https:\/\/img\d\.gelbooru\.com\/)samples\/(.+)\/sample_/, '$1thumbnails/$2/thumbnail_'); return s === url ? undefined : s }
 /** Older saves point at the server's copy. */
-export const original = (url: string) => { const m = url.match(/^\/api\/(?:(?:pixiv|danbooru)\/image|relay)\?u=(.+)$/); return m ? decodeURIComponent(m[1]) : url }
+export const original = (url: string) => { const m = url.match(/^\/api\/(?:(?:pixiv|danbooru|gelbooru)\/image|relay)\?u=(.+)$/); return m ? decodeURIComponent(m[1]) : url }
 /** Hosts that refused this browser, and when. For a while, images skip the direct attempt. */
 const turned = new Map<string, number>()
 const refused = { has: (host: string) => Date.now() - (turned.get(host) ?? -Infinity) < 60_000 }
@@ -62,7 +64,7 @@ function first(url: string): string | undefined {
   if (relayed(u)) return relayUrl(u)
   return copies.get(u) ?? (refused.has(host) && useCompanion.getState().version ? undefined : u)
 }
-const second = (u: string) => (onServer() ? `/api/${u.includes('pximg') ? 'pixiv' : 'danbooru'}/image?u=${encodeURIComponent(u)}` : undefined)
+const second = (u: string) => (onServer() ? `/api/${u.includes('pximg') ? 'pixiv' : u.includes('gelbooru') ? 'gelbooru' : 'danbooru'}/image?u=${encodeURIComponent(u)}` : undefined)
 export const imageUrl = (url: string) => first(url) ?? ''
 
 export function useRemoteImage(url: string) {
@@ -80,6 +82,8 @@ export function useRemoteImage(url: string) {
     return () => { here = false }
   }, [url, version, fetching])
   const onError = () => {
+    const small = smaller(original(url))
+    if (small && now.src !== first(small) && (onServer() || version)) return set({ url, version, src: first(small), failed: false })
     const u = original(url), host = u.match(HOSTS)?.[1]
     // A copy that was let go to save memory is fetched again.
     if (host && now.src?.startsWith('blob:') && copies.get(u) !== now.src) return set({ url, version, src: undefined, failed: false })

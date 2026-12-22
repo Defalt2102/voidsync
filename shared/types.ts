@@ -1,7 +1,7 @@
 import type { EmoteServer } from './emotes.ts'
 
-export type Source = 'danbooru' | 'pixiv'
-export type FollowSource = 'danbooru' | 'pixiv' | 'twitter' | 'youtube'
+export type Source = 'danbooru' | 'gelbooru' | 'pixiv'
+export type FollowSource = 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'youtube'
 export type Theme = 'dark' | 'light'
 
 export interface User {
@@ -32,7 +32,7 @@ export interface Art {
   source: Source
   title: string
   artist: string
-  /** What to follow: an artist tag on Danbooru, a user id on Pixiv. */
+  /** What to follow: an artist tag on Danbooru and Gelbooru, a user id on Pixiv. */
   artistKey: string
   tags: string[]
   thumb: string
@@ -70,7 +70,7 @@ export interface Folders { folders: Folder[]; /** Folder ids by artwork key. */ 
 export interface Follow { source: FollowSource; value: string; label: string }
 
 export type BlockType =
-  | 'danbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist' | 'room'
+  | 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist' | 'room'
   | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess'
   /** A mat other blocks lie on. It's stored like a block, so it syncs like one. */
   | 'group'
@@ -165,7 +165,7 @@ export interface Game extends Joint { round: number; host: number | null; on: bo
 /** One of a user's canvases. The first is always `main`. */
 export interface BoardInfo { id: string; name: string }
 export interface BoardPatch { upsert: Block[]; remove: string[] }
-export type FeedKind = 'danbooru' | 'pixiv' | 'twitter' | 'news' | 'streams'
+export type FeedKind = 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams'
 
 /** Pushed from server to browser. */
 export type ServerEvent =

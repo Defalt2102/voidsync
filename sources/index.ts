@@ -6,6 +6,7 @@ import { z } from 'zod'
 import type { FeedKind, Page } from '../shared/types.ts'
 import { parse } from '../shared/error.ts'
 import * as danbooru from './danbooru.ts'
+import * as gelbooru from './gelbooru.ts'
 import { news } from './news.ts'
 import * as pixiv from './pixiv.ts'
 import { streams } from './streams.ts'
@@ -38,6 +39,17 @@ const registry: Record<FeedKind, Def<any>> = {
       random: z.string().max(20).optional(),
     }),
     load: q => q.random ? danbooru.random({ queries: q.q, hide: q.hide, sensitive: q.sensitive, explicit: q.explicit }) : danbooru.posts({ trend: q.trend, queries: q.q, hide: q.hide, sensitive: q.sensitive, explicit: q.explicit, page: q.page }),
+  }),
+  gelbooru: define({
+    every: 60_000,
+    query: z.object({
+      /** Everything about one picture, rather than a list. */
+      post: z.coerce.number().int().positive().optional(),
+      trend: z.enum(['now', 'week', 'month']).optional(),
+      q: csv(/^[^\s,]+( [^\s,]+){0,11}$/, 40, 'has too many tags. Up to 12 fit in one search.'),
+      hide: csv(/^[^\s,]+$/, 100, 'isn’t a single tag.'), sensitive: flag, explicit: flag, page,
+    }),
+    load: async q => (q.post ? { items: [await gelbooru.post(q.post)], next: null } : gelbooru.posts({ trend: q.trend, queries: q.q, hide: q.hide, sensitive: q.sensitive, explicit: q.explicit, page: q.page })),
   }),
   pixiv: define({
     every: 120_000,

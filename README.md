@@ -2,7 +2,7 @@
 
 # VoidSync
 
-Danbooru, Pixiv, X, VTubers and your friends, live on one endless canvas.
+Danbooru, Gelbooru, Pixiv, X, VTubers and your friends, live on one endless canvas.
 
 ![VoidSync in dark mode](docs/dark.jpg)
 
@@ -24,9 +24,9 @@ npm start        # http://localhost:3000
 
 - **A blank, dotted canvas** to fill with blocks. Double-click where you want a block, or drag one out of the menu. Move blocks by their header, resize them at the edges, pan and zoom anywhere. Scroll to zoom, drag the background to move around. *Tidy up* packs everything neatly.
 - **The void.** Blocks come out of the black hole at the bottom. Drop one back in to remove it.
-- **Nineteen blocks:** Danbooru, Pixiv, X / Twitter, streams, stream calendar, news, video player, watchroom, radio, chat, friend activity, collection, random pick, drawing board, guess the character, checklist, countdown, note and clock. Add any of them more than once, each with its own settings, name and colour.
+- **Twenty blocks:** Danbooru, Gelbooru, Pixiv, X / Twitter, streams, stream calendar, news, video player, watchroom, radio, chat, friend activity, collection, random pick, drawing board, guess the character, checklist, countdown, note and clock. Add any of them more than once, each with its own settings, name and colour.
 - **Groups:** mats that carry several blocks at once. Focus on one, and its blocks fill the screen.
-- **Follow** Danbooru tags and artists, Pixiv artists, X accounts and YouTube channels.
+- **Follow** Danbooru and Gelbooru tags and artists, Pixiv artists, X accounts and YouTube channels.
 - **Chat** with friends in private or group chats, with replies, emoji reactions, deleting, who’s online, typing and unread counts. Share images, videos, artwork and GIFs, upload a profile picture, and link Discord to show your banner and find people you know. Explicit pictures are blurred until you choose to see them. Pin a chat to the screen to keep writing while a video is in fullscreen, and drag posts from X into a chat.
 - **Checklists** to share. Send one to a chat or give friends its code, and everyone ticks things off together.
 - **Drawing boards, radios, countdowns and a guessing game** to share the same way. The game's characters come from AniList.
@@ -63,6 +63,7 @@ The companion only answers pages you connect this way. With your sign-ins it rea
 | Source | Without an account | With your account |
 | --- | --- | --- |
 | Danbooru | Works | Name and API key: higher limits |
+| Gelbooru | Works, with companion 1.8 or newer | |
 | Pixiv | Rankings, tags, artists | Sign in on pixiv.net in the same browser |
 | X / Twitter | X's embedded timelines, one account at a time, often limited | Sign in on x.com: the real X, with your timeline, accounts and hashtags |
 | Streams | YouTube, Twitch and Kick channels: live streams and new videos | Holodex key (free): every VTuber who's live |
@@ -72,7 +73,7 @@ The companion only answers pages you connect this way. With your sign-ins it rea
 
 Keys are added in the profile and stay in that browser. These sites don't push updates to others, so each open page checks its feeds every 30 seconds to 3 minutes while it's visible.
 
-Pixiv, YouTube uploads and X use public but undocumented or limited interfaces, which can change. Sensitive posts are off by default. Danbooru blocks can also show explicit posts after an age confirmation; Pixiv blocks never show R-18 works.
+Gelbooru, Pixiv, YouTube uploads and X use public but undocumented or limited interfaces, which can change. Sensitive posts are off by default. Danbooru and Gelbooru blocks can also show explicit posts after an age confirmation; Pixiv blocks never show R-18 works.
 
 **Blocked countries:** where a country or provider blocks Danbooru or Pixiv, the companion can't reach them. VoidSync notices that and loads them through your server for 12 hours, then tries directly again. Only public posts and pictures go this way, never anyone's keys or sign-ins. It helps only if your server stands where the site isn't blocked. Some blocks have legal reasons, such as age checks, and as the server's owner you answer for what it passes on. Set `RELAY=0` to turn it off.
 

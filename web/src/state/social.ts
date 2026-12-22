@@ -1,4 +1,5 @@
 /** Friends, chats, presence, typing. Everything here is driven by live events. */
+import { complete } from '../lib/details.ts'
 import { original } from '../lib/remoteImage.ts'
 import { create } from 'zustand'
 import type { Art, Conversation, Friend, Message, Muted, Outgoing, Quote, Reaction, Social, User } from '../../../shared/types.ts'
@@ -82,9 +83,9 @@ async function rated(o?: Outgoing): Promise<Outgoing | undefined> {
   return { art: { ...o.art, explicit: found?.items[0]?.explicit ?? true } }
 }
 /** An artwork the way others can see it. */
-export const shareable = async (art: Art) => ((await rated(portable({ art }))) as { art: Art }).art
+export const shareable = async (art: Art) => ((await rated(portable({ art: await complete(art) }))) as { art: Art }).art
 export async function sendMessage(id: number, body: string, given?: Outgoing, replyTo?: number) {
-  const attachment = await rated(portable(given))
+  const attachment = await rated(portable(given && 'art' in given ? { art: await complete(given.art) } : given))
   append(id, [await api<Message>('POST', `/conversations/${id}/messages`, { body, attachment, replyTo })])
 }
 export const editMessage = (m: Message, body: string) => api('PATCH', `/conversations/${m.conversationId}/messages/${m.id}`, { body })

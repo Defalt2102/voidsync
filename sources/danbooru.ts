@@ -6,7 +6,7 @@ import { byDate, cached, gather, getJson, uniqueBy } from './upstream.ts'
 const BASE = 'https://danbooru.donmai.us'
 const LIMIT = 60
 /** Never shown beyond the general rating, whatever the settings say. */
-const MINORS = new Set(['loli', 'shota', 'oppai_loli', 'toddlercon', 'toddler', 'baby', 'infant', 'child', 'female_child', 'male_child', 'aged_down', 'kindergarten_uniform'])
+export const MINORS = new Set(['loli', 'shota', 'oppai_loli', 'toddlercon', 'toddler', 'baby', 'infant', 'child', 'female_child', 'male_child', 'aged_down', 'kindergarten_uniform'])
 const words = (s?: string) => (s ?? '').split(' ').filter(Boolean)
 const pretty = (tag: string) => tag.replace(/_/g, ' ')
 

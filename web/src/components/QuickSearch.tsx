@@ -32,7 +32,7 @@ function detailOf(b: Block, me: number) {
   if (b.type === 'draw' || b.type === 'countdown' || b.type === 'guess') return ({ draw: drawings, countdown: countdowns, guess: games }[b.type].use.getState().all as Record<number, { name: string }>)[c.id]?.name
   if (b.type === 'room' || b.type === 'radio') return useRooms.getState().rooms[c.room]?.name
   if (b.type === 'note') return String(c.text ?? '').trim().slice(0, 60)
-  if (b.type === 'danbooru' || b.type === 'pixiv') return c.artist?.name ?? (c.mode === 'tags' ? c.tags?.join(' ') : undefined)
+  if (b.type === 'danbooru' || b.type === 'gelbooru' || b.type === 'pixiv') return c.artist?.name ?? (c.mode === 'tags' ? c.tags?.join(' ') : undefined)
 }
 function hits(): Hit[] {
   const { boards, board } = useBoard.getState(), { conversations, friends } = useSocial.getState(), me = useSession.getState().me!, dark = useSession.getState().theme === 'dark'

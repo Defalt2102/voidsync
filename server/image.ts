@@ -4,6 +4,7 @@ import { headers } from '../sources/pixiv.ts'
 import { request } from '../sources/upstream.ts'
 
 export const danbooruImage = (u: string) => fetchImage('Danbooru', 'https://cdn.donmai.us', u, { Referer: 'https://danbooru.donmai.us/' })
+export const gelbooruImage = (u: string) => fetchImage('Gelbooru', u.match(/^https:\/\/img\d\.gelbooru\.com(?=\/)/)?.[0] ?? '', u, { Referer: 'https://gelbooru.com/' })
 export const pixivImage = (u: string) => fetchImage('Pixiv', 'https://i.pximg.net', u, headers())
 
 export async function fetchImage(name: string, origin: string, u: string, headers?: Record<string, string>) {

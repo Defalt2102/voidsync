@@ -304,7 +304,7 @@ export function playVideo(url: string) {
 /** Shows an artist's works in a block of the site they're from. Its own settings stay, for when the person goes back. */
 export function showArtist({ source, artistKey, artist }: Art) {
   const all = Object.values(useBoard.getState().blocks).filter(b => b.type === source).sort((a, b) => b.z - a.z)
-  const by = { key: artistKey, name: source === 'danbooru' ? artistKey.replace(/_/g, ' ') : artist }
+  const by = { key: artistKey, name: source === 'pixiv' ? artist : artistKey.replace(/_/g, ' ') }
   const block = all.find(b => b.config.artist?.key === artistKey) ?? all[0]
   if (!block) return void addBlock(source, { artist: by })
   updateConfig(block.id, { artist: by })

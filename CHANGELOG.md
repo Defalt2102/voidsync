@@ -1,5 +1,13 @@
 # Release notes
 
+## 1.28.0
+
+- **New block: Gelbooru.** It works like the Danbooru block, with the same settings.
+  - Follow tags, see what's popular, or choose your own.
+  - No account or key needed.
+- **Please update the companion to 1.8.** Gelbooru only shows its pictures with it.
+  - Everything else keeps working with the one you have.
+
 ## 1.27.1
 
 - **Firefox now keeps the companion.** Mozilla signed it, so you add it once, with one click.

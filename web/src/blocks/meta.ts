@@ -4,6 +4,7 @@ import type { BlockType } from '../../../shared/types.ts'
 export interface Meta { name: string; blurb: string; w: number; h: number; minW: number; minH: number; config: Record<string, unknown> }
 export const meta: Record<BlockType, Meta> = {
   danbooru: { name: 'Danbooru', blurb: 'Tags and artists you follow', w: 528, h: 672, minW: 240, minH: 240, config: { mode: 'tags', tags: ['virtual_youtuber'], hide: [], size: 'm' } },
+  gelbooru: { name: 'Gelbooru', blurb: 'Tags and artists, from Gelbooru', w: 528, h: 672, minW: 240, minH: 240, config: { mode: 'tags', tags: ['virtual_youtuber'], hide: [], size: 'm' } },
   pixiv: { name: 'Pixiv', blurb: 'Rankings, tags and artists', w: 456, h: 576, minW: 240, minH: 240, config: { mode: 'ranking', ranking: 'daily', tags: [], size: 'm' } },
   twitter: { name: 'X / Twitter', blurb: 'Your timeline, accounts, hashtags', w: 384, h: 576, minW: 288, minH: 240, config: { mode: 'home', watch: ['hololive_En', 'NIJISANJI_World'] } },
   streams: { name: 'Streams', blurb: 'Channels you like, live and new', w: 432, h: 480, minW: 264, minH: 216, config: { mode: 'mine', org: '', links: [] } },
@@ -24,4 +25,4 @@ export const meta: Record<BlockType, Meta> = {
   group: { name: 'Group', blurb: 'A mat to keep blocks together', w: 720, h: 528, minW: 240, minH: 144, config: {} },
   clock: { name: 'Clock', blurb: 'Your time and other cities', w: 312, h: 168, minW: 216, minH: 144, config: { zones: ['Asia/Tokyo'] } },
 }
-export const blockOrder: BlockType[] = ['danbooru', 'pixiv', 'twitter', 'streams', 'calendar', 'news', 'video', 'room', 'radio', 'chat', 'activity', 'saved', 'pick', 'draw', 'guess', 'checklist', 'countdown', 'note', 'clock', 'group']
+export const blockOrder: BlockType[] = ['danbooru', 'gelbooru', 'pixiv', 'twitter', 'streams', 'calendar', 'news', 'video', 'room', 'radio', 'chat', 'activity', 'saved', 'pick', 'draw', 'guess', 'checklist', 'countdown', 'note', 'clock', 'group']

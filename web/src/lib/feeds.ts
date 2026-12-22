@@ -21,9 +21,9 @@ export const useEpoch = create<{ n: number }>(() => ({ n: 0 }))
 let loading: ReturnType<typeof start> | undefined
 export const local = () => (loading ??= start())
 async function start() {
-  const [sources, up, { Watcher }, { keys }, danbooru, pixiv, streams] = await Promise.all([
+  const [sources, up, { Watcher }, { keys }, danbooru, gelbooru, pixiv, streams] = await Promise.all([
     import('../../../sources/index.ts'), import('../../../sources/upstream.ts'), import('../../../sources/watcher.ts'), import('../../../sources/keys.ts'),
-    import('../../../sources/danbooru.ts'), import('../../../sources/pixiv.ts'), import('../../../sources/streams.ts'),
+    import('../../../sources/danbooru.ts'), import('../../../sources/gelbooru.ts'), import('../../../sources/pixiv.ts'), import('../../../sources/streams.ts'),
   ])
   up.setTransport(async (url, headers) => {
     if (useCompanion.getState().version) return reach(url.href, headers)
@@ -42,7 +42,7 @@ async function start() {
   document.addEventListener('visibilitychange', () => watch())
   addEventListener('online', () => watch()); addEventListener('offline', () => watch())
   watch()
-  return { feeds, keys, reset: up.forget, watcher: watcher as Watcher, danbooru, pixiv, streams }
+  return { feeds, keys, reset: up.forget, watcher: watcher as Watcher, danbooru, gelbooru, pixiv, streams }
 }
 
 const handlers = new Map<string, Set<(p: Page<any>) => void>>()
@@ -80,8 +80,8 @@ useCompanion.subscribe((c, p) => { if (c.version !== p.version && useSession.get
 // A block was found or lifted: what failed before loads anew.
 useBlocked.subscribe(() => { if (useSession.getState().me && !onServer()) void sourcesChanged(() => {}) })
 
-export const findTags = async (q: string) => (onServer() ? get<{ value: string; count: number; kind: string }[]>(`/danbooru/tags?q=${encodeURIComponent(q)}`)
-  : (await local()).danbooru.autocomplete(q.trim().toLowerCase().replace(/ /g, '_')))
+export const findTags = async (q: string, site: 'danbooru' | 'gelbooru') => (onServer() ? get<{ value: string; count: number; kind: string }[]>(`/${site}/tags?q=${encodeURIComponent(q)}`)
+  : (await local())[site].autocomplete(q.trim().toLowerCase().replace(/ /g, '_')))
 export const pixivArtist = async (id: string) => (onServer() ? (await get<{ name: string }>(`/pixiv/artist/${id}`)).name : (await local()).pixiv.artistName(id))
 export const youtubeChannel = async (handle: string) => (onServer() ? get<{ id: string; name: string }>(`/youtube/channel/${encodeURIComponent(handle)}`)
   : (await local()).streams.resolveChannel(handle))

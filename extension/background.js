@@ -9,6 +9,9 @@ const ROUTES = [
   // Checks a name and key you entered. The sign-in in this browser plays no part.
   { host: 'danbooru.donmai.us', paths: /^\/profile\.json$/, query: /[?&]only=id%2Cname(&|$)/ },
   { host: 'cdn.donmai.us', paths: /^\//, cookies: true, image: true },
+  // Public pages only: search results, one post, tag suggestions. Without your sign-in.
+  { host: 'gelbooru.com', paths: /^\/index\.php$/, query: /^\?page=(post&s=(list|view)|autocomplete2)&/ },
+  { host: 'img1.gelbooru.com', paths: /^\//, image: true }, { host: 'img2.gelbooru.com', paths: /^\//, image: true }, { host: 'img3.gelbooru.com', paths: /^\//, image: true }, { host: 'img4.gelbooru.com', paths: /^\//, image: true },
   { host: 'www.pixiv.net', paths: /^\/(ranking\.php|ajax\/search\/artworks\/[^/]+|ajax\/user\/\d+(\/profile\/(all|illusts))?)$/, cookies: true },
   { host: 'i.pximg.net', paths: /^\//, image: true },
   { host: 'www.youtube.com', paths: /^\/feeds\/videos\.xml$/ },
@@ -223,7 +226,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
 })
 
 /**
- * Pixiv only hands out images to pages that say they came from Pixiv.
+ * Pixiv and Gelbooru only hand out images to pages that say they came from there.
  * Danbooru wants programs to say what they are, and turns away those that look like a browser.
  */
 async function rules(list) {
@@ -234,10 +237,11 @@ async function rules(list) {
     action: { type: 'modifyHeaders', requestHeaders: Object.entries(headers).map(([header, value]) => ({ header, operation: 'set', value })) },
   })
   await chrome.declarativeNetRequest.updateDynamicRules({
-    removeRuleIds: [1, 2, 3],
+    removeRuleIds: [1, 2, 3, 4],
     addRules: [
       rule(1, ['i.pximg.net', 'www.pixiv.net'], { referer: 'https://www.pixiv.net/' }),
       rule(2, ['danbooru.donmai.us', 'cdn.donmai.us'], { referer: 'https://danbooru.donmai.us/', 'user-agent': `VoidSync/${chrome.runtime.getManifest().version} (browser companion)` }),
+      rule(4, ['gelbooru.com'], { referer: 'https://gelbooru.com/' }),
       // X forbids other sites to show its pages. This lifts it for connected VoidSync pages only.
       ...(list.length ? [{
         id: 3, condition: { requestDomains: ['x.com'], initiatorDomains: [...from.slice(1), 'x.com'], resourceTypes: ['sub_frame'] },
