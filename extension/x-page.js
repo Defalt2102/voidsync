@@ -7,13 +7,19 @@ if (window !== window.top && window.name === 'voidsync-x') (() => {
   try { ServiceWorkerContainer.prototype.register = () => Promise.reject(new Error('Not available here')) } catch { /* not supported */ }
 
   const EVERY = 2 * 60_000, QUARTER = 15 * 60_000
-  let last = Date.now(), pausedUntil = 0, reloaded = Date.now(), visible = true, heard = 0
+  // When X shows an error or nothing at all, how long to wait before each new try, and how long X may be silent.
+  const RETRY = [8000, 30_000, 2 * 60_000, 10 * 60_000], SILENT = 45_000
+  let failed = 0
+  const tries = n => { try { if (n === undefined) return Number(sessionStorage.voidsyncTries) || 0; sessionStorage.voidsyncTries = n } catch { return 0 } }
+  let last = Date.now(), pausedUntil = 0, opened = Date.now(), reloaded = opened, visible = true, heard = 0
   new PerformanceObserver(l => {
     for (const e of l.getEntries()) {
       if (!/\/graphql\/[^/]+\/\w*(Timeline|Tweets)/.test(e.name)) continue
       heard = last = Date.now()
       // X counts requests in blocks of 15 minutes.
       if (e.responseStatus === 429) pausedUntil = Date.now() + QUARTER
+      if (e.responseStatus >= 400) failed ||= Date.now()
+      else { failed = 0; tries(0) }
     }
   }).observe({ type: 'resource', buffered: true })
   addEventListener('DOMContentLoaded', () => new IntersectionObserver(l => { visible = l.at(-1).isIntersecting }).observe(document.documentElement))
@@ -28,8 +34,16 @@ if (window !== window.top && window.name === 'voidsync-x') (() => {
       document.body.dispatchEvent(new KeyboardEvent(type, { key: '.', code: 'Period', keyCode: code, which: code, charCode: type === 'keypress' ? 46 : 0, bubbles: true, cancelable: true }))
     }
   }
+  /** Only a page without a single post is loaded again, so nothing anyone reads goes away. */
+  function broken(now) {
+    if (now < pausedUntil || !live() || place() !== start || busy() || document.querySelector('article')) return false
+    // Silence can also mean there's nothing to load, such as an account that's gone. That isn't tried forever.
+    const since = failed || (!heard && tries() < RETRY.length && now - opened > SILENT ? opened + SILENT : 0)
+    return since > 0 && now - since > RETRY[Math.min(tries(), RETRY.length - 1)]
+  }
   setInterval(() => {
     const now = Date.now()
+    if (broken(now)) { tries(tries() + 1); failed = 0; return location.reload() }
     if (now < pausedUntil || now - last < EVERY || !live() || busy()) return
     last = now
     press()

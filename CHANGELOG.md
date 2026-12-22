@@ -1,5 +1,20 @@
 # Release notes
 
+## 1.14.2
+
+### X
+
+- **"Something went wrong" fixed** where X was missing its renewed security token
+- **Blank or broken pages** try again by themselves
+  - Quickly at first, then less and less often
+  - Never while posts are showing
+
+---
+
+### Companion
+
+- **Update needed** for this fix, as browsers only let an extension do it
+
 ## 1.14.1
 
 ### Checklist

@@ -138,6 +138,26 @@ chrome.cookies.onChanged.addListener(({ cookie, removed, cause }) => {
     for (const origin of Object.keys(all)) for (const tab of await chrome.tabs.query({ url: `${origin.replace(/:\d+$/, '')}/*` })) chrome.tabs.sendMessage(tab.id, { x: on }, { frameId: 0 }).catch(() => {})
   }, 300)
 })
+/**
+ * X renews the token (ct0) that its requests must carry, and refuses them until the new one is used. Browsers don't
+ * let a page inside another site keep it, so a block would show errors forever. This keeps it, as X's own tab would:
+ * in the block's compartment and in this browser. Nothing else is read from X's answers.
+ */
+chrome.webRequest.onHeadersReceived.addListener(d => {
+  if (d.tabId < 0 || d.parentFrameId !== 0) return
+  const line = d.responseHeaders.find(h => h.name.toLowerCase() === 'set-cookie' && /^ct0=\w+/.test(h.value))?.value
+  if (!line) return
+  const value = line.match(/^ct0=(\w+)/)[1], age = Number(line.match(/;\s*max-age=(\d+)/i)?.[1] ?? 6 * 3600)
+  if (!age) return
+  (async () => {
+    const { url } = await chrome.tabs.get(d.tabId), key = (await jars())[new URL(url).origin]
+    if (!key || !(await signedIn())) return
+    const token = { url: X, domain: '.x.com', path: '/', name: 'ct0', value, secure: true, expirationDate: Date.now() / 1000 + age }
+    await chrome.cookies.set({ ...token, sameSite: 'no_restriction', partitionKey: key })
+    await chrome.cookies.set({ ...token, sameSite: 'lax' })
+  })().catch(() => {})
+}, { urls: ['https://x.com/*'], types: ['sub_frame', 'xmlhttprequest'] }, ['responseHeaders', 'extraHeaders'])
+
 /** X wraps every link in t.co, which answers with a page that names the real address. */
 async function unwrap(url) {
   const u = new URL(url)
