@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { X } from 'lucide-react'
 import type { FollowSource } from '../../../shared/types.ts'
+import { blockedText, isBlocked } from '../../../shared/blocked.ts'
 import { errorText } from '../lib/api.ts'
 import { pixivArtist, youtubeChannel } from '../lib/feeds.ts'
 import { suggest } from '../lib/tags.ts'
@@ -18,6 +19,7 @@ const titles = { follows: 'Following', admin: 'Admin' }
 type Found = { value: string; label: string }
 const byTag = async (raw: string) => {
   const value = raw.trim().toLowerCase().replace(/ /g, '_')
+  if (isBlocked(value)) throw new Error(blockedText(value))
   return { value, label: value.replace(/_/g, ' ') }
 }
 /** Each source turns what people paste into something it can follow. */

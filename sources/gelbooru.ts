@@ -4,16 +4,13 @@
  */
 import type { Art, Page } from '../shared/types.ts'
 import { HttpError } from '../shared/error.ts'
-import { MINORS, type TagHit } from './danbooru.ts'
+import { artBlocked, isBlocked, without } from '../shared/blocked.ts'
+import type { TagHit } from './danbooru.ts'
 import { cached, gather, getJson, getText, uniqueBy } from './upstream.ts'
 
 const BASE = 'https://gelbooru.com'
 const LIMIT = 42
 const DAY = 86_400_000
-/** What Gelbooru says besides the tags Danbooru uses as well. */
-const YOUNG = new Set([...MINORS, 'lolicon', 'shotacon', 'young', 'preteen', 'underage', 'kodomo_doushi', 'elementary_school_student', 'grade_schooler', 'age_regression'])
-/** Left out of the search itself, so pages don't come back half empty. What still gets through is caught by YOUNG. */
-const NEVER = ['loli', 'shota', 'lolicon', 'shotacon', 'toddlercon', 'oppai_loli', 'child', 'female_child', 'male_child', 'toddler', 'aged_down'].map(t => `-${t}`)
 /**
  * Gelbooru leaves some pictures out, such as gore, until "Display all site content" is on in its options. That's a cookie, no account.
  * The name in the address tells the companion to send it (rule 5 in extension/background.js). Gelbooru itself ignores it there.
@@ -85,6 +82,13 @@ export const post = (id: number) => cached(`gelbooru-post:${id}`, 3600_000, asyn
   return found
 })
 
+/** The same for a page someone asks for. */
+export async function details(id: number) {
+  const found = await post(id)
+  if (found.tags && artBlocked({ source: 'gelbooru', tags: found.tags })) throw new HttpError(404, 'This picture has a blocked tag.')
+  return found
+}
+
 const list = (tags: string, n: number, ttl = 45_000, all = false) => cached(`gelbooru:${all}:${tags}:${n}`, ttl, async () => {
   const html = await read({ page: 'post', s: 'list', tags, pid: String((n - 1) * LIMIT), ...(all && { [ALL]: 'yup' }) })
   if (!/class="thumbnail-container|thumbnail-preview|Nobody here/i.test(html)) throw new HttpError(502, 'Gelbooru sent an answer VoidSync can’t read.')
@@ -110,10 +114,11 @@ export function together(queries: string[]) {
 export interface GelbooruQuery { trend?: keyof typeof spans; queries: string[]; hide: string[]; sensitive: boolean; explicit: boolean; /** Also what Gelbooru leaves out by default. */ all?: boolean; page: number }
 export async function posts({ trend, queries, hide, sensitive, explicit, all = false, page }: GelbooruQuery): Promise<Page<Art>> {
   const allowed = new Set(['general', ...(sensitive ? ['sensitive'] : []), ...(explicit ? ['questionable', 'explicit'] : [])]), hidden = new Set(hide)
-  const only = [...RATINGS.filter(r => !allowed.has(r)).map(r => `-rating:${r}`), ...(all ? NEVER : allowed.size > 1 ? NEVER.slice(0, 2) : [])].join(' ')
+  // Blocked tags are left out of the search itself, so pages don't come back half empty. What still gets through is caught below.
+  const only = [...RATINGS.filter(r => !allowed.has(r)).map(r => `-rating:${r}`), ...without].join(' ')
   const asked = trend ? [`sort:score:desc id:>${Math.round(await since(trend) / 100) * 100}`] : queries.length ? together(queries) : ['']
   const { results, failed } = await gather(asked, q => list(`${q} ${only}`.trim(), page, trend ? 5 * 60_000 : undefined, all))
-  const items = uniqueBy(results.flatMap(r => r.items), a => a.key).filter(a => allowed.has(a.rating) && !a.all.some(t => hidden.has(t) || ((all || a.rating !== 'general') && YOUNG.has(t))))
+  const items = uniqueBy(results.flatMap(r => r.items), a => a.key).filter(a => allowed.has(a.rating) && !a.all.some(t => hidden.has(t) || isBlocked(t)))
   return {
     items: (trend ? items : items.sort((a, b) => b.id - a.id)).map(({ id: _i, all: _a, rating, ...a }): Art => ({ ...a, explicit: rating === 'questionable' || rating === 'explicit' })),
     next: results.some(r => r.full) && page < 100 ? page + 1 : null,
@@ -124,5 +129,5 @@ export async function posts({ trend, queries, hide, sensitive, explicit, all = f
 const KINDS: Record<string, string> = { copyright: 'series', metadata: 'meta' }
 export const autocomplete = (q: string) => cached(`gelbooru-ac:${q}`, 3600_000, async (): Promise<TagHit[]> => {
   const raw = await getJson('Gelbooru', page({ page: 'autocomplete2', term: q, type: 'tag_query', limit: '8' }))
-  return (Array.isArray(raw) ? raw : []).slice(0, 8).map((r: any) => ({ value: decode(String(r.value)), count: Number(r.post_count) || 0, kind: KINDS[r.category] ?? String(r.category ?? 'tag') }))
+  return (Array.isArray(raw) ? raw : []).filter((r: any) => !isBlocked(decode(String(r.value)))).slice(0, 8).map((r: any) => ({ value: decode(String(r.value)), count: Number(r.post_count) || 0, kind: KINDS[r.category] ?? String(r.category ?? 'tag') }))
 })

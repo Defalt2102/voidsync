@@ -1,6 +1,7 @@
 /** What people let their friends see of what they do. Nothing is kept for those who haven't turned it on. */
 import { Router } from 'express'
 import { z } from 'zod'
+import { artBlocked } from '../shared/blocked.ts'
 import { sharedArt } from './board.ts'
 import type { DB } from './db.ts'
 import { parse, rateLimiter } from './http.ts'
@@ -22,7 +23,7 @@ export function activity(db: DB, hub: Hub) {
   hub.did = (user, kind, key, what) => {
     if (!shares(user).includes(kind)) return
     // Pictures only from the sites the blocks show, as everywhere others see them.
-    if (what.art) { const ok = sharedArt.safeParse(what.art); if (!ok.success) return; what = { art: ok.data } }
+    if (what.art) { const ok = sharedArt.safeParse(what.art); if (!ok.success || artBlocked(ok.data)) return; what = { art: ok.data } }
     if (db.prepare('SELECT 1 FROM activity WHERE user_id = ? AND kind = ? AND key = ? AND created > ?').get(user, kind, key, Date.now() - AGAIN)) return
     const row = db.prepare('INSERT INTO activity (user_id, kind, key, data, created) VALUES (?, ?, ?, ?, ?) RETURNING *').get(user, kind, key, JSON.stringify(what), Date.now())
     db.prepare('DELETE FROM activity WHERE user_id = ?1 AND id NOT IN (SELECT id FROM activity WHERE user_id = ?1 ORDER BY id DESC LIMIT ?2)').run(user, KEEP)
@@ -35,7 +36,7 @@ export function activity(db: DB, hub: Hub) {
 
   r.get('/activity', (req, res) => {
     const from = friendIds(db, req.user.id)
-    res.json((db.prepare('SELECT * FROM activity WHERE user_id IN (SELECT value FROM json_each(?)) ORDER BY id DESC LIMIT ?').all(JSON.stringify(from), SHOW) as any[]).map(toEntry))
+    res.json((db.prepare('SELECT * FROM activity WHERE user_id IN (SELECT value FROM json_each(?)) ORDER BY id DESC LIMIT ?').all(JSON.stringify(from), SHOW) as any[]).map(toEntry).filter(e => !e.art || !artBlocked(e.art)))
   })
   // What isn't shared any longer is also taken back.
   r.put('/activity/shares', (req, res) => {

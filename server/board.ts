@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
+import { artBlocked } from '../shared/blocked.ts'
 import type { BoardInfo, BoardPatch, Folder, Folders } from '../shared/types.ts'
 import { tx, type DB } from './db.ts'
 import { HttpError, parse } from './http.ts'
@@ -115,10 +116,12 @@ export function board(db: DB, hub: Hub) {
 
   r.get('/saves', (req, res) => {
     const rows = db.prepare('SELECT data FROM saves WHERE user_id = ? ORDER BY created DESC').all(req.user.id) as any[]
-    res.json(rows.map(x => JSON.parse(x.data)))
+    // Saved before a tag was blocked.
+    res.json(rows.map(x => JSON.parse(x.data)).filter(a => !artBlocked(a)))
   })
   r.put('/saves', (req, res) => {
     const a = parse(art, req.body)
+    if (artBlocked(a)) throw new HttpError(400, 'That artwork has a tag that’s blocked here.')
     const { n } = db.prepare('SELECT count(*) n FROM saves WHERE user_id = ?').get(req.user.id) as any
     if (n >= 2000) throw new HttpError(400, 'Your collection is full (2,000 artworks). Remove some first.')
     if (db.prepare('INSERT OR IGNORE INTO saves (user_id, key, data, created) VALUES (?, ?, ?, ?)').run(req.user.id, a.key, JSON.stringify(a), Date.now()).changes) hub.did(req.user.id, 'saved', a.key, { art: a })

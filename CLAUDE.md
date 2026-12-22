@@ -7,6 +7,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | One block | `web/src/blocks/<type>.tsx` (exports `View`, `Settings`) and its `.css`. Chat's parts are in `blocks/chat/`. |
 | One artist's works in a Danbooru or Pixiv block | `web/src/blocks/ByArtist.tsx`, `showArtist` in `web/src/state/board.ts` |
 | Danbooru and Gelbooru blocks: what they share / Gelbooru's own | `web/src/blocks/Booru.tsx` / `sources/gelbooru.ts` (reads public pages, its API wants a key; `all` shows what it leaves out, by a cookie from rule 5 in `extension/background.js`), `web/src/lib/details.ts` (artist and full picture, looked up one at a time) |
+| Blocked tags: one line for all of VoidSync | `shared/blocked.ts` |
 | Block names, sizes, defaults | `web/src/blocks/meta.ts` |
 | One source | `sources/<name>.ts` (runs in the browser, or on the server with `SERVER_FEEDS`) |
 | Feed parameters, poll intervals | `sources/index.ts` |
@@ -95,6 +96,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 - The camera and drags write to the DOM directly, not through React state.
 - The server runs TypeScript without a build step: no enums, no parameter properties, `.ts` in imports, `import type` for types.
 - Danbooru answers 403 to pictures inside other sites unless the referer is its own. Only the companion can set that, so without it `useWalled` (`remoteImage.ts`) explains instead of showing holes.
+- Blocked tags live in `shared/blocked.ts` alone. Whatever shows or saves artwork asks it (`isBlocked`, `artBlocked`), except chats and shared folders, as the owner wants. Never add a second list or a way around it, and never take the tags for minors out.
 - KLIPY is called from the browser only, never through the server or a cache. Its terms require it.
 - The server never fetches an address supplied by a user, except images on `i.pximg.net`, `cdn.donmai.us` and `img*.gelbooru.com` (`server/image.ts`), and the few fixed addresses in `server/relay.ts`. The relay never gets a key, cookie or sign-in.
 

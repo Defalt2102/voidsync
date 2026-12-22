@@ -1,5 +1,14 @@
 # Release notes
 
+## 1.34.0
+
+### Blocked tags
+
+- **One list for everything.** Danbooru, Gelbooru, Pixiv, random picks, your collection and the activity all use it.
+  - Pictures with a blocked tag are gone at every rating.
+  - Searching for a blocked tag or following it says so.
+- **Whoever runs this VoidSync can add tags.** It's one line in `shared/blocked.ts`. The tags for minors are in it from the start.
+
 ## 1.33.0
 
 ### Your profile

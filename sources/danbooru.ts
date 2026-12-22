@@ -1,12 +1,11 @@
 import type { Art, Page } from '../shared/types.ts'
 import { HttpError } from '../shared/error.ts'
+import { isBlocked } from '../shared/blocked.ts'
 import { keys } from './keys.ts'
 import { byDate, cached, gather, getJson, uniqueBy } from './upstream.ts'
 
 const BASE = 'https://danbooru.donmai.us'
 const LIMIT = 60
-/** Never shown beyond the general rating, whatever the settings say. */
-export const MINORS = new Set(['loli', 'shota', 'oppai_loli', 'toddlercon', 'toddler', 'baby', 'infant', 'child', 'female_child', 'male_child', 'aged_down', 'kindergarten_uniform'])
 const words = (s?: string) => (s ?? '').split(' ').filter(Boolean)
 const pretty = (tag: string) => tag.replace(/_/g, ' ')
 
@@ -74,7 +73,7 @@ export async function random({ queries, hide, sensitive, explicit }: Pick<Danboo
 const ratings = (sensitive: boolean, explicit: boolean) => ['g', ...(sensitive ? ['s'] : []), ...(explicit ? ['q', 'e'] : [])]
 function fitting(all: NonNullable<ReturnType<typeof toArt>>[], allowed: string[], hide: string[]): Art[] {
   const hidden = new Set(hide)
-  return all.filter(a => allowed.includes(a.rating) && !a.all.some(t => hidden.has(t) || (a.rating !== 'g' && MINORS.has(t))))
+  return all.filter(a => allowed.includes(a.rating) && !a.all.some(t => hidden.has(t) || isBlocked(t)))
     .map(({ rating, all: _a, ...a }): Art => ({ ...a, explicit: rating === 'q' || rating === 'e' }))
 }
 /** One request per followed tag, merged. */
@@ -102,5 +101,5 @@ const KINDS: Record<number, string> = { 0: 'tag', 1: 'artist', 3: 'series', 4: '
 
 export const autocomplete = (q: string) => cached(`danbooru-ac:${q}`, 3600_000, async (): Promise<TagHit[]> => {
   const raw = await getJson('Danbooru', endpoint('/autocomplete.json', { 'search[query]': q, 'search[type]': 'tag_query', limit: '8' }))
-  return raw.map((r: any) => ({ value: r.value, count: r.post_count ?? r.tag?.post_count ?? 0, kind: KINDS[r.category ?? r.tag?.category] ?? 'tag' }))
+  return raw.filter((r: any) => !isBlocked(String(r.value))).map((r: any) => ({ value: r.value, count: r.post_count ?? r.tag?.post_count ?? 0, kind: KINDS[r.category ?? r.tag?.category] ?? 'tag' }))
 })

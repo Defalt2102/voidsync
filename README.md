@@ -75,6 +75,8 @@ Keys are added in the profile and stay in that browser. These sites don't push u
 
 Gelbooru, Pixiv, YouTube uploads and X use public but undocumented or limited interfaces, which can change. Sensitive posts are off by default. Danbooru and Gelbooru blocks can also show explicit posts after an age confirmation; Pixiv blocks never show R-18 works.
 
+**Blocked tags:** pictures with a tag from the line in [shared/blocked.ts](shared/blocked.ts) never show up in blocks, your collection or the activity, whatever a block's settings say. Chats and shared folders aren't checked. Add your own at its end, then build and restart VoidSync (in Docker: `docker compose up -d --build`).
+
 **Blocked countries:** where a country or provider blocks Danbooru or Pixiv, the companion can't reach them. VoidSync notices that and loads them through your server for 12 hours, then tries directly again. Only public posts and pictures go this way, never anyone's keys or sign-ins. It helps only if your server stands where the site isn't blocked. Some blocks have legal reasons, such as age checks, and as the server's owner you answer for what it passes on. Set `RELAY=0` to turn it off.
 
 **Phones and other browsers** can't use the companion. If your users need them, set `SERVER_FEEDS=1`: the server then loads the feeds for everyone, from its own address and with the keys in `.env`.

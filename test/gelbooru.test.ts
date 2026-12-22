@@ -21,7 +21,7 @@ test('gelbooru reads lists, and never shows sexualised minors', async () => {
   const keys = (r: { items: { key: string }[] }) => r.items.map(i => i.key.slice(9))
   const plain = await gelbooru.posts({ ...base, queries: ['a'], hide: ['spider'] })
   assert.deepEqual(keys(plain), ['12', '9'])
-  assert.match(asked[0].searchParams.get('tags')!, /^a -rating:sensitive -rating:questionable -rating:explicit$/)
+  assert.match(asked[0].searchParams.get('tags')!, /^a -rating:sensitive -rating:questionable -rating:explicit -loli .*-shota /)
   assert.deepEqual([plain.items[1].title, plain.items[1].artist, plain.items[1].artistKey, plain.items[1].explicit], ['gawr gura', 'some artist', 'some_artist', false])
   assert.ok(plain.items[1].tags.includes('o\'brien'))
   const all = await gelbooru.posts({ ...base, queries: ['b'], sensitive: true, explicit: true })

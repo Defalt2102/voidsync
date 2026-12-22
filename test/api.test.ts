@@ -793,6 +793,14 @@ test('guessing: looks, own hints, handing over and closing', async () => {
   assert.deepEqual([(await a.call('GET', '/games')).body, (await c.call('GET', '/games')).body], [[], []])
 })
 
+test('artwork with a blocked tag is not saved', async () => {
+  const a = await signUp('blk_a'), art = (n: number, tags: string[], source = 'danbooru') => ({ key: `${source}:${n}`, source, title: 't', artist: 'a', artistKey: 'a', tags, thumb: 'https://cdn.donmai.us/a.jpg', full: 'https://cdn.donmai.us/a.jpg', url: 'https://danbooru.donmai.us/posts/1', w: 10, h: 10, createdAt: '' })
+  const bad = await a.call('PUT', '/saves', art(1, ['moon', 'loli'])); assert.equal(bad.status, 400); assert.match(bad.body.error, /blocked/)
+  assert.ok((await a.call('PUT', '/saves', art(2, ['moon']))).status < 300)
+  assert.equal((await a.call('PUT', '/saves', art(3, ['cute loli'], 'pixiv'))).status, 400)
+  assert.deepEqual((await a.call('GET', '/saves')).body.map((x: any) => x.key), ['danbooru:2'])
+})
+
 test('the accent colour is kept with the account', async () => {
   const a = await signUp('hue_a')
   assert.equal((await a.call('GET', '/me')).body.accent, 300)

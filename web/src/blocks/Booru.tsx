@@ -1,6 +1,7 @@
 /** What the Danbooru and the Gelbooru block have in common: followed, popular or chosen tags on a wall, and the settings for it. */
 import type { ReactNode } from 'react'
 import type { Art } from '../../../shared/types.ts'
+import { blockedIn, blockedText, isBlocked } from '../../../shared/blocked.ts'
 import { AdultToggle } from '../components/AdultToggle.tsx'
 import { ListInput, Segmented, Toggle } from '../components/ui.tsx'
 import { suggest } from '../lib/tags.ts'
@@ -31,9 +32,11 @@ export function BooruWall({ site, config, setConfig, children }: Pick<BlockProps
   )
 }
 
-const cleanTag = (raw: string) => {
+/** A search as it's stored, for every block that takes tags from these sites. */
+export const cleanTag = (raw: string) => {
   const parts = raw.trim().toLowerCase().split(/\s+/)
-  return parts.length > 12 ? { error: 'Up to 12 tags per entry. Write spaces inside a tag as underscores.' } : parts.join(' ')
+  const bad = blockedIn(raw.trim()) ?? (isBlocked(raw) ? raw.trim() : undefined)
+  return bad ? { error: blockedText(bad) } : parts.length > 12 ? { error: 'Up to 12 tags per entry. Write spaces inside a tag as underscores.' } : parts.join(' ')
 }
 const pretty = (t: string) => t.replace(/ /g, ' + ').replace(/_/g, ' ')
 export function BooruSettings({ site, config, setConfig, now, hint, children }: Pick<BlockProps, 'config' | 'setConfig'> & { site: Site; /** What the shortest time is called. */ now: string; hint: string; /** Switches only this site has. */ children?: ReactNode }) {

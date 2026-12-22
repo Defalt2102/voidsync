@@ -1,5 +1,6 @@
 import type { Art, Page } from '../shared/types.ts'
 import { HttpError } from '../shared/error.ts'
+import { artBlocked } from '../shared/blocked.ts'
 import { keys } from './keys.ts'
 import { byDate, cached, gather, getJson, uniqueBy } from './upstream.ts'
 
@@ -29,8 +30,6 @@ export function images(url: string) {
 }
 
 type PixivArt = Art & { ai: boolean; restricted: boolean; sensitive: boolean; never?: boolean }
-/** Never shown among sensitive or R-18 works, whatever the settings say. */
-const MINORS = /ロリ|ろり|ショタ|しょた|幼女|幼児|幼稚園|園児|児童|女児|男児|赤ちゃん|子供|子ども|こども|小学|中学|高校|女子高生|男子高生|未成年|低学年|ペド|萝莉|蘿莉|正太|로리|쇼타|^(js|jc|jk)\d?$|\b(loli|lolicon|shota|shotacon|child|children|kid|kids|toddler|baby|infant|minor|underage|(elementary|middle|high) ?school)\b/i
 const tagsOf = (w: any): string[] => (w.tags ?? []).filter((t: unknown) => typeof t === 'string')
 
 /** `w` is an entry from the ajax endpoints. Ads and hidden works have no id or image. */
@@ -56,7 +55,7 @@ export function fromRanking(w: any, restricted = false): PixivArt | null {
 
 export interface PixivOptions { page: number; sensitive: boolean; explicit?: boolean; ai: boolean }
 const clean = (items: PixivArt[], o: PixivOptions) => items
-  .filter(a => !a.never && (a.restricted ? !!o.explicit : o.sensitive || !a.sensitive) && (o.ai || !a.ai) && !((a.restricted || a.sensitive) && a.tags.some(t => MINORS.test(t))))
+  .filter(a => !a.never && (a.restricted ? !!o.explicit : o.sensitive || !a.sensitive) && (o.ai || !a.ai) && !artBlocked(a))
   .map(({ ai: _a, restricted, sensitive: _s, never: _n, ...a }): Art => ({ ...a, explicit: restricted }))
 const present = (items: (PixivArt | null)[]) => items.filter(a => a !== null)
 const missing = (failed: string[]) => (failed.length ? `Couldn’t load: ${failed.join(', ')}` : undefined)
