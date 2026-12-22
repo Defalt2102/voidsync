@@ -7,8 +7,8 @@ import { addBlock, flyTo, seek } from './board.ts'
 import { useSession } from './session.ts'
 import { toast } from './ui.ts'
 
-/** `heard` picks a new version, or the id of one that's gone, out of an event. */
-export function store<T extends Joint>(path: string, block: BlockType, heard: (e: ServerEvent) => T | number | undefined) {
+/** `heard` picks a new version, or the id of one that's gone, out of an event. Null if something changed in one that isn't here yet. */
+export function store<T extends Joint>(path: string, block: BlockType, heard: (e: ServerEvent) => T | number | null | undefined) {
   const use = create<{ all: Record<number, T>; loaded: boolean }>(() => ({ all: {}, loaded: false }))
   const keep = (it: T) => { use.setState(s => ({ all: { ...s.all, [it.id]: it } })); return it.id }
   let loading = false, again = false

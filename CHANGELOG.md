@@ -1,5 +1,23 @@
 # Release notes
 
+## 1.39.0
+
+### Gallery, a new block
+
+- **Drop any picture into it.** From your computer, a Danbooru, Gelbooru or Pixiv block, a chat, or another website.
+  - Pasting works too, while you point at the block. So does picking files.
+  - VoidSync keeps its own copy. A few websites don't allow that, those pictures carry a link sign.
+- **Not the same as your collection.** That one keeps artworks you starred in the art blocks, a gallery takes any picture.
+- **Shared boards share it as well.** Everyone there sees, adds and arranges the same pictures live.
+  - Anywhere else, friends join with its code or from a chat.
+- **Drag to arrange, click to look.** Drag a picture into a chat to send it.
+
+---
+
+### Chats
+
+- **More kinds of pictures can be sent.** BMP and SVG are turned into PNG first.
+
 ## 1.38.0
 
 ### Shared boards

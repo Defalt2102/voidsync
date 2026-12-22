@@ -6,7 +6,7 @@ import { showCard } from '../../components/ProfileCard.tsx'
 import { PingOffer } from '../../components/Pings.tsx'
 import { Avatar, bannerStyle, IconButton } from '../../components/ui.tsx'
 import { api, errorText } from '../../lib/api.ts'
-import { ART, NOTE } from '../../lib/drag.ts'
+import { ART, NOTE, PIC } from '../../lib/drag.ts'
 import type { Spot } from '../../lib/popover.ts'
 import { useSession } from '../../state/session.ts'
 import { loadOlder, openThread, react, gist, pinMessage, setFavorite, titleOf, useSocial } from '../../state/social.ts'
@@ -21,7 +21,7 @@ import { openMenu } from '../../lib/menu.ts'
 const dayOf = (t: number) => new Date(t).toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })
 
 const none: Msg[] = [], noPins: Msg[] = []
-const accepts = (e: DragEvent) => ['Files', ART, NOTE, 'text/uri-list'].some(t => e.dataTransfer.types.includes(t))
+const accepts = (e: DragEvent) => ['Files', ART, PIC, NOTE, 'text/uri-list'].some(t => e.dataTransfer.types.includes(t))
 
 /** `focus` counts up each time the person picks this chat, which puts the cursor in the message box. */
 export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; focus: number; onBack?: () => void; onLeft: () => void }) {

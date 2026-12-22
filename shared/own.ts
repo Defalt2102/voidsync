@@ -15,8 +15,8 @@ export const bare = (b: Block, notes = false): Block => {
 }
 
 /** What a block shows that several people own together, as the kinds in server/users.ts. */
-export function jointOf(b: Pick<Block, 'type' | 'config'>): ['list' | 'room' | 'drawing' | 'countdown' | 'game', number] | null {
-  const [kind, id] = ({ checklist: ['list', b.config.list], room: ['room', b.config.room], radio: ['room', b.config.room], draw: ['drawing', b.config.id], countdown: ['countdown', b.config.id], guess: ['game', b.config.id] } as Record<string, any>)[b.type] ?? []
+export function jointOf(b: Pick<Block, 'type' | 'config'>): ['list' | 'room' | 'drawing' | 'countdown' | 'game' | 'gallery', number] | null {
+  const [kind, id] = ({ checklist: ['list', b.config.list], room: ['room', b.config.room], radio: ['room', b.config.room], draw: ['drawing', b.config.id], countdown: ['countdown', b.config.id], guess: ['game', b.config.id], gallery: ['gallery', b.config.id] } as Record<string, any>)[b.type] ?? []
   return Number.isInteger(id) && id > 0 ? [kind, id] : null
 }
 

@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react'
-import { Drama, EyeOff, Film, FolderDown, FolderHeart, Hourglass, Images, ListChecks, Maximize2, PencilLine, Play, RadioTower, TvMinimalPlay, UsersRound, type LucideIcon } from 'lucide-react'
+import { Drama, EyeOff, Film, FolderDown, FolderHeart, GalleryThumbnails, Hourglass, Images, ListChecks, Maximize2, PencilLine, Play, RadioTower, TvMinimalPlay, UsersRound, type LucideIcon } from 'lucide-react'
 import type { Art, Attachment as Shared, Joint } from '../../../../shared/types.ts'
 import { SaveButton } from '../../components/SaveButton.tsx'
 import { errorText } from '../../lib/api.ts'
 import { joinRoom, needRooms, openRoom, useRooms } from '../../state/rooms.ts'
 import { joinAlbum, openAlbum, useAlbums } from '../../state/albums.ts'
 import { joinList, needLists, openList, useLists } from '../../state/lists.ts'
+import { galleries } from '../../state/galleries.ts'
 import { desks } from '../../state/desks.ts'
 import { countdowns, drawings, games } from '../../state/joints.ts'
 import { showArtist } from '../../state/board.ts'
 import { useSession } from '../../state/session.ts'
 import { toast } from '../../state/ui.ts'
-import { dragArt } from '../../lib/drag.ts'
+import { dragArt, dragPic } from '../../lib/drag.ts'
 import { artItems, offer, openOne } from '../../lib/menu.ts'
 import { useRemoteImage } from '../../lib/remoteImage.ts'
 import { savePicture } from '../../lib/save.ts'
@@ -43,7 +44,7 @@ function Bare({ a }: { a: Shared }) {
   if (a.kind === 'list') return <ListInvite a={a} />
   if (a.kind === 'room') return <RoomInvite a={a} />
   if (a.kind === 'album') return <AlbumInvite a={a} />
-  if (a.kind === 'drawing' || a.kind === 'countdown' || a.kind === 'game' || a.kind === 'desk') return <JointInvite a={a} />
+  if (a.kind === 'drawing' || a.kind === 'countdown' || a.kind === 'game' || a.kind === 'desk' || a.kind === 'gallery') return <JointInvite a={a} />
   // Drawn by the message, which has the votes.
   if (a.kind === 'poll') return null
   return a.kind === 'art' && a.art ? <Post art={a.art} /> : <Media a={a} />
@@ -83,8 +84,8 @@ function AlbumInvite({ a }: { a: Extract<Shared, { kind: 'album' }> }) {
   return <Invite icon={FolderHeart} name={album?.name ?? a.title} about={album ? `${album.count} artwork${album.count === 1 ? '' : 's'}` : 'Shared folder'}
     on={!!album} loaded={loaded} open={async () => openAlbum(album ? a.album : await joinAlbum(a.code))} />
 }
-type Joined = Extract<Shared, { kind: 'drawing' | 'countdown' | 'game' | 'desk' }>
-const JOINED = { drawing: { icon: PencilLine, about: 'Drawing board', store: drawings }, countdown: { icon: Hourglass, about: 'Countdown', store: countdowns }, game: { icon: Drama, about: 'Guess the character', store: games }, desk: { icon: UsersRound, about: 'Shared board', store: desks } }
+type Joined = Extract<Shared, { kind: 'drawing' | 'countdown' | 'game' | 'desk' | 'gallery' }>
+const JOINED = { drawing: { icon: PencilLine, about: 'Drawing board', store: drawings }, countdown: { icon: Hourglass, about: 'Countdown', store: countdowns }, game: { icon: Drama, about: 'Guess the character', store: games }, desk: { icon: UsersRound, about: 'Shared board', store: desks }, gallery: { icon: GalleryThumbnails, about: 'Gallery', store: galleries } }
 function JointInvite({ a }: { a: Joined }) {
   const { icon, about } = JOINED[a.kind], store = JOINED[a.kind].store as typeof drawings, id = (a as any)[a.kind] as number
   const it: Joint | undefined = store.use(s => s.all[id]), loaded = store.use(s => s.loaded)
@@ -101,7 +102,7 @@ function Invite({ icon: Icon, name, about, on, loaded, open }: { icon: LucideIco
   )
 }
 
-function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' | 'album' | 'poll' | 'drawing' | 'countdown' | 'game' | 'desk' }> }) {
+function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' | 'album' | 'poll' | 'drawing' | 'countdown' | 'game' | 'desk' | 'gallery' }> }) {
   const { src, failed, onError } = useRemoteImage(a.src)
   const [gone, setGone] = useState(false)
   if (failed && a.kind === 'art') return <p><a href={a.link} target="_blank" rel="noreferrer">{a.title || 'Open the artwork'}</a></p>
@@ -112,7 +113,8 @@ function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' | 'album' | '
   const img = <img src={src} alt={a.title || 'Shared image'} draggable={false} referrerPolicy="no-referrer" onError={onError} />
   const view = () => show({ kind: 'image', src: a.src, title: a.title, url: a.kind === 'art' ? a.link : `${location.origin}${a.src}` })
   return (
-    <div className="shared" style={{ width: widthOf(a), aspectRatio: `${a.w}/${a.h}` }}
+    <div className="shared" style={{ width: widthOf(a), aspectRatio: `${a.w}/${a.h}` }} draggable={a.kind !== 'video'}
+      onDragStart={e => { if (a.kind !== 'video') dragPic(e, { src: a.src, title: a.title, ...('explicit' in a && a.explicit && { explicit: true }), ...(a.kind === 'art' && { link: a.link }) }) }}
       onContextMenu={e => { if (a.kind === 'image' || a.kind === 'video') offer(e, [a.kind === 'image' && { label: 'View picture', icon: Maximize2, run: view }, { label: a.kind === 'video' ? 'Download video' : 'Download picture', icon: FolderDown, run: () => void savePicture(a.src, `VoidSync ${a.kind}`).catch(() => {}) }]) }}>
       {a.kind === 'video' ? <video src={a.src} controls preload="metadata" playsInline onLoadedMetadata={e => { if (!e.currentTarget.videoWidth) setGone(true) }} onError={() => setGone(true)} />
         : a.kind === 'gif' ? <>{img}<FavoriteGif gif={a} /></>

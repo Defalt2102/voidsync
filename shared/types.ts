@@ -75,7 +75,7 @@ export interface Follow { source: FollowSource; value: string; label: string }
 
 export type BlockType =
   | 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist' | 'room'
-  | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess' | 'releases'
+  | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess' | 'releases' | 'gallery'
   /** A mat other blocks lie on. It's stored like a block, so it syncs like one. */
   | 'group'
 export interface Block {
@@ -102,12 +102,13 @@ export type Attachment =
   | { kind: 'game'; game: number; code: string; title: string }
   /** An invitation to a shared board. */
   | { kind: 'desk'; desk: number; code: string; title: string }
+  | { kind: 'gallery'; gallery: number; code: string; title: string }
   /** An invitation to a shared folder. */
   | { kind: 'album'; album: number; code: string; title: string }
   /** `title` is the question. Who voted for what is in the message's `votes`. */
   | { kind: 'poll'; title: string; options: string[]; multi: boolean }
 /** What the browser sends: an upload by its id, or a GIF or artwork as it is. */
-export type Outgoing = { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { desk: number } | { poll: { title: string; options: string[]; multi: boolean } }
+export type Outgoing = { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { desk: number } | { gallery: number } | { poll: { title: string; options: string[]; multi: boolean } }
 export interface Reaction { emoji: string; users: number[] }
 /** The message a reply answers, shortened. `kind` tells what was attached. */
 export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null }
@@ -160,6 +161,10 @@ export type Drawing = Joint
 /** On a sheet of 1600 by 1000. `points` is x, y and pressure in percent, over and over. */
 export interface Stroke { id: string; by: number | null; color: string; size: number; erase: boolean; points: number[] }
 
+/** `src` is an upload, or an address on another website that doesn't hand out copies. `link` is where it's from, `art` the artwork it was. */
+export interface Pic { id: string; src: string; /** Smaller, for the wall. */ thumb?: string; w: number; h: number; title: string; by: number | null; pos: number; link?: string; explicit?: boolean; art?: Art }
+export interface Gallery extends Joint { pics: Pic[] }
+
 /** `at` is null until someone picks a time. */
 export interface Countdown extends Joint { at: number | null; yearly: boolean }
 
@@ -211,6 +216,9 @@ export type ServerEvent =
   /** More of a stroke someone is drawing right now. */
   | { t: 'ink'; drawing: number; stroke: Stroke }
   | { t: 'drawing-gone'; id: number }
+  | { t: 'gallery'; gallery: Gallery }
+  | { t: 'gallery-pic'; gallery: number; id: string; pic: Pic | null }
+  | { t: 'gallery-gone'; id: number }
   | { t: 'countdown'; countdown: Countdown }
   | { t: 'countdown-gone'; id: number }
   | { t: 'game'; game: Game }

@@ -15,7 +15,8 @@ export const newCode = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(
 export const idOf = (v: string) => parse(z.coerce.number().int().positive(), v)
 
 export type JointKind = (typeof JOINTS)[number]
-const NOUN: Record<JointKind, string> = { list: 'checklist', room: 'watchroom', album: 'shared folder', drawing: 'drawing board', countdown: 'countdown', game: 'guessing game', desk: 'shared board' }
+const NOUN: Record<JointKind, string> = { list: 'checklist', room: 'watchroom', album: 'shared folder', drawing: 'drawing board', countdown: 'countdown', game: 'guessing game', desk: 'shared board', gallery: 'gallery' }
+const many = (noun: string) => noun.replace(/y$/, 'ie') + 's'
 export interface JointRow { id: number; name: string; code: string; owner_id: number | null; [column: string]: any }
 
 /** The one with this id, if this person is on it. */
@@ -52,7 +53,7 @@ export function joint<T extends Joint>(db: DB, hub: Hub, kind: JointKind, o: {
     return whole
   }
   function room(userId: number) {
-    if ((db.prepare(`SELECT count(*) n FROM ${kind}_members WHERE user_id = ?`).get(userId) as any).n >= MAX_MINE) throw new HttpError(400, `You have ${MAX_MINE} ${noun}s. Leave one first.`)
+    if ((db.prepare(`SELECT count(*) n FROM ${kind}_members WHERE user_id = ?`).get(userId) as any).n >= MAX_MINE) throw new HttpError(400, `You have ${MAX_MINE} ${many(noun)}. Leave one first.`)
   }
   const enter = (id: number, userId: number) => db.prepare(`INSERT INTO ${kind}_members VALUES (?, ?)`).run(id, userId)
   /** Puts someone on it, if they aren't already. */
@@ -60,7 +61,7 @@ export function joint<T extends Joint>(db: DB, hub: Hub, kind: JointKind, o: {
     const on = people(id)
     if (on.includes(userId)) return full(db.prepare(`SELECT * FROM ${kind}s WHERE id = ?`).get(id), userId)
     room(userId)
-    if (on.length >= MAX_PEOPLE) throw new HttpError(400, `${noun[0].toUpperCase()}${noun.slice(1)}s hold up to ${MAX_PEOPLE} people.`)
+    if (on.length >= MAX_PEOPLE) throw new HttpError(400, `${noun[0].toUpperCase()}${many(noun).slice(1)} hold up to ${MAX_PEOPLE} people.`)
     enter(id, userId)
     o.joined?.(id, userId)
     return changed(id)

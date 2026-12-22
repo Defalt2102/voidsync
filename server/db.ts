@@ -175,7 +175,7 @@ export function openDb(path: string): DB {
       created INTEGER NOT NULL,
       PRIMARY KEY (album_id, key)
     );
-    ${['drawing', 'countdown', 'game', 'desk'].map(k => `CREATE TABLE IF NOT EXISTS ${k}s (
+    ${['drawing', 'countdown', 'game', 'desk', 'gallery'].map(k => `CREATE TABLE IF NOT EXISTS ${k}s (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL, code TEXT NOT NULL UNIQUE,
       owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -187,6 +187,12 @@ export function openDb(path: string): DB {
       PRIMARY KEY (${k}_id, user_id)
     );
     CREATE INDEX IF NOT EXISTS ${k}_members_user ON ${k}_members(user_id);`).join('\n    ')}
+    CREATE TABLE IF NOT EXISTS gallery_pics (
+      gallery_id INTEGER NOT NULL REFERENCES gallerys(id) ON DELETE CASCADE,
+      id TEXT NOT NULL, data TEXT NOT NULL, pos REAL NOT NULL,
+      by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      PRIMARY KEY (gallery_id, id)
+    );
     CREATE TABLE IF NOT EXISTS desk_blocks (
       desk_id INTEGER NOT NULL REFERENCES desks(id) ON DELETE CASCADE,
       id TEXT NOT NULL, data TEXT NOT NULL, by INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -222,6 +228,7 @@ export function openDb(path: string): DB {
   add('saves', { folder: 'INTEGER REFERENCES folders(id) ON DELETE SET NULL' })
   add('rooms', { radio: 'INTEGER NOT NULL DEFAULT 0', jam: 'TEXT' })
   add('countdowns', { at: 'INTEGER', yearly: 'INTEGER NOT NULL DEFAULT 0' })
+  add('files', { gallery_id: 'INTEGER REFERENCES gallerys(id) ON DELETE CASCADE' })
   add('games', { state: 'TEXT' })
   add('members', { favorite: 'INTEGER NOT NULL DEFAULT 0', muted: 'INTEGER NOT NULL DEFAULT 0' })
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_discord ON users(discord_id)')

@@ -139,7 +139,7 @@ export async function react(m: Message, emoji: string) {
 /** You can only write to people who are still your friends. */
 export const writable = (c: Conversation, me: number, friends: Friend[]) => c.type === 'group' || c.members.some(m => m.id !== me && friends.some(f => f.id === m.id))
 /** One line for the chat list. */
-export const gist = (m: Message | Quote) => inWords(splitPosts(m.body).rest) || (m.body && 'Post on X') || { image: 'Image', video: 'Video', gif: 'GIF', art: 'Artwork', list: 'Checklist', room: 'Watchroom', album: 'Shared folder', drawing: 'Drawing board', countdown: 'Countdown', game: 'Guess the character', desk: 'Shared board', poll: 'Poll' }[('kind' in m ? m.kind : m.attachment?.kind) ?? 'image']
+export const gist = (m: Message | Quote) => inWords(splitPosts(m.body).rest) || (m.body && 'Post on X') || { image: 'Image', video: 'Video', gif: 'GIF', art: 'Artwork', list: 'Checklist', room: 'Watchroom', album: 'Shared folder', drawing: 'Drawing board', countdown: 'Countdown', game: 'Guess the character', desk: 'Shared board', gallery: 'Gallery', poll: 'Poll' }[('kind' in m ? m.kind : m.attachment?.kind) ?? 'image']
 export async function openDm(userId: number) {
   const { id } = await api<{ id: number }>('POST', '/conversations', { type: 'dm', userId })
   await loadSocial()

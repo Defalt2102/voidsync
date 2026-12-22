@@ -1,6 +1,6 @@
 /** Gets files ready and sends them, with progress. */
 import { drawCut, type Cut } from './crop.ts'
-import { cleanJpeg, HEAD, sniff } from '../../../shared/media.ts'
+import { cleanJpeg, HEAD, shareable, sniff } from '../../../shared/media.ts'
 import { ApiError, clientId } from './api.ts'
 
 /** `preview` is empty for a video this browser can't play. */
@@ -58,13 +58,37 @@ export const bitmapOf = (file: File) => createImageBitmap(file).catch(async e =>
   try { return await createImageBitmap(seen.img) } finally { URL.revokeObjectURL(seen.src) }
 })
 
+/** BMP, SVG and others that only some browsers show, as one that all do. */
+async function redrawn(file: File): Promise<File | null> {
+  const svg = !/^image\//.test(file.type) && /^\s*<(\?xml|svg|!)/.test(await file.slice(0, 200).text())
+  const seen = await look(svg ? new Blob([file], { type: 'image/svg+xml' }) : file)
+  if (!seen) return null
+  // Drawings have no size of their own to lose.
+  const s = (/svg/.test(file.type) || svg ? 1600 : Math.min(MAX_SIDE, Math.max(seen.w, seen.h))) / Math.max(seen.w, seen.h)
+  try { return canDraw() ? new File([await canvasBlob(draw(seen.img, Math.max(1, Math.round(seen.w * s)), Math.max(1, Math.round(seen.h * s))), 'image/png', 1)], file.name, { type: 'image/png' }) : null } catch { return null } finally { URL.revokeObjectURL(seen.src) }
+}
+/** For showing many at once. Null if the picture is small already, or might move. */
+export async function smallCopy(r: Ready): Promise<{ blob: Blob; w: number; h: number } | null> {
+  const s = 720 / Math.min(r.w, r.h * 2)
+  if (s > 0.75 || r.blob.type === 'image/gif' || r.blob.size < 150_000 || !canDraw() || await moves(r.blob)) return null
+  const seen = await look(r.blob)
+  if (!seen) return null
+  const w = Math.max(1, Math.round(r.w * s)), h = Math.max(1, Math.round(r.h * s))
+  try { return { blob: await canvasBlob(draw(seen.img, w, h), 'image/webp', 0.82), w, h } } catch { return null } finally { URL.revokeObjectURL(seen.src) }
+}
+/** WebP, PNG and AVIF can be animations too. They say so near the start. */
+const moves = async (b: Blob) => /ANIM|acTL|ftypavis/.test(new TextDecoder('latin1').decode(await b.slice(0, 4096).arrayBuffer()))
+
 const MAX_SIDE = 3000
 /** Measures a file. Photos lose what the camera noted, such as the place, and very big ones are made smaller. */
 export async function prepare(file: File): Promise<Ready> {
   const type = sniff(new Uint8Array(await file.slice(0, HEAD).arrayBuffer()))
   if (type?.startsWith('video/')) return film(file)
-  if (type === 'image/heic') throw new Error(`“${file.name}” is an HEIC photo, which most browsers can’t show. Save it as a JPG first.`)
-  if (!type) throw new Error(`“${file.name}” isn’t an image or video VoidSync can share.`)
+  if (!shareable(type)) {
+    const png = await redrawn(file)
+    if (png) return prepare(png)
+    throw new Error(type === 'image/heic' ? `“${file.name}” is an HEIC photo, which this browser can’t show. Save it as a JPG first.` : `“${file.name}” isn’t an image or video VoidSync can share.`)
+  }
   let blob: Blob = file.type === type ? file : new Blob([file], { type })
   if (type === 'image/jpeg') { const parts = cleanJpeg(new Uint8Array(await file.arrayBuffer())); if (parts) blob = new Blob(parts as BlobPart[], { type }) }
   const seen = await look(blob)

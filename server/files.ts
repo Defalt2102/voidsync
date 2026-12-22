@@ -1,4 +1,4 @@
-/** Uploaded avatars, and images and videos shared in chats. The files sit next to the database. */
+/** Uploaded avatars, images and videos shared in chats, and pictures in galleries. The files sit next to the database. */
 import { randomBytes } from 'node:crypto'
 import { createWriteStream, mkdirSync } from 'node:fs'
 import { readdir, rm, stat } from 'node:fs/promises'
@@ -9,6 +9,7 @@ import { Router, type Request } from 'express'
 import { z } from 'zod'
 import type { DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
+import { idOf, jointFor, jointPeople } from './joint.ts'
 import { memberIds } from './hub.ts'
 import { findUser, toMe } from './users.ts'
 import { HEAD, shareable, sniff } from '../shared/media.ts'
@@ -25,11 +26,13 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   mkdirSync(dir, { recursive: true })
   const r = Router()
   const limit = rateLimiter(60, 10 * 60_000, 'That’s a lot of uploads. Wait a few minutes and try again.')
+  /** People drop whole folders into a gallery. */
+  const limitPics = rateLimiter(1200, 10 * 60_000, 'That’s a lot of pictures. Wait a few minutes and try again.')
   const drop = async (id: string) => { db.prepare('DELETE FROM files WHERE id = ?').run(id); await rm(join(dir, id), { force: true }) }
 
   /** Streams the request body to disk, so big videos never sit in memory. */
-  async function save(req: Request, o: { conversation: number | null; max: number; type: RegExp; w: number; h: number; wrong: string }) {
-    limit(String(req.user.id))
+  async function save(req: Request, o: { conversation: number | null; gallery?: number; max: number; type: RegExp; w: number; h: number; wrong: string }) {
+    ;(o.gallery ? limitPics : limit)(String(req.user.id))
     const tooBig = () => new HttpError(413, `That file is too big. The limit is ${Math.floor(o.max / MB)} MB.`)
     if (Number(req.headers['content-length']) > o.max) throw tooBig()
     const { used } = db.prepare('SELECT coalesce(sum(size), 0) used FROM files WHERE user_id = ?').get(req.user.id) as any
@@ -46,8 +49,8 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
       }), createWriteStream(path, { flags: 'wx' }))
       const type = sniff(head)
       if (!shareable(type) || !o.type.test(type)) throw new HttpError(415, o.wrong)
-      db.prepare('INSERT INTO files (id, user_id, conversation_id, type, size, w, h, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(id, req.user.id, o.conversation, type, size, o.w, o.h, Date.now())
+      db.prepare('INSERT INTO files (id, user_id, conversation_id, gallery_id, type, size, w, h, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(id, req.user.id, o.conversation, o.gallery ?? null, type, size, o.w, o.h, Date.now())
       return id
     } catch (e) {
       await rm(path, { force: true })
@@ -65,18 +68,24 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     res.status(201).json({ id: await save(req, { conversation: id, max: maxUpload(), type: /./, w, h, wrong: 'Share a PNG, JPG, GIF, WebP or AVIF image, or a video such as MP4, MOV, WebM or MKV.' }) })
   })
 
+  r.post('/gallerys/:id/files', async (req, res) => {
+    const g = jointFor(db, 'gallery', idOf(req.params.id), req.user.id), side = z.coerce.number().int().min(1).max(20_000)
+    const { w, h } = parse(z.object({ w: side, h: side }), req.query)
+    res.status(201).json({ id: await save(req, { conversation: null, gallery: g.id, max: maxUpload(), type: /^image\//, w, h, wrong: 'Galleries take PNG, JPG, GIF, WebP and AVIF images.' }) })
+  })
+
   r.get('/files/:id', (req, res) => {
     const id = parse(z.string().regex(/^[0-9a-f]{32}$/), req.params.id)
     const f = db.prepare('SELECT * FROM files WHERE id = ?').get(id) as any
     // Avatars are for everyone signed in, shared files only for people in that chat.
     // Earlier avatars only for the person they show.
-    const allowed = f && (f.conversation_id ? memberIds(db, f.conversation_id).includes(req.user.id) : f.user_id === req.user.id || findUser(db, f.user_id).avatar === id)
+    const allowed = f && (f.gallery_id ? jointPeople(db, 'gallery', f.gallery_id).includes(req.user.id) : f.conversation_id ? memberIds(db, f.conversation_id).includes(req.user.id) : f.user_id === req.user.id || findUser(db, f.user_id).avatar === id)
     if (!allowed) throw new HttpError(404, 'That file isn’t available.')
     res.set({ 'Content-Type': f.type, 'Cache-Control': 'private, max-age=31536000, immutable' })
     res.sendFile(id, { root: dir, cacheControl: false }, () => {})
   })
 
-  const past = (userId: number) => (db.prepare('SELECT f.id FROM files f JOIN users u ON u.id = f.user_id WHERE f.user_id = ? AND f.conversation_id IS NULL AND f.used = 1 AND f.id IS NOT u.avatar ORDER BY f.created DESC').all(userId) as any[]).map(f => f.id as string)
+  const past = (userId: number) => (db.prepare('SELECT f.id FROM files f JOIN users u ON u.id = f.user_id WHERE f.user_id = ? AND f.conversation_id IS NULL AND f.gallery_id IS NULL AND f.used = 1 AND f.id IS NOT u.avatar ORDER BY f.created DESC').all(userId) as any[]).map(f => f.id as string)
   function earlier(req: Request) {
     const id = String(req.params.id)
     if (!past(req.user.id).includes(id)) throw new HttpError(404, 'That picture is gone.')
@@ -130,5 +139,10 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   }
   /** Deletes what was attached to a message. */
   const release = (src: string) => void drop(src.split('/').at(-1)!).catch(e => console.error('Deleting a file failed:', e))
-  return { router: r, claim, release }
+  /** Keeps an upload in its gallery. Works again for a day after the picture was removed, for undoing that. */
+  function keep(id: string, gallery: number) {
+    if (!db.prepare('UPDATE files SET used = 1 WHERE id = ? AND gallery_id = ? AND used = 0 RETURNING id').get(id, gallery)) throw new HttpError(400, 'That upload has expired. Add the picture again.')
+  }
+  const letGo = (id: string) => void db.prepare('UPDATE files SET used = 0, created = ? WHERE id = ?').run(Date.now(), id)
+  return { router: r, claim, release, keep, letGo }
 }

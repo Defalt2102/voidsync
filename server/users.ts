@@ -3,7 +3,7 @@ import type { DB } from './db.ts'
 import type { Me, Share, User } from '../shared/types.ts'
 
 /** What people can own together (joint.ts). The tables are named after these: `lists` and `list_members`, and so on. */
-export const JOINTS = ['list', 'room', 'album', 'drawing', 'countdown', 'game', 'desk'] as const
+export const JOINTS = ['list', 'room', 'album', 'drawing', 'countdown', 'game', 'desk', 'gallery'] as const
 
 export const toUser = (r: any): User => ({
   id: r.id, username: r.username, displayName: r.display_name, hue: r.hue,

@@ -1,0 +1,178 @@
+/** Pictures of your own, or shared with others. Anything that is one can be dropped, pasted or picked. */
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, ExternalLink, EyeOff, FolderDown, GalleryThumbnails, ImagePlus, Images, Link2, Maximize2, Play, Trash2, X } from 'lucide-react'
+import type { Gallery, Pic } from '../../../shared/types.ts'
+import { Head, Manage, Share, Start, type Kit } from '../components/Joint.tsx'
+import { IconButton, Segmented, spring } from '../components/ui.tsx'
+import { errorText } from '../lib/api.ts'
+import { dragPic } from '../lib/drag.ts'
+import { copyItem, offer, openOne, shareItem, windowItem, type Section } from '../lib/menu.ts'
+import { useOverlay } from '../lib/overlay.ts'
+import { maybePictures, sourcesIn, type Source } from '../lib/pictures.ts'
+import { useRemoteImage } from '../lib/remoteImage.ts'
+import { canCopyPictures, copyPicture, savePicture } from '../lib/save.ts'
+import { addPictures, changePic, galleries, movePic, removePic, useComing } from '../state/galleries.ts'
+import { useSession } from '../state/session.ts'
+import { called } from '../state/social.ts'
+import { toast } from '../state/ui.ts'
+import type { BlockProps } from './registry.ts'
+import './gallery.css'
+
+const kit: Kit<Gallery> = {
+  noun: 'gallery', many: 'galleries', path: 'gallerys', example: 'Trip, wallpapers, references…', icon: GalleryThumbnails, detail: g => `${g.pics.length}`,
+  create: galleries.create, join: galleries.join, outgoing: gallery => ({ gallery }),
+}
+const HEIGHTS = { s: 88, m: 140, l: 220 }
+const none: never[] = []
+const say = (p: Promise<unknown>, done?: string) => void p.then(() => done && toast(done), e => toast(errorText(e)))
+
+/** The one being moved within a gallery. Browsers don't tell while it's still in the air. */
+let held: { gallery: number; id: string } | null = null
+
+/** Takes pictures dropped anywhere on the block, and pasted while pointing at it. */
+function useIntake(take: (s: Source[]) => void, own?: number) {
+  const [over, setOver] = useState(false), el = useRef<HTMLDivElement>(null), latest = useRef(take)
+  latest.current = take
+  useEffect(() => {
+    const paste = (e: ClipboardEvent) => {
+      if (!e.clipboardData || !el.current?.matches(':hover, :focus-within') || (e.target as Element).closest?.('input, textarea, [contenteditable=true]')) return
+      const found = sourcesIn(e.clipboardData)
+      if (found.length) { e.preventDefault(); latest.current(found) }
+    }
+    addEventListener('paste', paste)
+    return () => removeEventListener('paste', paste)
+  }, [])
+  return { over, on: {
+    ref: el,
+    onDragOver: (e: DragEvent) => { if ((!held || held.gallery !== own) && maybePictures(e.dataTransfer.types)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true) } },
+    onDragLeave: (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) },
+    onDrop: (e: DragEvent) => { setOver(false); if ((held && held.gallery === own) || !maybePictures(e.dataTransfer.types)) return; e.preventDefault(); take(sourcesIn(e.dataTransfer)) },
+  } }
+}
+function Pick({ onFiles, children, label, className }: { onFiles: (f: Source[]) => void; children: React.ReactNode; label?: string; className: string }) {
+  const file = useRef<HTMLInputElement>(null)
+  return <><button type="button" className={className} aria-label={label} title={label} onClick={() => file.current!.click()}>{children}</button>
+    <input ref={file} type="file" hidden multiple accept="image/*" onChange={e => { const files = [...e.target.files!]; e.target.value = ''; if (files.length) onFiles(files.map(file => ({ file }))) }} /></>
+}
+
+export function View({ config, setConfig }: BlockProps) {
+  const all = galleries.use(s => s.all), loaded = galleries.use(s => s.loaded), it = all[config.id]
+  useEffect(galleries.need, [])
+  if (!loaded) return null
+  return it ? <Wall key={it.id} it={it} size={config.size} /> : <Empty all={all} gone={!!config.id} onPick={id => setConfig({ id })} />
+}
+export function Settings({ config, setConfig }: BlockProps) {
+  const all = galleries.use(s => s.all)
+  return <>
+    <div className="field"><span className="label">Picture size</span><Segmented label="Picture size" value={config.size ?? 'm'} onChange={size => setConfig({ size })} options={[['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]} /></div>
+    <Manage kit={kit} mine={all} id={config.id} onPick={id => setConfig({ id })} />
+  </>
+}
+
+/** Before there is one. The first picture makes it. */
+function Empty({ all, gone, onPick }: { all: Record<number, Gallery>; gone: boolean; onPick: (id: number) => void }) {
+  const begin = (found: Source[]) => {
+    if (!found.length) return toast('There’s no picture in what you dropped.')
+    galleries.create('Gallery').then(id => { onPick(id); return addPictures(id, found) }).catch(e => toast(errorText(e)))
+  }
+  const { over, on } = useIntake(begin)
+  return (
+    <div className={`gallery ${over ? 'over' : ''}`} {...on}><div className="scroll pad">
+      <Pick className="first" onFiles={begin}><ImagePlus size={30} /><b>Drop pictures here</b><small>From your computer, a block, a chat or another website. Or click to choose.</small></Pick>
+      <Start kit={kit} mine={all} gone={gone} onPick={onPick} />
+    </div></div>
+  )
+}
+
+function Wall({ it, size }: { it: Gallery; size?: string }) {
+  const me = useSession(s => s.me)!, waiting = useComing(s => s[it.id] ?? none)
+  const [share, setShare] = useState(false), [open, setOpen] = useState<string | null>(null), [mark, setMark] = useState<{ id: string; after: boolean } | null>(null), [bare, setBare] = useState<ReadonlySet<string>>(new Set())
+  /** What the mark says: before which one something lands. */
+  const spot = () => { if (!mark) return undefined; const i = it.pics.findIndex(p => p.id === mark.id); return i < 0 ? undefined : it.pics[i + +mark.after]?.id }
+  const add = (found: Source[], before?: string) => void addPictures(it.id, found, before)
+  const { over, on } = useIntake(found => add(found, spot()), it.id)
+  const hidden = (p: Pic) => !!p.explicit && !me.explicit && p.by !== me.id && !bare.has(p.id)
+  const items = [...it.pics.map(p => ({ pos: p.pos, id: p.id, pic: p as Pic | null, c: null as (typeof waiting)[number] | null })), ...waiting.filter(c => !it.pics.some(p => p.id === c.id)).map(c => ({ pos: c.pos, id: c.id, pic: null, c }))].sort((a, b) => a.pos - b.pos)
+  function overTile(e: DragEvent, id: string) {
+    if (held ? held.gallery !== it.id : !maybePictures(e.dataTransfer.types)) return
+    e.preventDefault()
+    const r = e.currentTarget.getBoundingClientRect(), after = e.clientX > r.x + r.width / 2
+    if (mark?.id !== id || mark.after !== after) setMark({ id, after })
+  }
+  const menu = (p: Pic): Section[] => {
+    const i = it.pics.indexOf(p), at = it.pics
+    return [
+      [{ label: 'View picture', icon: Maximize2, run: () => setOpen(p.id) }, p.art && { label: p.art.video ? 'Play the video' : 'Show the artwork', icon: p.art.video ? Play : Images, run: openOne(p.art) }],
+      [{ label: 'Download picture', icon: FolderDown, run: () => say(savePicture(p.src, p.title || it.name)) }, canCopyPictures() && { label: 'Copy picture', icon: Images, run: () => say(copyPicture(p.src), 'Picture copied.') }, !!p.link && copyItem('Copy link', p.link), !!p.link && windowItem(p.link)],
+      [i > 0 && { label: 'Move earlier', icon: ArrowLeft, run: () => movePic(it.id, p.id, at[i - 1].id) }, i < at.length - 1 && { label: 'Move later', icon: ArrowRight, run: () => movePic(it.id, p.id, at[i + 2]?.id) },
+        { label: p.explicit ? 'Not explicit' : 'Mark as explicit', icon: EyeOff, run: () => changePic(it.id, p.id, { explicit: !p.explicit }) }, { label: 'Remove picture', icon: Trash2, danger: true, run: () => removePic(it.id, p) }],
+    ]
+  }
+  return (
+    <div className={`gallery joint ${over ? 'over' : ''}`} {...on} onDragEnd={() => { held = null; setMark(null) }} onContextMenu={e => offer(e, [shareItem({ attachment: { gallery: it.id } }), copyItem('Copy code', it.code)])}
+      onDragLeave={e => { on.onDragLeave(e); if (!e.currentTarget.contains(e.relatedTarget as Node)) setMark(null) }}
+      onDrop={e => { if (held?.gallery === it.id) { e.preventDefault(); const s = spot(); if (mark && mark.id !== held.id) movePic(it.id, held.id, s === held.id ? it.pics[it.pics.findIndex(p => p.id === s) + 1]?.id : s) } else on.onDrop(e); held = null; setMark(null) }}>
+      <Head kit={kit} it={it} share={share} onShare={setShare}><Pick className="icon-btn" label="Add pictures" onFiles={add}><ImagePlus size={17} /></Pick></Head>
+      {share && <Share kit={kit} it={it} />}
+      <div className="scroll">
+        {!items.length && <div className="pad"><Pick className="first" onFiles={add}><ImagePlus size={30} /><b>Drop pictures here</b><small>From your computer, a block, a chat or another website. Or click to choose.</small></Pick></div>}
+        <ul className="pics" style={{ '--tall': `${HEIGHTS[size as 's'] ?? HEIGHTS.m}px` } as CSSProperties}><AnimatePresence initial={false}>
+          {items.map(({ id, pic: p, c }) => {
+            const ratio = Math.min(3.2, Math.max(0.45, p ? p.w / p.h : c!.w / c!.h))
+            return (
+              <motion.li key={id} layout="position" style={{ '--ratio': ratio } as any} className={`${mark?.id === id && held?.id !== id ? (mark.after ? 'after' : 'before') : ''} ${p && hidden(p) ? 'covered' : ''}`} transition={spring}
+                initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6, transition: { duration: 0.16 } }} onDragOver={(e: any) => overTile(e, id)}>
+                {p ? <div draggable={!hidden(p)} onDragStart={e => { held = { gallery: it.id, id }; dragPic(e, p); e.dataTransfer.effectAllowed = 'all' }} onContextMenu={e => offer(e, ...menu(p))}>
+                  <Tile pic={p} it={it} hidden={hidden(p)} onOpen={() => (hidden(p) ? setBare(new Set([...bare, p.id])) : setOpen(p.id))} />
+                  <IconButton className="take" label="Remove picture" onClick={() => removePic(it.id, p)}><X size={15} /></IconButton></div>
+                  : <div className="coming">{c!.preview && <img src={c!.preview} alt="" />}<progress value={c!.part} aria-label="Adding a picture" /></div>}
+              </motion.li>)
+          })}
+        </AnimatePresence></ul>
+      </div>
+      {over && <div className="drop-here">Drop to add</div>}
+      <Show it={it} id={open} hidden={hidden} menu={menu} onGo={setOpen} />
+    </div>
+  )
+}
+function Tile({ pic: p, it, hidden, onOpen }: { pic: Pic; it: Gallery; hidden: boolean; onOpen: () => void }) {
+  const { src, failed, onError } = useRemoteImage(p.thumb ?? p.src), [gone, setGone] = useState(false), by = it.members.length > 1 ? it.members.find(m => m.id === p.by) : undefined
+  return (
+    <button type="button" className="see" aria-label={hidden ? 'Explicit picture. Show it' : p.title || 'View picture'} title={hidden ? undefined : [p.title, by && `Added by ${called(by)}`].filter(Boolean).join('\n') || undefined} onClick={onOpen}>
+      {failed || gone ? <span className="dim">This picture isn’t there anymore</span> : <img src={src} alt="" loading="lazy" decoding="async" draggable={false} referrerPolicy="no-referrer" onError={() => (p.src.startsWith('/') ? setGone(true) : onError())} />}
+      {hidden && <span className="cover"><EyeOff size={18} />Explicit</span>}
+      {p.art?.video && !hidden && <span className="clip-mark"><Play size={13} /></span>}
+      {/^https:/.test(p.src) && <span className="linked" title="Its website doesn’t hand out copies, so this one is only there as long as it is on that site."><Link2 size={13} /></span>}
+    </button>
+  )
+}
+
+/** One picture over everything. Follows along when others add, move or remove some. */
+function Show({ it, id, hidden, menu, onGo }: { it: Gallery; id: string | null; hidden: (p: Pic) => boolean; menu: (p: Pic) => Section[]; onGo: (id: string | null) => void }) {
+  const dialog = useRef<HTMLDialogElement>(null), list = it.pics.filter(p => !hidden(p)), i = list.findIndex(p => p.id === id), p = list[i], last = useRef(0)
+  useEffect(() => { if (i >= 0) last.current = i; else if (id) onGo(list[Math.min(last.current, list.length - 1)]?.id ?? null) })
+  const close = () => onGo(null), go = (d: number) => { if (list[i + d]) onGo(list[i + d].id) }
+  useOverlay(dialog, !!p, close)
+  const by = p && it.members.find(m => m.id === p.by)
+  useEffect(() => { const next = list[i + 1]; if (next?.src.startsWith('/')) new Image().src = next.src }, [id])
+  return (
+    <dialog ref={dialog} tabIndex={-1} className="lightbox gallery-show" onClose={close} aria-label={p?.title || 'Picture'} onContextMenu={e => { e.stopPropagation(); if (p) offer(e, ...menu(p)) }}
+      onDragOver={e => e.stopPropagation()} onKeyDown={e => { e.stopPropagation(); if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); if (e.key === 'Delete' && p) removePic(it.id, p) }}
+      onClick={e => { if ((e.target as Element).matches('dialog, .stage')) close() }}>
+      {p && <><div className="stage"><Big key={p.id} pic={p} />
+        {i > 0 && <IconButton className="nav prev" label="Previous" onClick={() => go(-1)}><ChevronLeft /></IconButton>}
+        {i < list.length - 1 && <IconButton className="nav next" label="Next" onClick={() => go(1)}><ChevronRight /></IconButton>}</div>
+        <footer><span className="grow"><b>{p.title || it.name}</b><small>{i + 1} of {list.length}{by && it.members.length > 1 && `, added by ${called(by)}`}</small></span>
+          {p.art ? <button type="button" className="btn" onClick={() => { const { art } = p; close(); setTimeout(openOne(art!)) }}>{p.art.video ? <Play size={16} /> : <Images size={16} />}{p.art.video ? 'Play the video' : 'Show the artwork'}</button>
+            : p.link && <a className="btn" href={p.link} target="_blank" rel="noreferrer"><ExternalLink size={16} />Where it’s from</a>}
+          <button type="button" className="btn" onClick={() => say(savePicture(p.src, p.title || it.name))}><FolderDown size={16} />Download</button>
+          <IconButton label="Remove picture" onClick={() => removePic(it.id, p)}><Trash2 size={17} /></IconButton></footer>
+        <IconButton className="close" label="Close" onClick={close}><X size={20} /></IconButton></>}
+    </dialog>
+  )
+}
+function Big({ pic }: { pic: Pic }) {
+  const { src, onError } = useRemoteImage(pic.src)
+  return <motion.img src={src} onError={onError} alt={pic.title} referrerPolicy="no-referrer" style={{ aspectRatio: `${pic.w}/${pic.h}`, backgroundImage: pic.thumb && `url("${pic.thumb}")` }} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={spring} />
+}

@@ -3,15 +3,16 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'reac
 import { flushSync } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { BarChart3, EyeOff, Film, Image, Pencil, Plus, Reply, SendHorizontal, Smile, X } from 'lucide-react'
-import type { Art, Gif, Message, Outgoing, User } from '../../../../shared/types.ts'
+import type { Art, Gif, Message, Outgoing, Pic, User } from '../../../../shared/types.ts'
 import { EmojiPicker } from '../../components/EmojiPicker.tsx'
 import { IconButton, spring } from '../../components/ui.tsx'
 import { errorText } from '../../lib/api.ts'
-import { ART, NOTE } from '../../lib/drag.ts'
+import { ART, NOTE, PIC } from '../../lib/drag.ts'
 import { gifSent } from '../../lib/klipy.ts'
 import { sendLive } from '../../lib/live.ts'
 import type { Spot } from '../../lib/popover.ts'
 import { imageUrl } from '../../lib/remoteImage.ts'
+import { picture } from '../../lib/save.ts'
 import { filesIn, prepare, upload } from '../../lib/upload.ts'
 import { useSession } from '../../state/session.ts'
 import { editMessage, gist, sendMessage } from '../../state/social.ts'
@@ -56,7 +57,7 @@ export function Composer({ chatId, people, focus, reply, replyName, editing, onR
 
   const patch = (key: number, p: Partial<Item>) => setItems(all => all.map(i => (i.key === key ? { ...i, ...p } : i)))
   const remove = (key: number) => setItems(all => all.filter(i => { if (i.key === key) free(i); return i.key !== key }))
-  async function add(files: File[]) {
+  async function add(files: File[], explicit?: boolean) {
     if (files.length + live.current.length > 10) toast('You can share up to 10 files at once.')
     await Promise.all(files.slice(0, 10 - live.current.length).map(async f => {
       try {
@@ -64,7 +65,7 @@ export function Composer({ chatId, people, focus, reply, replyName, editing, onR
         if (r.blob.size > max) { URL.revokeObjectURL(r.preview); throw new Error(`“${f.name}” is too big. The limit is ${Math.floor(max / 1048576)} MB.`) }
         if (r.video && !r.preview) toast(`Your browser can’t play “${f.name}”. You can still share it, and others can download it.`)
         const key = ++keys, stop = new AbortController()
-        setItems(all => [...all, { key, preview: r.preview, video: r.video, part: 0, stop }])
+        setItems(all => [...all, { key, preview: r.preview, video: r.video, part: 0, explicit, stop }])
         try {
           const { id } = await upload<{ id: string }>('POST', `/conversations/${chatId}/files?w=${r.w}&h=${r.h}`, r.blob, part => patch(key, { part }), stop.signal)
           patch(key, { part: 1, out: { file: id } })
@@ -80,6 +81,13 @@ export function Composer({ chatId, people, focus, reply, replyName, editing, onR
       if (art) {
         const a = JSON.parse(art) as Art
         return setItems(all => [...all, { key: ++keys, preview: imageUrl(a.thumb), video: false, part: 1, stop: new AbortController(), explicit: a.explicit, out: { art: a } }].slice(0, 10))
+      }
+      const pic = data.getData(PIC)
+      if (pic) {
+        const p = JSON.parse(pic) as Pic
+        // One that only lives on another website goes as its link.
+        if (/^https:/.test(p.src)) return setText(t => (t ? `${t} ${p.src}` : p.src).slice(0, 2000))
+        return void picture(p.src).then(b => add([new File([b], p.title || 'picture', { type: b.type })], p.explicit), e => toast(errorText(e)))
       }
       // Dragging a post can bring a picture along. The post is worth more.
       const note = data.getData(NOTE), uri = data.getData('text/uri-list')

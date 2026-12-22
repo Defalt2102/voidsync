@@ -898,3 +898,23 @@ test('templates: only the layout is kept, and a code hands over a copy', async (
   assert.deepEqual((await a.call('GET', '/templates')).body, [])
   assert.equal((await a.call('POST', '/templates', { name: 'Empty', notes: false, blocks: [] })).status, 400)
 })
+
+test('galleries: pictures, who sees them, undoing a removal, avatars stay apart', async () => {
+  const [a, b, c] = await Promise.all(['gala', 'galb', 'galc'].map(async n => signUp(n)))
+  const g = (await a.call('POST', '/gallerys', { name: 'Trip' })).body
+  const up = async (who: Client) => (await (await raw(who, 'POST', `/gallerys/${g.id}/files?w=4&h=3`, PNG)).json() as any).id as string
+  const file = await up(a), src = `/api/files/${file}`, pic = { id: 'picture-1', pos: 1, src, w: 4, h: 3 }
+  assert.equal((await raw(b, 'POST', `/gallerys/${g.id}/files?w=4&h=3`, PNG)).status, 404)
+  assert.equal((await a.call('POST', `/gallerys/${g.id}/pics`, pic)).status, 201)
+  assert.equal((await a.call('POST', `/gallerys/${g.id}/pics`, { ...pic, id: 'picture-2' })).status, 400)
+  for (const bad of ['http://x.example/a.png', 'javascript:alert(1)', '/api/files/../x']) assert.equal((await a.call('POST', `/gallerys/${g.id}/pics`, { ...pic, id: 'picture-3', src: bad })).status, 400)
+  assert.equal((await raw(b, 'GET', `/files/${file}`)).status, 404)
+  await b.call('POST', '/gallerys/join', { code: g.code })
+  assert.equal((await raw(b, 'GET', `/files/${file}`)).status, 200); assert.equal((await raw(c, 'GET', `/files/${file}`)).status, 404)
+  assert.deepEqual((await a.call('GET', '/me/avatars')).body, [])
+  assert.equal((await c.call('DELETE', `/gallerys/${g.id}/pics/picture-1`)).status, 404)
+  assert.equal((await b.call('DELETE', `/gallerys/${g.id}/pics/picture-1`)).status, 204)
+  assert.equal((await b.call('POST', `/gallerys/${g.id}/pics`, pic)).status, 201)
+  assert.equal((await b.call('PATCH', `/gallerys/${g.id}/pics/picture-1`, { pos: 5, explicit: true })).body.explicit, true)
+  assert.deepEqual((await a.call('GET', '/gallerys')).body[0].pics.map((p: any) => [p.id, p.pos, p.src]), [['picture-1', 5, src]])
+})
