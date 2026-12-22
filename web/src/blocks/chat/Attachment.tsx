@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { FolderDown, Images, ListChecks, Maximize2, TvMinimalPlay, type LucideIcon } from 'lucide-react'
+import { EyeOff, FolderDown, Images, ListChecks, Maximize2, TvMinimalPlay, type LucideIcon } from 'lucide-react'
 import type { Art, Attachment as Shared } from '../../../../shared/types.ts'
 import { SaveButton } from '../../components/SaveButton.tsx'
 import { errorText } from '../../lib/api.ts'
 import { joinRoom, needRooms, openRoom, useRooms } from '../../state/rooms.ts'
 import { joinList, needLists, openList, useLists } from '../../state/lists.ts'
 import { showArtist } from '../../state/board.ts'
+import { useSession } from '../../state/session.ts'
 import { toast } from '../../state/ui.ts'
 import { dragArt } from '../../lib/drag.ts'
 import { artItems, offer, openOne } from '../../lib/menu.ts'
@@ -16,7 +17,26 @@ import { FavoriteGif } from './GifPicker.tsx'
 
 const widthOf = (a: { w: number; h: number }) => Math.max(90, Math.min(300, a.w, (320 * a.w) / a.h))
 /** Shared media keeps its place while loading, so the chat never jumps. */
-export function Attachment({ a }: { a: Shared }) {
+export function Attachment({ a, mine }: { a: Shared; mine: boolean }) {
+  const open = useSession(s => !!s.me?.explicit)
+  if ('explicit' in a && a.explicit && !open && !mine) return <Veiled a={a} />
+  return <Bare a={a} />
+}
+/** What was uncovered stays so until the page is loaded again. */
+const uncovered = new Set<string>()
+/** Explicit, and this person hasn't turned that on: blurred, with a warning. Nothing below reacts until it's uncovered. */
+function Veiled({ a }: { a: Shared & { src: string } }) {
+  const [on, setOn] = useState(() => !uncovered.has(a.src))
+  if (!on) return <Bare a={a} />
+  return (
+    <div className="veiled">
+      <div inert aria-hidden><Bare a={a} /></div>
+      <div className="warning"><EyeOff size={20} /><b>Explicit {a.kind === 'video' ? 'video' : 'image'}</b><small>For adults only</small>
+        <button type="button" className="btn" onClick={() => { uncovered.add(a.src); setOn(false) }}>Show it</button></div>
+    </div>
+  )
+}
+function Bare({ a }: { a: Shared }) {
   if (a.kind === 'list') return <ListInvite a={a} />
   if (a.kind === 'room') return <RoomInvite a={a} />
   return a.kind === 'art' && a.art ? <Post art={a.art} /> : <Media a={a} />

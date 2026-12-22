@@ -6,7 +6,7 @@ import { friendIds, memberIds, type Hub } from './hub.ts'
 import { art } from './board.ts'
 import { gif } from './gifs.ts'
 import { jointFor, type JointKind } from './joint.ts'
-import { findUser, toUser } from './users.ts'
+import { findUser, toUser, watcherIds } from './users.ts'
 import { inWords, isEmote } from '../shared/emotes.ts'
 import { mentioned } from '../shared/mentions.ts'
 import type { Attachment, Conversation, Friend, Message, Quote, Reaction, Social, Suggested } from '../shared/types.ts'
@@ -22,7 +22,7 @@ const shared = art.extend({
 const TOO_LONG = 'Messages can be up to 2,000 characters.'
 const outgoing = z.object({
   body: z.string().trim().max(9000, TOO_LONG).refine(b => inWords(b).length <= 2000, TOO_LONG).default(''),
-  attachment: z.union([z.object({ file: z.string().max(40) }), z.object({ gif }), z.object({ art: shared }), z.object({ list: z.number().int().positive() }), z.object({ room: z.number().int().positive() })]).optional(),
+  attachment: z.union([z.object({ file: z.string().max(40), explicit: z.boolean().optional() }), z.object({ gif }), z.object({ art: shared }), z.object({ list: z.number().int().positive() }), z.object({ room: z.number().int().positive() })]).optional(),
   replyTo: z.number().int().positive().optional(),
 }).refine(m => m.body || m.attachment, 'Write something first.')
 const oneEmoji = new RegExp('^\\p{RGI_Emoji}$', 'v')
@@ -46,7 +46,7 @@ function toMessages(db: DB, rows: any[]): Message[] {
   }))
 }
 
-export function social(db: DB, hub: Hub, claim: (file: string, userId: number, conversationId: number) => Attachment) {
+export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: number, conversationId: number) => Attachment; release: (src: string) => void }) {
   const r = Router()
   const limitMessages = rateLimiter(15, 10_000, 'You’re sending messages very fast. Take a breath and try again.')
   const limitRequests = rateLimiter(30, 3600_000, 'That’s a lot of friend requests. Try again in an hour.')
@@ -101,7 +101,7 @@ export function social(db: DB, hub: Hub, claim: (file: string, userId: number, c
         AND NOT EXISTS (SELECT 1 FROM friendships f WHERE (f.requester = ?1 AND f.addressee = u.id) OR (f.requester = u.id AND f.addressee = ?1))
       ORDER BY mutual DESC, u.created DESC LIMIT 30`).all(me) as any[]).map((u): Suggested => ({ ...toUser(u), mutual: u.mutual }))
     res.json({
-      friends, conversations, suggested,
+      friends, conversations, suggested, online: watcherIds(db, me).filter(id => hub.online(id)),
       incoming: people('SELECT u.* FROM friendships f JOIN users u ON u.id = f.requester WHERE f.addressee = ? AND f.accepted = 0'),
       outgoing: people('SELECT u.* FROM friendships f JOIN users u ON u.id = f.addressee WHERE f.requester = ? AND f.accepted = 0'),
     } satisfies Social)
@@ -211,14 +211,28 @@ export function social(db: DB, hub: Hub, claim: (file: string, userId: number, c
     const members = memberIds(db, c.id)
     requireWritable(c, me, members)
     if (replyTo && !messageIn(c.id, replyTo)) throw new HttpError(404, 'The message you’re replying to is gone.')
-    const attachment: Attachment | null = !a ? null : 'file' in a ? claim(a.file, me, c.id) : 'gif' in a ? { kind: 'gif', ...a.gif } : 'list' in a ? invite('list', a.list, me) : 'room' in a ? invite('room', a.room, me) : { kind: 'art', src: a.art.thumb, link: a.art.url, w: a.art.w, h: a.art.h, title: `${a.art.title} by ${a.art.artist}`.slice(0, 300), art: a.art }
+    const attachment: Attachment | null = !a ? null : 'file' in a ? { ...files.claim(a.file, me, c.id), ...(a.explicit && { explicit: true }) } : 'gif' in a ? { kind: 'gif', ...a.gif } : 'list' in a ? invite('list', a.list, me) : 'room' in a ? invite('room', a.room, me) : { kind: 'art', src: a.art.thumb, link: a.art.url, w: a.art.w, h: a.art.h, title: `${a.art.title} by ${a.art.artist}`.slice(0, 300), art: a.art, ...(a.art.explicit && { explicit: true }) }
     const pinged = mentioned(body, members.filter(id => id !== me).map(id => findUser(db, id)))
     const [message] = toMessages(db, [db.prepare('INSERT INTO messages (conversation_id, user_id, body, attachment, reply_to, mentions, created) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *')
       .get(c.id, me, body, attachment && JSON.stringify(attachment), replyTo ?? null, pinged.length ? JSON.stringify(pinged) : null, Date.now())])
     db.prepare('UPDATE members SET last_read = ? WHERE conversation_id = ? AND user_id = ?').run(message.id, c.id, me)
-    const { theme: _t, discord: _d, seen: _s, ...from } = req.user
+    const { theme: _t, discord: _d, seen: _s, explicit: _e, ...from } = req.user
     hub.send(members, { t: 'message', message, from })
     res.status(201).json(message)
+  })
+  // For everyone, and for good. Only your own, also in a chat you can't write in anymore.
+  r.delete('/conversations/:id/messages/:message', (req, res) => {
+    const c = membership(idOf(req.params.id), req.user.id), row = messageIn(c.id, idOf(req.params.message))
+    if (!row) return void res.status(204).end()
+    if (row.user_id !== req.user.id) throw new HttpError(403, 'You can only delete your own messages.')
+    tx(db, () => {
+      db.prepare('DELETE FROM messages WHERE id = ?').run(row.id)
+      db.prepare('UPDATE messages SET reply_to = NULL WHERE reply_to = ?').run(row.id)
+    })
+    const a = row.attachment && JSON.parse(row.attachment) as Attachment
+    if (a && (a.kind === 'image' || a.kind === 'video')) files.release(a.src)
+    hub.send(memberIds(db, c.id), { t: 'message-gone', conversationId: c.id, messageId: row.id })
+    res.status(204).end()
   })
   // PUT adds a reaction, DELETE takes it back.
   r.all('/conversations/:id/messages/:message/reactions', (req, res, next) => {

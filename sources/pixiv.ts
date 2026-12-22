@@ -53,7 +53,7 @@ export function fromRanking(w: any): PixivArt | null {
 export interface PixivOptions { page: number; sensitive: boolean; ai: boolean }
 const clean = (items: PixivArt[], o: PixivOptions) => items
   .filter(a => !a.restricted && (o.sensitive || !a.sensitive) && (o.ai || !a.ai))
-  .map(({ ai: _a, restricted: _r, sensitive: _s, ...a }): Art => a)
+  .map(({ ai: _a, restricted: _r, sensitive: _s, ...a }): Art => ({ ...a, explicit: false }))
 const present = (items: (PixivArt | null)[]) => items.filter(a => a !== null)
 const missing = (failed: string[]) => (failed.length ? `Couldn’t load: ${failed.join(', ')}` : undefined)
 

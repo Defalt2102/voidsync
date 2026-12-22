@@ -388,3 +388,72 @@ test('chats: pings reach only who is meant, and favourites are your own', async 
   assert.equal((await a.call('POST', `/conversations/${id}/members`, { members: [d.id] })).status, 204)
   assert.deepEqual([(await chat(d)).unread, (await chat(d)).favorite], [0, false])
 })
+
+test('deleting messages: only your own, for everyone, with the file', async () => {
+  const a = await signUp('del_a'), b = await signUp('del_b'), c = await signUp('del_c')
+  const chat = await befriend(a, b), at = `/conversations/${chat}/messages`
+  await a.call('POST', at, { body: 'stays' })
+  const { id: file } = await (await raw(a, 'POST', `/conversations/${chat}/files?w=1&h=1`, PNG)).json() as { id: string }
+  const m = (await a.call('POST', at, { body: 'oops', attachment: { file, explicit: true } })).body
+  assert.equal(m.attachment.explicit, true)
+  await b.call('POST', `${at}`, { body: 'what?', replyTo: m.id })
+  await b.call('PUT', `${at}/${m.id}/reactions`, { emoji: '👍' })
+  assert.equal((await b.call('DELETE', `${at}/${m.id}`)).status, 403)
+  assert.equal((await c.call('DELETE', `${at}/${m.id}`)).status, 404)
+  const got: any[] = [], ws = new WebSocket(`${base.replace('http', 'ws')}/ws`, { headers: { cookie: b.cookie(), origin: base } })
+  ws.on('message', d => got.push(JSON.parse(String(d))))
+  await new Promise(r => ws.once('open', r))
+  assert.equal((await a.call('DELETE', `${at}/${m.id}`)).status, 204)
+  assert.equal((await a.call('DELETE', `${at}/${m.id}`)).status, 204)
+  const left = (await b.call('GET', at)).body as any[]
+  assert.deepEqual(left.map(x => [x.body, x.reply]), [['stays', null], ['what?', null]])
+  assert.equal((await raw(a, 'GET', `/files/${file}`)).status, 404)
+  await new Promise(r => setTimeout(r, 50))
+  assert.ok(got.some(e => e.t === 'message-gone' && e.messageId === m.id))
+  // The list shows what's last now, and doesn't count what's gone.
+  const last = (await a.call('POST', at, { body: 'gone soon' })).body
+  await a.call('DELETE', `${at}/${last.id}`)
+  const seen = (await b.call('GET', '/social')).body.conversations[0]
+  assert.equal(seen.last.body, 'what?')
+  assert.equal(seen.unread, 0)
+  ws.close()
+})
+
+test('explicit pictures: the setting is private, the mark travels with the message', async () => {
+  const a = await signUp('exp_a'), b = await signUp('exp_b'), chat = await befriend(a, b)
+  assert.equal((await a.call('GET', '/me')).body.explicit, false)
+  assert.equal((await a.call('PATCH', '/me', { explicit: true })).body.explicit, true)
+  assert.equal((await a.call('PATCH', '/me', { hue: 9 })).body.explicit, true)
+  const got: any[] = [], ws = new WebSocket(`${base.replace('http', 'ws')}/ws`, { headers: { cookie: b.cookie(), origin: base } })
+  ws.on('message', d => got.push(JSON.parse(String(d))))
+  await new Promise(r => ws.once('open', r))
+  const art = { key: 'danbooru:1', source: 'danbooru', title: 't', artist: 'x', artistKey: 'x', tags: [], thumb: 'https://cdn.donmai.us/a.jpg', full: 'https://cdn.donmai.us/a.jpg', url: 'https://danbooru.donmai.us/posts/1', w: 1, h: 1, createdAt: '', explicit: true }
+  const m = (await a.call('POST', `/conversations/${chat}/messages`, { attachment: { art } })).body
+  assert.equal(m.attachment.explicit, true)
+  assert.equal(m.attachment.art.explicit, true)
+  await new Promise(r => setTimeout(r, 50))
+  assert.equal('explicit' in got.find(e => e.t === 'message').from, false)
+  assert.ok(!JSON.stringify((await b.call('GET', '/social')).body.friends).includes('explicit'))
+  ws.close()
+})
+
+test('presence reaches everyone in a group, friends or not', async () => {
+  const a = await signUp('pre_a'), b = await signUp('pre_b'), c = await signUp('pre_c'), d = await signUp('pre_d')
+  await befriend(a, b); await befriend(a, c)
+  const open = async (who: typeof a, got: any[] = []) => {
+    const ws = new WebSocket(`${base.replace('http', 'ws')}/ws`, { headers: { cookie: who.cookie(), origin: base } })
+    ws.on('message', x => got.push(JSON.parse(String(x))))
+    await new Promise(r => ws.once('open', r))
+    return ws
+  }
+  assert.equal((await a.call('POST', '/conversations', { type: 'group', name: 'G', members: [b.id, c.id] })).status, 201)
+  const got: any[] = [], strange: any[] = [], wb = await open(b, got), wd = await open(d, strange), wc = await open(c)
+  await new Promise(r => setTimeout(r, 50))
+  assert.ok(got.some(e => e.t === 'presence' && e.userId === c.id && e.online))
+  assert.deepEqual((await b.call('GET', '/social')).body.online, [c.id])
+  assert.ok(!strange.some(e => e.t === 'presence' && e.userId === c.id))
+  wc.close()
+  await new Promise(r => setTimeout(r, 200))
+  assert.deepEqual((await b.call('GET', '/social')).body.online, [])
+  wb.close(); wd.close()
+})

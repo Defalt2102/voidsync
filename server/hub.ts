@@ -5,6 +5,7 @@ import type { ClientEvent, ServerEvent } from '../shared/types.ts'
 import { sessionFrom } from './auth.ts'
 import type { DB } from './db.ts'
 import { sameOrigin } from './http.ts'
+import { watcherIds } from './users.ts'
 import type { Watcher } from '../sources/watcher.ts'
 
 /** Live connections, grouped by user. */
@@ -30,7 +31,7 @@ export class Hub {
     for (const group of this.sockets.values()) for (const [ws, h] of group) if (h === hash) ws.close(4001, 'signed out')
   }
 
-  private presence(id: number, online: boolean) { this.send(friendIds(this.db, id), { t: 'presence', userId: id, online }) }
+  private presence(id: number, online: boolean) { this.send(watcherIds(this.db, id), { t: 'presence', userId: id, online }) }
 
   attach(server: Server) {
     const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024, perMessageDeflate: { threshold: 2048 } })

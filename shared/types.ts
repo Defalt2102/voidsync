@@ -11,7 +11,7 @@ export interface User {
   banner: string | null
 }
 /** `discord` is the name on the linked Discord account. */
-export interface Me extends User { theme: Theme; discord: string | null; /** The version whose release notes were last read. */ seen: string | null }
+export interface Me extends User { theme: Theme; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean }
 /** What the server can do, and the limits the browser should know. */
 export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean }
 
@@ -29,6 +29,8 @@ export interface Art {
   h: number
   url: string
   createdAt: string
+  /** Missing on artwork saved before 1.16. */
+  explicit?: boolean
 }
 
 export interface Tweet {
@@ -68,16 +70,16 @@ export interface Block {
 
 export interface Gif { id: string; title: string; src: string; thumb: string; w: number; h: number }
 export type Attachment =
-  | { kind: 'image' | 'video'; src: string; w: number; h: number; title: string }
+  | { kind: 'image' | 'video'; src: string; w: number; h: number; title: string; /** The sender said so. */ explicit?: boolean }
   /** `art` is the whole post. Messages from before 1.7 don't have it. */
-  | { kind: 'art'; src: string; w: number; h: number; title: string; link: string; art?: Art }
+  | { kind: 'art'; src: string; w: number; h: number; title: string; link: string; art?: Art; explicit?: boolean }
   | ({ kind: 'gif' } & Gif)
   /** An invitation to a checklist. */
   | { kind: 'list'; list: number; code: string; title: string }
   /** An invitation to a watchroom. */
   | { kind: 'room'; room: number; code: string; title: string }
 /** What the browser sends: an upload by its id, or a GIF or artwork as it is. */
-export type Outgoing = { file: string } | { gif: Gif } | { art: Art } | { list: number } | { room: number }
+export type Outgoing = { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number }
 export interface Reaction { emoji: string; users: number[] }
 /** The message a reply answers, shortened. `kind` tells what was attached. */
 export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null }
@@ -93,7 +95,7 @@ export interface Conversation {
 export interface Friend extends User { online: boolean }
 /** Someone else who linked Discord. */
 export interface Suggested extends User { mutual: number }
-export interface Social { suggested: Suggested[]; friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[] }
+export interface Social { /** Friends and people in your groups who are here right now. */ online: number[];  suggested: Suggested[]; friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[] }
 
 /** What people own together, and join with a code. */
 export interface Joint { id: number; name: string; code: string; ownerId: number | null; members: User[] }
@@ -115,6 +117,7 @@ export type FeedKind = 'danbooru' | 'pixiv' | 'twitter' | 'news' | 'streams'
 /** Pushed from server to browser. */
 export type ServerEvent =
   | { t: 'message'; message: Message; from: User }
+  | { t: 'message-gone'; conversationId: number; messageId: number }
   | { t: 'reactions'; conversationId: number; messageId: number; reactions: Reaction[] }
   | { t: 'list'; list: Checklist }
   | { t: 'list-item'; list: number; id: string; item: ListItem | null }

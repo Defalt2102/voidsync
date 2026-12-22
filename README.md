@@ -27,7 +27,7 @@ npm start        # http://localhost:3000
 - **Twelve blocks:** Danbooru, Pixiv, X / Twitter, streams, news, video player, watchroom, chat, collection, checklist, note and clock. Add any of them more than once, each with its own settings, name and colour.
 - **Groups:** mats that carry several blocks at once. Focus on one, and its blocks fill the screen.
 - **Follow** Danbooru tags and artists, Pixiv artists, X accounts and YouTube channels.
-- **Chat** with friends in private or group chats, with replies, emoji reactions, presence, typing and unread counts. Share images, videos, artwork and GIFs, upload a profile picture, and link Discord to show your banner and find people you know.
+- **Chat** with friends in private or group chats, with replies, emoji reactions, deleting, who’s online, typing and unread counts. Share images, videos, artwork and GIFs, upload a profile picture, and link Discord to show your banner and find people you know. Explicit pictures are blurred until you choose to see them.
 - **Checklists** to share. Send one to a chat or give friends its code, and everyone ticks things off together.
 - **Watchrooms** to watch videos together, shared the same way. Playing, pausing and jumping happen for everyone. YouTube, Vimeo, Twitch videos and video files stay in step.
 - **Everything is live.** New posts, messages and layout changes reach every open tab and device by themselves.

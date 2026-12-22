@@ -24,7 +24,7 @@ export const art = z.object({
   title: z.string().max(500), artist: z.string().max(200), artistKey: z.string().max(200),
   tags: z.array(z.string().max(200)).max(80),
   thumb: image, full: image, url: https,
-  w: z.number(), h: z.number(), createdAt: z.string().max(40),
+  w: z.number(), h: z.number(), createdAt: z.string().max(40), explicit: z.boolean().optional(),
 })
 const follow = z.object({
   source: z.enum(['danbooru', 'pixiv', 'twitter', 'youtube']),

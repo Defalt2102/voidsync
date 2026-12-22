@@ -1,5 +1,32 @@
 # Release notes
 
+## 1.16.0
+
+### Chat
+
+- **Delete your messages.** They disappear for everyone, with their picture or video.
+  - Use the bin next to a message, or right-click it.
+- **See who's online.** The dot is now on chats, messages and group members.
+  - Groups also show how many people are here.
+
+---
+
+### Explicit pictures
+
+- **Explicit pictures in chats are blurred.** A warning says why, and one click shows them.
+  - To always see them, turn on "Show explicit pictures in chats" in your profile.
+- **Danbooru posts are marked by themselves.** This goes by their rating.
+- **Mark your own uploads.** Use the crossed-out eye on the picture before you send it.
+  - Pictures sent before this update aren't marked.
+
+---
+
+### Clock
+
+- **As many cities as you like in one block.** Add them in the block settings.
+  - Your own time can be hidden.
+- **Settings of small blocks have more room.** They open below the block's edge.
+
 ## 1.15.0
 
 ### Watchroom

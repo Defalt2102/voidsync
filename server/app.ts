@@ -69,7 +69,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   const emoji = emotes(hub, process.env.DISCORD_BOT_TOKEN, o.discordGateway)
   const api = express.Router()
   api.use(csrfGuard, express.json({ limit: '300kb' }), router)
-  api.use(requireUser, board(db, hub), uploads.router, social(db, hub, uploads.claim), gifs(db, hub), lists(db, hub), rooms(db, hub), emoji.router, discord(db, hub, changed).router, feedRoutes(feeds, !!o.demo), ...(relaying(feeds) ? [relay()] : []))
+  api.use(requireUser, board(db, hub), uploads.router, social(db, hub, uploads), gifs(db, hub), lists(db, hub), rooms(db, hub), emoji.router, discord(db, hub, changed).router, feedRoutes(feeds, !!o.demo), ...(relaying(feeds) ? [relay()] : []))
   api.use(() => { throw new HttpError(404, 'There’s nothing at this address.') })
   app.use('/api', api)
 

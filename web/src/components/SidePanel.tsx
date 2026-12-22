@@ -11,7 +11,7 @@ import { useUI } from '../state/ui.ts'
 import { Accounts } from './Accounts.tsx'
 import { PingSettings } from './Pings.tsx'
 import { ProfilePicture } from './ProfilePicture.tsx'
-import { Avatar, bannerStyle, IconButton, spring, SuggestInput } from './ui.tsx'
+import { Avatar, bannerStyle, IconButton, spring, SuggestInput, Toggle } from './ui.tsx'
 
 type Found = { value: string; label: string }
 /** Each source turns what people paste into something it can follow. */
@@ -71,6 +71,18 @@ function Follows({ source }: { source: FollowSource }) {
   )
 }
 
+function ExplicitSetting() {
+  const on = useSession(s => s.me!.explicit), [asking, setAsking] = useState(false)
+  return (
+    <section className="accounts">
+      <h3>Explicit pictures</h3>
+      <Toggle label="Show explicit pictures in chats" hint="Adults only. While this is off, they’re blurred with a warning." on={on} onChange={want => (want ? setAsking(true) : void updateMe({ explicit: false }))} />
+      {asking && !on && <div className="field" role="alert"><span>Are you 18 or older?</span>
+        <div className="row"><button className="btn primary" onClick={() => { setAsking(false); void updateMe({ explicit: true }) }}>Yes, show them</button><button className="btn" onClick={() => setAsking(false)}>No</button></div></div>}
+    </section>
+  )
+}
+
 function Profile() {
   const me = useSession(s => s.me)!
   const [name, setName] = useState(me.displayName)
@@ -86,6 +98,7 @@ function Profile() {
         <label className="field"><span className="label">Colour without a picture</span><input className="hue" type="range" min={0} max={359} value={hue} onChange={e => setHue(+e.target.value)} /></label>
         <button className="btn primary" disabled={!name.trim() || (name.trim() === me.displayName && hue === me.hue)}>Save profile</button>
       </form>
+      <ExplicitSetting />
       <PingSettings />
       <Accounts />
       <button className="btn" onClick={() => { useUI.setState({ panel: null }); void signOut() }}><LogOut size={16} />Sign out</button>

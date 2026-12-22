@@ -26,6 +26,11 @@ body.moving iframe { pointer-events: none }
 .block-head .icon-btn[aria-expanded=true] { rotate: 90deg; color: var(--accent) }
 .block-body { flex: 1; min-height: 0; position: relative; overflow: clip; content-visibility: auto }
 .block-settings { position: absolute; inset: 0; z-index: 6; background: var(--surface); display: flex; flex-direction: column }
+/* In a low block, the settings reach below it. */
+.block:has(.block-settings) { z-index: 9999 !important }
+.shell:has(.block-settings) { overflow: visible }
+.block-body:has(> .block-settings) { overflow: visible; content-visibility: visible }
+.block-settings { bottom: auto; height: max(100%, 380px); border-radius: 0 0 17px 17px; box-shadow: 0 0 0 1px var(--line), var(--shadow); clip-path: inset(0 -60px -60px) }
 .block-settings .scroll { flex: 1; height: auto }
 .block-settings footer { display: flex; justify-content: space-between; padding: 10px 14px; border-top: 1px solid var(--line) }
 .swatches { display: flex; gap: 9px }

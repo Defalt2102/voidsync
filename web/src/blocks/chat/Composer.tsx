@@ -2,7 +2,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { Paperclip, Reply, SendHorizontal, Smile, X } from 'lucide-react'
+import { EyeOff, Paperclip, Reply, SendHorizontal, Smile, X } from 'lucide-react'
 import type { Art, Gif, Message, Outgoing, User } from '../../../../shared/types.ts'
 import { EmojiPicker } from '../../components/EmojiPicker.tsx'
 import { IconButton, spring } from '../../components/ui.tsx'
@@ -21,7 +21,7 @@ import { matching, Mentions, typing, type Choice } from './Mentions.tsx'
 import { GifPicker } from './GifPicker.tsx'
 
 export interface Handle { drop: (data: DataTransfer) => void; focus: () => void }
-interface Item { key: number; preview: string; video: boolean; part: number; out?: Outgoing; stop: AbortController }
+interface Item { key: number; preview: string; video: boolean; part: number; explicit?: boolean; out?: Outgoing; stop: AbortController }
 let keys = 0
 const free = (i: Item) => { i.stop.abort(); if (i.preview.startsWith('blob:')) URL.revokeObjectURL(i.preview) }
 
@@ -65,7 +65,7 @@ export function Composer({ chatId, people, focus, reply, replyName, onReply, onS
       const art = data.getData(ART)
       if (art) {
         const a = JSON.parse(art) as Art
-        return setItems(all => [...all, { key: ++keys, preview: imageUrl(a.thumb), video: false, part: 1, stop: new AbortController(), out: { art: a } }].slice(0, 10))
+        return setItems(all => [...all, { key: ++keys, preview: imageUrl(a.thumb), video: false, part: 1, stop: new AbortController(), explicit: a.explicit, out: { art: a } }].slice(0, 10))
       }
       // Dragging a post can bring a picture along. The post is worth more.
       const note = data.getData(NOTE), uri = data.getData('text/uri-list')
@@ -97,7 +97,7 @@ export function Composer({ chatId, people, focus, reply, replyName, onReply, onS
     try {
       // One message per file. The text goes with the first.
       if (!all.length) await sendMessage(chatId, body, undefined, to?.id)
-      for (const i of all) { await sendMessage(chatId, said ? '' : body, i.out, said ? undefined : to?.id); said = true; remove(i.key) }
+      for (const i of all) { await sendMessage(chatId, said ? '' : body, i.out && 'file' in i.out ? { ...i.out, explicit: !!i.explicit } : i.out, said ? undefined : to?.id); said = true; remove(i.key) }
     } catch (e) { if (!said) { setText(t => t || typedText); onReply(to) } toast(errorText(e)) } finally { setSending(false) }
   }
   function sendGif(g: Gif, q: string) {
@@ -123,6 +123,9 @@ export function Composer({ chatId, people, focus, reply, replyName, onReply, onS
         <motion.li key={i.key} layout initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={spring}>
           {i.video ? <video src={i.preview} muted preload="metadata" /> : <img src={i.preview} alt="" draggable={false} referrerPolicy="no-referrer" />}
           {!i.out && <progress value={i.part} aria-label="Uploading" />}
+          {/* Danbooru says so itself. For your own files, you do. */}
+          {i.out && 'art' in i.out ? i.explicit && <span className="mark on" title="Explicit. It’s blurred for people who haven’t turned that on"><EyeOff size={13} /></span>
+            : <button type="button" className={`mark ${i.explicit ? 'on' : ''}`} aria-pressed={!!i.explicit} aria-label="Mark as explicit" title={i.explicit ? 'Explicit. It’s blurred for people who haven’t turned that on' : 'Mark as explicit, so it’s blurred'} onClick={() => patch(i.key, { explicit: !i.explicit })}><EyeOff size={13} /></button>}
           <button type="button" aria-label="Remove this file" onClick={() => remove(i.key)}><X size={13} /></button>
         </motion.li>))}</AnimatePresence></ul>}
       <form className="composer" onSubmit={e => { e.preventDefault(); void send() }}>

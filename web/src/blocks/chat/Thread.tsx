@@ -36,11 +36,14 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
   const [reply, setReply] = useState<Msg | null>(null), [picking, setPicking] = useState<{ m: Msg; at: Spot } | null>(null)
   const other = chat.type === 'dm' ? chat.members.find(m => m.id !== me.id) : undefined
   const readOnly = !!other && !friends.some(f => f.id === other.id)
+  const here = useSocial(s => chat.members.filter(m => m.id !== me.id && s.online.includes(m.id)).length)
   const starred = chat.favorite ? 'Remove from favourites' : 'Add to favourites'
   const others = useMemo(() => chat.members.filter(m => m.id !== me.id), [chat.members, me.id])
   const writers = Object.entries(typing ?? {}).filter(([, t]) => t > Date.now()).map(([id]) => people.get(+id)?.displayName).filter(Boolean)
 
   useEffect(() => openThread(chat.id), [chat.id])
+  // Someone deleted what was being answered.
+  useEffect(() => { if (reply && thread && !messages.some(m => m.id === reply.id)) setReply(null) }, [messages])
   useLayoutEffect(() => {
     const el = list.current!
     // Older messages load above without moving what's being read.
@@ -86,7 +89,7 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
         {other && <Avatar user={other} online={friends.find(f => f.id === other.id)?.online ?? false} size={28} />}
         <b>{titleOf(chat, me.id)}</b>
         <button className="icon-btn star" aria-pressed={chat.favorite} aria-label={starred} title={starred} onClick={() => void setFavorite(chat.id, !chat.favorite)}><Star size={17} /></button>
-        {chat.type === 'group' && <button className={`btn ghost ${info ? 'open' : ''}`} aria-expanded={info} onClick={() => setInfo(!info)}>{chat.members.length} members<ChevronDown size={15} /></button>}
+        {chat.type === 'group' && <button className={`btn ghost ${info ? 'open' : ''}`} aria-expanded={info} onClick={() => setInfo(!info)}>{chat.members.length} members{here > 0 && <span className="here">{here} online</span>}<ChevronDown size={15} /></button>}
       </header>
       {info && <GroupInfo chat={chat} onLeft={onLeft} />}
       <PingOffer />
@@ -120,7 +123,7 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
 
 function GroupInfo({ chat, onLeft }: { chat: Conversation; onLeft: () => void }) {
   const me = useSession(s => s.me)!
-  const all = useSocial(s => s.friends)
+  const all = useSocial(s => s.friends), online = useSocial(s => s.online)
   const friends = all.filter(f => !chat.members.some(m => m.id === f.id))
   const [picked, pick] = useState<number[]>([])
   const [name, setName] = useState(chat.name ?? '')
@@ -132,7 +135,7 @@ function GroupInfo({ chat, onLeft }: { chat: Conversation; onLeft: () => void })
         <form className="row" onSubmit={e => { e.preventDefault(); void run(api('PATCH', `/conversations/${chat.id}`, { name })) }}>
           <input value={name} maxLength={50} aria-label="Group name" onChange={e => setName(e.target.value)} /><button className="btn" disabled={!name.trim() || name.trim() === chat.name}>Rename</button></form>
       )}
-      {chat.members.map(m => <div className="person" key={m.id}><Avatar user={m} size={28} /><span className="grow"><b>{m.displayName}{m.id === me.id && ' (you)'}</b></span>{m.id === chat.ownerId && <small className="dim">Owner</small>}</div>)}
+      {chat.members.map(m => <div className="person" key={m.id}><Avatar user={m} online={m.id === me.id || online.includes(m.id)} size={28} /><span className="grow"><b>{m.displayName}{m.id === me.id && ' (you)'}</b></span>{m.id === chat.ownerId && <small className="dim">Owner</small>}</div>)}
       {friends.length > 0 && <><span className="label">Add friends</span><PickFriends friends={friends} picked={picked} onChange={pick} />
         {picked.length > 0 && <button className="btn primary" onClick={() => void run(api('POST', `/conversations/${chat.id}/members`, { members: picked }), () => pick([]))}>Add {picked.length} to group</button>}</>}
       {sure ? <div className="row"><button className="btn danger" onClick={() => void run(api('POST', `/conversations/${chat.id}/leave`), onLeft)}>Leave for good</button><button className="btn" onClick={() => setSure(false)}>Stay</button></div>

@@ -141,5 +141,7 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     if (!f) throw new HttpError(400, 'That upload has expired. Add the file again.')
     return { kind: f.type.startsWith('video/') ? 'video' : 'image', src: `/api/files/${id}`, w: f.w, h: f.h, title: '' }
   }
-  return { router: r, claim }
+  /** Deletes what was attached to a message. */
+  const release = (src: string) => void drop(src.split('/').at(-1)!).catch(e => console.error('Deleting a file failed:', e))
+  return { router: r, claim, release }
 }

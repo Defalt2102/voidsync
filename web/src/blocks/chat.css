@@ -161,3 +161,17 @@ button.person:hover, .person.on { background: var(--raised) }
 .more-by { padding: 0 9px 9px }
 .more-by .btn { width: 100%; justify-content: center; padding: 6px 8px; font-size: 13px; background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--ink) }
 .more-by .btn:hover { background: color-mix(in srgb, var(--accent) 28%, transparent) }
+
+.msg .sure { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 6px; font-size: 13px; animation: drop .2s var(--ease) }
+.msg.mine .sure { justify-content: flex-end }
+.sure .btn { padding: 4px 11px; font-size: 13px }
+.here { color: #2fae69; font-weight: 550; margin-left: 5px }
+/* Explicit pictures, for those who haven't turned them on. */
+.veiled { position: relative; border-radius: 14px; overflow: hidden; min-width: 190px; min-height: 160px; background: #150d24 }
+.veiled :is(img, video) { filter: blur(34px) saturate(.7); scale: 1.2 }
+.veiled .shared { max-width: none; margin: 0 auto !important }
+.warning { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 2px; padding: 10px; background: #150d2499; color: #f3edff; text-align: center }
+.warning small { color: inherit; margin: 0 0 7px; opacity: .85 }
+.warning .btn { padding: 5px 13px; font-size: 13px }
+.pending .mark { position: absolute; top: 4px; left: 4px; right: auto; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: #0c0716d0; color: #fff }
+.pending .mark.on { background: var(--ember); color: #1a0f06 }

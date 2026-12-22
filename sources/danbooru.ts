@@ -50,7 +50,7 @@ export async function posts({ queries, hide, sensitive, explicit, page }: Danboo
   const hidden = new Set(hide)
   const items = results.flatMap(r => r.items)
     .filter(a => allowed.includes(a.rating) && !a.all.some(t => hidden.has(t) || (a.rating !== 'g' && MINORS.has(t))))
-    .map(({ rating: _r, all: _a, ...a }): Art => a)
+    .map(({ rating, all: _a, ...a }): Art => ({ ...a, explicit: rating === 'q' || rating === 'e' }))
   return {
     items: uniqueBy(items, a => a.key).sort(byDate),
     next: results.some(r => r.full) && page < 50 ? page + 1 : null,
