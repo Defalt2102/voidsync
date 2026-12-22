@@ -56,28 +56,57 @@ export function raisePins() {
  * around the player: the player stays as it is, and pinned chats work on top.
  *
  * Browsers want a fresh click for that, and the player has just used up the one on its fullscreen button. Until the next one,
- * the player has holes where the chats are. What's clicked there reaches this page instead of the player: it takes over, then passes the click on.
+ * the player has holes along the edge of each chat and behind what's in it. The video still shows through the rest.
+ * A mouse can't get in without crossing a hole. Once it's over a chat, the whole player lets it through, and is whole again.
+ * So the click reaches this page instead of the player: it takes over, then passes the click on.
  */
-let around: HTMLElement | null = null, waiting = false
+let around: HTMLElement | null = null, waiting = false, over = false, watch = 0
 let press: { x: number; y: number; id: number; type: string; down: boolean } | null = null
 
+const RING = 3, SOLID = '.glass, .pin, .composer textarea, .send, .msg p, .shared, .quote, .person, .people .tabs'
+/** A rounded rectangle, with its corners from the top left clockwise. */
+function hole(l: number, t: number, r: number, b: number, corners: number[]) {
+  if (r <= l || b <= t) return ''
+  const [tl, tr, br, bl] = corners.map(c => Math.max(0, Math.min(c, (r - l) / 2, (b - t) / 2)))
+  return `M${l + tl} ${t}H${r - tr}A${tr} ${tr} 0 0 1 ${r} ${t + tr}V${b - br}A${br} ${br} 0 0 1 ${r - br} ${b}H${l + bl}A${bl} ${bl} 0 0 1 ${l} ${b - bl}V${t + tl}A${tl} ${tl} 0 0 1 ${l + tl} ${t}Z`
+}
+const cornersOf = (el: Element, size: number) => {
+  const c = getComputedStyle(el)
+  return [c.borderTopLeftRadius, c.borderTopRightRadius, c.borderBottomRightRadius, c.borderBottomLeftRadius].map(v => parseFloat(v) * (v.endsWith('%') ? size / 100 : 1))
+}
 function cutHoles() {
   if (!around || !waiting) return
-  const holes = [...document.querySelectorAll('.pinned .shell')].map(el => {
-    const { left: l, top: t, right: r, bottom: b } = el.getBoundingClientRect(), c = 18
-    return `M${l + c} ${t}H${r - c}A${c} ${c} 0 0 1 ${r} ${t + c}V${b - c}A${c} ${c} 0 0 1 ${r - c} ${b}H${l + c}A${c} ${c} 0 0 1 ${l} ${b - c}V${t + c}A${c} ${c} 0 0 1 ${l + c} ${t}Z`
-  })
+  let path = ''
+  // Drawn with "evenodd": the chat is cut out, its inside put back, and what's in it cut out again.
+  if (!over) for (const el of document.querySelectorAll('.pinned .shell')) {
+    const { left: l, top: t, right: r, bottom: b } = el.getBoundingClientRect(), list = el.querySelector('.messages, .people .scroll')?.getBoundingClientRect()
+    path += hole(l, t, r, b, Array(4).fill(18)) + hole(l + RING, t + RING, r - RING, b - RING, Array(4).fill(18 - RING))
+    for (const part of el.querySelectorAll(SOLID)) {
+      const p = part.getBoundingClientRect(), scrolls = list && part.closest('.messages, .people .scroll')
+      const x = Math.max(p.left, l + RING), y = Math.max(p.top, scrolls ? list.top : 0, t + RING), x2 = Math.min(p.right, r - RING), y2 = Math.min(p.bottom, scrolls ? list.bottom : b, b - RING)
+      if (x2 > x && y2 > y) path += hole(x, y, x2, y2, cornersOf(part, p.width))
+    }
+  }
   around.classList.add('holed')
-  around.style.clipPath = `path(evenodd, "M0 0H${innerWidth}V${innerHeight}H0Z${holes.join('')}")`
+  around.style.pointerEvents = over ? 'none' : ''
+  around.style.clipPath = path && `path(evenodd, "M0 0H${innerWidth}V${innerHeight}H0Z${path}")`
 }
 function stopWaiting() {
-  waiting = false
+  waiting = over = false
+  clearInterval(watch)
   around?.style.removeProperty('clip-path')
+  around?.style.removeProperty('pointer-events')
   around?.classList.remove('holed')
 }
+/** Over a player, chats show only what's needed to follow and write. See `.cinema` in canvas.css. */
+function cinema(on: boolean) {
+  document.documentElement.classList.toggle('cinema', on)
+  if (on) useBoard.setState({ settings: null })
+}
+export const inCinema = () => document.documentElement.classList.contains('cinema')
 const takeOver = () => document.documentElement.requestFullscreen({ navigationUI: 'hide' })
 /** In a hole, nothing but the page is found. Browsers that let the chat be used anyway find the chat itself. */
-const chatAt = (e: MouseEvent) => (waiting && [document.documentElement, document.body, around].includes(e.target as HTMLElement) ? [...document.querySelectorAll('.pinned .shell')].find(el => { const r = el.getBoundingClientRect(); return e.clientX > r.x && e.clientX < r.right && e.clientY > r.y && e.clientY < r.bottom }) : undefined)
+const chatAt = (e: MouseEvent) => (waiting && [document.documentElement, document.body, around].includes(e.target as HTMLElement) ? [...document.querySelectorAll('.pinned .shell')].find(el => { const r = el.getBoundingClientRect(), g = 7; return e.clientX > r.x - g && e.clientX < r.right + g && e.clientY > r.y - g && e.clientY < r.bottom + g }) : undefined)
 
 /** Does what the click that took over was meant for. */
 function passOn() {
@@ -105,25 +134,34 @@ addEventListener('wheel', e => {
   e.preventDefault(); e.stopImmediatePropagation()
   chat.querySelector('.messages, .people .scroll')?.scrollBy({ top: e.deltaY * (e.deltaMode === 1 ? 33 : 1) })
 }, { capture: true, passive: false })
+addEventListener('pointermove', e => {
+  if (!waiting || e.pointerType === 'touch') return
+  // This browser lets the chat be used as it is.
+  if ((e.target as Element).closest?.('.pinned')) return stopWaiting()
+  const now = !!chatAt(e)
+  if (now !== over) { over = now; cutHoles() }
+}, true)
 addEventListener('resize', () => requestAnimationFrame(cutHoles))
-useBoard.subscribe((s, p) => { if (waiting && s.blocks !== p.blocks) setTimeout(cutHoles, 700) })
 
 document.addEventListener('fullscreenchange', () => {
   const full = document.fullscreenElement as HTMLElement | null, page = document.documentElement
   if (!full || full === page) {
     stopWaiting()
-    if (!full) around = press = null
+    if (!full) { around = press = null; cinema(false) }
     raisePins()
     return full ? passOn() : undefined
   }
   // The player was left. The page goes with it.
   if (around === full && !waiting) { around = null; return void document.exitFullscreen().catch(() => {}) }
   stopWaiting()
-  if (!document.querySelector('.pinned') || full.closest('.pinned')) return void (around = null)
+  if (!document.querySelector('.pinned') || full.closest('.pinned')) { cinema(false); return void (around = null) }
+  cinema(true)
   around = full
   waiting = true
   raisePins()
   cutHoles()
+  // Messages arrive, and chats move.
+  watch = window.setInterval(cutHoles, 250)
   takeOver().catch(() => {})
 })
 

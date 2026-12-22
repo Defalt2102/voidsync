@@ -7,13 +7,14 @@ import { ripple } from '../lib/dots.ts'
 import type { Block } from '../../../shared/types.ts'
 import { matAt, middle } from '../lib/mats.ts'
 import { offer, type Item } from '../lib/menu.ts'
-import { grabPin, nudgePin, togglePin, useLift, usePinned } from '../lib/pins.ts'
+import { inCinema, grabPin, nudgePin, togglePin, useLift, usePinned } from '../lib/pins.ts'
 import { ghost, place } from '../lib/ghost.ts'
 import { camera, duplicateBlock, edgePan, flyTo, GRID, isStacked, raise, removeBlock, snap, toWorld, updateConfig, useBoard, type Rect } from '../state/board.ts'
 import { invite, nameOf, putOn, settle, takeOff, wrap } from '../state/groups.ts'
 import { useUI } from '../state/ui.ts'
 import { BlockSettings } from './BlockSettings.tsx'
 import { Boundary } from './Boundary.tsx'
+import { Glass, glassOf } from './Glass.tsx'
 import { IconButton } from './ui.tsx'
 
 const voidCenter = () => {
@@ -164,15 +165,16 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
 
   return (
     <article ref={el} className={`block block-${block.type} ${away ? 'dimmed' : ''} ${pinned ? `pinned ${pinned.x + pinned.w > innerWidth - 392 ? 'on-right' : ''}` : ''}`} popover={pinned ? 'manual' : undefined} inert={away} data-block={id} aria-label={title}
-      style={{ transform: place(shown.x, shown.y), width: shown.w, height: shown.h, zIndex: spot ? block.z + 2 : block.z, order: Math.round(block.y / 200) * 1000 + Math.round(block.x / 24), ...(block.accent && { '--hue': accents[block.accent] }) } as any}
+      style={{ transform: place(shown.x, shown.y), width: shown.w, height: shown.h, zIndex: spot ? block.z + 2 : block.z, order: Math.round(block.y / 200) * 1000 + Math.round(block.x / 24), ...(pinned && { '--clear': glassOf(block) / 100 }), ...(block.accent && { '--hue': accents[block.accent] }) } as any}
       onPointerDownCapture={() => raise(id)}
       onContextMenu={e => offer(e, [
-        { label: 'Block settings', icon: Settings2, run: () => useBoard.setState({ settings: id }) }, pin, !spot && !pinned && { label: 'Zoom to this block', icon: Focus, run: () => flyTo(block) },
+        !(pinned && inCinema()) && { label: 'Block settings', icon: Settings2, run: () => useBoard.setState({ settings: id }) }, pin, !spot && !pinned && { label: 'Zoom to this block', icon: Focus, run: () => flyTo(block) },
         { label: 'Duplicate block', icon: CopyPlus, run: () => duplicateBlock(id) }, !pinned && groupItem(block), { label: 'Remove block', icon: Trash2, danger: true, run: () => swallow(shown) }])}>
       <div className="shell">
         <header className="block-head" tabIndex={0} onPointerDown={e => grab(e, null)} onKeyDown={keys}
           onDoubleClick={e => { if (!(e.target as Element).closest('button') && !pinned) flyTo(block) }}
           aria-label={`${title}. Arrow keys move, Shift and arrow keys resize, Delete removes.`}>
+          {pinned && <Glass block={block} />}
           <Icon size={16} /><h2>{title}</h2>
           {pin && <IconButton className="pin" label={pin.label} aria-pressed={!!pinned} onClick={pin.run}><pin.icon size={16} /></IconButton>}
           <IconButton label={settings ? 'Close settings' : 'Block settings'} aria-expanded={settings} onClick={() => useBoard.setState({ settings: settings ? null : id })}><Settings2 size={16} /></IconButton>

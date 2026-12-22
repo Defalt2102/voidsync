@@ -1,8 +1,9 @@
-:root {
+/* Chats over a player in fullscreen are always dark. */
+:root, .cinema .block.pinned {
   --void: #0c0716; --surface: #171026; --raised: #231938; --line: #30244a;
   --ink: #efe9fb; --dim: #a99cc9; --ember: #ffb56b; --bad: #ff8b9a;
   --dot: #43355f; --dot-lit: #b98cff;
-  --hue: 300; --al: .72; --ac: .17; --accent-ink: #160830;
+  --al: .72; --ac: .17; --accent-ink: #160830;
   --shadow: 0 1px 0 #ffffff0d inset, 0 18px 50px -12px #000c;
   --display: 'Dela Gothic One', 'Onest Variable', sans-serif;
   --ease: cubic-bezier(.16, 1, .3, 1);
@@ -17,6 +18,7 @@
   --shadow: 0 1px 0 #fff inset, 0 18px 44px -16px #4b2a8a4d;
   color-scheme: light;
 }
+html { --hue: 300 }
 /* Resolved per element, so a block that sets --hue recolours everything inside. */
 *, ::before, ::after { box-sizing: border-box; --accent: oklch(var(--al) var(--ac) var(--hue)) }
 * { margin: 0; padding: 0 }

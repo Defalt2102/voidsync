@@ -1,5 +1,15 @@
 # Release notes
 
+## 1.18.0
+
+### Pinned chats in fullscreen
+
+- **A see-through chat over your video.** In fullscreen, only the messages, the message box and the pin are left.
+  - Everything else is back as soon as you leave fullscreen.
+- **Choose how see-through it is.** Use the slider at the top of the chat, from solid to fully clear.
+  - It's remembered for each chat block.
+- **Drag the chat by its top bar,** beside the slider.
+
 ## 1.17.2
 
 ### Pinned chats

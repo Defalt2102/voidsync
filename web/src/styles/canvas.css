@@ -57,6 +57,30 @@ body:is(.moving, .grabbed) iframe { pointer-events: none }
 .grip.nw { left: -8px; top: -8px; cursor: nwse-resize }
 .grip.ne { right: -8px; top: -8px; cursor: nesw-resize }
 .grip.sw { left: -8px; bottom: -8px; cursor: nesw-resize }
+/* A pinned chat over a player in fullscreen: only what's needed to follow and write. `--clear` is 0 to 1, from Glass.tsx. */
+.glass { display: none }
+.cinema .block.pinned { --solid: calc(100% - var(--clear) * 100%); --pill: color-mix(in srgb, var(--void) calc(48% + var(--solid) * .4), transparent); color: var(--ink) }
+.cinema .block.pinned .shell { background: color-mix(in srgb, var(--void) var(--solid), transparent); border-color: #ffffff4d; box-shadow: none }
+.cinema .pinned .block-head { height: 42px; padding: 0 8px; justify-content: space-between; border: 0; gap: 6px }
+.cinema .pinned :is(.block-head > :not(.glass, .pin), .thread > header, .group-info, .ping-offer, .day, .composer > .icon-btn, .gif-btn, .chat:has(.thread) > .people) { display: none }
+.cinema .pinned .chat { grid-template-columns: minmax(0, 1fr) }
+.cinema .pinned .glass { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border-radius: 99px; background: var(--pill); cursor: grab; flex: 1 }
+.cinema .pinned .glass input { appearance: none; width: 96px; height: 28px; background: linear-gradient(#ffffff59, #ffffff59) center / 100% 3px no-repeat; cursor: ew-resize; touch-action: none }
+.glass input:focus-visible { outline: 0 }
+.glass input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--accent) }
+.glass input::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff }
+.glass input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff }
+.cinema .pinned .block-head .pin { width: 28px; height: 28px; margin: 0; border-radius: 50%; background: var(--pill); color: #fff; opacity: 1 }
+.cinema .pinned .messages { padding-block: 4px }
+.cinema .pinned .messages > .day:first-child + * { margin-top: auto }
+.cinema .pinned .msg p { background: var(--pill); color: var(--ink); text-shadow: 0 1px 2px #000c }
+.cinema .pinned .msg.mine p { background: color-mix(in srgb, color-mix(in srgb, var(--accent) 45%, var(--void)) calc(58% + var(--solid) * .4), transparent) }
+.cinema .pinned .quote { background: var(--pill) }
+.cinema .pinned .quote span { color: var(--ink) }
+.cinema .pinned :is(.msg small, .typing, .person small, .state) { color: var(--ink); text-shadow: 0 1px 3px #000 }
+.cinema .pinned .compose .composer { padding: 8px }
+.cinema .pinned .composer textarea { background: var(--pill); border-color: #ffffff33 }
+.cinema .pinned .send:disabled { background: var(--pill) }
 /* Or else it would be found in the holes, and the player with it. */
 .holed::backdrop { pointer-events: none !important }
 /* Makes way for the panel at the side. */
