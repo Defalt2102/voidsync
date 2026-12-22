@@ -1,5 +1,13 @@
 # Release notes
 
+## 1.13.0
+
+### Chat
+
+- **Check artist's other works:** a new button on artwork shared in a chat
+  - It opens your Danbooru or Pixiv block with that artist's pictures
+  - The arrow in the block takes you back to what it showed before
+
 ## 1.12.1
 
 ### X

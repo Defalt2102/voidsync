@@ -5,6 +5,7 @@ import { suggestTags } from '../lib/tags.ts'
 import { address, useFeed } from '../lib/useFeed.ts'
 import { useFollowValues, useLibrary } from '../state/library.ts'
 import { useUI } from '../state/ui.ts'
+import { ByArtist, NothingBy } from './ByArtist.tsx'
 import { ArtWall, sizes } from './ArtWall.tsx'
 import { useWalled } from '../lib/remoteImage.ts'
 import { FeedShell, NeedsCompanion } from './FeedShell.tsx'
@@ -12,20 +13,21 @@ import type { BlockProps } from './registry.ts'
 
 const MAX = 40
 const keyOf = (a: Art) => a.key
-export function View({ config }: BlockProps) {
+export function View({ config, setConfig }: BlockProps) {
   const follows = useFollowValues('danbooru'), loaded = useLibrary(s => s.loaded)
   const walled = useWalled(s => s['cdn.donmai.us'])
   const following = config.mode === 'following'
-  const tags = following ? follows.split(',').filter(Boolean).slice(-MAX) : config.tags
-  const feed = useFeed<Art>(following && (!loaded || !tags.length) ? null : address('danbooru', { q: tags, hide: config.hide, sensitive: config.sensitive, explicit: config.explicit }), keyOf)
+  const { artist } = config
+  const tags = artist ? [artist.key] : following ? follows.split(',').filter(Boolean).slice(-MAX) : config.tags
+  const feed = useFeed<Art>(!artist && following && (!loaded || !tags.length) ? null : address('danbooru', { q: tags, hide: config.hide, sensitive: config.sensitive, explicit: config.explicit }), keyOf)
   // Rather than a wall of holes.
   if (walled) return <NeedsCompanion>Danbooru stopped showing its pictures inside other websites. With the VoidSync companion, they work.</NeedsCompanion>
   return (
-    <FeedShell feed={feed} tall empty={following && !tags.length
+    <ByArtist source="danbooru" artist={artist} onBack={() => setConfig({ artist: null })}><FeedShell feed={feed} tall empty={artist ? <NothingBy name={artist.name} /> : following && !tags.length
       ? <><p>You don’t follow any tags yet.</p><button className="btn primary" onClick={() => useUI.setState({ panel: 'follows' })}>Follow artists and tags</button></>
       : <p>Nothing matches. Remove a hidden tag or try another one in the block settings.</p>}>
       <ArtWall items={feed.items} size={config.size} scroller={feed.scroller} onEnd={feed.more} />
-    </FeedShell>
+    </FeedShell></ByArtist>
   )
 }
 
@@ -37,8 +39,8 @@ const pretty = (t: string) => t.replace(/ /g, ' + ').replace(/_/g, ' ')
 export function Settings({ config, setConfig }: BlockProps) {
   const [asking, setAsking] = useState(false)
   return <>
-    <Segmented label="Show" value={config.mode} onChange={mode => setConfig({ mode })} options={[['following', 'Following'], ['tags', 'Chosen tags']]} />
-    {config.mode === 'tags' && <ListInput label="Tags" items={config.tags} display={pretty} placeholder="hatsune_miku" suggest={suggestTags} clean={cleanTag} onChange={tags => setConfig({ tags })} />}
+    <Segmented label="Show" value={config.mode} onChange={mode => setConfig({ mode, artist: null })} options={[['following', 'Following'], ['tags', 'Chosen tags']]} />
+    {config.mode === 'tags' && <ListInput label="Tags" items={config.tags} display={pretty} placeholder="hatsune_miku" suggest={suggestTags} clean={cleanTag} onChange={tags => setConfig({ tags, artist: null })} />}
     <ListInput label="Hide posts with" items={config.hide} display={pretty} placeholder="spider" suggest={suggestTags} clean={r => r.trim().toLowerCase().replace(/\s+/g, '_')} onChange={hide => setConfig({ hide })} />
     <div className="field"><span className="label">Image size</span><Segmented label="Image size" value={config.size} options={sizes} onChange={size => setConfig({ size })} /></div>
     <Toggle label="Include sensitive posts" hint="Swimwear and similar." on={!!config.sensitive} onChange={sensitive => setConfig({ sensitive })} />

@@ -1,6 +1,6 @@
 /** The canvas: blocks, camera, and syncing both with everything else. */
 import { create } from 'zustand'
-import type { Block, BoardPatch, BlockType } from '../../../shared/types.ts'
+import type { Art, Block, BoardPatch, BlockType } from '../../../shared/types.ts'
 import { api, clientId, errorText, get } from '../lib/api.ts'
 import { around, byPlace, looseIn, matAt, membersOf } from '../lib/mats.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
@@ -191,6 +191,15 @@ export function playVideo(url: string) {
   if (!player) return void addBlock('video', { url, play: true })
   updateConfig(player.id, { url, play: true })
   flyTo(player)
+}
+/** Shows an artist's works in a block of the site they're from. Its own settings stay, for when the person goes back. */
+export function showArtist({ source, artistKey, artist }: Art) {
+  const all = Object.values(useBoard.getState().blocks).filter(b => b.type === source).sort((a, b) => b.z - a.z)
+  const by = { key: artistKey, name: source === 'danbooru' ? artistKey.replace(/_/g, ' ') : artist }
+  const block = all.find(b => b.config.artist?.key === artistKey) ?? all[0]
+  if (!block) return void addBlock(source, { artist: by })
+  updateConfig(block.id, { artist: by })
+  flyTo(block)
 }
 /** With `open`, that conversation is shown in it. */
 export function showChat(open?: number) {

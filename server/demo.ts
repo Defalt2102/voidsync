@@ -24,7 +24,7 @@ export function art(source: Source, seed: string, page: number): Page<Art> {
     const n = newest - (page - 1) * 24 - i
     const r = rng(`${source}${seed}${n}`)
     const [w, h] = pick(r, [[600, 850], [600, 600], [800, 560], [600, 960], [700, 900]])
-    const artist = pick(r, ARTISTS)
+    const drawn = pick(r, ARTISTS), artist = ARTISTS.find((name, i) => seed.endsWith(source === 'pixiv' ? `daily${1000 + i}` : name)) ?? drawn
     const src = `/api/demo/art/${Math.floor(r() * 1e9)}-${w}x${h}.svg`
     const id = `demo-${Math.floor(r() * 1e9)}`
     return {

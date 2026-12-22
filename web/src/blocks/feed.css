@@ -24,3 +24,8 @@
 .skeleton i:nth-child(2n) { animation-delay: .25s }
 .skeleton i:nth-child(3n) { animation-delay: .5s }
 @keyframes breathe { to { opacity: .35 } }
+.by-artist { display: flex; flex-direction: column; height: 100% }
+.by-artist > header { display: flex; align-items: center; gap: 8px; flex: none; padding: 6px 10px 6px 6px; border-bottom: 1px solid var(--line); font-size: 13.5px }
+.by-artist > header b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600 }
+.by-artist > header .btn { flex: none; padding: 5px 11px; font-size: 13px }
+.by-artist > div { position: relative; flex: 1; min-height: 0 }

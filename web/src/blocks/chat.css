@@ -158,3 +158,6 @@ button.person:hover, .person.on { background: var(--raised) }
 .ping-offer > svg { flex: none; color: var(--ember) }
 .ping-offer span { flex: 1; min-width: 0 }
 .ping-offer .btn { flex: none; padding: 5px 11px; font-size: 13px }
+.more-by { padding: 0 9px 9px }
+.more-by .btn { width: 100%; justify-content: center; padding: 6px 8px; font-size: 13px; background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--ink) }
+.more-by .btn:hover { background: color-mix(in srgb, var(--accent) 28%, transparent) }

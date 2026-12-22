@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { FolderDown, ListChecks, Maximize2 } from 'lucide-react'
+import { FolderDown, Images, ListChecks, Maximize2 } from 'lucide-react'
 import type { Art, Attachment as Shared } from '../../../../shared/types.ts'
 import { SaveButton } from '../../components/SaveButton.tsx'
 import { errorText } from '../../lib/api.ts'
 import { joinList, needLists, openList, useLists } from '../../state/lists.ts'
+import { showArtist } from '../../state/board.ts'
 import { toast } from '../../state/ui.ts'
 import { dragArt } from '../../lib/drag.ts'
 import { artItems, offer, openOne } from '../../lib/menu.ts'
@@ -30,6 +31,7 @@ function Post({ art }: { art: Art }) {
         <span className="about"><b>{art.title}</b><small>{art.artist}{art.tags.length > 0 && `, ${art.tags.length} tags`}</small></span>
       </button>
       <SaveButton art={art} />
+      {art.artistKey && <div className="more-by"><button type="button" className="btn" title={`More by ${art.artist}`} onClick={() => showArtist(art)}><Images size={15} />Check artist’s other works</button></div>}
     </div>
   )
 }

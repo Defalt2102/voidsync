@@ -5,6 +5,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | To change | Read |
 | --- | --- |
 | One block | `web/src/blocks/<type>.tsx` (exports `View`, `Settings`) and its `.css`. Chat's parts are in `blocks/chat/`. |
+| One artist's works in a Danbooru or Pixiv block | `web/src/blocks/ByArtist.tsx`, `showArtist` in `web/src/state/board.ts` |
 | Block names, sizes, defaults | `web/src/blocks/meta.ts` |
 | One source | `sources/<name>.ts` (runs in the browser, or on the server with `SERVER_FEEDS`) |
 | Feed parameters, poll intervals | `sources/index.ts` |
