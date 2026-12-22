@@ -1,5 +1,12 @@
 # Release notes
 
+## 1.17.2
+
+### Pinned chats
+
+- **Newly pinned chats start a little higher.** They covered YouTube's button for leaving fullscreen.
+  - One that's already pinned stays where it is. Drag it up, or press Escape to leave fullscreen.
+
 ## 1.17.1
 
 ### Pinned chats

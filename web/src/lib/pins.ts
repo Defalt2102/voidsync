@@ -36,8 +36,8 @@ const seen = new Map<string, DOMRect>()
 export function togglePin(b: Block) {
   const at = boxOf(b.id)
   if (at) seen.set(b.id, at)
-  // Above the zoom buttons, which are in the same corner.
-  updateConfig(b.id, { pin: b.config.pin ? null : { x: MARGIN, y: 84, w: Math.min(b.w, 372), h: Math.min(b.h, 480), right: true, bottom: true } })
+  // Above the zoom buttons, and above a player's own buttons in fullscreen.
+  updateConfig(b.id, { pin: b.config.pin ? null : { x: MARGIN, y: 140, w: Math.min(b.w, 372), h: Math.min(b.h, 480), right: true, bottom: true } })
   const v = viewRect()
   if (b.config.pin && (b.x + b.w < v.x || b.y + b.h < v.y || b.x > v.x + v.w || b.y > v.y + v.h)) flyTo(useBoard.getState().blocks[b.id])
 }
