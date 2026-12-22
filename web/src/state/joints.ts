@@ -8,7 +8,7 @@ import { useSession } from './session.ts'
 import { toast } from './ui.ts'
 
 /** `heard` picks a new version, or the id of one that's gone, out of an event. */
-function store<T extends Joint>(path: string, block: BlockType, heard: (e: ServerEvent) => T | number | undefined) {
+export function store<T extends Joint>(path: string, block: BlockType, heard: (e: ServerEvent) => T | number | undefined) {
   const use = create<{ all: Record<number, T>; loaded: boolean }>(() => ({ all: {}, loaded: false }))
   const keep = (it: T) => { use.setState(s => ({ all: { ...s.all, [it.id]: it } })); return it.id }
   let loading = false, again = false
@@ -29,6 +29,7 @@ function store<T extends Joint>(path: string, block: BlockType, heard: (e: Serve
   useSession.subscribe((s, p) => { if (!s.me && p.me) use.setState({ all: {}, loaded: false }) })
   return {
     use,
+    load: reload,
     /** Loads once something on screen needs them. */
     need: () => { if (!use.getState().loaded && !loading) void reload() },
     create: async (name: string) => keep(await api<T>('POST', `/${path}`, { name })), join: async (code: string) => keep(await api<T>('POST', `/${path}/join`, { code })),

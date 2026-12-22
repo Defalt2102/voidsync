@@ -1,0 +1,79 @@
+/** Shared boards ("desks", as `boards` are a person's own). Everyone on one sees and arranges the same blocks. Codes and members are in joint.ts. */
+import { z } from 'zod'
+import { jointOf, common, withChanges } from '../shared/own.ts'
+import type { Block, Desk } from '../shared/types.ts'
+import { block, MAX_BLOCKS } from './board.ts'
+import { tx, type DB } from './db.ts'
+import { HttpError, parse, rateLimiter } from './http.ts'
+import type { Hub } from './hub.ts'
+import { idOf, joint, jointFor, jointPeople } from './joint.ts'
+
+const MAX_SIZE = 60_000
+const coord = z.number().finite().min(-1e6).max(1e6)
+const cursor = z.object({ desk: z.number().int().positive(), x: coord, y: coord, hold: z.object({ id: z.string().max(40), x: coord, y: coord, w: z.number().min(0).max(20000), h: z.number().min(0).max(20000) }).nullable() })
+
+export function desks(db: DB, hub: Hub) {
+  const blocksOf = (id: number) => (db.prepare('SELECT data FROM desk_blocks WHERE desk_id = ? ORDER BY rowid').all(id) as any[]).map(r => JSON.parse(r.data) as Block)
+  /** A checklist, watchroom and so on placed here is open to everyone here, as long as whoever placed it is on it. */
+  function open(b: Block, by: number, people: number[]) {
+    const it = jointOf(b)
+    if (!it || !jointPeople(db, ...it).includes(by)) return
+    // Someone who can't have more of them doesn't get this one.
+    for (const p of people) try { hub.adders[it[0]]?.(it[1], p) } catch { /* the block says so */ }
+  }
+  const { router: r, people } = joint<Desk>(db, hub, 'desk', {
+    full: (base, d) => ({ ...base, blocks: (db.prepare('SELECT count(*) n FROM desk_blocks WHERE desk_id = ?').get(d.id) as any).n }),
+    event: desk => ({ t: 'desk', desk }), gone: id => ({ t: 'desk-gone', id }),
+    joined: (id, user) => { for (const row of db.prepare('SELECT data, by FROM desk_blocks WHERE desk_id = ? AND by IS NOT NULL').all(id) as any[]) open(JSON.parse(row.data), row.by, [user]) },
+  })
+  const limit = rateLimiter(600, 60_000, 'That’s a lot of changes at once. Wait a moment and try again.')
+
+  r.get('/desks/blocks', (req, res) => {
+    const mine = db.prepare('SELECT desk_id id FROM desk_members WHERE user_id = ?').all(req.user.id) as any[]
+    res.json(Object.fromEntries(mine.map(d => [d.id, blocksOf(d.id)])))
+  })
+  r.get('/desks/:id/blocks', (req, res) => { res.json(blocksOf(jointFor(db, 'desk', idOf(req.params.id), req.user.id).id)) })
+  r.patch('/desks/:id/blocks', (req, res) => {
+    const me = req.user.id, d = jointFor(db, 'desk', idOf(req.params.id), me), values = z.record(z.string().max(40), z.unknown()), id = z.string().min(1).max(40)
+    const patch = parse(z.object({ add: z.array(block).max(MAX_BLOCKS), change: z.array(z.object({ id, top: values, config: values })).max(MAX_BLOCKS), remove: z.array(id).max(MAX_BLOCKS) }), req.body)
+    limit(String(me))
+    const find = db.prepare('SELECT data FROM desk_blocks WHERE desk_id = ? AND id = ?'), placed: Block[] = []
+    const upsert = tx(db, () => {
+      for (const x of patch.remove) db.prepare('DELETE FROM desk_blocks WHERE desk_id = ? AND id = ?').run(d.id, x)
+      const now = [...patch.add.map(b => [null, b as Block] as const), ...patch.change.flatMap(c => {
+        const row = find.get(d.id, c.id) as any
+        // Someone else removed it in the meantime.
+        if (!row) return []
+        const old = JSON.parse(row.data) as Block
+        return [[old, { ...parse(block, withChanges(old, c)), id: old.id, type: old.type } as Block] as const]
+      })]
+      const all = now.map(([old, b]) => {
+        const it = { ...common(b), board: `desk:${d.id}` }, data = JSON.stringify(it), had = old && jointOf(old), has = jointOf(it)
+        if (data.length > MAX_SIZE) throw new HttpError(400, 'That’s too much for one block on a shared board.')
+        const same = !!had === !!has && had?.[0] === has?.[0] && had?.[1] === has?.[1]
+        db.prepare('INSERT INTO desk_blocks (desk_id, id, data) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET data = excluded.data').run(d.id, it.id, data)
+        if (!same || !old) {
+          const mine = !!has && jointPeople(db, ...has).includes(me)
+          db.prepare('UPDATE desk_blocks SET by = ? WHERE desk_id = ? AND id = ?').run(mine ? me : null, d.id, it.id)
+          if (mine) placed.push(it)
+        }
+        return it
+      })
+      if (all.length && blocksOf(d.id).length > MAX_BLOCKS) throw new HttpError(400, `A board holds up to ${MAX_BLOCKS} blocks.`)
+      return all
+    })
+    const on = people(d.id)
+    for (const b of placed) open(b, me, on)
+    hub.send(on, { t: 'desk-blocks', desk: d.id, patch: { upsert, remove: patch.remove.filter(x => !upsert.some(b => b.id === x)) } })
+    res.status(204).end()
+  })
+
+  // Where someone points, and what they carry. Only for those looking at the same board.
+  hub.onCursor = (user, m) => {
+    const p = cursor.safeParse(m)
+    if (!p.success) return
+    const { desk, ...at } = p.data, on = people(desk)
+    if (on.includes(user)) hub.send(hub.lookers(`desks:${desk}`).filter(id => id !== user && on.includes(id)), { t: 'cursor', desk, user, ...at })
+  }
+  return r
+}

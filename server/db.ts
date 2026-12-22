@@ -175,7 +175,7 @@ export function openDb(path: string): DB {
       created INTEGER NOT NULL,
       PRIMARY KEY (album_id, key)
     );
-    ${['drawing', 'countdown', 'game'].map(k => `CREATE TABLE IF NOT EXISTS ${k}s (
+    ${['drawing', 'countdown', 'game', 'desk'].map(k => `CREATE TABLE IF NOT EXISTS ${k}s (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL, code TEXT NOT NULL UNIQUE,
       owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -187,6 +187,17 @@ export function openDb(path: string): DB {
       PRIMARY KEY (${k}_id, user_id)
     );
     CREATE INDEX IF NOT EXISTS ${k}_members_user ON ${k}_members(user_id);`).join('\n    ')}
+    CREATE TABLE IF NOT EXISTS desk_blocks (
+      desk_id INTEGER NOT NULL REFERENCES desks(id) ON DELETE CASCADE,
+      id TEXT NOT NULL, data TEXT NOT NULL, by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      PRIMARY KEY (desk_id, id)
+    );
+    CREATE TABLE IF NOT EXISTS templates (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, data TEXT NOT NULL, created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS templates_user ON templates(user_id);
     CREATE TABLE IF NOT EXISTS strokes (
       n INTEGER PRIMARY KEY AUTOINCREMENT,
       drawing_id INTEGER NOT NULL REFERENCES drawings(id) ON DELETE CASCADE,

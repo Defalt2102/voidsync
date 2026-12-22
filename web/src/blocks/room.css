@@ -28,4 +28,4 @@
   .room .theatre { flex-direction: row }
   .next-up { width: 290px; max-height: none; border-top: 0; border-left: 1px solid var(--line) }
 }
-@media (max-width: 720px) { .focus-room { display: none } }
+@media (max-width: 720px), (max-height: 480px) and (pointer: coarse) { .focus-room { display: none } }

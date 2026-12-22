@@ -1,5 +1,5 @@
 import { useEffect, useRef, type MouseEvent } from 'react'
-import { LayoutGrid, Maximize, Moon, Plus, Sparkles, Sun, UserRound, type LucideIcon } from 'lucide-react'
+import { LayoutGrid, LayoutTemplate, Maximize, Moon, Plus, Sparkles, Sun, UserRound, type LucideIcon } from 'lucide-react'
 import { motion } from 'motion/react'
 import { blockOrder, meta } from '../blocks/meta.ts'
 import { registry } from '../blocks/registry.ts'
@@ -7,9 +7,11 @@ import { offer } from '../lib/menu.ts'
 import { startDots } from '../lib/dots.ts'
 import { wheelZoom } from '../lib/wheelZoom.ts'
 import { toggleTheme, useSession } from '../state/session.ts'
-import { addBlock, addStarter, camera, fit, fly, isStacked, onCamera, setCamera, tidy, toWorld, useBoard, zoomAt } from '../state/board.ts'
+import { addBlock, camera, fit, fly, isStacked, onCamera, setCamera, tidy, toWorld, useBoard, zoomAt } from '../state/board.ts'
 import { drawGroup } from '../state/groups.ts'
 import { openProfile, useUI } from '../state/ui.ts'
+import { Cursors } from './Cursors.tsx'
+import { onPhone, usePhone } from './Phone.tsx'
 import { BlockFrame } from './BlockFrame.tsx'
 import { Mat } from './Mat.tsx'
 
@@ -19,7 +21,7 @@ function menu(e: MouseEvent) {
   const at = toWorld(e.clientX, e.clientY), dark = useSession.getState().theme === 'dark', { clientX: x, clientY: y } = e
   offer(e,
     [{ label: 'Add a block here', icon: Plus, more: blockOrder.filter(t => t !== 'group' || !isStacked()).map(t => ({ label: meta[t].name, icon: registry[t].icon as LucideIcon, run: () => addBlock(t, {}, at) })) }],
-    [{ label: 'Tidy up', icon: LayoutGrid, run: tidy }, { label: 'Show everything', icon: Maximize, run: fit }],
+    [{ label: 'Tidy up', icon: LayoutGrid, run: tidy }, { label: 'Show everything', icon: Maximize, run: fit }, { label: 'Templates', icon: LayoutTemplate, run: () => useUI.setState({ templates: true }) }],
     [{ label: dark ? 'Use light mode' : 'Use dark mode', icon: dark ? Sun : Moon, run: () => toggleTheme(new DOMRect(x, y)) },
       { label: 'Your profile', icon: UserRound, run: () => openProfile() }, { label: 'What’s new', icon: Sparkles, run: () => useUI.setState({ notes: true }) }])
 }
@@ -29,7 +31,7 @@ const solid = '.block, .mat-head, .mat > .grip, .empty'
 
 export function Canvas() {
   const order = useBoard(s => s.order)
-  const loaded = useBoard(s => s.loaded)
+  const loaded = useBoard(s => s.loaded), phone = usePhone(), empty = useBoard(s => !s.order.some(id => (phone ? onPhone(s.blocks[id]) : s.blocks[id])))
   const view = useRef<HTMLDivElement>(null), world = useRef<HTMLDivElement>(null), dots = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => onCamera(() => {
@@ -99,12 +101,13 @@ export function Canvas() {
       <canvas className="dots" ref={dots} aria-hidden />
       <div className="world" ref={world}>
         <div id="ghost" />
-        {order.map(id => useBoard.getState().blocks[id]?.type === 'group' ? <Mat key={id} id={id} /> : <BlockFrame key={id} id={id} />)}
+        {order.filter(id => !phone || onPhone(useBoard.getState().blocks[id])).map(id => useBoard.getState().blocks[id]?.type === 'group' ? <Mat key={id} id={id} /> : <BlockFrame key={id} id={id} />)}
+        <Cursors />
       </div>
-      {loaded && !order.length && (
+      {loaded && empty && (
         <motion.section className="empty" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-          <p>A blank canvas. Double-click anywhere, or open the void, to add a block.</p>
-          <button className="btn" onClick={addStarter}>Or use a starter layout</button>
+          <p>{phone ? 'Nothing here yet. Open the void below to add a block.' : 'A blank canvas. Double-click anywhere, or open the void, to add a block.'}</p>
+          <button className="btn" onClick={() => useUI.setState({ templates: true })}>Or start with a template</button>
         </motion.section>
       )}
     </main>

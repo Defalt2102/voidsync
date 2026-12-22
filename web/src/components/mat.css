@@ -21,4 +21,4 @@
 .focusing .viewport { cursor: default }
 .dock, .bar.zoom { transition: opacity .3s, visibility .3s }
 .focusing :is(.dock, .bar.zoom) { opacity: 0; visibility: hidden }
-@media (max-width: 720px) { .mat { display: none } }
+@media (max-width: 720px), (max-height: 480px) and (pointer: coarse) { .mat { display: none } }

@@ -24,7 +24,7 @@ const MUTED: Muted[] = ['no', 'pings', 'all']
 const MAX_PINS = 50
 const outgoing = z.object({
   body: words.default(''),
-  attachment: z.union([z.object({ file: z.string().max(40), explicit: z.boolean().optional() }), z.object({ gif }), z.object({ art: sharedArt }), z.object({ list: z.number().int().positive() }), z.object({ room: z.number().int().positive() }), z.object({ album: z.number().int().positive() }), z.object({ drawing: z.number().int().positive() }), z.object({ countdown: z.number().int().positive() }), z.object({ game: z.number().int().positive() }), z.object({ poll })]).optional(),
+  attachment: z.union([z.object({ file: z.string().max(40), explicit: z.boolean().optional() }), z.object({ gif }), z.object({ art: sharedArt }), z.object({ list: z.number().int().positive() }), z.object({ room: z.number().int().positive() }), z.object({ album: z.number().int().positive() }), z.object({ drawing: z.number().int().positive() }), z.object({ countdown: z.number().int().positive() }), z.object({ game: z.number().int().positive() }), z.object({ desk: z.number().int().positive() }), z.object({ poll })]).optional(),
   replyTo: z.number().int().positive().optional(),
 }).refine(m => m.body || m.attachment, 'Write something first.')
 const oneEmoji = new RegExp('^\\p{RGI_Emoji}$', 'v')
@@ -229,7 +229,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     const members = memberIds(db, c.id)
     requireWritable(c, me, members)
     if (replyTo && !messageIn(c.id, replyTo)) throw new HttpError(404, 'The message you’re replying to is gone.')
-    const attachment: Attachment | null = !a ? null : 'file' in a ? { ...files.claim(a.file, me, c.id), ...(a.explicit && { explicit: true }) } : 'gif' in a ? { kind: 'gif', ...a.gif } : 'list' in a ? invite('list', a.list, me) : 'room' in a ? invite('room', a.room, me) : 'album' in a ? invite('album', a.album, me) : 'drawing' in a ? invite('drawing', a.drawing, me) : 'countdown' in a ? invite('countdown', a.countdown, me) : 'game' in a ? invite('game', a.game, me) : 'poll' in a ? { kind: 'poll', ...a.poll } : { kind: 'art', src: a.art.thumb, link: a.art.url, w: a.art.w, h: a.art.h, title: `${a.art.title} by ${a.art.artist}`.slice(0, 300), art: a.art, ...(a.art.explicit && { explicit: true }) }
+    const attachment: Attachment | null = !a ? null : 'file' in a ? { ...files.claim(a.file, me, c.id), ...(a.explicit && { explicit: true }) } : 'gif' in a ? { kind: 'gif', ...a.gif } : 'list' in a ? invite('list', a.list, me) : 'room' in a ? invite('room', a.room, me) : 'album' in a ? invite('album', a.album, me) : 'drawing' in a ? invite('drawing', a.drawing, me) : 'countdown' in a ? invite('countdown', a.countdown, me) : 'game' in a ? invite('game', a.game, me) : 'desk' in a ? invite('desk', a.desk, me) : 'poll' in a ? { kind: 'poll', ...a.poll } : { kind: 'art', src: a.art.thumb, link: a.art.url, w: a.art.w, h: a.art.h, title: `${a.art.title} by ${a.art.artist}`.slice(0, 300), art: a.art, ...(a.art.explicit && { explicit: true }) }
     const pinged = mentioned(body, pingable(members, me))
     const [message] = toMessages(db, [db.prepare('INSERT INTO messages (conversation_id, user_id, body, attachment, reply_to, mentions, created) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *')
       .get(c.id, me, body, attachment && JSON.stringify(attachment), replyTo ?? null, pinged.length ? JSON.stringify(pinged) : null, Date.now())])

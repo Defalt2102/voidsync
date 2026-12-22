@@ -18,8 +18,10 @@ const useAll = create<Record<string, number[]>>(() => ({}))
 onLive(e => { if (e.t === 'seeing') useAll.setState({ [e.what]: e.users }) })
 
 const blocks = new Map<Element, { what: string; visible: boolean }>()
+/** Something shared that isn't a block: the board itself. */
+let around = ''
 let said = '', timer = 0, touched = Date.now(), away = false
-const now = () => [...new Set(document.hidden || away ? [] : [...blocks].filter(([el, b]) => b.visible && !el.classList.contains('dimmed')).map(([, b]) => b.what))].sort()
+const now = () => [...new Set(document.hidden || away ? [] : [...(around ? [around] : []), ...[...blocks].filter(([el, b]) => b.visible && !el.classList.contains('dimmed')).map(([, b]) => b.what)])].sort()
 function tell() {
   clearTimeout(timer)
   const next = now(), old = said ? said.split(' ') : []
@@ -38,6 +40,8 @@ setInterval(() => { if (!away && Date.now() - touched > GONE) { away = true; tel
 // Focusing on one block hides the others. Their class changes with the next render.
 useBoard.subscribe((s, p) => { if (s.focus !== p.focus) setTimeout(tell, 100) })
 
+export function lookAt(what: string) { around = what; tell() }
+
 const NOBODY: number[] = []
 /** Says that the block around `el` shows this, and returns who else has it in view. */
 export function useSeeing(what: string, el: RefObject<Element | null>): number[] {
@@ -49,4 +53,5 @@ export function useSeeing(what: string, el: RefObject<Element | null>): number[]
   }, [what])
   return useSeen(what)
 }
+export const seenNow = (what: string) => useAll.getState()[what] ?? NOBODY
 export const useSeen = (what: string) => useAll(s => s[what]) ?? NOBODY

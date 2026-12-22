@@ -24,16 +24,17 @@ npm start        # http://localhost:3000
 
 - **A blank, dotted canvas** to fill with blocks. Double-click where you want a block, or drag one out of the menu. Move blocks by their header, resize them at the edges, pan and zoom anywhere. Scroll to zoom, drag the background to move around. *Tidy up* packs everything neatly.
 - **The void.** Blocks come out of the black hole at the bottom. Drop one back in to remove it.
-- **Twenty blocks:** Danbooru, Gelbooru, Pixiv, X / Twitter, streams, stream calendar, news, video player, watchroom, radio, chat, friend activity, collection, random pick, drawing board, guess the character, checklist, countdown, note and clock. Add any of them more than once, each with its own settings, name and colour.
+- **Twenty-one blocks:** Danbooru, Gelbooru, Pixiv, X / Twitter, streams, stream calendar, release tracker, news, video player, watchroom, radio, chat, friend activity, collection, random pick, drawing board, guess the character, checklist, countdown, note and clock. Add any of them more than once, each with its own settings, name and colour.
 - **Groups:** mats that carry several blocks at once. Focus on one, and its blocks fill the screen.
 - **Follow** Danbooru and Gelbooru tags and artists, Pixiv artists, X accounts and YouTube channels.
 - **Chat** with friends in private or group chats, with replies, emoji reactions, deleting, who’s online, typing and unread counts. Share images, videos, artwork and GIFs, upload a profile picture, and link Discord to show your banner and find people you know. Explicit pictures are blurred until you choose to see them. Pin a chat to the screen to keep writing while a video is in fullscreen, and drag posts from X into a chat.
 - **Checklists** to share. Send one to a chat or give friends its code, and everyone ticks things off together.
+- **Shared boards** that friends arrange together live, and **templates** to start from or pass on with a code.
 - **Drawing boards, radios, countdowns and a guessing game** to share the same way. The game's characters come from AniList.
 - **Friend activity** shows what friends saved, watched or finished. Nobody shares anything until they turn it on.
 - **Watchrooms** to watch videos together, shared the same way. Playing, pausing and jumping happen for everyone. YouTube, Vimeo, Twitch videos and video files stay in step.
 - **Everything is live.** New posts, messages and layout changes reach every open tab and device by themselves.
-- Accounts with cookie sessions, dark and light mode, keyboard control, and a simple column layout on phones.
+- Accounts with cookie sessions, dark and light mode, keyboard control, and a layout for phones: one block at a time, swipe to the next.
 
 ![VoidSync in light mode](docs/light.jpg)
 

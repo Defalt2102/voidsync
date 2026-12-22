@@ -73,7 +73,7 @@ export interface Follow { source: FollowSource; value: string; label: string }
 
 export type BlockType =
   | 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist' | 'room'
-  | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess'
+  | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess' | 'releases'
   /** A mat other blocks lie on. It's stored like a block, so it syncs like one. */
   | 'group'
 export interface Block {
@@ -81,7 +81,7 @@ export interface Block {
   title?: string; accent?: string; config: Record<string, any>
   /** The group it's on. That one may be gone. */
   group?: string
-  /** The board it's on. Missing on blocks from before 1.25, which are on `main`. */
+  /** The board it's on. Missing on blocks from before 1.25, which are on `main`. `desk:5` is a shared one. */
   board?: string
 }
 
@@ -98,12 +98,14 @@ export type Attachment =
   | { kind: 'drawing'; drawing: number; code: string; title: string }
   | { kind: 'countdown'; countdown: number; code: string; title: string }
   | { kind: 'game'; game: number; code: string; title: string }
+  /** An invitation to a shared board. */
+  | { kind: 'desk'; desk: number; code: string; title: string }
   /** An invitation to a shared folder. */
   | { kind: 'album'; album: number; code: string; title: string }
   /** `title` is the question. Who voted for what is in the message's `votes`. */
   | { kind: 'poll'; title: string; options: string[]; multi: boolean }
 /** What the browser sends: an upload by its id, or a GIF or artwork as it is. */
-export type Outgoing = { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { poll: { title: string; options: string[]; multi: boolean } }
+export type Outgoing = { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { desk: number } | { poll: { title: string; options: string[]; multi: boolean } }
 export interface Reaction { emoji: string; users: number[] }
 /** The message a reply answers, shortened. `kind` tells what was attached. */
 export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null }
@@ -171,6 +173,12 @@ export interface Game extends Joint { round: number; host: number | null; on: bo
 
 /** One of a user's canvases. The first is always `main`. */
 export interface BoardInfo { id: string; name: string }
+/** A board several people arrange together. Its blocks come on their own. */
+export interface Desk extends Joint { blocks: number }
+/** `by` is who made it, when it was found with a code. */
+export interface Template { id: number; name: string; code: string; blocks: Block[]; by?: string }
+/** What someone carries across a shared board right now. */
+export interface Held { id: string; x: number; y: number; w: number; h: number }
 export interface BoardPatch { upsert: Block[]; remove: string[] }
 export type FeedKind = 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams'
 
@@ -205,6 +213,12 @@ export type ServerEvent =
   | { t: 'countdown-gone'; id: number }
   | { t: 'game'; game: Game }
   | { t: 'game-gone'; id: number }
+  | { t: 'desk'; desk: Desk }
+  | { t: 'desk-gone'; id: number }
+  | { t: 'desk-blocks'; desk: number; patch: BoardPatch }
+  /** Where someone else points on a shared board. */
+  | { t: 'cursor'; desk: number; user: number; x: number; y: number; hold: Held | null }
+  | { t: 'templates' }
   | { t: 'activity'; entry: Activity }
   | { t: 'activity-gone'; ids: number[] }
   | { t: 'watching'; userId: number; room: Watching | null }
@@ -239,3 +253,4 @@ export type ClientEvent =
   /** Everything shared that this tab has in view, as `games:5`. */
   | { t: 'seeing'; what: string[] }
   | { t: 'ink'; drawing: number; stroke: Omit<Stroke, 'by'> }
+  | { t: 'cursor'; desk: number; x: number; y: number; hold: Held | null }

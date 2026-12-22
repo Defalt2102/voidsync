@@ -4,6 +4,7 @@
  */
 import type { Block } from '../../../shared/types.ts'
 import { nextOf } from './countdown.ts'
+import { needShows, useShows } from './releases.ts'
 import { setReminders, useCompanion } from './companion.ts'
 import { everything, playVideo, useBoard } from '../state/board.ts'
 import { countdowns } from '../state/joints.ts'
@@ -27,6 +28,7 @@ function collect(blocks: Block[]): Reminder[] {
   const add = (id: string, start: number, min: number, title: string, url?: string) => { const at = start - min * 60_000; if (at > Date.now()) all.set(id, { id, at, title: title.slice(0, 200), text: before(min), url }) }
   for (const b of blocks) {
     if (b.type === 'calendar') for (const [url, s] of Object.entries((b.config.remind ?? {}) as Record<string, { at: number; title: string }>)) add(url, s.at, Number(b.config.ahead ?? 10), s.title, url)
+    if (b.type === 'releases' && b.config.remind) for (const s of (b.config.shows ?? []) as { id: number; title: string }[]) { const next = useShows.getState().shows[s.id]?.next; if (next) add(`episode-${s.id}-${next.episode}`, next.at, 0, `${s.title}, episode ${next.episode}`) }
     const c = b.type === 'countdown' && b.config.remind !== undefined && b.config.remind !== 'off' ? known[b.config.id] : null, when = c && nextOf(c)
     if (c && when) add(`countdown-${c.id}`, when, Number(b.config.remind), c.name)
   }
@@ -41,6 +43,8 @@ function soon() {
     const blocks = Object.values(everything()), due = blocks.some(b => b.type === 'countdown' && b.config.remind !== undefined)
     // An unfinished list would take reminders away.
     if (due && !countdowns.use.getState().loaded) return countdowns.need()
+    const shows = blocks.filter(b => b.type === 'releases' && b.config.remind).flatMap(b => (b.config.shows ?? []).map((s: { id: number }) => s.id) as number[])
+    if (shows.some(id => !useShows.getState().shows[id])) return needShows(shows)
     const list = collect(blocks), key = JSON.stringify(list)
     if (key === told) return
     setReminders(list).then(() => { told = key }, () => {})
@@ -48,5 +52,6 @@ function soon() {
 }
 useBoard.subscribe((s, p) => { if (s.blocks !== p.blocks || s.elsewhere !== p.elsewhere || s.loaded !== p.loaded) soon() })
 countdowns.use.subscribe(soon)
+useShows.subscribe((s, p) => { if (s.shows !== p.shows) soon() })
 useCompanion.subscribe((s, p) => { if (s.version !== p.version || s.starts !== p.starts) { told = ''; soon() } if (s.open && s.open !== p.open) playVideo(s.open.url) })
 useSession.subscribe((s, p) => { if (!s.me && p.me) { told = ''; if (canRemind(useCompanion.getState().version)) void setReminders([]).catch(() => {}) } })

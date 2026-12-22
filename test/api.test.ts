@@ -851,3 +851,50 @@ test('radio: the playlist stays and goes round', async () => {
   await a.call('DELETE', `${at}/videos/${x}`); await a.call('DELETE', `${at}/videos/${z}`)
   s = await now(); assert.deepEqual([s.queue, s.state.video], [[], null])
 })
+
+test('shared boards: everyone arranges the same blocks, and what’s placed there is open to them', async () => {
+  const a = await signUp('dk_a'), b = await signUp('dk_b'), c = await signUp('dk_c')
+  const d = (await a.call('POST', '/desks', { name: 'Ours' })).body, at = `/desks/${d.id}/blocks`
+  const put = (x: any, patch: any) => x.call('PATCH', at, { add: [], change: [], remove: [], ...patch }), has = async (x: any) => (await x.call('GET', at)).body
+  const l = (await a.call('POST', '/lists', { name: 'Mine' })).body, secret = (await c.call('POST', '/lists', { name: 'Secret' })).body
+  const block = (id: string, more = {}) => ({ id, type: 'danbooru', x: 0, y: 0, w: 400, h: 400, z: 1, config: { tags: ['cat'], explicit: true }, ...more })
+  assert.equal((await put(b, { add: [block('one')] })).status, 404)
+  assert.equal((await b.call('GET', at)).status, 404)
+  assert.equal((await put(a, { add: [block('one'), block('two', { type: 'checklist', config: { list: l.id } })] })).status, 204)
+  assert.deepEqual((await has(a))[0].config, { tags: ['cat'] })
+  // Joining opens the checklist too.
+  await b.call('POST', '/desks/join', { code: d.code })
+  assert.deepEqual((await b.call('GET', '/lists')).body.map((x: any) => x.id), [l.id])
+  await Promise.all([put(a, { change: [{ id: 'one', top: { x: 48 }, config: {} }] }), put(b, { change: [{ id: 'one', top: {}, config: { tags: ['dog'], explicit: true } }] })])
+  const one = (await has(b)).find((x: any) => x.id === 'one')
+  assert.deepEqual([one.x, one.config], [48, { tags: ['dog'] }])
+  // A number doesn't open a list the person isn't on.
+  await put(b, { add: [block('three', { type: 'checklist', config: { list: secret.id } })] })
+  assert.ok(!(await a.call('GET', '/lists')).body.some((x: any) => x.id === secret.id)); assert.ok(!(await b.call('GET', '/lists')).body.some((x: any) => x.id === secret.id))
+  assert.equal((await put(a, { change: [{ id: 'one', top: { x: 'left' }, config: {} }] })).status, 400)
+  assert.equal((await put(a, { add: [block('big', { config: { text: 'x'.repeat(70_000) } })] })).status, 400)
+  assert.equal((await put(a, { change: [{ id: 'gone', top: { x: 1 }, config: {} }] })).status, 204)
+  await put(b, { remove: ['one', 'three'] })
+  assert.deepEqual((await has(a)).map((x: any) => x.id), ['two'])
+  assert.equal((await put(a, { add: Array.from({ length: 60 }, (_, i) => block(`n${i}`)) })).status, 400)
+  assert.equal((await has(a)).length, 1)
+  await a.call('DELETE', `/desks/${d.id}/members/${b.id}`)
+  assert.equal((await b.call('GET', at)).status, 404)
+  assert.deepEqual((await b.call('GET', '/desks/blocks')).body, {})
+})
+
+test('templates: only the layout is kept, and a code hands over a copy', async () => {
+  const a = await signUp('tp_a'), b = await signUp('tp_b')
+  const blocks = [{ id: 'n', type: 'note', x: 0, y: 0, w: 300, h: 300, z: 1, config: { text: 'my secret' } }, { id: 'l', type: 'checklist', x: 400, y: 0, w: 300, h: 300, z: 1, board: 'q', config: { list: 7 } }, { id: 'c', type: 'chat', x: 800, y: 0, w: 300, h: 300, z: 1, config: { open: 3 } }]
+  const t = (await a.call('POST', '/templates', { name: 'Desk', notes: false, blocks })).body
+  assert.ok(!JSON.stringify(t).includes('secret'))
+  assert.deepEqual(t.blocks.map((x: any) => x.config), [{ text: '' }, {}, {}])
+  const found = (await b.call('POST', '/templates/find', { code: t.code.toLowerCase().replace('-', ' ') })).body
+  assert.deepEqual([found.name, found.blocks.length, typeof found.by], ['Desk', 3, 'string'])
+  assert.equal((await b.call('POST', '/templates/find', { code: 'AAAA-AAAA' })).status, 404)
+  await b.call('DELETE', `/templates/${t.id}`)
+  assert.equal((await a.call('GET', '/templates')).body.length, 1)
+  await a.call('DELETE', `/templates/${t.id}`)
+  assert.deepEqual((await a.call('GET', '/templates')).body, [])
+  assert.equal((await a.call('POST', '/templates', { name: 'Empty', notes: false, blocks: [] })).status, 400)
+})

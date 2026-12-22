@@ -17,7 +17,7 @@ const SHOWS = 'media(sort:POPULARITY_DESC,perPage:5){nodes{title{romaji english}
 const rand = (from: number, to: number) => from + Math.floor(Math.random() * (to - from + 1))
 const pick = <T,>(xs: T[]) => xs[rand(0, xs.length - 1)]
 
-async function ask(query: string, variables: object): Promise<any> {
+export async function ask(query: string, variables: object): Promise<any> {
   const res = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(15_000) }).catch(() => { throw new Error('AniList didn’t answer. Check your connection and try again.') })
   if (res.status === 429) throw new Error(`AniList needs a break. Try again in ${Number(res.headers.get('retry-after')) || 60} seconds.`)
   const data = await res.json().catch(() => null)

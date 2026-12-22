@@ -1,0 +1,20 @@
+.releases { height: 100%; display: flex; flex-direction: column; min-height: 0 }
+.releases > .scroll { flex: 1; height: auto; min-height: 0 }
+.releases section { padding: 4px 8px 8px }
+.releases h3 { padding: 8px 8px 4px; font-size: 14.5px }
+.releases article { display: flex; align-items: center; gap: 4px; padding-right: 6px; border-radius: 12px }
+.releases article:hover { background: var(--raised) }
+.releases .what { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 7px 8px; text-align: left; font-size: 14px }
+.releases .what > span:not(.no-cover) { flex: 1; min-width: 0; display: grid; gap: 1px }
+.releases .what b { font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical }
+.releases .what > svg { flex: none; color: var(--dim) }
+.releases .what[aria-pressed=true] > svg { color: var(--accent) }
+.releases img, .releases .no-cover { flex: none; width: 42px; height: 58px; border-radius: 8px; object-fit: cover; background: var(--raised) }
+.releases .no-cover { display: grid; place-items: center; color: var(--dim) }
+.releases em { font-style: normal; color: var(--accent); font-weight: 600; font-size: 13.5px }
+.releases em.calm { color: var(--ink); font-weight: 450 }
+.releases small, .releases .none { color: var(--dim); font-size: 13px }
+.releases .none, .releases .error { padding: 6px 8px }
+.releases .find { padding: 10px 10px 4px }
+.releases .find input { flex: 1; min-width: 0 }
+.releases .more { flex: none; justify-content: center; margin: 6px 8px 8px }

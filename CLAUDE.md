@@ -27,6 +27,10 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Groups: joining, moving, focus | `web/src/state/groups.ts`, `web/src/components/Mat.tsx`, `web/src/lib/mats.ts` (arithmetic) |
 | Camera, tidy, board sync | `web/src/state/board.ts` |
 | Several boards: switching, moving blocks (`blocks` is only the one shown, `everything()` is all) | `web/src/state/board.ts`, `web/src/components/Boards.tsx`, `server/board.ts` |
+| Shared boards: blocks, rights, pointers (server) / keeping in step / tab and panel / pointers | `server/desks.ts` / `web/src/state/desks.ts`, `takeIn` and `flush` in `board.ts` / `web/src/components/Shared.tsx` / `web/src/lib/cursors.ts`, `web/src/components/Cursors.tsx` |
+| Which settings stay each person's own on a shared board or out of a template (add new personal ones here) | `shared/own.ts` |
+| Board templates (server / client) | `server/templates.ts` / `web/src/state/templates.ts` (the ready ones), `web/src/components/Templates.tsx` |
+| Phones: pages, bottom bar, chat (`PHONE` in `board.ts` and the same query in the CSS) | `web/src/components/Phone.tsx`, `web/src/styles/phone.css` |
 | Undo and redo | `web/src/state/history.ts` |
 | Quick search (Ctrl+K) | `web/src/components/QuickSearch.tsx` |
 | Block menu, dragging out of it | `web/src/components/VoidDock.tsx` |
@@ -57,6 +61,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Countdowns (server / client) | `server/countdowns.ts` / `web/src/blocks/countdown.tsx`, `web/src/lib/countdown.ts` |
 | Friend activity (server / client) | `server/activity.ts` (called through `hub.did`) / `web/src/state/activity.ts`, `web/src/components/Shares.tsx` |
 | Reminders | `web/src/lib/reminders.ts` (collects them from the blocks), `extension/background.js` (shows them) |
+| Release tracker: the block / AniList | `web/src/blocks/releases.tsx` / `web/src/lib/releases.ts` |
 | Random pick / stream calendar | `web/src/blocks/pick.tsx`, `random` in `sources/danbooru.ts` / `web/src/blocks/calendar.tsx`, `week` in `sources/streams.ts` |
 | Client state of drawing boards, countdowns, games | `web/src/state/joints.ts` |
 | Codes, members, sharing of what people own together, such as checklists (server / client) | `server/joint.ts` / `web/src/components/Joint.tsx` |

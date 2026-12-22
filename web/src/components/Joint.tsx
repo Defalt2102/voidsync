@@ -15,6 +15,7 @@ export interface Kit<T extends Joint> {
   noun: string; /** Under /api. */ path: string; example: string; icon: LucideIcon
   detail: (it: T) => string
   create: (name: string) => Promise<number>; join: (code: string) => Promise<number>; outgoing: (id: number) => Outgoing
+  /** What the code is for, if not a block. */ how?: string
   /** Its owner may end it for everyone. */ closable?: boolean
 }
 /** Something about the whole. The new version arrives as an event. */
@@ -84,7 +85,7 @@ export function Share<T extends Joint>({ kit, it, listening }: { kit: Kit<T>; it
   )
   return (
     <div className="scroll share">
-      <p className="dim">Whoever enters this code in a {kit.noun} block joins, and everyone sees changes as they happen.</p>
+      <p className="dim">{kit.how ?? `Whoever enters this code in a ${kit.noun} block joins, and everyone sees changes as they happen.`}</p>
       <div className="row">
         <button type="button" className="the-code" title="Copy the code" onClick={() => copyText(it.code).then(() => toast('Code copied.'), e => toast(errorText(e)))}><b key={it.code}>{it.code}</b><Copy size={15} /></button>
         {mine && <IconButton label="Make a new code. The old one stops working" onClick={() => void call('POST', `${kit.path}/${it.id}/code`)}><RefreshCw size={15} /></IconButton>}

@@ -6,9 +6,9 @@ import { HttpError, parse } from './http.ts'
 import type { Hub } from './hub.ts'
 
 const coord = z.number().finite().min(-1e6).max(1e6)
-const block = z.object({
+export const block = z.object({
   id: z.string().min(1).max(40),
-  type: z.enum(['danbooru', 'gelbooru', 'pixiv', 'twitter', 'news', 'streams', 'video', 'chat', 'saved', 'note', 'clock', 'checklist', 'room', 'group', 'activity', 'draw', 'calendar', 'radio', 'countdown', 'pick', 'guess']),
+  type: z.enum(['danbooru', 'gelbooru', 'pixiv', 'twitter', 'news', 'streams', 'video', 'chat', 'saved', 'note', 'clock', 'checklist', 'room', 'group', 'activity', 'draw', 'calendar', 'radio', 'countdown', 'pick', 'guess', 'releases']),
   x: coord, y: coord, w: z.number().min(100).max(20000), h: z.number().min(80).max(20000), z: z.number().int(),
   title: z.string().max(60).optional(),
   accent: z.string().max(20).optional(),
@@ -40,7 +40,8 @@ const follow = z.object({
   label: z.string().trim().min(1).max(200),
 })
 
-const MAX_BLOCKS = 60, MAX_BOARDS = 12, MAX_AT_ONCE = MAX_BLOCKS * MAX_BOARDS
+export const MAX_BLOCKS = 60
+const MAX_BOARDS = 12, MAX_AT_ONCE = MAX_BLOCKS * MAX_BOARDS
 
 export function board(db: DB, hub: Hub) {
   const r = Router()

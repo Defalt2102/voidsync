@@ -89,7 +89,7 @@
 .overview .scroll { flex: 1; min-height: 0; height: auto; overflow: auto; padding: 2px 8px 10px }
 .overview li { padding: 7px 8px; font-size: 14px; overflow-wrap: anywhere; user-select: text; animation: drop .3s var(--ease) }
 .overview li small { display: block; color: var(--dim); font-size: 12px }
-@media (max-width: 720px) {
+@media (max-width: 720px), (max-height: 480px) and (pointer: coarse) {
   .overview { z-index: 5; left: auto; right: 0; overflow: clip }
   .overview .fold { left: auto; right: 0; border-left: 1px solid var(--line); border-right: 0; border-radius: 10px 0 0 10px }
   .overview .fold svg { rotate: 180deg }

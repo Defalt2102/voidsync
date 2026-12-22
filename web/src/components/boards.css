@@ -1,8 +1,42 @@
-.bar.boards { left: 16px; bottom: 16px; max-width: calc(50vw - 110px); overflow-x: auto; scrollbar-width: none }
+.bar.boards { overflow-x: auto; scrollbar-width: none }
 .boards .btn { flex: none; max-width: 180px; padding: 7px 12px; font-size: 14px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background .2s, color .2s, scale .3s var(--spring) }
 .boards .btn[aria-current=true] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent) }
 .boards .btn.landing { color: var(--ink); background: color-mix(in srgb, var(--accent) 34%, transparent); scale: 1.08 }
 .boards input { flex: none; width: 140px; padding: 5px 10px; font-size: 14px }
 .boards .icon-btn { flex: none }
 .focusing .boards { opacity: 0; pointer-events: none }
-@media (max-width: 720px) { .bar.boards { left: 10px; bottom: 10px; max-width: calc(50vw - 62px) } }
+
+/* Shared boards: the tab beside your own, and its panel. */
+.bottom-left { position: fixed; z-index: 21; left: 16px; bottom: 16px; max-width: calc(50vw - 110px); display: flex; align-items: flex-end; gap: 8px }
+.bottom-left > .bar { position: static; max-width: none; min-width: 0 }
+.bottom-left > .bar.boards { flex: 0 1 auto }
+.shared-tab.bar { flex: none; position: relative }
+.shared-tab > .btn { padding: 7px 12px; font-size: 14px; color: var(--dim) }
+.shared-tab > .btn > span:nth-of-type(1) { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.shared-tab > .btn:is([aria-current=true], [aria-expanded=true]) { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent) }
+.shared-panel { position: absolute; left: 0; bottom: calc(100% + 10px); width: min(360px, calc(100vw - 32px)); background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; transform-origin: 20% 100%; animation: shared .32s var(--spring) }
+.shared-panel > .scroll { height: auto; max-height: min(620px, calc(100vh - 170px)); padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px }
+.shared-panel h2 { font: 400 18px/1.2 var(--display) }
+.shared-panel.dropping :is(.this, form) { display: none }
+@keyframes shared { from { opacity: 0; scale: .92; translate: 0 10px } }
+.desks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px }
+.desks li { display: flex; align-items: center; gap: 4px }
+.desks li > input { flex: 1; min-width: 0 }
+.desks .btn { flex: 1; min-width: 0; justify-content: flex-start; padding: 9px 12px; background: var(--raised) }
+.desks .btn > span:not(.faces) { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.desks .btn small { color: var(--dim); font-weight: 400 }
+.desks .btn svg { color: var(--dim) }
+.desks .btn[aria-current=true] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent) }
+.desks .btn.landing { background: color-mix(in srgb, var(--accent) 34%, transparent) }
+.joint.this { height: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 14px }
+.joint.this > .scroll.share { max-height: none; padding: 4px 4px 8px }
+.joint.this .leave { justify-self: start; font-size: 13.5px; color: var(--dim) }
+
+.cursors { position: absolute; left: 0; top: 0; z-index: 99998; pointer-events: none }
+.cursor { position: absolute; left: 0; top: 0; opacity: 0; transition: translate 90ms linear, opacity .4s; transform: scale(var(--still, 1)); transform-origin: 0 0 }
+.cursor.on { opacity: 1 }
+.cursor path { fill: oklch(.68 .19 var(--hue)); stroke: #fff; stroke-width: 1.6; stroke-linejoin: round }
+.cursor span { position: absolute; left: 15px; top: 17px; padding: 3px 9px; border-radius: 99px; background: oklch(.5 .17 var(--hue)); color: #fff; font-size: 12.5px; font-weight: 600; white-space: nowrap }
+.block.carried { transition: transform .09s linear, width .09s linear, height .09s linear; z-index: 99997 !important }
+.block.carried .shell { border-color: var(--accent); scale: 1.015 }
+.focusing .shared-tab { opacity: 0; pointer-events: none }

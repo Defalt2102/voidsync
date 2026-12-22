@@ -1,0 +1,23 @@
+.templates { width: min(920px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); margin: auto; padding: 0; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); overflow: hidden; outline: none }
+.templates::backdrop { background: color-mix(in srgb, var(--void) 70%, transparent) }
+.templates .gallery { display: flex; flex-direction: column; max-height: calc(100dvh - 34px) }
+.templates header { display: flex; align-items: center; justify-content: space-between; padding: 16px 14px 10px 22px }
+.templates h2 { font: 400 20px/1.2 var(--display) }
+.templates h3 { font-size: 15px; font-weight: 650; margin: 20px 0 8px }
+.templates .scroll { flex: 1; height: auto; min-height: 0; padding: 0 22px 22px }
+.templates .scroll > .dim { margin-bottom: 12px }
+.templates ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 14px }
+.templates li { display: grid; gap: 6px; align-content: start; min-width: 0 }
+.templates .ready { display: grid; gap: 2px; width: 100%; text-align: left; border-radius: 14px }
+.templates .ready b { margin-top: 6px; font-weight: 650; overflow-wrap: anywhere }
+.templates .ready small, .templates form small { color: var(--dim); font-size: 13px }
+.templates .mini { height: 128px; padding: 12px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 14px; background: var(--void) radial-gradient(var(--dot) 1px, transparent 1px) 0 0 / 12px 12px; transition: border-color .2s }
+.templates .ready:hover .mini, .templates .ready:focus-visible .mini { border-color: var(--accent) }
+.templates .mini > div { position: relative; max-width: 100%; max-height: 100% }
+.templates .mini i { position: absolute; display: grid; place-items: center; border-radius: 4px; border: 1.5px solid var(--void); background: color-mix(in oklab, var(--accent) calc(18% + mod(var(--n) * 13, 34) * 1%), var(--raised)); color: var(--ink); overflow: hidden }
+.templates .mini i.area { background: none; border: 1.5px dashed var(--dim) }
+.templates li .row { gap: 4px }
+.templates .btn.code { flex: 1; justify-content: space-between; padding: 6px 10px; font-size: 13.5px }
+.templates .forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 22px; margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line) }
+.templates form { align-content: start }
+.templates form input:not([type=checkbox]) { flex: 1; min-width: 0 }

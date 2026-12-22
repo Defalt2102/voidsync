@@ -9,7 +9,8 @@ import { matAt, middle } from '../lib/mats.ts'
 import { offer, type Item } from '../lib/menu.ts'
 import { inCinema, grabPin, nudgePin, togglePin, useLift, usePinned } from '../lib/pins.ts'
 import { ghost, place } from '../lib/ghost.ts'
-import { camera, duplicateBlock, edgePan, flyTo, GRID, isStacked, moveToBoard, raise, removeBlock, snap, toWorld, updateConfig, useBoard, type Rect } from '../state/board.ts'
+import { carrying } from '../lib/cursors.ts'
+import { allBoards, camera, duplicateBlock, edgePan, flyTo, GRID, isStacked, moveToBoard, raise, removeBlock, snap, toWorld, updateConfig, useBoard, type Rect } from '../state/board.ts'
 import { invite, nameOf, putOn, settle, takeOff, wrap } from '../state/groups.ts'
 import { useUI } from '../state/ui.ts'
 import { BlockSettings } from './BlockSettings.tsx'
@@ -32,7 +33,7 @@ function groupItem(b: Block): Item | null {
 }
 
 export function boardItem(b: Block): Item | null {
-  const { boards, board } = useBoard.getState()
+  const { board } = useBoard.getState(), boards = allBoards()
   return boards.length < 2 ? null : { label: 'Move to another board', icon: LayoutDashboard, more: boards.filter(x => x.id !== board).map(x => ({ label: x.name, icon: LayoutDashboard, run: () => moveToBoard(b.id, x.id) })) }
 }
 /** The name of another board under the pointer, bottom left. */
@@ -93,11 +94,15 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
       if (edges) {
         now = { ...now, w: Math.max(m.minW, b.w + dx * edges.x), h: Math.max(m.minH, b.h + dy * edges.y) }
         Object.assign(node.style, { width: `${now.w}px`, height: `${now.h}px` })
+        carrying(id, now)
         return ghost({ ...now, w: Math.max(m.minW, snap(now.w)), h: Math.max(m.minH, snap(now.h)) })
       }
       now = { ...now, x: b.x + dx, y: b.y + dy }
       const v = voidCenter(), near = Math.hypot(pointer.x - v.x, pointer.y - v.y) < v.reach
       light(near ? undefined : tabAt(pointer))
+      // Held over the tab, the shared boards open up to be dropped on.
+      if (!near && !useUI.getState().shared && document.elementsFromPoint(pointer.x, pointer.y).some(e => (e as HTMLElement).dataset?.shared !== undefined)) useUI.setState({ shared: true })
+      carrying(id, now)
       if (near !== over) { over = near; useUI.setState({ drag: { over } }); node.classList.toggle('doomed', over) }
       tilt += (Math.max(-7, Math.min(7, (now.x - lastX) * 0.35)) - tilt) * 0.18
       lastX = now.x
@@ -127,7 +132,8 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
       const tab = landing?.dataset.board
       light()
       if (!started) return
-      useUI.setState({ drag: null })
+      carrying(id, null)
+      useUI.setState({ drag: null, shared: false })
       // Continue from where the shrunken block is seen.
       if (over) return swallow({ ...now, x: now.x + (hold.x - b.w / 2) * 0.65, y: now.y + (hold.y - b.h / 2) * 0.65 }, 0.35)
       if (tab && !edges) { node.style.transform = place(b.x, b.y); return moveToBoard(id, tab) }

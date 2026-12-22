@@ -1,12 +1,12 @@
 /** Ctrl+K: jumps to any block, chat, friend or board, adds blocks, and does what the menus do. */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Heart, LayoutGrid, LayoutDashboard, Maximize, Moon, Plus, Search, Sparkles, Sun, Undo2, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
+import { Heart, LayoutGrid, LayoutDashboard, LayoutTemplate, Maximize, Moon, Plus, Search, Sparkles, Sun, Undo2, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
 import { blockOrder, meta } from '../blocks/meta.ts'
 import { registry } from '../blocks/registry.ts'
 import type { Block } from '../../../shared/types.ts'
 import { errorText } from '../lib/api.ts'
 import { useOverlay } from '../lib/overlay.ts'
-import { addBlock, boardOf, everything, fit, flyTo, isStacked, showChat, switchBoard, tidy, useBoard } from '../state/board.ts'
+import { addBlock, allBoards, boardOf, everything, fit, flyTo, isStacked, showChat, switchBoard, tidy, useBoard } from '../state/board.ts'
 import { undo } from '../state/history.ts'
 import { countdowns, drawings, games } from '../state/joints.ts'
 import { useLists } from '../state/lists.ts'
@@ -35,7 +35,7 @@ function detailOf(b: Block, me: number) {
   if (b.type === 'danbooru' || b.type === 'gelbooru' || b.type === 'pixiv') return c.artist?.name ?? (c.mode === 'tags' ? c.tags?.join(' ') : undefined)
 }
 function hits(): Hit[] {
-  const { boards, board } = useBoard.getState(), { conversations, friends } = useSocial.getState(), me = useSession.getState().me!, dark = useSession.getState().theme === 'dark'
+  const { board } = useBoard.getState(), boards = allBoards(), { conversations, friends } = useSocial.getState(), me = useSession.getState().me!, dark = useSession.getState().theme === 'dark'
   const ui = (p: Partial<ReturnType<typeof useUI.getState>>) => () => useUI.setState(p)
   const goto = (b: Block) => () => { if (!b.config.pin && boardOf(b) !== board) switchBoard(boardOf(b)); setTimeout(() => flyTo(b), 30) }
   const where = (b: Block) => (boards.length > 1 ? boards.find(x => x.id === boardOf(b))?.name : undefined)
@@ -44,8 +44,8 @@ function hits(): Hit[] {
     ...conversations.map((c): Hit => { const other = c.type === 'dm' && c.members.find(m => m.id !== me.id); return { id: `c${c.id}`, kind: 'Chats', label: titleOf(c, me.id), also: other ? other.username : '', ...(other ? { face: other } : { icon: UsersRound }), run: () => showChat(c.id) } }),
     ...friends.filter(f => !conversations.some(c => c.type === 'dm' && c.members.some(m => m.id === f.id))).map((f): Hit => ({ id: `f${f.id}`, kind: 'Friends', label: f.displayName, also: f.username, face: f, run: () => openDm(f.id).then(showChat, e => toast(errorText(e))) })),
     ...(boards.length > 1 ? boards.filter(b => b.id !== board).map((b): Hit => ({ id: `b${b.id}`, kind: 'Boards', label: b.name, icon: LayoutDashboard, run: () => switchBoard(b.id) })) : []),
-    ...blockOrder.filter(t => t !== 'group' || !isStacked()).map((t): Hit => ({ id: `n${t}`, kind: 'Add a block', label: meta[t].name, detail: meta[t].blurb, also: 'new add', icon: Plus, run: () => addBlock(t) })),
-    ...([['Tidy up', LayoutGrid, tidy], ['Show everything', Maximize, fit], ['Undo', Undo2, undo], [dark ? 'Use light mode' : 'Use dark mode', dark ? Sun : Moon, () => toggleTheme(new DOMRect(innerWidth / 2, 120))], ['Following', Heart, ui({ panel: 'follows' })], ['Your profile', UserRound, ui({ panel: 'profile' })], ['What’s new', Sparkles, ui({ notes: true })]] as const)
+    ...blockOrder.filter(t => !isStacked() || (t !== 'group' && t !== 'chat')).map((t): Hit => ({ id: `n${t}`, kind: 'Add a block', label: meta[t].name, detail: meta[t].blurb, also: 'new add', icon: Plus, run: () => addBlock(t) })),
+    ...([['Tidy up', LayoutGrid, tidy], ['Show everything', Maximize, fit], ['Undo', Undo2, undo], ['Templates', LayoutTemplate, ui({ templates: true })], [dark ? 'Use light mode' : 'Use dark mode', dark ? Sun : Moon, () => toggleTheme(new DOMRect(innerWidth / 2, 120))], ['Following', Heart, ui({ panel: 'follows' })], ['Your profile', UserRound, ui({ panel: 'profile' })], ['What’s new', Sparkles, ui({ notes: true })]] as const)
       .map(([label, icon, run]): Hit => ({ id: label, kind: 'Actions', label, icon, run })),
   ]
 }
@@ -78,7 +78,7 @@ function Finder({ onDone }: { onDone: () => void }) {
   const go = (h?: Hit) => { if (h) { onDone(); setTimeout(() => void h.run()) } }
   return (
     <div className="quick-box">
-      <label className="row"><Search size={18} /><input ref={box} value={q} placeholder="Jump to a block, chat or friend, or add something" aria-label="Quick search" role="combobox" aria-expanded aria-controls="quick-hits" autoComplete="off" spellCheck={false}
+      <label className="row"><Search size={18} /><input ref={box} data-first value={q} placeholder="Jump to a block, chat or friend, or add something" aria-label="Quick search" role="combobox" aria-expanded aria-controls="quick-hits" autoComplete="off" spellCheck={false}
         onChange={e => { setQ(e.target.value); setAt(0) }}
         onKeyDown={e => {
           const n = found.length

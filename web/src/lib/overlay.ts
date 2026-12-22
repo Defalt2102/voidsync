@@ -5,13 +5,15 @@ import { raisePins } from './pins.ts'
 export function useOverlay(ref: RefObject<HTMLDialogElement | null>, open: boolean, close: () => void) {
   const end = useRef(close)
   end.current = close
+  /** What to type in comes first, if there's such a thing. */
+  const focus = (d: HTMLDialogElement) => (d.querySelector<HTMLElement>('[data-first]') ?? d).focus()
   useEffect(() => {
     const d = ref.current!
     if (!open) return
-    if (!document.querySelector('.pinned')) { d.showModal(); d.focus(); return () => d.close() }
+    if (!document.querySelector('.pinned')) { d.showModal(); focus(d); return () => d.close() }
     const before = document.activeElement as HTMLElement | null
     d.popover = 'manual'
-    d.showPopover(); d.focus()
+    d.showPopover(); focus(d)
     raisePins()
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.fullscreenElement) end.current() }
     addEventListener('keydown', key)

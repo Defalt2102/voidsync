@@ -103,17 +103,3 @@ body:is(.moving, .grabbed) iframe { pointer-events: none }
 .bar .percent { width: 44px; text-align: center; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums }
 .me { border-radius: 50%; margin-left: 5px; display: grid; transition: transform .4s var(--spring) }
 .me:hover { transform: scale(1.1) }
-
-/* Small screens: the same blocks as a simple scrolling column. */
-@media (max-width: 720px) {
-  .viewport { overflow-y: auto; touch-action: auto; cursor: default }
-  .world { position: static; width: auto; height: auto; transform: none !important; display: flex; flex-direction: column; gap: 14px; padding: 72px 12px 140px }
-  .dots, #ghost, .grip, .bar.zoom { display: none }
-  .block { position: relative; transform: none !important; width: 100% !important; max-height: 78vh; z-index: auto !important }
-  .block-head { touch-action: auto; cursor: default }
-  .brand { left: 14px }
-  .brand em:not(.warn) { display: none }
-  .bar.top { right: 10px; top: 8px }
-  .bar.top .btn span { display: none }
-  .bar.top .btn { padding: 8px 9px }
-}

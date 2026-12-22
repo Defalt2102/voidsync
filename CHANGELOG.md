@@ -1,5 +1,44 @@
 # Release notes
 
+## 1.36.0
+
+### Shared boards
+
+- **Arrange a board together.** Open "Shared" at the bottom left, make a board and invite friends with a code or in a chat.
+  - Everyone sees every change right away, with each other's pointer and the block being dragged.
+  - Drag a block onto "Shared" to bring it there.
+  - Checklists, rooms, drawings, countdowns and games you put there open up to everyone on the board.
+- **Some things stay yours.** Which chat is open, reminders and explicit pictures are set by each person alone.
+
+---
+
+### Board templates
+
+- **Start with a ready layout.** Five templates are behind the button next to "New board".
+- **Save your own board as one.** Its code gives friends a copy.
+  - Chats, checklists and rooms stay out. So does the text in notes, unless you switch it on.
+
+---
+
+### Release tracker
+
+- **A new block for anime you follow.** It shows which episode is out and when the next one airs.
+  - Tick off what you've seen. Click a show to see where it streams.
+  - Reminders come through the companion, if you want them.
+
+---
+
+### On phones
+
+- **One block fills the screen.** Swipe to the next one, or tap its name at the top.
+- **Boards, new blocks and chats are at the bottom.** Your layout on the computer stays as it is.
+
+---
+
+### Fixed
+
+- **Quick search takes what you type right away.** Before, you sometimes had to click into it first.
+
 ## 1.35.0
 
 ### Your profile

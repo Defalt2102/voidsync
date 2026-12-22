@@ -20,9 +20,10 @@ export const meta: Record<BlockType, Meta> = {
   guess: { name: 'Guess the character', blurb: 'One knows, the others guess', w: 432, h: 552, minW: 312, minH: 336, config: { id: null } },
   countdown: { name: 'Countdown', blurb: 'Streams, birthdays, releases', w: 408, h: 240, minW: 264, minH: 192, config: { id: null } },
   calendar: { name: 'Stream calendar', blurb: 'What your channels have planned', w: 384, h: 528, minW: 264, minH: 240, config: { remind: {}, ahead: '10' } },
+  releases: { name: 'Release tracker', blurb: 'New anime episodes, by air date', w: 408, h: 528, minW: 264, minH: 240, config: { shows: [] } },
   pick: { name: 'Random pick', blurb: 'A surprise picture, now and then', w: 408, h: 504, minW: 240, minH: 240, config: { from: 'tags', tags: ['scenery'], hide: [], timer: false, every: 5, unit: 'm' } },
   activity: { name: 'Friend activity', blurb: 'What friends saved and watched', w: 384, h: 528, minW: 264, minH: 240, config: {} },
   group: { name: 'Group', blurb: 'A mat to keep blocks together', w: 720, h: 528, minW: 240, minH: 144, config: {} },
   clock: { name: 'Clock', blurb: 'Your time and other cities', w: 312, h: 168, minW: 216, minH: 144, config: { zones: ['Asia/Tokyo'] } },
 }
-export const blockOrder: BlockType[] = ['danbooru', 'gelbooru', 'pixiv', 'twitter', 'streams', 'calendar', 'news', 'video', 'room', 'radio', 'chat', 'activity', 'saved', 'pick', 'draw', 'guess', 'checklist', 'countdown', 'note', 'clock', 'group']
+export const blockOrder: BlockType[] = ['danbooru', 'gelbooru', 'pixiv', 'twitter', 'streams', 'calendar', 'releases', 'news', 'video', 'room', 'radio', 'chat', 'activity', 'saved', 'pick', 'draw', 'guess', 'checklist', 'countdown', 'note', 'clock', 'group']

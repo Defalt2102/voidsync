@@ -11,11 +11,11 @@ import type { Joint, ServerEvent } from '../shared/types.ts'
 const MAX_MINE = 50, MAX_PEOPLE = 50
 /** Without characters that look alike. */
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
-const newCode = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('').replace(/^.{4}/, '$&-')
+export const newCode = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('').replace(/^.{4}/, '$&-')
 export const idOf = (v: string) => parse(z.coerce.number().int().positive(), v)
 
 export type JointKind = (typeof JOINTS)[number]
-const NOUN: Record<JointKind, string> = { list: 'checklist', room: 'watchroom', album: 'shared folder', drawing: 'drawing board', countdown: 'countdown', game: 'guessing game' }
+const NOUN: Record<JointKind, string> = { list: 'checklist', room: 'watchroom', album: 'shared folder', drawing: 'drawing board', countdown: 'countdown', game: 'guessing game', desk: 'shared board' }
 export interface JointRow { id: number; name: string; code: string; owner_id: number | null; [column: string]: any }
 
 /** The one with this id, if this person is on it. */
@@ -32,6 +32,8 @@ export function joint<T extends Joint>(db: DB, hub: Hub, kind: JointKind, o: {
   /** Something new was just made. */
   made?: (id: number, body: any) => void
   event: (whole: T) => ServerEvent; gone: (id: number) => ServerEvent
+  /** Someone came to it with a code or an invitation. */
+  joined?: (id: number, userId: number) => void
   /** Someone isn't on it anymore. */
   left?: (id: number, userId: number) => void
 }) {
@@ -60,8 +62,10 @@ export function joint<T extends Joint>(db: DB, hub: Hub, kind: JointKind, o: {
     room(userId)
     if (on.length >= MAX_PEOPLE) throw new HttpError(400, `${noun[0].toUpperCase()}${noun.slice(1)}s hold up to ${MAX_PEOPLE} people.`)
     enter(id, userId)
+    o.joined?.(id, userId)
     return changed(id)
   }
+  hub.adders[kind] = add
   const name = z.string().trim().min(1, `Give the ${noun} a name.`).max(60, 'Keep the name under 60 characters.')
 
   r.get(path, (req, res) => {

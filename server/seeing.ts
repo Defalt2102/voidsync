@@ -9,6 +9,7 @@ export function seeing(db: DB, hub: Hub) {
   /** By connection, so someone with two tabs is there until both are gone. */
   const by = new Map<unknown, { user: number; what: Set<string> }>()
   const lookers = (key: string) => [...new Set([...by.values()].filter(o => o.what.has(key)).map(o => o.user))]
+  hub.lookers = lookers
   const on = (key: string, user: number) => { const m = PATTERN.exec(key); return !!m && jointPeople(db, m[1] as JointKind, +m[2]).includes(user) }
   hub.onSeeing = (ws, user, keys) => {
     const before = by.get(ws)?.what ?? new Set<string>(), now = new Set(keys.filter(k => before.has(k) || on(k, user)))
