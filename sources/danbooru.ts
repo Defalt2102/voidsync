@@ -9,19 +9,27 @@ const MINORS = new Set(['loli', 'shota', 'oppai_loli', 'toddlercon', 'toddler', 
 const words = (s?: string) => (s ?? '').split(' ').filter(Boolean)
 const pretty = (tag: string) => tag.replace(/_/g, ' ')
 
-/** A key Danbooru turned away. Everything public still loads without it. */
-let refused = ''
-async function ask(path: string, params: Record<string, string>) {
-  const { danbooruLogin: login, danbooruKey: key } = keys, mine = login && key ? `${login}:${key}` : ''
-  if (!mine || mine === refused) return getJson('Danbooru', endpoint(path, params))
-  try { return await getJson('Danbooru', endpoint(path, { ...params, login: login!, api_key: key! })) } catch (e: any) {
+/** A key Danbooru turned away, and its words. Everything public still loads without it, and now and then the key gets another chance. */
+let refused = { key: '', at: 0, why: '' }
+const AGAIN = 10 * 60_000
+const mine = () => (keys.danbooruLogin && keys.danbooruKey ? `${keys.danbooruLogin}:${keys.danbooruKey}` : '')
+async function ask(params: Record<string, string>) {
+  const key = mine(), plain = () => getJson('Danbooru', endpoint('/posts.json', params))
+  if (!key || (refused.key === key && Date.now() - refused.at < AGAIN)) return plain()
+  try {
+    const raw = await getJson('Danbooru', endpoint('/posts.json', { ...params, login: keys.danbooruLogin!, api_key: keys.danbooruKey! }))
+    if (refused.key === key) refused = { key: '', at: 0, why: '' }
+    return raw
+  } catch (e: any) {
     if (e?.upstream !== 401 && e?.upstream !== 403) throw e
-    const raw = await getJson('Danbooru', endpoint(path, params))
-    refused = mine
+    const raw = await plain()
+    // Only Danbooru itself answers with data. A page is a protection in between, and says nothing about the key.
+    if (e.said !== undefined) refused = { key, at: Date.now(), why: `Danbooru answered “${e.said || 'Refused'}” (HTTP ${e.upstream}) for the name ${keys.danbooruLogin}, so this loads without your key. ${
+      e.upstream === 403 ? 'The key may be limited: on Danbooru, let it read posts from any IP address.' : 'You can add both again in your profile.'}` }
     return raw
   }
 }
-const keyNotice = () => (refused && refused === `${keys.danbooruLogin}:${keys.danbooruKey}` ? 'Danbooru doesn’t accept your name and API key, so this loads without them. You can add them again in your profile.' : undefined)
+const keyNotice = () => (refused.key && refused.key === mine() ? refused.why : undefined)
 
 function endpoint(path: string, params: Record<string, string>) {
   const url = new URL(path, BASE)
@@ -60,7 +68,7 @@ export async function posts({ trend, queries, hide, sensitive, explicit, page }:
   const asked = trend ? [`${trends[trend]} rating:${allowed.join(',')}`] : queries.length ? queries : ['']
   const { results, failed } = await gather(asked, q =>
     cached(`danbooru:${q}:${page}`, trend ? 5 * 60_000 : 25_000, async () => {
-      const raw = await ask('/posts.json', { tags: q, limit: String(LIMIT), page: String(page) })
+      const raw = await ask({ tags: q, limit: String(LIMIT), page: String(page) })
       return { full: raw.length >= LIMIT, items: (raw as any[]).map(toArt).filter(a => a !== null) }
     }))
   const hidden = new Set(hide)
@@ -79,6 +87,6 @@ export interface TagHit { value: string; count: number; kind: string }
 const KINDS: Record<number, string> = { 0: 'tag', 1: 'artist', 3: 'series', 4: 'character', 5: 'meta' }
 
 export const autocomplete = (q: string) => cached(`danbooru-ac:${q}`, 3600_000, async (): Promise<TagHit[]> => {
-  const raw = await ask('/autocomplete.json', { 'search[query]': q, 'search[type]': 'tag_query', limit: '8' })
+  const raw = await getJson('Danbooru', endpoint('/autocomplete.json', { 'search[query]': q, 'search[type]': 'tag_query', limit: '8' }))
   return raw.map((r: any) => ({ value: r.value, count: r.post_count ?? r.tag?.post_count ?? 0, kind: KINDS[r.category ?? r.tag?.category] ?? 'tag' }))
 })

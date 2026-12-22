@@ -49,12 +49,35 @@ test('a key danbooru refuses does not empty the feed', async () => {
     const run = (q: string) => danbooru.posts({ queries: [q], hide: [], sensitive: false, explicit: false, page: 1 })
     const r = await run('k1')
     assert.equal(r.items.length, 1)
-    assert.match(r.notice!, /API key/)
+    assert.match(r.notice!, /HTTP 401/)
     await run('k2')
     assert.deepEqual(asked.map(u => u.includes('api_key')), [true, false, false])
     keys.danbooruKey = 'new'
     assert.equal((await run('k3')).notice, undefined)
     assert.match(asked.at(-1)!, /login=me&api_key=new/)
+  } finally { delete keys.danbooruLogin; delete keys.danbooruKey }
+})
+
+test('a danbooru key is only given up for good reason', async () => {
+  Object.assign(keys, { danbooruLogin: 'me', danbooruKey: 'limited' })
+  try {
+    const run = (q: string) => danbooru.posts({ queries: [q], hide: [], sensitive: false, explicit: false, page: 1 })
+    const asked: string[] = []
+    // A key that may only read posts: suggestions do without it.
+    answer(u => { asked.push(u); return u.includes('autocomplete') ? (u.includes('api_key') ? new Response('{}', { status: 403 }) : []) : [post(1)] })
+    await danbooru.autocomplete('moo')
+    assert.equal((await run('l1')).notice, undefined)
+    assert.ok(asked.at(-1)!.includes('api_key=limited'))
+    mock.restoreAll()
+    // A protection page in between says nothing about the key.
+    let first = true
+    answer(u => { if (u.includes('api_key') && first) { first = false; return new Response('<html>Just a moment', { status: 403 }) } return [post(1)] })
+    assert.equal((await run('l2')).notice, undefined)
+    assert.equal((await run('l3')).notice, undefined)
+    mock.restoreAll()
+    // Danbooru's own words are passed on.
+    answer(u => (u.includes('api_key') ? Response.json({ success: false, message: 'Access denied' }, { status: 403 }) : [post(1)]))
+    assert.match((await run('l4')).notice!, /“Access denied”.*HTTP 403.*limited/)
   } finally { delete keys.danbooruLogin; delete keys.danbooruKey }
 })
 

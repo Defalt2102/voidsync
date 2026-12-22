@@ -26,7 +26,7 @@ function KeyForm({ fields, onSave }: { fields: [keyof Keys, string][]; onSave?: 
   }
   return (
     <form className="key-form" onSubmit={e => void save(e)}>
-      {fields.map(([k, label]) => <input key={k} type={k === 'danbooruLogin' ? 'text' : 'password'} placeholder={label} aria-label={label} autoComplete="off" spellCheck={false} value={draft[k] ?? ''} onChange={e => { setDraft({ ...draft, [k]: e.target.value.trim() }); setError('') }} />)}
+      {fields.map(([k, label]) => <input key={k} type={k === 'danbooruLogin' ? 'text' : 'password'} placeholder={label} aria-label={label} autoComplete="off" spellCheck={false} value={draft[k] ?? ''} onChange={e => { setDraft({ ...draft, [k]: e.target.value.replace(/[\u200b-\u200f\u2060\ufeff]/g, '').trim() }); setError('') }} />)}
       <button className="btn" disabled={busy || fields.some(([k]) => !draft[k])}>{busy ? 'Checking…' : 'Add'}</button>
       {error && <p className="error" role="alert">{error}</p>}
     </form>
@@ -37,10 +37,9 @@ async function checkDanbooru(k: Keys) {
     const url = `https://danbooru.donmai.us/${path}.json?${new URLSearchParams({ login: k.danbooruLogin!, api_key: k.danbooruKey!, ...params })}`
     return (useCompanion.getState().version ? viaCompanion(url) : fetch(url)).catch(() => { throw new Error('Can’t reach Danbooru right now.') })
   }
-  let res = await ask('profile', { only: 'id,name' })
-  // Keys can be limited to parts of Danbooru. Reading posts is all that's needed.
-  if (res.status === 403) res = await ask('posts', { limit: '1' })
-  if (res.status === 403) throw new Error('This key isn’t allowed to read posts. On Danbooru, give it that permission, or add one without limits.')
+  // Reading posts is all that's needed, so that's what is tried. Keys can be limited to parts of Danbooru.
+  const res = await ask('posts', { limit: '1' })
+  if (res.status === 403) throw new Error('This key isn’t allowed to read posts. On Danbooru, let it read posts from any IP address, or add one without limits.')
   if (res.status === 401) throw new Error('Danbooru doesn’t accept this name and key. It takes your user name, not your email address, and a key from your profile there, not your password.')
   if (!res.ok) throw new Error(`Danbooru couldn’t check this right now (HTTP ${res.status}). Try again.`)
 }

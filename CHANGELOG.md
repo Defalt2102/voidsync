@@ -1,5 +1,12 @@
 # Release notes
 
+## 1.20.1
+
+### Danbooru
+
+- **Fixed: a working API key could be dropped by mistake.** Tag suggestions or a brief hiccup were enough.
+- **When Danbooru refuses a key, you see its exact answer.** VoidSync also tries the key again every 10 minutes.
+
 ## 1.20.0
 
 ### Pixiv
