@@ -941,3 +941,28 @@ test('galleries: private on own boards, shared on shared ones, copies are separa
   // Leaving the board means leaving its pictures.
   await c.call('DELETE', `/desks/${d.id}/members/${c.id}`); assert.deepEqual(await seen(c), []); assert.equal((await raw(c, 'GET', `/files/${file}`)).status, 404)
 })
+test('galleries: places in the free layout are shared, and moves are passed on live', async () => {
+  const [a, b, c] = await Promise.all(['frea', 'freb', 'frec'].map(n => signUp(n)))
+  const d = (await a.call('POST', '/desks', { name: 'Ours' })).body; await b.call('POST', '/desks/join', { code: d.code })
+  await a.call('PATCH', `/desks/${d.id}/blocks`, { add: [{ id: 'f1', type: 'gallery', x: 0, y: 0, w: 480, h: 480, z: 1, config: {} }], change: [], remove: [] })
+  const g = (await a.call('POST', '/gallerys', { block: 'f1', desk: d.id })).body, at = { x: 10.5, y: -20, w: 300, r: 45, z: 3 }, src = 'https://example.com/a.png'
+  assert.deepEqual((await a.call('POST', `/gallerys/${g.id}/pics`, { id: 'picture-1', pos: 1, src, w: 4, h: 3, at })).body.at, at)
+  await a.call('POST', `/gallerys/${g.id}/pics`, { id: 'picture-2', pos: 2, src, w: 4, h: 3 })
+  const places = async (who: Client) => Object.fromEntries((await who.call('GET', '/gallerys')).body.find((x: any) => x.id === g.id).pics.map((p: any) => [p.id, p.at ?? null]))
+  assert.equal((await b.call('PUT', `/gallerys/${g.id}/places`, { 'picture-1': { ...at, x: 99 }, 'picture-2': at, 'picture-9': at })).status, 204)
+  assert.deepEqual(await places(a), { 'picture-1': { ...at, x: 99 }, 'picture-2': at })
+  // Undoing takes a place away again.
+  await a.call('PUT', `/gallerys/${g.id}/places`, { 'picture-2': null }); assert.equal((await places(b))['picture-2'], null)
+  assert.equal((await c.call('PUT', `/gallerys/${g.id}/places`, { 'picture-1': at })).status, 404)
+  for (const bad of [{ w: 0 }, { x: 1e9 }, { r: 900 }, { z: 0.5 }]) assert.equal((await a.call('PUT', `/gallerys/${g.id}/places`, { 'picture-1': { ...at, ...bad } })).status, 400)
+  // Marking a picture keeps its place, and a copy of the block has it too.
+  assert.equal((await a.call('PATCH', `/gallerys/${g.id}/pics/picture-1`, { explicit: true })).body.at.x, 99)
+  assert.equal((await a.call('POST', '/gallerys', { block: 'f2', from: g.id })).body.pics[0].at.x, 99)
+})
+test('the look is saved with the account, and nobody else hears about it', async () => {
+  const a = await signUp('looka'), look = { back: 'stars', clear: 30, round: 1.5, text: 1.12, calm: true }
+  assert.deepEqual((await a.call('GET', '/me')).body.look, { back: 'dots', clear: 0, round: 1, text: 1, calm: false })
+  assert.equal((await a.call('PATCH', '/me', { look })).status, 200); assert.deepEqual((await a.call('GET', '/me')).body.look, look)
+  await a.call('PATCH', '/me', { bio: 'hi' }); assert.deepEqual((await a.call('GET', '/me')).body.look, look)
+  for (const bad of [{ clear: 100 }, { back: 'fire' }, { text: 9 }]) assert.equal((await a.call('PATCH', '/me', { look: { ...look, ...bad } })).status, 400)
+})

@@ -24,6 +24,8 @@ export class Hub {
   undid: (userId: number, kind: Share, key: string) => void = () => {}
   /** Set by drawings.ts. Passes on what's being drawn. */
   onInk: (userId: number, m: { drawing: number; stroke: unknown }) => void = () => {}
+  /** Set by galleries.ts. Passes on what's being moved in one. */
+  onShift: (userId: number, m: unknown) => void = () => {}
   /** Set by desks.ts. Passes on where someone points on a shared board. */
   onCursor: (userId: number, m: unknown) => void = () => {}
   /** Set by seeing.ts. Who has something shared in view. */
@@ -99,10 +101,10 @@ export class Hub {
         if (m.t === 'watch' && Array.isArray(m.feeds)) return this.watcher.set(ws, m.feeds.filter(f => typeof f === 'string').slice(0, 60))
         if (m.t === 'rooms' && Array.isArray(m.ids)) return this.onRooms(ws, id, m.ids.filter(Number.isInteger).slice(0, 20))
         if (m.t === 'seeing' && Array.isArray(m.what)) return this.onSeeing(ws, id, m.what.filter(w => typeof w === 'string').slice(0, 60))
-        if (m.t === 'ink' || m.t === 'cursor') {
+        if (m.t === 'ink' || m.t === 'cursor' || m.t === 'gallery-shift') {
           const now = Math.floor(Date.now() / 1000)
           if (now !== second) { second = now; inks = 0 }
-          return ++inks > 40 ? undefined : m.t === 'ink' ? this.onInk(id, m) : this.onCursor(id, m)
+          return ++inks > 60 ? undefined : m.t === 'gallery-shift' ? this.onShift(id, m) : m.t === 'ink' ? this.onInk(id, m) : this.onCursor(id, m)
         }
         if (m.t !== 'typing' || !Number.isInteger(m.conversationId) || Date.now() - lastTyping < 800) return
         lastTyping = Date.now()

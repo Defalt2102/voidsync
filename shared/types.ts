@@ -1,5 +1,5 @@
 import type { EmoteServer } from './emotes.ts'
-
+import type { Look } from './look.ts'
 export type Source = 'danbooru' | 'gelbooru' | 'pixiv'
 export type FollowSource = 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'youtube'
 export type Theme = 'dark' | 'light'
@@ -19,7 +19,7 @@ export interface Card extends User { bio: string; since: number }
 /** `discord` is the name on the linked Discord account. */
 /** The usual accent colour, as a hue. */
 export const ACCENT = 300
-export interface Me extends User { theme: Theme; /** The hue of the accent colour, from 0 to 359. */ accent: number; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Was told once what linking Discord is good for. */ offered: boolean; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean; admin: boolean; /** Signed in with a temporary password. */ mustChange: boolean; bio: string; /** Lets friends see which watchroom you're in, and join it. */ watching: boolean; /** What friends see in their activity block. Empty unless chosen. */ shares: Share[] }
+export interface Me extends User { theme: Theme; /** The hue of the accent colour, from 0 to 359. */ accent: number; look: Look; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Was told once what linking Discord is good for. */ offered: boolean; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean; admin: boolean; /** Signed in with a temporary password. */ mustChange: boolean; bio: string; /** Lets friends see which watchroom you're in, and join it. */ watching: boolean; /** What friends see in their activity block. Empty unless chosen. */ shares: Share[] }
 /** Artworks saved, videos watched, checklist entries ticked off. */
 export type Share = 'saved' | 'watched' | 'finished'
 /** Something a friend did. `art` for saved, `url` for watched, `title` and `place` (the checklist) for finished. */
@@ -162,8 +162,10 @@ export type Drawing = Joint
 /** On a sheet of 1600 by 1000. `points` is x, y and pressure in percent, over and over. */
 export interface Stroke { id: string; by: number | null; color: string; size: number; erase: boolean; points: number[] }
 
+/** Where a picture is in a gallery's free layout: its middle, how wide it is, how it's turned in degrees, and what's on top. */
+export interface Place { x: number; y: number; w: number; r: number; z: number }
 /** `src` is an upload, or an address on another website that doesn't hand out copies. `link` is where it's from, `art` the artwork it was. */
-export interface Pic { id: string; src: string; /** Smaller, for the wall. */ thumb?: string; w: number; h: number; title: string; by: number | null; pos: number; link?: string; explicit?: boolean; art?: Art }
+export interface Pic { id: string; src: string; /** Smaller, for the wall. */ thumb?: string; w: number; h: number; title: string; by: number | null; pos: number; link?: string; explicit?: boolean; art?: Art; /** Missing until it was placed. */ at?: Place }
 /** Belongs to one block, on someone's own board or on the shared one `desk`. */
 export interface Gallery extends Joint { block: string | null; desk: number | null; pics: Pic[] }
 
@@ -220,6 +222,10 @@ export type ServerEvent =
   | { t: 'drawing-gone'; id: number }
   | { t: 'gallery'; gallery: Gallery }
   | { t: 'gallery-pic'; gallery: number; id: string; pic: Pic | null }
+  /** Null takes a picture's place away. */
+  | { t: 'gallery-places'; gallery: number; places: Record<string, Place | null> }
+  /** Someone is moving these right now. */
+  | { t: 'gallery-shift'; gallery: number; by: number; places: Record<string, Place> }
   | { t: 'gallery-gone'; id: number }
   | { t: 'countdown'; countdown: Countdown }
   | { t: 'countdown-gone'; id: number }
@@ -265,4 +271,5 @@ export type ClientEvent =
   /** Everything shared that this tab has in view, as `games:5`. */
   | { t: 'seeing'; what: string[] }
   | { t: 'ink'; drawing: number; stroke: Omit<Stroke, 'by'> }
+  | { t: 'gallery-shift'; gallery: number; places: Record<string, Place> }
   | { t: 'cursor'; desk: number; x: number; y: number; hold: Held | null }

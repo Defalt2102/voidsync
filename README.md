@@ -30,7 +30,7 @@ npm start        # http://localhost:3000
 - **Chat** with friends in private or group chats, with replies, emoji reactions, deleting, who’s online, typing and unread counts. Share images, videos, artwork and GIFs, upload a profile picture, and link Discord to show your banner and find people you know. Explicit pictures are blurred until you choose to see them. Pin a chat to the screen to keep writing while a video is in fullscreen, and drag posts from X into a chat.
 - **Checklists** to share. Send one to a chat or give friends its code, and everyone ticks things off together.
 - **Shared boards** that friends arrange together live, and **templates** to start from or pass on with a code.
-- **Galleries** for any picture: drop files, artworks, pictures from chats or other websites, and arrange them. They’re only yours on your own boards, and everyone’s on a shared one.
+- **Galleries** for any picture: drop files, artworks, pictures from chats or other websites, and arrange them. They’re only yours on your own boards, and everyone’s on a shared one. Keep them in rows, or place, resize and turn them freely.
 - **Drawing boards, radios, countdowns and a guessing game** to share the same way. The game's characters come from AniList.
 - **Friend activity** shows what friends saved, watched or finished. Nobody shares anything until they turn it on.
 - **Watchrooms** to watch videos together, shared the same way. Playing, pausing and jumping happen for everyone. YouTube, Vimeo, Twitch videos and video files stay in step.

@@ -13,7 +13,7 @@ body:is(.moving, .grabbed) iframe { pointer-events: none }
 
 .block { position: absolute; left: 0; top: 0; cursor: default; touch-action: auto; transition: transform .6s var(--spring), width .45s var(--spring), height .45s var(--spring), opacity .4s }
 .block.dragging, .block.resizing { transition: none; will-change: transform; z-index: 99999 !important }
-.shell { height: 100%; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; transition: scale .4s var(--spring), border-color .25s, box-shadow .3s, border-radius .3s, opacity .3s }
+.shell { height: 100%; display: flex; flex-direction: column; background: color-mix(in srgb, var(--surface), transparent var(--airy)); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; transition: scale .4s var(--spring), border-color .25s, box-shadow .3s, border-radius .3s, opacity .3s }
 .block:hover .shell { border-color: color-mix(in srgb, var(--accent) 42%, var(--line)) }
 .block.dragging .shell { transform-origin: var(--hold, 50% 50%); rotate: var(--tilt, 0deg); scale: 1.025; border-color: var(--accent); box-shadow: 0 40px 80px -20px #000c, 0 0 0 1px var(--accent) }
 .block.doomed .shell { scale: .35; opacity: .8; border-radius: 48px }
@@ -28,7 +28,7 @@ body:is(.moving, .grabbed) iframe { pointer-events: none }
 .block-settings { position: absolute; inset: 0; z-index: 6; background: var(--surface); display: flex; flex-direction: column }
 /* In a low block, the settings reach below it. */
 .block:has(.block-settings) { z-index: 9999 !important }
-.shell:has(.block-settings) { overflow: visible }
+.shell:has(.block-settings) { overflow: visible; background: var(--surface) }
 .block-body:has(> .block-settings) { overflow: visible; content-visibility: visible }
 .block-settings { bottom: auto; height: max(100%, 380px); border-radius: 0 0 17px 17px; box-shadow: 0 0 0 1px var(--line), var(--shadow); clip-path: inset(0 -60px -60px) }
 .block-settings .scroll { flex: 1; height: auto }

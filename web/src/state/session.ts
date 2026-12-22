@@ -1,17 +1,30 @@
+import { calm } from '../lib/calm.ts'
 import { create } from 'zustand'
 import { flushSync } from 'react-dom'
+import { readLook, toLook, type Look } from '../../../shared/look.ts'
 import { ACCENT, type Features, type Me, type Theme } from '../../../shared/types.ts'
 import { api, errorText, get, whenClosed, whenSignedOut } from '../lib/api.ts'
 import { connect, disconnect, onLive } from '../lib/live.ts'
 import { pictureWaits, wantPicture } from '../lib/discord.ts'
 import { openProfile, toast } from './ui.ts'
 
-interface Session { me: Me | null; ready: boolean; error?: string; features: Features; theme: Theme; /** The hue of the accent colour. */ accent: number; /** Why VoidSync is closed right now. */ closed: string | null }
+interface Session { me: Me | null; ready: boolean; error?: string; features: Features; theme: Theme; /** The hue of the accent colour. */ accent: number; look: Look; /** Why VoidSync is closed right now. */ closed: string | null }
 export const useSession = create<Session>(() => ({
   me: null, ready: false, closed: null, features: { demo: false, serverFeeds: false, holodex: false, discord: false, klipyKey: null, maxUpload: 50 * 1048576, relay: false, maintenance: false, spotify: null },
   theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
   accent: Number(document.documentElement.style.getPropertyValue('--hue') || ACCENT),
+  look: readLook(remembered()),
 }))
+
+function remembered() { try { return localStorage.getItem('voidsync-look') } catch { return null } }
+/** Also done by theme.js, before anything is on the screen. */
+export function paintLook(it: Look) {
+  const look = toLook(it), { style, dataset } = document.documentElement
+  for (const [k, v] of [['--round', look.round], ['--type', look.text], ['--airy', `${look.clear}%`]] as const) style.setProperty(k, String(v))
+  if (look.calm) dataset.calm = ''; else delete dataset.calm
+  try { localStorage.setItem('voidsync-look', JSON.stringify(look)) } catch { /* private mode */ }
+  useSession.setState({ look })
+}
 
 function paint(theme: Theme) {
   document.documentElement.dataset.theme = theme
@@ -27,7 +40,7 @@ export function paintAccent(accent: number) {
 }
 
 async function enter(me: Me) {
-  paint(me.theme); paintAccent(me.accent)
+  paint(me.theme); paintAccent(me.accent); paintLook(me.look)
   if (me.mustChange) return useSession.setState({ me, ready: true, error: undefined })
   const features = await get<Session['features']>('/features').catch(() => useSession.getState().features)
   useSession.setState({ me, ready: true, error: undefined, features, closed: null })
@@ -84,7 +97,7 @@ export function toggleTheme(from: DOMRect) {
   root.style.setProperty('--tx', `${from.x + from.width / 2}px`)
   root.style.setProperty('--ty', `${from.y + from.height / 2}px`)
   const apply = () => flushSync(() => paint(next))
-  if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(apply)
+  if (document.startViewTransition && !calm()) document.startViewTransition(apply)
   else apply()
   if (useSession.getState().me) void updateMe({ theme: next })
 }
@@ -102,4 +115,5 @@ onLive(e => {
   useSession.setState({ me: e.me })
   if (e.me.theme !== useSession.getState().theme) paint(e.me.theme)
   if (e.me.accent !== useSession.getState().accent) paintAccent(e.me.accent)
+  if (JSON.stringify(e.me.look) !== JSON.stringify(useSession.getState().look)) paintLook(e.me.look)
 })

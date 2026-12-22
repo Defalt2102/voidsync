@@ -1,10 +1,12 @@
-/** How VoidSync looks for you: dark or light, and the accent colour of everything that hasn't one of its own. */
-import { useRef } from 'react'
+/** How VoidSync looks for you: dark or light, the accent colour of everything that hasn't one of its own, and the rest of shared/look.ts. */
+import { useRef, useState } from 'react'
 import { Check, Moon, Sun } from 'lucide-react'
+import { LOOK, MAX_CLEAR, type Look } from '../../../shared/look.ts'
 import { ACCENT } from '../../../shared/types.ts'
-import { paintAccent, toggleTheme, updateMe, useSession } from '../state/session.ts'
+import { paintAccent, paintLook, toggleTheme, updateMe, useSession } from '../state/session.ts'
 import { accents } from './BlockFrame.tsx'
-import { Segmented } from './ui.tsx'
+import { usePhone } from './Phone.tsx'
+import { Segmented, Toggle } from './ui.tsx'
 
 export function Appearance() {
   const theme = useSession(s => s.theme), accent = useSession(s => s.accent), box = useRef<HTMLDivElement>(null), later = useRef(0)
@@ -22,6 +24,22 @@ export function Appearance() {
         </div>
         <input className="hue accent" type="range" min={0} max={359} value={accent} aria-label="Any accent colour" onChange={e => pick(+e.target.value, 350)} />
         <small>Blocks and groups with a colour of their own keep it.</small></div>
+      <Rest />
     </section>
   )
+}
+
+function Rest() {
+  const look = useSession(s => s.look), phone = usePhone(), later = useRef(0), [before, setBefore] = useState<Look | null>(null), usual = JSON.stringify(look) === JSON.stringify(LOOK)
+  const set = (p: Partial<Look>, wait = 0) => { const next = { ...look, ...p }; setBefore(null); paintLook(next); clearTimeout(later.current); later.current = window.setTimeout(() => void updateMe({ look: next }), wait) }
+  /** One step of three or four. Values in between, from another version, light up none. */
+  const steps = (label: string, key: 'round' | 'text', options: [number, string][]) => <div className="field"><span className="label">{label}</span><Segmented label={label} value={String(look[key])} options={options.map(([n, l]) => [String(n), l])} onChange={v => set({ [key]: +v })} /></div>
+  return <>
+    {!phone && <div className="field"><span className="label">Background</span><Segmented label="Background" value={look.back} options={[['dots', 'Dots'], ['grid', 'Grid'], ['stars', 'Stars'], ['plain', 'Plain']]} onChange={back => set({ back })} /></div>}
+    {!phone && <label className="field"><span className="pair label">See-through blocks<output>{look.clear ? `${look.clear} %` : 'Off'}</output></span><input type="range" min={0} max={MAX_CLEAR} step={5} value={look.clear} aria-label="See-through blocks" onChange={e => set({ clear: +e.target.value }, 350)} /></label>}
+    {steps('Corners', 'round', [[0.3, 'Sharp'], [1, 'Soft'], [1.5, 'Round']])}
+    {steps('Text size', 'text', [[0.92, 'Small'], [1, 'Normal'], [1.12, 'Large'], [1.25, 'Larger']])}
+    <Toggle label="Calmer animations" hint="Things fade in and out instead of flying and bouncing." on={look.calm} onChange={calm => set({ calm })} />
+    {before ? <button type="button" className="btn" onClick={() => set(before)}>Undo</button> : !usual && <button type="button" className="btn" onClick={() => { set(LOOK); setBefore(look) }}>Back to the usual look</button>}
+  </>
 }

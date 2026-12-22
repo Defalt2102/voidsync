@@ -47,6 +47,7 @@ export function App() {
     for (const load of [loadBoard, loadLibrary, loadSocial, loadAlbums, loadGifs, loadEmotes]) load().catch(e => toast(errorText(e)))
   }, [id])
 
+  const still = useSession(s => s.look.calm)
   // A file dropped beside a chat shouldn't replace the page.
   useEffect(() => {
     const keep = (e: DragEvent) => { if (!e.defaultPrevented && e.dataTransfer?.types.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'none' } }
@@ -55,7 +56,7 @@ export function App() {
   }, [])
 
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={still ? 'always' : 'user'}>
       {id ? <><Canvas /><TopBar /><VoidDock /><Places /><Templates /><QuickSearch /><SidePanel /><Lightbox /><Viewer /><WhatsNew /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
         <main className="offline"><p>{error}</p><button className="btn primary" onClick={() => void boot()}>Try again</button></main>
       )}

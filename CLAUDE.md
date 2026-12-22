@@ -37,7 +37,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Undo and redo | `web/src/state/history.ts` |
 | Quick search (Ctrl+K) | `web/src/components/QuickSearch.tsx` |
 | Block menu, dragging out of it | `web/src/components/VoidDock.tsx` |
-| Dotted background, ripples | `web/src/lib/dots.ts` |
+| Background of the canvas (dots, grid, stars), ripples | `web/src/lib/dots.ts` |
 | Sign-in screen and its sky | `web/src/components/AuthScreen.tsx`, `web/src/lib/starfield.ts` |
 | Scroll wheel zoom | `web/src/lib/wheelZoom.ts` |
 | Pan, pinch, empty state | `web/src/components/Canvas.tsx` |
@@ -49,7 +49,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Who's online, and who may see it | `watcherIds` in `server/users.ts`, `server/hub.ts` / `useOnline` in `web/src/state/social.ts` |
 | Pinned chats: place, dragging, staying above fullscreen | `web/src/lib/pins.ts` (used by `BlockFrame.tsx`), `web/src/lib/overlay.ts` (dialogs beside them) |
 | Pinned chats over a player in fullscreen: look, see-through slider | `.cinema` in `web/src/styles/canvas.css`, `web/src/components/Glass.tsx` |
-| Posts from X in a chat | `web/src/lib/posts.ts` (finding links), `chat/PostCard.tsx`, `Composer.tsx` (dropping), `web/src/lib/carry.ts` with `extension/x-frame.js` (out of the real X: browsers block drags from other sites' frames) |
+| Posts from X in a chat | `web/src/lib/posts.ts` (finding links), `chat/PostCard.tsx`, `Composer.tsx` (dropping), `web/src/lib/carry.ts` (also carries pictures out of a gallery's free layout) with `extension/x-frame.js` (out of the real X: browsers block drags from other sites' frames) |
 | One message: replies, reactions, deleting | `web/src/blocks/chat/Message.tsx`, `Thread.tsx` (jumping to a reply), `server/social.ts` |
 | Editing, polls / search and shared media / pins, new-messages line / muting | `chat/Composer.tsx`, `chat/Poll.tsx` / `chat/Finder.tsx` / `chat/Thread.tsx` / `chat/mute.ts`, `loud` in `web/src/state/social.ts` |
 | Collection and its folders (server / client) | `server/board.ts` / `web/src/state/library.ts`, `web/src/blocks/saved.tsx` |
@@ -59,6 +59,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Spotify: linking (stays in the browser), the client ID / its API and the player for linked accounts / its own player for everyone else | `web/src/state/spotify.ts`, `server/admin.ts`, `web/src/components/Admin.tsx` / `web/src/lib/spotify.ts` / `web/src/lib/players.ts` |
 | Jams in a radio (a card, as Spotify has no way to embed them) | `web/src/blocks/radio/Jam.tsx`, `shared/jam.ts`, `server/rooms.ts` |
 | Galleries: one per block and board, copied when a block is copied or leaves a shared board, `bind` (server, addresses under `/gallerys` / client) / what can be dropped, and how it's copied | `server/galleries.ts`, `keep` in `server/files.ts` / `web/src/state/galleries.ts`, `web/src/blocks/gallery.tsx` / `web/src/lib/pictures.ts` |
+| A gallery's free layout: pictures, dragging, zoom / arithmetic / places, live moves | `web/src/blocks/gallery/Free.tsx` / `web/src/lib/pinboard.ts` / `placePics`, `useShifts` in `web/src/state/galleries.ts` |
 | Drawing board (server / client) | `server/drawings.ts` / `web/src/blocks/draw.tsx`, `web/src/lib/ink.ts` (strokes on a canvas) |
 | Guess the character (server / client) | `server/games.ts`, `shared/guess.ts` (is it the right name) / `web/src/blocks/guess.tsx`, `web/src/lib/anilist.ts` (characters, how niche) |
 | Its looks: words and questions answered by themselves / counting Danbooru's tags / filter / answers beside the block, on phones as tabs | `shared/looks.ts` / `sources/looks.ts` / `web/src/lib/looks.ts` / `web/src/blocks/guess/Overview.tsx` |
@@ -82,6 +83,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Profile cards, nicknames and notes, blocking (server / client) | `server/people.ts` / `web/src/components/ProfileCard.tsx`, `called` in `web/src/state/social.ts` |
 | Your own profile: first page, settings categories (`openProfile(section)` opens one) / status, sharing, password, blocked people | `web/src/components/Profile.tsx` / `web/src/components/You.tsx` |
 | Theme, accent colour (`--hue` on the page, saved with the account) | `web/src/components/Appearance.tsx`, `paintAccent` in `web/src/state/session.ts`, `web/public/theme.js` |
+| Background, see-through blocks, corners, text size, calmer animations | `shared/look.ts` (what there is), `Appearance.tsx`, `paintLook` in `session.ts`, `scripts/scales.ts` (multiplies the sizes in the CSS when building), `web/src/lib/calm.ts` (ask this before moving things from code) |
 | "Watching now" | `hub.watching` in `server/rooms.ts`, `web/src/blocks/chat/Friends.tsx` |
 | Shared folders (server / client) | `server/albums.ts` / `web/src/state/albums.ts`, `web/src/blocks/saved.tsx` |
 | Admins: resets, locks, maintenance / becoming one / the panel / the screens others see | `server/admin.ts` / `server/link-admin.ts` / `web/src/components/Admin.tsx`, `web/src/state/admin.ts` / `web/src/components/Gates.tsx` |
@@ -99,6 +101,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 - The extension reads fixed addresses only, checks which page asks, and never hands cookies to a page. X's are only copied into a partitioned jar of the same browser. It runs in Firefox too, so check there what an API lacks. After changing it, raise its version in `manifest.json` (the guide then asks everyone to update, so do it only when needed), and `NEEDS` in `state/x.ts` if X blocks depend on it. Articles are fetched without sign-ins. Keep it that way.
 - **Avoid changes that need a new companion version or a new `.env` setting.** Each one is work for every user or for the server's owner. First look for a way in the page or the server, with a sensible default. If there is none, it's allowed: say why in the release notes, and keep older companions and existing `.env` files working.
 - `sources/watcher.ts` polls each distinct feed once and pushes changes. Blocks use `useFeed`, which subscribes.
+- Write text sizes and corners in plain `px`. The build makes them follow what people chose.
 - All CSS ends up in one file. Start selectors of a part with its own outermost class, so names like `.tile` don't reach other blocks.
 - A group is a block of type `group`, drawn by `Mat.tsx`; blocks on it carry its id in `group`. Focus only changes where blocks are shown (`focus.rects`) and is never saved.
 - The camera and drags write to the DOM directly, not through React state.

@@ -18,7 +18,8 @@
   --shadow: 0 1px 0 #fff inset, 0 18px 44px -16px #4b2a8a4d;
   color-scheme: light;
 }
-html { --hue: 300 }
+/* --round and --type multiply every corner and text size (added by the build, see scales in vite.config.ts), --airy is how see-through blocks are. */
+html { --hue: 300; --round: 1; --type: 1; --airy: 0% }
 /* Resolved per element, so a block that sets --hue recolours everything inside. */
 *, ::before, ::after { box-sizing: border-box; --accent: oklch(var(--al) var(--ac) var(--hue)) }
 * { margin: 0; padding: 0 }
@@ -113,3 +114,6 @@ input:not([type=range]):focus, textarea:focus, select:focus { border-color: var(
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important }
 }
+/* Chosen in the profile: things fade in and out, nothing flies, bounces or grows. */
+[data-calm] *, [data-calm] *::before, [data-calm] *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important }
+[data-calm] :is(.btn, .icon-btn, .block-head, .see, .toggle i, a, button) { transition: background .2s, color .2s, border-color .2s, opacity .2s !important }

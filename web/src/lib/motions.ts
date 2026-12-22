@@ -2,10 +2,11 @@
 import type { Block } from '../../../shared/types.ts'
 import { camera, isStacked, toWorld, useBoard, type Rect } from '../state/board.ts'
 import { desks } from '../state/desks.ts'
+import { calm } from './calm.ts'
 import { ripple } from './dots.ts'
 import { place } from './ghost.ts'
 
-export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+export { calm }
 export const voidCenter = () => {
   const r = document.getElementById('void')!.getBoundingClientRect()
   return { x: r.x + r.width / 2, y: r.y + r.height / 2, reach: r.width * 0.95 }

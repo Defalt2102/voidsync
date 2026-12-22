@@ -1,4 +1,5 @@
 /** The canvas: blocks, camera, and syncing both with everything else. */
+import { calm } from '../lib/calm.ts'
 import { create } from 'zustand'
 import type { Art, Block, BoardInfo, BoardPatch, BlockType } from '../../../shared/types.ts'
 import { api, clientId, errorText, get } from '../lib/api.ts'
@@ -215,7 +216,7 @@ export function switchBoard(id: string) {
   spreadOut(all)
   const c = savedCamera(id)
   if (c) setCamera(c, true); else { setCamera({ x: 0, y: 0, s: 1 }, true); if (useBoard.getState().order.length) fit() }
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelector('.world')?.animate({ opacity: [0, 1] }, { duration: 260, easing: 'ease-out' })
+  if (!calm()) document.querySelector('.world')?.animate({ opacity: [0, 1] }, { duration: 260, easing: 'ease-out' })
 }
 const boardCall = (method: string, id: string, body?: unknown) => api(method, `/boards/${id}`, body).catch(async e => { toast(errorText(e)); await loadBoard().catch(() => {}) })
 export function addBoard() {
@@ -425,7 +426,7 @@ export function zoomAt(px: number, py: number, factor: number) {
 }
 export function fly(to: Camera) {
   cancelAnimationFrame(flight)
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return setCamera(to, true)
+  if (calm()) return setCamera(to, true)
   const from = { ...camera }, t0 = performance.now(), ms = 620
   const step = (t: number) => {
     const k = 1 - (1 - Math.min(1, (t - t0) / ms)) ** 4

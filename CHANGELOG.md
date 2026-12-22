@@ -1,5 +1,29 @@
 # Release notes
 
+## 1.41.0
+
+### Free layout for galleries
+
+- **Put pictures anywhere.** Switch from rows to free at the top of a gallery.
+  - Drag to move, pull a corner to resize, turn with the handle below.
+  - They may overlap. The one you move comes to the front, a right-click sends it to the back.
+- **Everyone on a shared board sees the same,** and pictures move live while someone drags them.
+- **Look closer.** Click into the gallery, then scroll to zoom and drag the empty space to move around.
+- **Undo works here too,** with Ctrl+Z.
+- **Drag a picture past the edge** to drop it into a chat or another gallery.
+- **On a phone,** pinch to zoom and tap to view. Arranging is for computers.
+
+---
+
+### More for your appearance
+
+- **Background:** dots, grid, stars or plain.
+- **See-through blocks,** as much as you like.
+- **Corners:** sharp, soft or round.
+- **Text size,** in four steps.
+- **Calmer animations:** things fade in and out instead of flying and bouncing.
+  - All of it is on the first page of your profile and only changes what you see.
+
 ## 1.40.2
 
 ### Guess the character on phones

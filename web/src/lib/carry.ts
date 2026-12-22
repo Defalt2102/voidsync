@@ -1,59 +1,66 @@
-/** A post dragged out of X's own page. The companion says where the pointer is, and chats get it as an ordinary drop. */
+/** Things carried without the browser's own dragging: posts out of X's page, pictures out of a gallery's free layout. Chats and galleries get them as an ordinary drop. */
 import { postIn } from './posts.ts'
 import { toast } from '../state/ui.ts'
 import '../blocks/chat.css'
 
 interface Step { step: string; url: string; x: number; y: number }
+type Fill = (d: DataTransfer) => void
 let tag: HTMLElement | null = null, over: Element | null = null, row: Element | null = null
 
-/** Resolves to whether the chat takes it. */
-function pass(type: string, to: Element, url: string) {
+/** Resolves to whether it's taken there. */
+function pass(type: string, to: Element, fill?: Fill, at = { x: 0, y: 0 }) {
   const data = new DataTransfer()
-  data.setData('text/uri-list', url)
-  return !to.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }))
+  fill?.(data)
+  return !to.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data, clientX: at.x, clientY: at.y }))
 }
 export function stopCarrying() {
-  if (over) pass('dragleave', over, '')
+  if (over) pass('dragleave', over)
   tag?.remove()
   row?.classList.remove('taking')
   tag = over = row = null
 }
 /** Dropped on a chat in the list: that chat opens and takes it. */
-function dropInto(row: Element, url: string) {
+function dropInto(row: Element, fill: Fill) {
   const block = row.closest('.block-chat')!, before = block.querySelector('.thread'), same = !!row.querySelector('.person.on'), until = Date.now() + 2000
   row.querySelector<HTMLElement>('.person')!.click()
   const look = () => {
     const thread = block.querySelector('.thread')
-    if (thread && (same || thread !== before)) { if (pass('dragover', thread, url)) pass('drop', thread, url) }
+    if (thread && (same || thread !== before)) { if (pass('dragover', thread, fill)) pass('drop', thread, fill) }
     else if (Date.now() < until) requestAnimationFrame(look)
   }
   requestAnimationFrame(look)
+}
+/** `takers` is what may get it, besides the chats in the list. `label` makes what's shown at the pointer. */
+export function carryOver(at: { x: number; y: number }, takers: string, fill: Fill, label: () => Node | string) {
+  const under = document.elementFromPoint(at.x, at.y), to = under?.closest(takers) ?? null, listed = under?.closest('.chat-row') ?? null
+  if (!tag) {
+    tag = document.createElement('div')
+    tag.className = 'carried'; tag.popover = 'manual'
+    tag.append(label())
+    document.body.append(tag)
+    // Also above pinned chats.
+    tag.showPopover()
+  }
+  if (over && over !== to) pass('dragleave', over)
+  over = to
+  if (row !== listed) { row?.classList.remove('taking'); listed?.classList.add('taking'); row = listed }
+  tag.classList.toggle('ready', !!listed || !!to && pass('dragover', to, fill, at))
+  tag.style.transform = `translate(${at.x + 14}px,${at.y + 12}px)`
+}
+export function carryDrop(at: { x: number; y: number }, takers: string, fill: Fill) {
+  const under = document.elementFromPoint(at.x, at.y), to = under?.closest(takers) ?? null, listed = under?.closest('.chat-row') ?? null
+  // Leaving first would take back what the drop shows.
+  const taken = !!to && pass('dragover', to, fill, at)
+  if (taken) { pass('drop', to!, fill, at); over = null } else if (listed) dropInto(listed, fill)
+  stopCarrying()
+  return taken || !!listed || (!to && under?.closest('.block-chat') ? 'chat' as const : false)
 }
 export function carryPost(frame: HTMLIFrameElement, { step, url, x, y }: Step) {
   if (step === 'lost') { stopCarrying(); return toast('VoidSync couldn’t tell which post that is. In X, use Share, then Copy link, and paste it into the chat.') }
   const post = postIn(url)
   if (!post || step === 'cancel') return stopCarrying()
   // The canvas may be zoomed.
-  const r = frame.getBoundingClientRect(), s = r.width / frame.offsetWidth, at = { x: r.x + Number(x) * s, y: r.y + Number(y) * s }
-  const under = document.elementFromPoint(at.x, at.y), chat = under?.closest('.thread') ?? null, listed = under?.closest('.chat-row') ?? null
-  if (step === 'drop') {
-    // Leaving first would take back what the drop shows.
-    if (chat && pass('dragover', chat, post.url)) { pass('drop', chat, post.url); over = null }
-    else if (listed) dropInto(listed, post.url)
-    else if (!chat && under?.closest('.block-chat')) toast('Drop the post on a chat.')
-    return stopCarrying()
-  }
-  if (!tag) {
-    tag = document.createElement('div')
-    tag.className = 'carried'; tag.popover = 'manual'
-    tag.textContent = post.handle ? `Post by @${post.handle}` : 'Post on X'
-    document.body.append(tag)
-    // Also above pinned chats.
-    tag.showPopover()
-  }
-  if (over && over !== chat) pass('dragleave', over, '')
-  over = chat
-  if (row !== listed) { row?.classList.remove('taking'); listed?.classList.add('taking'); row = listed }
-  tag.classList.toggle('ready', !!listed || !!chat && pass('dragover', chat, post.url))
-  tag.style.transform = `translate(${at.x + 14}px,${at.y + 12}px)`
+  const r = frame.getBoundingClientRect(), s = r.width / frame.offsetWidth, at = { x: r.x + Number(x) * s, y: r.y + Number(y) * s }, fill: Fill = d => d.setData('text/uri-list', post.url)
+  if (step !== 'drop') carryOver(at, '.thread', fill, () => (post.handle ? `Post by @${post.handle}` : 'Post on X'))
+  else if (carryDrop(at, '.thread', fill) === 'chat') toast('Drop the post on a chat.')
 }

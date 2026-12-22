@@ -1,4 +1,5 @@
 /** The sky behind the sign-in screen. Stars twinkle and bend around the pointer. */
+import { calm } from './calm.ts'
 
 interface Star { x: number; y: number; r: number; phase: number; hue: number }
 
@@ -33,7 +34,6 @@ function paintNebula(el: HTMLCanvasElement, light: boolean) {
 
 export function startStarfield(sky: HTMLCanvasElement, nebula: HTMLCanvasElement) {
   const g = sky.getContext('2d')!
-  const calm = matchMedia('(prefers-reduced-motion: reduce)')
   let w = 0, h = 0, raf = 0, light = false, last = ''
   let stars: Star[] = []
   let shooting = { t: 0, x: 0, y: 0, a: 0 }, nextShot = performance.now() + 5000
@@ -61,20 +61,20 @@ export function startStarfield(sky: HTMLCanvasElement, nebula: HTMLCanvasElement
     if (!moving && (skip = !skip)) return
     // Without motion there is only something to draw after a resize or theme change.
     const state = String(light)
-    if (calm.matches) { if (state === last) return; last = state }
+    if (calm()) { if (state === last) return; last = state }
     g.clearRect(0, 0, w, h)
     for (const s of stars) {
       let x = s.x * w
       let y = s.y * h
-      if (!calm.matches) {
+      if (!calm()) {
         const dx = x - mouse.x, dy = y - mouse.y, d2 = dx * dx + dy * dy
         if (d2 < 19600 && d2 > 1) { const d = Math.sqrt(d2), k = ((1 - d / 140) ** 2 * 22) / d; x += dx * k; y += dy * k }
       }
-      g.globalAlpha = calm.matches ? 0.75 : 0.62 + Math.sin(now / 1100 + s.phase) * 0.3
+      g.globalAlpha = calm() ? 0.75 : 0.62 + Math.sin(now / 1100 + s.phase) * 0.3
       g.fillStyle = light ? (s.hue > 0.85 ? '#8a3ffc' : '#2a1a4a') : s.hue > 0.9 ? '#ffc58f' : s.hue > 0.6 ? '#c9a6ff' : '#f2ecff'
       g.beginPath(); g.arc(x, y, s.r, 0, 6.2832); g.fill()
     }
-    if (!calm.matches && now > nextShot) {
+    if (!calm() && now > nextShot) {
       shooting = { t: now, x: Math.random() * w * 0.8, y: Math.random() * h * 0.4, a: 0.25 + Math.random() * 0.5 }
       nextShot = now + 9000 + Math.random() * 12000
     }

@@ -4,7 +4,7 @@
 .gallery .past img { width: 34px; height: 34px; border-radius: 7px; object-fit: cover }
 .gallery .past .veil { filter: blur(6px) }
 .gallery .past span { margin-left: 6px }
-.gallery .first { width: 100%; min-height: 150px; display: grid; place-content: center; justify-items: center; gap: 7px; padding: 22px; margin-bottom: 14px; text-align: center; border: 2px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 16px; color: var(--ink); transition: background .25s, border-color .25s }
+.gallery .first { flex: none; width: 100%; min-height: 150px; display: grid; place-content: center; justify-items: center; gap: 7px; padding: 22px; margin-bottom: 14px; text-align: center; border: 2px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 16px; color: var(--ink); transition: background .25s, border-color .25s }
 .gallery .first svg { color: var(--accent); transition: translate .4s var(--spring) }
 .gallery .first small { color: var(--dim); max-width: 34ch; text-wrap: balance }
 .gallery .first:hover, .gallery.over .first { background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: var(--accent) }

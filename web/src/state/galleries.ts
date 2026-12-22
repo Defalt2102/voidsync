@@ -1,10 +1,13 @@
 /** Galleries: which one a block has, and adding, arranging and removing pictures. Shown at once, then sent. */
 import { create } from 'zustand'
-import type { Gallery, Pic } from '../../../shared/types.ts'
+import type { Gallery, Pic, Place } from '../../../shared/types.ts'
 import { api, errorText } from '../lib/api.ts'
 import { fetchSource, type Source } from '../lib/pictures.ts'
+import { onLive, sendLive } from '../lib/live.ts'
+import { beside } from '../lib/pinboard.ts'
 import { smallCopy, upload } from '../lib/upload.ts'
 import { store } from './joints.ts'
+import { recordStep, Step } from './history.ts'
 import { useSession } from './session.ts'
 import { toast } from './ui.ts'
 
@@ -13,12 +16,59 @@ const withPic = (g: Gallery, id: string, pic: Pic | null): Gallery => ({ ...g, p
 export const galleries = store<Gallery>('gallerys', 'gallery', (e): Gallery | number | null | undefined => {
   if (e.t === 'gallery') return e.gallery
   if (e.t === 'gallery-gone') return e.id
+  if (e.t === 'gallery-places') { const g = here(e.gallery); return g ? withPlaces(g, arriving(g.id, e.places)) : null }
   if (e.t !== 'gallery-pic') return undefined
   const g = here(e.gallery)
   return g ? withPic(g, e.id, e.pic) : null
 })
 function here(id: number): Gallery | undefined { return galleries.use.getState().all[id] }
 const put = (gallery: number, id: string, pic: Pic | null) => galleries.use.setState(s => (s.all[gallery] ? { all: { ...s.all, [gallery]: withPic(s.all[gallery], id, pic) } } : s))
+
+type Places = Record<string, Place | null>
+const withPlaces = (g: Gallery, places: Places): Gallery => ({ ...g, pics: g.pics.map(p => { if (!(p.id in places)) return p; const { at: _, ...rest } = p, at = places[p.id]; return at ? { ...rest, at } : rest }) })
+/** Pictures being moved here, or whose move isn't confirmed yet. What others do with them meanwhile waits, so nothing jumps back and forth. */
+const busy = new Map<string, { n: number; late?: Place | null }>()
+const arriving = (gallery: number, places: Places) => Object.fromEntries(Object.entries(places).filter(([id, at]) => { const b = busy.get(`${gallery}/${id}`); if (b) b.late = at; return !b }))
+export function hold(gallery: number, ids: string[]) { for (const id of ids) { const k = `${gallery}/${id}`, b = busy.get(k); if (b) b.n++; else busy.set(k, { n: 1 }) } }
+export function letGo(gallery: number, ids: string[]) {
+  const late: Places = {}
+  for (const id of ids) { const k = `${gallery}/${id}`, b = busy.get(k); if (b && !--b.n) { busy.delete(k); if (b.late !== undefined) late[id] = b.late } }
+  if (Object.keys(late).length) galleries.use.setState(s => (s.all[gallery] ? { all: { ...s.all, [gallery]: withPlaces(s.all[gallery], late) } } : s))
+}
+/** Puts pictures somewhere in the free layout. Ctrl+Z puts them back. */
+export function placePics(gallery: number, places: Places, undoable = true) {
+  const g = here(gallery), ids = Object.keys(places)
+  if (!g || !ids.length) return
+  if (undoable) recordStep(() => putBack(gallery, Object.fromEntries(g.pics.filter(p => p.id in places).map(p => [p.id, p.at ?? null]))))
+  galleries.use.setState(s => ({ all: { ...s.all, [gallery]: withPlaces(g, places) } }))
+  hold(gallery, ids)
+  api('PUT', `/gallerys/${gallery}/places`, places).catch(e => { toast(errorText(e)); void galleries.load() }).finally(() => letGo(gallery, ids))
+}
+function putBack(gallery: number, places: Places): Step {
+  const g = here(gallery), were = Object.fromEntries((g?.pics ?? []).filter(p => p.id in places).map(p => [p.id, p.at ?? null]))
+  placePics(gallery, places, false)
+  return new Step(() => putBack(gallery, were))
+}
+/** What others are moving right now, by gallery and picture. */
+export const useShifts = create<Record<number, Record<string, { at: Place; by: number }>>>(() => ({}))
+const quiet = new Map<string, number>()
+const drop = (gallery: number, ids: string[]) => useShifts.setState(s => { const all = { ...s[gallery] }; for (const id of ids) delete all[id]; return { [gallery]: all } })
+onLive(e => {
+  if (e.t === 'gallery-places') return useShifts.getState()[e.gallery] && drop(e.gallery, Object.keys(e.places))
+  if (e.t !== 'gallery-shift') return
+  const ids = Object.keys(e.places).filter(id => !busy.has(`${e.gallery}/${id}`))
+  useShifts.setState(s => ({ [e.gallery]: { ...s[e.gallery], ...Object.fromEntries(ids.map(id => [id, { at: e.places[id], by: e.by }])) } }))
+  // They may have closed the page with it in their hand.
+  for (const id of ids) { const k = `${e.gallery}/${id}`; clearTimeout(quiet.get(k)); quiet.set(k, window.setTimeout(() => { quiet.delete(k); drop(e.gallery, [id]) }, 4000)) }
+})
+let told = 0
+/** Lets the others watch. Without `now` only as often as it takes to look smooth. */
+export function tellShift(gallery: number, places: Record<string, Place>, now = false) {
+  if ((here(gallery)?.members.length ?? 0) < 2 || (!now && Date.now() - told < 60)) return
+  told = Date.now()
+  sendLive({ t: 'gallery-shift', gallery, places })
+}
+
 /** Each block has its own, for the board it's on. See server/galleries.ts. */
 export const galleryOf = (all: Record<number, Gallery>, block: string, desk: number | null) => Object.values(all).find(g => g.block === block && g.desk === desk)
 /** Makes the one for a block, or brings along what it had elsewhere. */
@@ -30,7 +80,7 @@ export async function bindGallery(block: string, desk: number | null, from: numb
 const find = (gallery: number, id: string) => galleries.use.getState().all[gallery]?.pics.find(p => p.id === id)
 
 /** On their way up. Only this page sees them. */
-export interface Coming { id: string; pos: number; preview: string; w: number; h: number; part: number }
+export interface Coming { id: string; pos: number; preview: string; w: number; h: number; part: number; at?: Place }
 export const useComing = create<Record<number, Coming[]>>(() => ({}))
 const coming = (g: number, change: (all: Coming[]) => Coming[]) => useComing.setState(s => ({ [g]: change(s[g] ?? []) }))
 
@@ -42,8 +92,10 @@ async function inTurn(job: () => Promise<void>) {
   if (free) free--; else await new Promise<void>(r => line.push(r))
   try { await job() } finally { const next = line.shift(); if (next) next(); else free++ }
 }
-/** Puts pictures at the end, or before the one with this id. */
-export async function addPictures(gallery: number, sources: Source[], before?: string) {
+/** Where new pictures go in the free layout, and how tall they get. */
+export interface Spot { x: number; y: number; tall: number }
+/** Puts pictures at the end, or before the one with this id. With `spot`, they also get a place around it. */
+export async function addPictures(gallery: number, sources: Source[], before?: string, spot?: Spot) {
   if (!sources.length) return toast('There’s no picture in what you dropped.')
   if (sources.length > 100) toast('That’s a lot of pictures. The first 100 are added.')
   const list = sources.slice(0, 100), pics = galleries.use.getState().all[gallery]?.pics ?? [], at = before ? pics.findIndex(p => p.id === before) : -1
@@ -51,7 +103,8 @@ export async function addPictures(gallery: number, sources: Source[], before?: s
   const from = at < 0 ? last : pics[at - 1]?.pos ?? pics[at].pos - 1, step = at < 0 ? 1 : (pics[at].pos - from) / (list.length + 1)
   const waiting = list.map((source, i) => ({ source, id: newId(), pos: from + step * (i + 1) })), max = useSession.getState().features.maxUpload, failed: string[] = []
   coming(gallery, all => [...all, ...waiting.map(w => ({ id: w.id, pos: w.pos, preview: '', w: 1, h: 1, part: 0 }))])
-  await Promise.all(waiting.map(({ source, id, pos }) => inTurn(async () => {
+  const top = Math.max(0, ...pics.map(p => p.at?.z ?? 0)), placed = (i: number, w: number, h: number): Place | undefined => spot && { ...beside(spot, i, list.length, w / h), r: 0, z: top + 1 + i }
+  await Promise.all(waiting.map(({ source, id, pos }, i) => inTurn(async () => {
     let preview = ''
     try {
       const got = await fetchSource(source), meta = 'file' in source ? {} : { title: source.title, link: source.link, art: source.art }
@@ -61,13 +114,13 @@ export async function addPictures(gallery: number, sources: Source[], before?: s
         preview = got.preview
         if (got.video) throw new Error('Galleries hold pictures. Videos can go into a chat.')
         if (got.blob.size > max) throw new Error(`One picture is too big. The limit is ${Math.floor(max / 1048576)} MB.`)
-        coming(gallery, all => all.map(c => (c.id === id ? { ...c, preview, w: got.w, h: got.h } : c)))
+        coming(gallery, all => all.map(c => (c.id === id ? { ...c, preview, w: got.w, h: got.h, at: placed(i, got.w, got.h) } : c)))
         const send = (b: Blob, w: number, h: number, part?: (n: number) => void) => upload<{ id: string }>('POST', `/gallerys/${gallery}/files?w=${w}&h=${h}`, b, part).then(f => `/api/files/${f.id}`)
         src = await send(got.blob, got.w, got.h, part => coming(gallery, all => all.map(c => (c.id === id ? { ...c, part } : c))))
         const small = await smallCopy(got)
         if (small) thumb = await send(small.blob, small.w, small.h)
       }
-      put(gallery, id, await api<Pic>('POST', `/gallerys/${gallery}/pics`, { id, pos, src, thumb, w: got.w, h: got.h, explicit: source.explicit || undefined, ...meta }))
+      put(gallery, id, await api<Pic>('POST', `/gallerys/${gallery}/pics`, { id, pos, src, thumb, w: got.w, h: got.h, explicit: source.explicit || undefined, at: placed(i, got.w, got.h), ...meta }))
     } catch (e) { failed.push(errorText(e)) } finally {
       coming(gallery, all => all.filter(c => c.id !== id))
       if (preview) setTimeout(() => URL.revokeObjectURL(preview), 1000)

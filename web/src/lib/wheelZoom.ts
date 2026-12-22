@@ -1,4 +1,5 @@
 /** Turns the mouse wheel into a smooth zoom around the cursor. */
+import { calm } from './calm.ts'
 import { setCamera, camera, isStacked, zoomAt } from '../state/board.ts'
 
 /** Whether something under the cursor, up to its block, has more to scroll. */
@@ -11,13 +12,12 @@ function scrolls(target: Element) {
 }
 
 export function wheelZoom(el: HTMLElement) {
-  const calm = matchMedia('(prefers-reduced-motion: reduce)')
   const at = { x: 0, y: 0 }
   let left = 0, raf = 0, last = 0
 
   const step = () => {
     raf = 0
-    const part = calm.matches || Math.abs(left) < 0.002 ? left : left * 0.24
+    const part = calm() || Math.abs(left) < 0.002 ? left : left * 0.24
     left -= part
     const before = camera.s
     zoomAt(at.x, at.y, Math.exp(part))

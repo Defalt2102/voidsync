@@ -12,7 +12,7 @@ import { HttpError, parse, rateLimiter } from './http.ts'
 import type { Hub } from './hub.ts'
 import { idOf, jointFor, jointPeople, newCode, type JointRow } from './joint.ts'
 import { toUser } from './users.ts'
-import type { Gallery, Pic } from '../shared/types.ts'
+import type { Gallery, Pic, Place } from '../shared/types.ts'
 
 const MAX_PICS = 500, MAX_MINE = 300, DAY = 24 * 3600_000
 /** How long pictures stay after their block was removed. */
@@ -97,9 +97,10 @@ export function galleries(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof file
   const pos = z.number().finite().min(-1e9).max(1e9), side = z.number().int().min(1).max(20_000)
   const link = z.string().max(2000).regex(/^https:\/\/[^\s"'\\<>]+$/, 'Only links that start with https work here.')
   const file = z.string().regex(/^\/api\/files\/[0-9a-f]{32}$/)
+  const far = z.number().finite().min(-1e6).max(1e6), place = z.object({ x: far, y: far, w: z.number().min(8).max(20_000), r: z.number().min(-360).max(360), z: z.number().int().min(-1e9).max(1e9) })
   const pic = z.object({
     id: z.string().regex(/^[\w-]{8,40}$/), pos, src: z.union([file, link]), thumb: file.optional(), w: side, h: side,
-    title: z.string().trim().max(300).default(''), link: link.optional(), explicit: z.boolean().optional(), art: sharedArt.optional(),
+    title: z.string().trim().max(300).default(''), link: link.optional(), explicit: z.boolean().optional(), art: sharedArt.optional(), at: place.optional(),
   })
   const find = (gallery: number, id: unknown) => db.prepare('SELECT * FROM gallery_pics WHERE gallery_id = ? AND id = ?').get(gallery, String(id)) as any
   const send = (gallery: number, id: string, pic: Pic | null) => hub.send(people(gallery), { t: 'gallery-pic', gallery, id, pic })
@@ -129,6 +130,32 @@ export function galleries(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof file
     send(g.id, old.id, it)
     res.json(it)
   })
+  // Moving, resizing and turning in the free layout, one or many at once.
+  r.put('/gallerys/:id/places', (req, res) => {
+    const g = jointFor(db, 'gallery', idOf(req.params.id), req.user.id), all = parse(z.record(z.string().max(40), place.nullable()), req.body)
+    limit(String(req.user.id))
+    if (Object.keys(all).length > MAX_PICS) throw new HttpError(400, 'That’s more pictures than a gallery holds.')
+    const places: Record<string, Place | null> = {}
+    tx(db, () => {
+      for (const [id, at] of Object.entries(all)) {
+        const old = find(g.id, id)
+        // Someone removed it in the meantime.
+        if (!old) continue
+        const { at: _, ...data } = JSON.parse(old.data)
+        db.prepare('UPDATE gallery_pics SET data = ? WHERE gallery_id = ? AND id = ?').run(JSON.stringify(at ? { ...data, at } : data), g.id, id)
+        places[id] = at
+      }
+    })
+    if (Object.keys(places).length) hub.send(people(g.id), { t: 'gallery-places', gallery: g.id, places })
+    res.status(204).end()
+  })
+  const shift = z.object({ gallery: z.number().int().positive(), places: z.record(z.string().max(40), place) })
+  hub.onShift = (user, m) => {
+    const p = shift.safeParse(m)
+    if (!p.success || Object.keys(p.data.places).length > 20) return
+    const on = people(p.data.gallery)
+    if (on.length > 1 && on.includes(user)) hub.send(on.filter(id => id !== user), { t: 'gallery-shift', by: user, ...p.data })
+  }
   r.delete('/gallerys/:id/pics/:pic', (req, res) => {
     const g = jointFor(db, 'gallery', idOf(req.params.id), req.user.id), old = find(g.id, req.params.pic)
     if (old) {

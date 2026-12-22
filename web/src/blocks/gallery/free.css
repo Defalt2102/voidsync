@@ -1,0 +1,29 @@
+.pinboard { position: relative; flex: 1; min-height: 0; overflow: clip; border-radius: 0 0 17px 17px; background: color-mix(in srgb, var(--void) 45%, transparent); touch-action: pan-x; cursor: grab; box-shadow: inset 0 0 0 1px transparent; transition: box-shadow .25s }
+.pinboard.loose { touch-action: none }
+.pinboard.active { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent) }
+.pinboard[data-pan] { cursor: grabbing }
+.pinboard > ul { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0 }
+.pinboard li { position: absolute; left: 0; top: 0; cursor: move; transition: transform .45s var(--spring), width .45s var(--spring), opacity .2s; animation: laid .4s var(--spring) }
+@keyframes laid { from { opacity: 0; scale: .7 } }
+.pinboard li[data-by] { transition: transform .12s linear, width .12s linear }
+.pinboard li[data-grab] { transition: opacity .2s }
+.pinboard li[data-out] { opacity: .35 }
+.pinboard .see { position: relative; display: grid; width: 100%; height: 100%; place-items: center; grid-template: minmax(0, 1fr) / minmax(0, 1fr); border-radius: 6px; overflow: hidden; background: var(--raised) center / cover; font-size: 12.5px; cursor: inherit; outline: none; box-shadow: 0 6px 18px -8px #000a }
+.pinboard li[data-grab] .see { box-shadow: 0 26px 50px -14px #000c }
+.pinboard :is(.see, .coming) img { display: block; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none }
+/* As thick as ever, however far it's zoomed. */
+.pinboard .frame { position: absolute; inset: calc(-3px / var(--s)); border: calc(2px / var(--s)) solid var(--accent); border-radius: calc(8px / var(--s)); pointer-events: none }
+.pinboard .frame i { position: absolute; width: 13px; height: 13px; margin: -6.5px; border-radius: 50%; background: #fff; border: 2.5px solid var(--accent); scale: calc(1 / var(--s)); pointer-events: auto; touch-action: none }
+/* Easier to hit than it looks. */
+.pinboard .frame i::after { content: ''; position: absolute; inset: -9px; border-radius: 50% }
+.pinboard .corner.c0 { left: 0; top: 0; cursor: nwse-resize }
+.pinboard .corner.c1 { left: 100%; top: 0; cursor: nesw-resize }
+.pinboard .corner.c2 { left: 100%; top: 100%; cursor: nwse-resize }
+.pinboard .corner.c3 { left: 0; top: 100%; cursor: nesw-resize }
+.pinboard .frame .turn { left: 50%; top: calc(100% + 24px / var(--s)); width: 26px; height: 26px; margin: -13px; display: grid; place-items: center; border: 0; background: var(--accent); color: var(--accent-ink); cursor: grab }
+.pinboard .who { position: absolute; left: 0; bottom: calc(100% + 6px / var(--s)); padding: 3px 9px; border-radius: 99px; background: oklch(.62 .17 var(--h)); color: #fff; font-weight: 650; white-space: nowrap; scale: calc(1 / var(--s)); transform-origin: 0 100% }
+.pinboard li[data-by] .see { box-shadow: 0 0 0 calc(2px / var(--s)) oklch(.62 .17 var(--h)) }
+.gallery .layouts { display: flex; gap: 1px; padding: 2px; border-radius: 12px; background: var(--raised) }
+.gallery .layouts .icon-btn { width: 30px; height: 28px }
+.gallery .layouts .icon-btn[aria-pressed=true] { background: var(--surface); color: var(--accent) }
+.carried .pic { display: block; max-width: 130px; max-height: 130px; border-radius: 8px }

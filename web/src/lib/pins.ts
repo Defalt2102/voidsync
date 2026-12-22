@@ -2,6 +2,7 @@
  * Chats pinned to the screen. A pinned block leaves the canvas and floats in the browser's top layer,
  * where it stays above everything, videos in fullscreen included.
  */
+import { calm } from './calm.ts'
 import { useLayoutEffect, useSyncExternalStore, type PointerEvent as Press, type RefObject } from 'react'
 import type { Block } from '../../../shared/types.ts'
 import { camera, isStacked, toWorld, updateBlock, updateConfig, useBoard, viewRect, flyTo, type Rect } from '../state/board.ts'
@@ -173,7 +174,7 @@ export function useLift(el: RefObject<HTMLElement | null>, id: string, pinned: b
     if (!node) return
     if (pinned) node.showPopover()
     seen.delete(id)
-    if (from && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (from && !calm()) {
       const b = useBoard.getState().blocks[id], to = pinned ? rectOf(b.config.pin) : b, s = pinned ? 1 : 1 / camera.s, at = pinned ? from : toWorld(from.x, from.y)
       node.animate([
         { transformOrigin: '0 0', transform: `${place(at.x, at.y)} scale(${from.width * s / to.w},${from.height * s / to.h})`, width: `${to.w}px`, height: `${to.h}px` },

@@ -1,4 +1,4 @@
-.streams h3 { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; align-items: center; padding: 10px 14px 8px; background: var(--surface); font-size: 13px; font-weight: 650; color: var(--dim) }
+.streams h3 { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; align-items: center; padding: 10px 14px 8px; background: color-mix(in srgb, var(--surface), transparent var(--airy)); backdrop-filter: blur(9px); font-size: 13px; font-weight: 650; color: var(--dim) }
 .streams h3 span { font-weight: 500; opacity: .75 }
 .streams.live h3 { color: var(--ember) }
 .streams.live h3::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--ember); animation: pulse 1.8s infinite }
