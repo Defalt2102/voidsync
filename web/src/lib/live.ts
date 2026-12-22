@@ -20,6 +20,10 @@ let rooms: number[] = []
 /** Tells who's in which watchroom. Said again on every new connection. */
 export function announceRooms(ids: number[]) { rooms = ids; send({ t: 'rooms', ids }) }
 
+let seeing: string[] = []
+/** Tells what shared things are in view. */
+export function announceSeeing(what: string[]) { seeing = what; send({ t: 'seeing', what }) }
+
 function watchChanged() {
   clearTimeout(announce)
   announce = window.setTimeout(() => send({ t: 'watch', feeds: [...feeds.keys()] }), 50)
@@ -33,6 +37,7 @@ function open() {
     onStatus(true)
     watchChanged()
     if (rooms.length) announceRooms(rooms)
+    if (seeing.length) announceSeeing(seeing)
     // Anything may have changed while we were away.
     if (opened) reconnects.forEach(fn => fn())
     opened = true

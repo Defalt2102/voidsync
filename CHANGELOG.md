@@ -1,5 +1,14 @@
 # Release notes
 
+## 1.30.0
+
+- **Shared blocks show who's really there.** The pictures at the top are now only the people who have the block in view right now.
+  - This goes for checklists, drawing boards, countdowns, guessing games, shared folders and watchrooms.
+  - Someone who scrolls away, switches tabs or leaves the computer for five minutes disappears from it.
+  - In a watchroom, whoever listens while a video plays counts too.
+  - Share still lists everyone, with those who aren't here folded away.
+- **Read receipts in chats are gone.** Nobody sees what you've read anymore, and there's no setting for it.
+
 ## 1.29.2
 
 - **Guess the character: only the host gives hints.** Players ask for one with the hand next to the text field.

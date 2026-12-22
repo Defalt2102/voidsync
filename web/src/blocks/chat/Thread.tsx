@@ -109,15 +109,6 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
     await loadOlder(chat.id)
   }
   const toEnd = () => { stick.current = true; setAtEnd(true); const el = list.current!; el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }) }
-  /** Who has read up to which message, shown under the last one they've seen. */
-  const readers = useMemo(() => {
-    const by = new Map<number, typeof others>()
-    for (const u of others) {
-      const upTo = chat.seen[u.id], m = upTo && messages.findLast(m => m.id <= upTo)
-      if (m && m.userId !== u.id) by.set(m.id, [...(by.get(m.id) ?? []), u])
-    }
-    return by
-  }, [messages, chat.seen, others])
   const firstNew = line === null ? undefined : messages.find(m => m.id > line && m.userId !== me.id)?.id
   return (
     <div className={`thread ${over ? 'over' : ''}`} onDragOver={e => { if (!readOnly && accepts(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true) } }}
@@ -148,7 +139,6 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
               {day && <p className="day">{dayOf(m.createdAt)}</p>}
               {m.id === firstNew && <p className="new-line" role="separator">New messages</p>}
               <Message m={m} lead={lead || m.id === firstNew} group={chat.type === 'group'} people={people} readOnly={readOnly} on={on} />
-              {readers.has(m.id) && <div className="seen" title={`Seen by ${readers.get(m.id)!.map(u => u.displayName).join(', ')}`}>{readers.get(m.id)!.slice(0, 8).map(u => <Avatar key={u.id} user={u} size={16} />)}</div>}
             </Fragment>
           )
         })}

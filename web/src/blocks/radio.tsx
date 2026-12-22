@@ -57,7 +57,7 @@ function Station({ room }: { room: Room }) {
   return (
     <div className="joint radio" onContextMenu={e => offer(e, [shareItem({ attachment: { room: room.id } }), copyItem('Copy code', room.code)])}>
       <Head kit={kit} it={room} share={share} onShare={setShare} faces={{ users: here, title: `Listening: ${here.map(called).join(', ')}` }} />
-      {share && <Share kit={kit} it={room} />}
+      {share && <Share kit={kit} it={room} listening={room.here} />}
       <div className={`now ${track && typeof track !== 'string' && track.alone ? 'alone' : ''}`}>
         {now && tuned && track && typeof track !== 'string' ? <Sound key={now.id} room={room} video={now} track={track} volume={volume} />
           : <button type="button" className="tune" disabled={!now && !queue.length} onClick={() => { setTuned(true); if (!now && queue.length) go(queue[0].id) }}>

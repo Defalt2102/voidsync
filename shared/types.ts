@@ -17,7 +17,7 @@ export type Mode = 'on' | 'away' | 'dnd'
 /** A profile, opened by clicking a name. */
 export interface Card extends User { bio: string; since: number }
 /** `discord` is the name on the linked Discord account. */
-export interface Me extends User { theme: Theme; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean; admin: boolean; /** Signed in with a temporary password. */ mustChange: boolean; /** Shows others what you've read in chats, and you what they have. */ receipts: boolean; bio: string; /** Lets friends see which watchroom you're in, and join it. */ watching: boolean; /** What friends see in their activity block. Empty unless chosen. */ shares: Share[] }
+export interface Me extends User { theme: Theme; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean; admin: boolean; /** Signed in with a temporary password. */ mustChange: boolean; bio: string; /** Lets friends see which watchroom you're in, and join it. */ watching: boolean; /** What friends see in their activity block. Empty unless chosen. */ shares: Share[] }
 /** Artworks saved, videos watched, checklist entries ticked off. */
 export type Share = 'saved' | 'watched' | 'finished'
 /** Something a friend did. `art` for saved, `url` for watched, `title` and `place` (the checklist) for finished. */
@@ -118,8 +118,6 @@ export interface Conversation {
   muted: Muted
   /** The last message you've read. */
   lastRead: number
-  /** The last message others have read, for those who share it. Empty if you don't. */
-  seen: Record<number, number>
 }
 export interface Friend extends User { online: boolean }
 /** Someone else who linked Discord. */
@@ -176,13 +174,14 @@ export type ServerEvent =
   | { t: 'message'; message: Message; from: User }
   /** Edited, pinned or voted on. */
   | { t: 'message-changed'; message: Message }
-  | { t: 'seen'; conversationId: number; userId: number; upTo: number }
   | { t: 'muted'; conversationId: number; muted: Muted }
   | { t: 'message-gone'; conversationId: number; messageId: number }
   | { t: 'reactions'; conversationId: number; messageId: number; reactions: Reaction[] }
   | { t: 'list'; list: Checklist }
   | { t: 'list-item'; list: number; id: string; item: ListItem | null }
   | { t: 'list-gone'; id: number }
+  /** Who has something shared in view, such as `games:5`. */
+  | { t: 'seeing'; what: string; users: number[] }
   | { t: 'room'; room: Room }
   | { t: 'room-state'; id: number; state: RoomState }
   | { t: 'room-here'; id: number; here: number[] }
@@ -230,4 +229,6 @@ export type ClientEvent =
   | { t: 'watch'; feeds: string[] }
   /** Every watchroom open in this tab. */
   | { t: 'rooms'; ids: number[] }
+  /** Everything shared that this tab has in view, as `games:5`. */
+  | { t: 'seeing'; what: string[] }
   | { t: 'ink'; drawing: number; stroke: Omit<Stroke, 'by'> }

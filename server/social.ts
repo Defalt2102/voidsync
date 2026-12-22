@@ -57,12 +57,6 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
   const limitRequests = rateLimiter(30, 3600_000, 'That’s a lot of friend requests. Try again in an hour.')
   const limitReactions = rateLimiter(60, 30_000, 'That’s a lot of reactions. Wait a moment and try again.')
   const limitFinds = rateLimiter(60, 30_000, 'That’s a lot of searches. Wait a moment and try again.')
-  /** Tells the others how far someone has read. Only people who share this themselves see it. */
-  function seen(who: { id: number; receipts: boolean }, conversationId: number, upTo: number) {
-    if (!who.receipts) return
-    const to = (db.prepare('SELECT u.id FROM members m JOIN users u ON u.id = m.user_id WHERE m.conversation_id = ? AND u.receipts = 1 AND u.id != ? AND NOT EXISTS (SELECT 1 FROM barred WHERE user_id = ? AND other = u.id)').all(conversationId, who.id, who.id) as any[]).map(u => u.id as number)
-    hub.send(to, { t: 'seen', conversationId, userId: who.id, upTo })
-  }
   /** Who of these a message can ping: nobody who blocked its author. */
   const pingable = (members: number[], me: number) => { const no = new Set((db.prepare('SELECT user_id FROM barred WHERE other = ?').all(me) as any[]).map(b => b.user_id)); return members.filter(id => id !== me && !no.has(id)).map(id => findUser(db, id)) }
   const areFriends = (a: number, b: number) => friendIds(db, a).includes(b)
@@ -107,7 +101,8 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
           members: (db.prepare('SELECT u.* FROM members m JOIN users u ON u.id = m.user_id WHERE m.conversation_id = ?').all(c.id) as any[]).map(toUser),
           last: last ? toMessages(db, [last])[0] : null,
           unread: n, pings, favorite: !!c.favorite, muted: MUTED[c.muted] ?? 'no', lastRead: c.last_read,
-          seen: !req.user.receipts ? {} : Object.fromEntries((db.prepare('SELECT m.user_id, m.last_read FROM members m JOIN users u ON u.id = m.user_id WHERE m.conversation_id = ? AND m.user_id != ? AND u.receipts = 1 AND NOT EXISTS (SELECT 1 FROM barred WHERE user_id = u.id AND other = ?)').all(c.id, me, me) as any[]).map(m => [m.user_id, m.last_read])),
+          // Pages still open from before 1.30 stop working without it.
+          ...{ seen: {} },
         }
       })
     // Only people who linked Discord see each other here.
@@ -240,7 +235,6 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
       .get(c.id, me, body, attachment && JSON.stringify(attachment), replyTo ?? null, pinged.length ? JSON.stringify(pinged) : null, Date.now())])
     db.prepare('UPDATE members SET last_read = ? WHERE conversation_id = ? AND user_id = ?').run(message.id, c.id, me)
     hub.send(members, { t: 'message', message, from: toUser(findUser(db, me)) })
-    seen(req.user, c.id, message.id)
     res.status(201).json(message)
   })
   /** A message that can still be changed, in a chat this person can write in. */
@@ -348,7 +342,6 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     const c = membership(idOf(req.params.id), req.user.id)
     const { upTo } = db.prepare('SELECT coalesce(max(id), 0) upTo FROM messages WHERE conversation_id = ?').get(c.id) as any
     db.prepare('UPDATE members SET last_read = ? WHERE conversation_id = ? AND user_id = ?').run(upTo, c.id, req.user.id)
-    seen(req.user, c.id, upTo)
     hub.send([req.user.id], { t: 'read', conversationId: c.id })
     res.status(204).end()
   })

@@ -1,8 +1,9 @@
 /** What checklists, watchrooms and the like have in common: starting or joining one, its header, and sharing it by code or in a chat. */
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { Check, Copy, RefreshCw, UserPlus, type LucideIcon } from 'lucide-react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Check, ChevronRight, Copy, RefreshCw, UserPlus, type LucideIcon } from 'lucide-react'
 import type { Joint, Outgoing } from '../../../shared/types.ts'
 import { api, errorText } from '../lib/api.ts'
+import { useSeeing, useSeen } from '../lib/seeing.ts'
 import { copyText } from '../lib/save.ts'
 import { useSession } from '../state/session.ts'
 import { called, sendMessage, titleOf, useSocial, writable } from '../state/social.ts'
@@ -52,12 +53,13 @@ export function Manage<T extends Joint>({ kit, mine, id, onPick }: { kit: Kit<T>
   </>
 }
 
-/** Its name, who's part of it (or `faces`, if only some matter), buttons, and Share. */
+/** Its name, who has it in view right now (or `faces`, where that's not what matters), buttons, and Share. */
 export function Head<T extends Joint>({ kit, it, share, onShare, faces, children }: { kit: Kit<T>; it: T; share: boolean; onShare: (on: boolean) => void; faces?: { title: string; users: Joint['members'] }; children?: ReactNode }) {
   const [draft, setDraft] = useState<string | null>(null)
-  const { users, title } = faces ?? { users: it.members, title: it.members.map(called).join(', ') }
+  const el = useRef<HTMLElement>(null), seen = useSeeing(`${kit.path}:${it.id}`, el), now = it.members.filter(m => seen.includes(m.id))
+  const { users, title } = faces ?? { users: now, title: `Here now: ${now.map(called).join(', ')}` }
   return (
-    <header>
+    <header ref={el}>
       <input className="name" value={draft ?? it.name} maxLength={60} aria-label={`Name of the ${kit.noun}`} onChange={e => setDraft(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
         onBlur={() => { if (draft?.trim() && draft.trim() !== it.name) void call('PATCH', `${kit.path}/${it.id}`, { name: draft }); setDraft(null) }} />
@@ -69,12 +71,17 @@ export function Head<T extends Joint>({ kit, it, share, onShare, faces, children
 }
 
 /** The code, your chats, and who's part of it. */
-export function Share<T extends Joint>({ kit, it }: { kit: Kit<T>; it: T }) {
+export function Share<T extends Joint>({ kit, it, listening }: { kit: Kit<T>; it: T; /** Who counts as here, if not those who have it in view. */ listening?: number[] }) {
   const me = useSession(s => s.me)!
   const conversations = useSocial(s => s.conversations), friends = useSocial(s => s.friends)
-  const [sent, setSent] = useState<number[]>([])
+  const [sent, setSent] = useState<number[]>([]), [all, setAll] = useState(false), inView = useSeen(`${kit.path}:${it.id}`), seen = listening ?? inView
+  const here = it.members.filter(m => seen.includes(m.id)), rest = it.members.filter(m => !seen.includes(m.id))
   const chats = conversations.filter(c => writable(c, me.id, friends)), mine = it.ownerId === me.id
   const send = (id: number) => { setSent(s => [...s, id]); sendMessage(id, '', kit.outgoing(it.id)).catch(e => { setSent(s => s.filter(x => x !== id)); toast(errorText(e)) }) }
+  const person = (m: Joint['members'][number]) => (
+    <div className="row" key={m.id}><Avatar user={m} size={26} /><span className="grow">{called(m)}{m.id === me.id && ' (you)'}</span>
+      {m.id === it.ownerId ? <small className="dim">Owner</small> : mine && <button type="button" className="btn ghost" onClick={() => void call('DELETE', `${kit.path}/${it.id}/members/${m.id}`)}>Remove</button>}</div>
+  )
   return (
     <div className="scroll share">
       <p className="dim">Whoever enters this code in a {kit.noun} block joins, and everyone sees changes as they happen.</p>
@@ -84,9 +91,9 @@ export function Share<T extends Joint>({ kit, it }: { kit: Kit<T>; it: T }) {
       </div>
       {chats.length > 0 && <><span className="label">Or send it to a chat</span>
         <div className="to-chats">{chats.map(c => <button key={c.id} type="button" className="btn" disabled={sent.includes(c.id)} onClick={() => send(c.id)}>{sent.includes(c.id) && <Check size={14} />}{titleOf(c, me.id)}</button>)}</div></>}
-      {it.members.length > 1 && <><span className="label">In this {kit.noun}</span>
-        {it.members.map(m => <div className="row" key={m.id}><Avatar user={m} size={26} /><span className="grow">{called(m)}{m.id === me.id && ' (you)'}</span>
-          {m.id === it.ownerId ? <small className="dim">Owner</small> : mine && <button type="button" className="btn ghost" onClick={() => void call('DELETE', `${kit.path}/${it.id}/members/${m.id}`)}>Remove</button>}</div>)}</>}
+      {it.members.length > 1 && <><span className="label">Here now</span>{here.map(person)}
+        {rest.length > 0 && <button type="button" className="btn ghost" aria-expanded={all} onClick={() => setAll(!all)}><ChevronRight size={15} className={all ? 'turned' : ''} />{rest.length === 1 ? '1 other isn’t here right now' : `${rest.length} others aren’t here right now`}</button>}
+        {all && rest.map(person)}</>}
     </div>
   )
 }

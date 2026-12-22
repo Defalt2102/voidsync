@@ -79,10 +79,10 @@ function Inside({ room, blockId }: { room: Room; blockId: string }) {
   return (
     <div className="room joint" onContextMenu={e => offer(e, [{ label: focused ? 'Leave focus' : 'Focus on this watchroom', icon: focused ? Minimize2 : Focus, run: toggle }, shareItem({ attachment: { room: room.id } }), copyItem('Copy code', room.code)],
       [queue.length > 0 && { label: 'Skip to next', icon: SkipForward, run: () => next() }, !!state.video && !queue.length && { label: 'Take the video off', icon: Square, run: () => next() }])}>
-      <Head kit={kit} it={room} share={share} onShare={setShare} faces={{ users: here, title: `Here now: ${here.map(called).join(', ')}` }}>
+      <Head kit={kit} it={room} share={share} onShare={setShare} faces={!state.playing ? undefined : /* Listening counts too. */ { users: here, title: `Here now: ${here.map(called).join(', ')}` }}>
         <button type="button" className="btn ghost focus-room" onClick={toggle}>{focused ? <><Minimize2 size={15} />Leave focus</> : <><Focus size={15} />Focus</>}</button>
       </Head>
-      {share && <Share kit={kit} it={room} />}
+      {share && <Share kit={kit} it={room} listening={state.playing ? room.here : undefined} />}
       <div className="theatre">
         <div className="screen">
           {state.video ? <Screen key={state.video.id} roomId={room.id} video={state.video} more={queue.length > 0} />

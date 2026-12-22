@@ -53,7 +53,6 @@ const profile = z.object({
   hue: z.number().int().min(0).max(359).optional(),
   theme: z.enum(['dark', 'light']).optional(),
   explicit: z.boolean().optional(),
-  receipts: z.boolean().optional(),
   mode: z.enum(['on', 'away', 'dnd']).optional(),
   status: z.string().trim().max(80, 'Keep your status under 80 characters.').optional(),
   bio: z.string().trim().max(300, 'Keep it under 300 characters.').optional(),
@@ -153,7 +152,7 @@ export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me:
   router.patch('/me', requireUser, (req: Request, res: Response) => {
     const p = parse(profile, req.body)
     const m = { ...req.user, ...p }
-    db.prepare('UPDATE users SET display_name = ?, hue = ?, theme = ?, seen_version = ?, explicit = ?, receipts = ?, mode = ?, status = ?, bio = ?, watching = ? WHERE id = ?').run(m.displayName, m.hue, m.theme, m.seen, m.explicit ? 1 : 0, m.receipts ? 1 : 0, m.mode, m.status, m.bio, m.watching ? 1 : 0, m.id)
+    db.prepare('UPDATE users SET display_name = ?, hue = ?, theme = ?, seen_version = ?, explicit = ?, mode = ?, status = ?, bio = ?, watching = ? WHERE id = ?').run(m.displayName, m.hue, m.theme, m.seen, m.explicit ? 1 : 0, m.mode, m.status, m.bio, m.watching ? 1 : 0, m.id)
     on.change(m, Object.keys(p).some(k => !['theme', 'explicit', 'seen'].includes(k)))
     res.json(m)
   })

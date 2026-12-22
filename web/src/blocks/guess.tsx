@@ -9,6 +9,7 @@ import { levels, randomCharacter, searchCharacters, type Level, type Wish } from
 import { errorText } from '../lib/api.ts'
 import { NOTHING, picky, traitsOf, WITH, type Look } from '../lib/looks.ts'
 import { copyItem, offer, openMenu, shareItem } from '../lib/menu.ts'
+import { useSeeing } from '../lib/seeing.ts'
 import { compact } from '../lib/time.ts'
 import { games } from '../state/joints.ts'
 import { useSession } from '../state/session.ts'
@@ -148,7 +149,9 @@ const Face = ({ c }: { c: Character }) => <a className="face" href={c.url} targe
 /** Only the host's browser knows what's shown here, until they start the round. */
 function Picker({ it, config, setConfig, onDone }: { it: Game; onDone: () => void } & Pick<BlockProps, 'config' | 'setConfig'>) {
   const [c, setC] = useState<Character | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false), [tune, setTune] = useState(false), [checked, setChecked] = useState(0), [looks, setLooks] = useState<Traits | null | undefined>(undefined), [q, setQ] = useState(''), [hits, setHits] = useState<Character[] | null>(null)
-  const seen = useRef<number[]>([]), n = useRef(0)
+  const seen = useRef<number[]>([]), n = useRef(0), box = useRef<HTMLDivElement>(null)
+  // Still at the table while choosing.
+  useSeeing(`${kit.path}:${it.id}`, box)
   async function draw() {
     const mine = ++n.current
     setBusy(true); setError(''); setHits(null); setChecked(0)
@@ -158,7 +161,7 @@ function Picker({ it, config, setConfig, onDone }: { it: Game; onDone: () => voi
   useEffect(() => { setLooks(undefined); if (!c) return; let on = true; traitsOf(c).then(t => { if (on) setLooks(t) }, () => { if (on) setLooks(null) }); return () => { on = false } }, [c])
   async function find() { if (!q.trim()) return; const mine = ++n.current; setBusy(true); setError(''); try { const h = await searchCharacters(q.trim()); if (mine === n.current) setHits(h) } catch (e) { if (mine === n.current) setError(errorText(e)) } finally { if (mine === n.current) setBusy(false) } }
   return (
-    <div className="joint guess picker">
+    <div className="joint guess picker" ref={box}>
       <header><h3>Pick a character</h3><IconButton label="Who it may be" aria-expanded={tune} onClick={() => setTune(!tune)}><Settings2 size={17} /></IconButton><IconButton label="Back" onClick={onDone}><X size={17} /></IconButton></header>
       <div className="scroll">
         {tune && <div className="tune-in"><Wishes id={`p${it.id}`} config={config} setConfig={setConfig} /></div>}

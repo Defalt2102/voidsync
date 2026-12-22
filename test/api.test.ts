@@ -524,7 +524,7 @@ test('admins: resets, locks and maintenance, and nobody else', async () => {
   assert.equal((await back.call('GET', '/me')).body.username, 'victim')
 })
 
-test('chats: editing, pins, polls, search, muting and who has seen what', async () => {
+test('chats: editing, pins, polls, search and muting', async () => {
   const a = await signUp('ed_a'), b = await signUp('ed_b'), c = await signUp('ed_c')
   await befriend(a, b); await befriend(a, c)
   const { id } = (await a.call('POST', '/conversations', { type: 'group', name: 'Talk', members: [b.id] })).body
@@ -565,12 +565,20 @@ test('chats: editing, pins, polls, search, muting and who has seen what', async 
   // Muting is yours alone.
   await b.call('PUT', `${at}/mute`, { muted: 'pings' })
   assert.deepEqual([(await chat(b)).muted, (await chat(a)).muted], ['pings', 'no'])
-  // Seen by, only between people who both share it.
-  assert.equal((await chat(a)).seen[b.id], 0)
-  await b.call('POST', `${at}/read`)
-  assert.equal((await chat(a)).seen[b.id], p.id)
-  await b.call('PATCH', '/me', { receipts: false })
-  assert.deepEqual([(await chat(a)).seen, (await chat(b)).seen], [{}, {}])
+})
+
+test('who is looking at something shared', async () => {
+  const a = await signUp('se_a'), b = await signUp('se_b'), c = await signUp('se_c'), g = (await a.call('POST', '/countdowns', { name: 'Together' })).body, key = `countdowns:${g.id}`
+  await b.call('POST', '/countdowns/join', { code: g.code })
+  const tab = async (who: Client) => { const got: any[] = [], ws = new WebSocket(`${base.replace('http', 'ws')}/ws`, { headers: { cookie: who.cookie(), origin: base } }); ws.on('message', m => { const e = JSON.parse(String(m)); if (e.t === 'seeing') got.push(e) }); await new Promise(r => ws.once('open', r)); return { got, ws, say: async (...what: unknown[]) => { ws.send(JSON.stringify({ t: 'seeing', what })); await new Promise(r => setTimeout(r, 60)) } } }
+  const x = await tab(a), y = await tab(b), y2 = await tab(b), z = await tab(c), last = (t: typeof x) => t.got.at(-1)?.users
+  await x.say(key); assert.deepEqual(last(x), [a.id]); assert.equal(y.got.length, 0)
+  await y.say(key); assert.deepEqual([last(x), last(y)], [[a.id, b.id], [a.id, b.id]])
+  // Not part of it, or nothing that exists.
+  await z.say(key, 'users:1', `countdowns:${g.id}; DROP`, 5); assert.deepEqual([z.got.length, last(x)], [0, [a.id, b.id]])
+  // Two tabs: there until both are gone.
+  await y2.say(key); await y.say(); assert.deepEqual(last(x), [a.id, b.id]); y2.ws.close(); await new Promise(r => setTimeout(r, 80)); assert.deepEqual(last(x), [a.id])
+  for (const t of [x, y, z]) t.ws.close()
 })
 
 test('people: status, cards, nicknames, blocking, and changing your password', async () => {

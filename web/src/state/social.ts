@@ -188,7 +188,6 @@ onLive(e => {
   if (e.t === 'read') read(e.conversationId)
   if (e.t === 'message-changed') changed(e.message)
   if (e.t === 'muted') patch(e.conversationId, { muted: e.muted })
-  if (e.t === 'seen') useSocial.setState(s => ({ conversations: s.conversations.map(c => (c.id === e.conversationId ? { ...c, seen: { ...c.seen, [e.userId]: e.upTo } } : c)) }))
   if (e.t === 'favorite') patch(e.conversationId, { favorite: e.on })
   if (e.t === 'message-gone') gone(e.conversationId, e.messageId)
   if (e.t === 'presence') useSocial.setState(s => ({ online: [...s.online.filter(id => id !== e.userId), ...(e.online ? [e.userId] : [])], friends: s.friends.map(f => (f.id === e.userId ? { ...f, online: e.online } : f)) }))

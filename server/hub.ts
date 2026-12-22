@@ -15,6 +15,8 @@ export class Hub {
   private watcher: Watcher
   /** Set by rooms.ts. Hears which watchrooms a connection has open. */
   onRooms: (ws: WebSocket, userId: number, ids: number[]) => void = () => {}
+  /** Set by seeing.ts. Hears what a connection has in view. */
+  onSeeing: (ws: WebSocket, userId: number, what: string[]) => void = () => {}
   /** Set by rooms.ts. The watchroom someone is in, if they share that with friends. */
   watching: (userId: number) => Watching | null = () => null
   /** Set by activity.ts. Someone did something friends may see, or took it back. */
@@ -87,6 +89,7 @@ export class Hub {
         const m = JSON.parse(String(raw)) as ClientEvent
         if (m.t === 'watch' && Array.isArray(m.feeds)) return this.watcher.set(ws, m.feeds.filter(f => typeof f === 'string').slice(0, 60))
         if (m.t === 'rooms' && Array.isArray(m.ids)) return this.onRooms(ws, id, m.ids.filter(Number.isInteger).slice(0, 20))
+        if (m.t === 'seeing' && Array.isArray(m.what)) return this.onSeeing(ws, id, m.what.filter(w => typeof w === 'string').slice(0, 60))
         if (m.t === 'ink') {
           const now = Math.floor(Date.now() / 1000)
           if (now !== second) { second = now; inks = 0 }
@@ -102,6 +105,7 @@ export class Hub {
       this.watcher.set(ws, [])
       this.onRooms(ws, id, [])
       group.delete(ws)
+      this.onSeeing(ws, id, [])
       if (!group.size && this.sockets.get(id) === group) {
         this.sockets.delete(id)
         this.presence(id, false)

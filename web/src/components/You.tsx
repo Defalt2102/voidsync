@@ -27,7 +27,6 @@ export function Sharing() {
     <section className="accounts"><h3>What friends see</h3>
       <Toggle label="Show which watchroom or radio I’m in" hint="Friends can join you there with one click." on={me.watching} onChange={watching => void updateMe({ watching })} />
       <Shares />
-      <Toggle label="Show what I’ve read" hint="Small pictures under messages show who has read them. If you turn this off, you don’t see others’ either." on={me.receipts} onChange={receipts => void updateMe({ receipts })} />
     </section>
   )
 }
