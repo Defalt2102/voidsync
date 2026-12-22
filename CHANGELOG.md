@@ -1,5 +1,13 @@
 # Release notes
 
+## 1.14.0
+
+### Checklist
+
+- **Copy a whole checklist** with the new button at its top, or by right-click
+  - You get one line per entry, each starting with `*`
+  - Paste such a list into a checklist, and the `*` is left out again
+
 ## 1.13.0
 
 ### Chat

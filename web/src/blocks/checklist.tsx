@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type FormEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowDown, ArrowUp, Check, Copy, GripVertical, ListChecks, Plus, RefreshCw, Trash2, UserPlus, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ClipboardList, Copy, GripVertical, ListChecks, Plus, RefreshCw, Trash2, UserPlus, X } from 'lucide-react'
 import type { Checklist, ListItem } from '../../../shared/types.ts'
 import { Avatar, IconButton, spring } from '../components/ui.tsx'
 import { errorText } from '../lib/api.ts'
 import { NOTE } from '../lib/drag.ts'
-import { copyItem, offer, shareItem } from '../lib/menu.ts'
+import { copyItem, offer, shareItem, type Item } from '../lib/menu.ts'
 import { copyText } from '../lib/save.ts'
 import { addItem, createList, editItem, joinList, listCall, needLists, removeItem, useLists } from '../state/lists.ts'
 import { useSession } from '../state/session.ts'
@@ -93,16 +93,19 @@ function List({ list }: { list: Checklist }) {
     if (at >= 0) move(held.id, at + +mark.after)
     setMark(null)
   }
+  // As it's shown: what's open first, then what's finished.
+  const copy: Item = { ...copyItem('Copy checklist', [...open, ...done].map(i => `* ${i.text}`).join('\n')), icon: ClipboardList }
   const row = (i: ListItem, n: number) => (
     <Row key={i.id} list={list} item={i} mark={mark?.id === i.id && held?.id !== i.id ? (mark.after ? 'after' : 'before') : ''}
       onDragOver={e => { if (!i.done) over(e, i) }} onDragEnd={() => { held = null; setMark(null) }}
       up={!i.done && n > 0 ? () => move(i.id, n - 1) : undefined} down={!i.done && n < open.length - 1 ? () => move(i.id, n + 1) : undefined} />
   )
   return (
-    <div className="checklist" onContextMenu={e => offer(e, [shareItem({ attachment: { list: list.id } }), copyItem('Copy code', list.code), done.length > 0 && { label: 'Clear finished', icon: Trash2, run: () => void listCall('DELETE', `${list.id}/done`) }])}>
+    <div className="checklist" onContextMenu={e => offer(e, [shareItem({ attachment: { list: list.id } }), all > 0 && copy, copyItem('Copy code', list.code), done.length > 0 && { label: 'Clear finished', icon: Trash2, run: () => void listCall('DELETE', `${list.id}/done`) }])}>
       <header>
         <Name list={list} />
         {list.members.length > 1 && <span className="faces" title={list.members.map(m => m.displayName).join(', ')}>{list.members.slice(0, 4).map(m => <Avatar key={m.id} user={m} size={24} />)}{list.members.length > 4 && <small>+{list.members.length - 4}</small>}</span>}
+        {all > 0 && <IconButton label="Copy checklist" onClick={() => copy.run!()}><ClipboardList size={16} /></IconButton>}
         <button type="button" className={`btn ghost ${share ? 'on' : ''}`} aria-expanded={share} onClick={() => setShare(!share)}><UserPlus size={16} />Share</button>
       </header>
       <div className={`progress ${part === 1 ? 'full' : ''}`} role="progressbar" aria-label="Finished" aria-valuemin={0} aria-valuemax={all} aria-valuenow={done.length}><i style={{ transform: `scaleX(${part})` }} /></div>
@@ -118,7 +121,7 @@ function List({ list }: { list: Checklist }) {
       </div>
       <form className="add" onSubmit={e => { e.preventDefault(); void add(text) }}>
         <input className="grow" value={text} maxLength={300} placeholder="Add an entry" aria-label="Add an entry" onChange={e => setText(e.target.value)}
-          onPaste={e => { const t = e.clipboardData.getData('text/plain'); if (t.trim().includes('\n')) { e.preventDefault(); void add(t.split('\n').slice(0, 100).join('\n')) } }} />
+          onPaste={e => { const t = e.clipboardData.getData('text/plain'); if (t.trim().includes('\n')) { e.preventDefault(); void add(t.split('\n').slice(0, 100).map(l => l.replace(/^\s*[*•-]\s+/, '')).join('\n')) } }} />
         <button className="send" aria-label="Add" disabled={!text.trim()}><Plus size={19} /></button>
       </form>
     </div>
