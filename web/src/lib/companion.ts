@@ -1,11 +1,13 @@
 /** Talks to the companion extension, which reads the sites a web page isn't allowed to. */
 import { create } from 'zustand'
 
-/** `version` is null while no companion is connected to this page. `x` counts sign-ins and sign-outs on X. */
-export const useCompanion = create<{ version: string | null; x: number }>(() => ({ version: null, x: 0 }))
+/** `version` is null while no companion is connected to this page. `x` counts sign-ins and sign-outs on X.
+ * `starts` counts when the companion was updated or restarted with this page open. */
+export const useCompanion = create<{ version: string | null; x: number; starts: number }>(() => ({ version: null, x: 0, starts: 0 }))
 const waiting = new Map<number, { ok: (answer: any) => void; no: (e: Error) => void }>()
 let n = 0
 let channel = 'request'
+let greeted = Date.now()
 
 window.addEventListener('message', e => {
   if (e.source !== window || e.origin !== location.origin) return
@@ -14,11 +16,14 @@ window.addEventListener('message', e => {
     // Versions before 1.2 speak on their own channel. With both installed, the newer one does the work.
     if (d.v !== 2 && channel === 'request2') return
     channel = d.v === 2 ? 'request2' : 'request'
-    return useCompanion.setState({ version: String(d.version) })
+    // It says so by itself only when it's new here. What it put into X's page before is dead then.
+    const anew = Date.now() - greeted > 5000
+    greeted = Date.now()
+    return useCompanion.setState(s => ({ version: String(d.version), starts: s.starts + (anew ? 1 : 0) }))
   }
   if (d?.voidsync === 'x') return useCompanion.setState(s => ({ x: s.x + 1 }))
   // The extension was updated or removed. A fresh one announces itself again.
-  if (d?.voidsync === 'gone') { channel = 'request'; useCompanion.setState({ version: null }); window.postMessage({ voidsync: 'hello' }, location.origin) }
+  if (d?.voidsync === 'gone') { channel = 'request'; useCompanion.setState({ version: null }); greeted = Date.now(); window.postMessage({ voidsync: 'hello' }, location.origin) }
   if (d?.voidsync !== 'answer' && d?.voidsync !== 'gone') return
   const w = waiting.get(d.id)
   waiting.delete(d.id)

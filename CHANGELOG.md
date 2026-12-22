@@ -1,5 +1,12 @@
 # Release notes
 
+## 1.18.1
+
+### Posts from X in chats
+
+- **Fixed: dragging posts did nothing after a companion update.** The X block now reconnects by itself.
+- **Drop a post on a chat in the list.** The chat opens with the post ready to send.
+
 ## 1.18.0
 
 ### Pinned chats in fullscreen

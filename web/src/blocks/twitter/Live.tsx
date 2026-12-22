@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { openInside } from '../../lib/inside.ts'
 import { carryPost, stopCarrying } from '../../lib/carry.ts'
+import { useCompanion } from '../../lib/companion.ts'
 import { useX } from '../../state/x.ts'
 
 const X = 'https://x.com'
@@ -19,7 +20,7 @@ const pageOf = (w: string) => (w.startsWith('#') ? searchUrl([w]) : `${X}/${w}`)
 
 /** Without `watch`, this is your home timeline. */
 export function Live({ watch }: { watch: string[] | null }) {
-  const theme = useX(s => s.theme)
+  const theme = useX(s => s.theme), starts = useCompanion(s => s.starts)
   const [picked, pick] = useState('')
   const frame = useRef<HTMLIFrameElement>(null)
   const one = watch?.includes(picked) ? picked : ''
@@ -40,7 +41,7 @@ export function Live({ watch }: { watch: string[] | null }) {
         {watch.map(w => <button key={w} role="tab" aria-selected={w === one} onClick={() => pick(w)}>{w.startsWith('#') ? w : `@${w}`}</button>)}
       </div>}
       {/* The sandbox keeps X from taking over the whole tab. */}
-      <iframe key={src + theme} ref={frame} name="voidsync-x" title="X" src={src} loading="lazy" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; clipboard-write; web-share"
+      <iframe key={src + theme + starts} ref={frame} name="voidsync-x" title="X" src={src} loading="lazy" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; clipboard-write; web-share"
         sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" />
     </div>
   )
