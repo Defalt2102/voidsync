@@ -94,7 +94,7 @@ function List({ list }: { list: Checklist }) {
     setMark(null)
   }
   // As it's shown: what's open first, then what's finished.
-  const copy: Item = { ...copyItem('Copy checklist', [...open, ...done].map(i => `* ${i.text}`).join('\n')), icon: ClipboardList }
+  const copy: Item = { ...copyItem('Copy checklist', [...open, ...done].map(i => `- ${i.text}`).join('\n')), icon: ClipboardList }
   const row = (i: ListItem, n: number) => (
     <Row key={i.id} list={list} item={i} mark={mark?.id === i.id && held?.id !== i.id ? (mark.after ? 'after' : 'before') : ''}
       onDragOver={e => { if (!i.done) over(e, i) }} onDragEnd={() => { held = null; setMark(null) }}

@@ -1,5 +1,11 @@
 # Release notes
 
+## 1.14.1
+
+### Checklist
+
+- **Copied checklists use dashes** instead of stars, one `-` per entry
+
 ## 1.14.0
 
 ### Checklist
