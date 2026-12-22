@@ -793,6 +793,37 @@ test('guessing: looks, own hints, handing over and closing', async () => {
   assert.deepEqual([(await a.call('GET', '/games')).body, (await c.call('GET', '/games')).body], [[], []])
 })
 
+test('radio: Spotify songs, previews, and a shared Jam', async () => {
+  const a = await signUp('sp_a'), b = await signUp('sp_b'), c = await signUp('sp_c')
+  const r = (await a.call('POST', '/rooms', { name: 'Mix', radio: true })).body, at = `/rooms/${r.id}`
+  await b.call('POST', '/rooms/join', { code: r.code })
+  const now = async () => (await a.call('GET', '/rooms')).body.find((x: any) => x.id === r.id)
+  const song = (n: number) => ({ url: `https://open.spotify.com/track/${String(n).padStart(22, '0')}`, title: `Song ${n}` })
+  assert.equal((await a.call('POST', `${at}/songs`, { songs: [song(1), song(2), song(3)] })).body.added, 3)
+  assert.equal((await a.call('POST', `${at}/songs`, { songs: [{ url: 'https://evil.example/track/0000000000000000000000', title: 'x' }] })).status, 400)
+  let s = await now(); const [x, y] = s.queue.map((v: any) => v.id)
+  assert.deepEqual([s.queue.length, s.queue[1].title, s.state.video.id], [3, 'Song 2', x])
+  // The end of a preview counts only while nobody who's there hears the whole song.
+  const ws = new WebSocket(`${base.replace('http', 'ws')}/ws`, { headers: { cookie: b.cookie(), origin: base } }); await new Promise(done => ws.once('open', done))
+  ws.send(JSON.stringify({ t: 'rooms', ids: [r.id] })); await new Promise(done => setTimeout(done, 60))
+  await b.call('POST', `${at}/full`, { video: x })
+  const over = () => a.call('POST', `${at}/next`, { from: x, ended: true, preview: true, rev: s.state.rev })
+  await over(); assert.equal((await now()).state.video.id, x)
+  ws.close(); await new Promise(done => setTimeout(done, 80)); await over(); assert.equal((await now()).state.video.id, y)
+  // A Jam pauses the radio. Only its host says what's on.
+  const url = 'https://open.spotify.com/socialsession/AbC123?si=x_1', on = { title: 'T', artist: 'A', cover: 'https://i.scdn.co/image/ab67', url: song(1).url, pos: 3, duration: 200, playing: true }
+  for (const bad of ['https://evil.example/socialsession/A', 'https://open.spotify.com.evil.example/socialsession/A', 'javascript:alert(1)']) assert.equal((await a.call('PUT', `${at}/jam`, { url: bad })).status, 400)
+  assert.equal((await c.call('PUT', `${at}/jam`, { url })).status, 404)
+  await b.call('PUT', `${at}/jam`, { url }); s = await now()
+  assert.deepEqual([s.jam, s.state.playing], [{ url, by: b.id, now: null }, false])
+  assert.equal((await a.call('PUT', `${at}/jam/now`, { now: on })).status, 403)
+  assert.equal((await b.call('PUT', `${at}/jam/now`, { now: { ...on, cover: 'https://evil.example/x' } })).status, 400)
+  await b.call('PUT', `${at}/jam/now`, { now: on }); assert.equal((await now()).jam.now.title, 'T')
+  await a.call('DELETE', `${at}/jam`); assert.equal((await now()).jam, null)
+  // Setting it up is for admins.
+  assert.equal((await a.call('PUT', '/admin/spotify', { client: 'a'.repeat(32) })).status, 403)
+})
+
 test('radio: the playlist stays and goes round', async () => {
   const a = await signUp('ra_a')
   const r = (await a.call('POST', '/rooms', { name: 'Mix', radio: true })).body, at = `/rooms/${r.id}`

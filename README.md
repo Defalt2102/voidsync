@@ -85,6 +85,7 @@ Both are optional and set up once per server, in `.env`.
 
 - **GIF search:** get a free key at [partner.klipy.com](https://partner.klipy.com) and set `KLIPY_API_KEY`. Browsers call KLIPY directly, as its terms require, so people signed in to your server can see the key.
 - **Discord:** create an application at [discord.com/developers/applications](https://discord.com/developers/applications). Under *OAuth2*, add the redirect `http://localhost:3000/api/discord/callback` (or your own address with the same ending), then set `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`. VoidSync only asks for the Discord name, picture and banner. People who link Discord can see each other under "Friends you might know". Discord doesn't share real friends lists with apps it hasn't approved.
+- **Spotify:** needs no setting in `.env`. An admin (`npm run admin`) finds the steps in the admin panel. It takes an app from [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard), whose owner needs Premium, and an address of VoidSync with https. Spotify allows its owner and five others to link their accounts, for private use.
 - **Emotes from your Discord server:** everyone on your VoidSync can use them in messages and reactions. You choose the server by inviting a bot to it:
   1. Open your application at [discord.com/developers/applications](https://discord.com/developers/applications), or create one. Under *Bot*, press *Reset Token* and copy the token.
   2. Set `DISCORD_BOT_TOKEN` in `.env` and restart VoidSync. Treat the token like a password.

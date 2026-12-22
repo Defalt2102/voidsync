@@ -17,10 +17,10 @@ import { resolveChannel } from '../sources/streams.ts'
 /** Whether people a site is blocked for can load it through here. */
 export const relaying = (feeds: Feeds | null) => !feeds && process.env.RELAY !== '0'
 
-export function feedRoutes(feeds: Feeds | null, isDemo: boolean, closed: () => boolean) {
+export function feedRoutes(feeds: Feeds | null, isDemo: boolean, closed: () => boolean, spotify: () => string | null) {
   const r = Router()
   r.get('/features', (_req, res) => { res.json({
-    demo: isDemo, serverFeeds: !!feeds && !isDemo, holodex: !!process.env.HOLODEX_API_KEY, discord: discordReady(), klipyKey: process.env.KLIPY_API_KEY || null, maxUpload: maxUpload(), relay: relaying(feeds), maintenance: closed(),
+    demo: isDemo, serverFeeds: !!feeds && !isDemo, holodex: !!process.env.HOLODEX_API_KEY, discord: discordReady(), klipyKey: process.env.KLIPY_API_KEY || null, maxUpload: maxUpload(), relay: relaying(feeds), maintenance: closed(), spotify: spotify(),
   } satisfies Features) })
   if (!feeds) return r
 

@@ -23,9 +23,9 @@ export type Share = 'saved' | 'watched' | 'finished'
 /** Something a friend did. `art` for saved, `url` for watched, `title` and `place` (the checklist) for finished. */
 export interface Activity { id: number; user: User; kind: Share; at: number; art?: Art; url?: string; title?: string; place?: string }
 export interface AdminUser extends User { created: number; admin: boolean; locked: boolean; /** Hasn't replaced the temporary password yet. */ waiting: boolean }
-export interface AdminView { users: AdminUser[]; /** What people see while VoidSync is closed. Null while it's open. */ maintenance: string | null }
+export interface AdminView { users: AdminUser[]; /** What people see while VoidSync is closed. Null while it's open. */ maintenance: string | null; /** The client ID of the owner's Spotify app. */ spotify: string | null }
 /** What the server can do, and the limits the browser should know. */
-export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean; maintenance: boolean }
+export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean; maintenance: boolean; /** The client ID accounts link Spotify with. */ spotify: string | null }
 
 export interface Art {
   key: string
@@ -144,7 +144,10 @@ export interface RoomVideo { id: string; url: string; title?: string }
  */
 export interface RoomState { video: RoomVideo | null; playing: boolean; pos: number; rate: number; at: number; rev: number; by: number | null; now: number }
 /** A radio keeps its whole playlist in `queue`, what's playing included. A watchroom only what's next. */
-export interface Room extends Joint { radio: boolean; queue: RoomVideo[]; state: RoomState; /** Who has it open right now. */ here: number[] }
+export interface Room extends Joint { radio: boolean; queue: RoomVideo[]; state: RoomState; /** Who has it open right now. */ here: number[]; /** A Spotify Jam shared in a radio, instead of its playlist. */ jam: Jam | null }
+/** Runs in the Spotify app. `now` is what its host is playing, if they linked Spotify, as of `at` on the server's clock. */
+export interface Jam { url: string; by: number; now: (JamSong & { at: number }) | null }
+export interface JamSong { title: string; artist: string; cover: string | null; url: string; /** In seconds. */ pos: number; duration: number; playing: boolean }
 
 /** Strokes load separately. */
 export type Drawing = Joint
@@ -186,6 +189,7 @@ export type ServerEvent =
   | { t: 'room-state'; id: number; state: RoomState }
   | { t: 'room-here'; id: number; here: number[] }
   | { t: 'room-gone'; id: number }
+  | { t: 'room-jam'; id: number; jam: Jam | null }
   | { t: 'album'; album: Album }
   | { t: 'album-art'; album: number; key: string; item: AlbumArt | null; count: number }
   | { t: 'album-gone'; id: number }
@@ -206,6 +210,7 @@ export type ServerEvent =
   /** Something in the admin panel changed. */
   | { t: 'admin' }
   | { t: 'maintenance'; message: string | null }
+  | { t: 'spotify'; client: string | null }
   /** Signed out by an admin. */
   | { t: 'out'; why: string }
   | { t: 'read'; conversationId: number }

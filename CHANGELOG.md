@@ -1,5 +1,24 @@
 # Release notes
 
+## 1.32.0
+
+### Spotify in the radio
+
+- **Spotify songs play in step.** Playing, pausing and jumping counts for everyone, like with YouTube.
+  - Without a linked account you often hear only the first half minute. The radio waits for those who hear the whole song.
+- **Link Spotify in your profile.** With Premium, whole songs play right in the radio.
+  - Albums and playlists are then added song by song.
+  - The sign-in stays in your browser and never reaches the VoidSync server.
+  - Whoever runs this VoidSync has to turn it on first. Spotify allows six people per VoidSync.
+
+---
+
+### Spotify Jams
+
+- **Share a Jam in a radio.** Press the button with the two people and paste the Jam's link. Everyone can join with one click.
+  - If the host linked Spotify, everyone sees the song that's playing, with its cover and how far it is.
+  - The music itself plays in the Spotify app. Spotify doesn't let other sites play a Jam.
+
 ## 1.31.0
 
 - **Use your Discord picture here.** Tick it while linking Discord, or press “Use Discord picture” in your profile later.

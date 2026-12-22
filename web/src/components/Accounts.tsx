@@ -9,6 +9,7 @@ import { tryDirect, useBlocked } from '../lib/relay.ts'
 import { setKeys, useKeys } from '../state/keys.ts'
 import { useSession } from '../state/session.ts'
 import { toast, useUI } from '../state/ui.ts'
+import { linkSpotify, unlinkSpotify, useSpotify, wrongAddress } from '../state/spotify.ts'
 import { signInToPixiv, usePixivState } from '../state/pixiv.ts'
 import { signInToX, useX } from '../state/x.ts'
 import { outdated } from './CompanionGuide.tsx'
@@ -58,6 +59,16 @@ function Companion({ version }: { version: string | null }) {
   )
 }
 
+/** Whole songs in the radio, and what's playing in a Jam. */
+function Spotify() {
+  const possible = useSession(s => !!s.features.spotify), admin = useSession(s => s.me!.admin), { link, trouble } = useSpotify(), [busy, setBusy] = useState(false)
+  const wrong = wrongAddress()
+  if (link) return <Row name="Spotify" text={trouble ?? `Linked as ${link.name}, in this browser. The radio plays whole songs, and your Jams show what’s on.`}><button className="btn" onClick={unlinkSpotify}>Unlink</button></Row>
+  if (!possible) return <Row name="Spotify" text={admin ? 'For whole songs in the radio, and Jams that show what’s on. It needs a Spotify app of yours first.' : 'Not set up on this server yet.'}>{admin && <button className="btn" onClick={() => useUI.setState({ panel: 'admin' })}>Set up</button>}</Row>
+  return <Row name="Spotify" text={wrong ?? 'With Premium, the radio plays whole Spotify songs, in step with everyone. Your Jams show what’s on. The sign-in stays in this browser.'}>
+    {!wrong && <button className="btn primary" disabled={busy} onClick={() => { setBusy(true); linkSpotify().catch(e => { toast(errorText(e)); setBusy(false) }) }}>Link</button>}</Row>
+}
+
 export function Accounts() {
   const discord = useSession(s => s.me!.discord), features = useSession(s => s.features)
   const blocked = useBlocked(), keys = useKeys(), version = useCompanion(s => s.version), x = useX(s => s.state), pixiv = usePixivState().state
@@ -72,6 +83,7 @@ export function Accounts() {
         {discord !== null ? <button className="btn" disabled={busy} onClick={() => void run(() => api('DELETE', '/discord'))}>Unlink</button>
           : features.discord && <button className="btn primary" onClick={() => useUI.setState({ discord: true })}>Link</button>}
       </Row>
+      <Spotify />
       {!features.serverFeeds && !features.demo && <>
         <h3>Feeds</h3>
         <p className="dim">Feeds load from your own browser and connection. Sign-ins and keys stay in this browser and never reach the VoidSync server.</p>

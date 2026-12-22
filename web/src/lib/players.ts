@@ -50,20 +50,22 @@ export function filePlayer(el: HTMLMediaElement): Player {
   return p
 }
 
-type Site = 'youtube' | 'vimeo' | 'twitch' | 'soundcloud'
-const ORIGIN: Record<Site, string> = { youtube: 'https://www.youtube-nocookie.com', vimeo: 'https://player.vimeo.com', twitch: 'https://player.twitch.tv', soundcloud: 'https://w.soundcloud.com' }
+type Site = 'youtube' | 'vimeo' | 'twitch' | 'soundcloud' | 'spotify'
+const ORIGIN: Record<Site, string> = { youtube: 'https://www.youtube-nocookie.com', vimeo: 'https://player.vimeo.com', twitch: 'https://player.twitch.tv', soundcloud: 'https://w.soundcloud.com', spotify: 'https://open.spotify.com' }
 /** Which way of steering fits, if any. Live channels and playlists run by themselves. */
 export function siteOf(v: Playable): Site | null {
   const u = new URL(v.src)
   if (u.origin === ORIGIN.youtube) return u.pathname === '/embed/videoseries' ? null : 'youtube'
   if (u.origin === ORIGIN.vimeo) return 'vimeo'
   if (u.origin === ORIGIN.soundcloud) return 'soundcloud'
+  if (u.origin === ORIGIN.spotify) return /^\/embed\/(track|episode)\//.test(u.pathname) ? 'spotify' : null
   return u.origin === ORIGIN.twitch && u.searchParams.has('video') ? 'twitch' : null
 }
 /** The frame's address, opened near the right spot so it needn't jump first. */
 export function frameSrc(v: Playable, playing: boolean, pos: number) {
   const u = new URL(v.src), site = siteOf(v), at = Math.floor(pos)
   if (site === 'soundcloud') { u.searchParams.set('auto_play', String(playing)); return u.href }
+  if (site === 'spotify') return u.href
   u.searchParams.set('autoplay', /twitch|kick/.test(u.host) ? String(playing) : playing ? '1' : '0')
   if (site === 'youtube') { u.searchParams.set('enablejsapi', '1'); u.searchParams.set('origin', location.origin); if (at > 2) u.searchParams.set('start', String(at)) }
   if (site === 'twitch' && at > 2) u.searchParams.set('time', `${at}s`)
@@ -79,6 +81,9 @@ export function framePlayer(frame: HTMLIFrameElement, site: Site): Player {
   const vimeo = (method: string, value?: unknown) => send(value === undefined ? { method } : { method, value })
   const soundcloud = (method: string, value?: unknown) => send(JSON.stringify({ method, value }))
   const twitch = (eventName: number, params?: unknown) => send({ eventName, params, namespace: 'twitch-embed-player-proxy' })
+  const spotify = (command: string, o?: object) => send({ command, ...o })
+  /** Spotify forgets a jump made before the song runs. */
+  let jump: number | null = null, waiting = 0
   const know = (d: Partial<Reading>) => {
     s = { playing: null, idle: true, ended: false, live: false, pos: 0, duration: 0, rate: 1, said: { pos: 0, t: now() }, ...s, ...d }
     if (d.pos !== undefined) s.said = { pos: d.pos, t: now() }
@@ -126,6 +131,16 @@ export function framePlayer(frame: HTMLIFrameElement, site: Site): Player {
       if (d.method === 'playProgress') return know({ playing: true, idle: false, ended: false, ...at })
       if (d.method === 'seek') know({ ended: false, ...at })
     },
+    // Times are in milliseconds. At the end it says neither "paused" nor "ended", it just arrives there.
+    spotify: d => {
+      const v = d.payload
+      if (d.type === 'ready') return s ? undefined : know({ playing: false })
+      if (d.type !== 'playback_update' || !v?.duration) return
+      clearTimeout(waiting)
+      const ended = v.position >= v.duration - 5
+      if (jump !== null && !v.isBuffering && !v.isPaused && !ended) { const to = jump; jump = null; if (Math.abs(to - v.position / 1000) > 1) spotify('seek', { timestamp: to }) }
+      know({ playing: ended ? false : v.isBuffering ? null : !v.isPaused, idle: false, ended, pos: v.position / 1000, duration: v.duration / 1000 })
+    },
     twitch: d => {
       if (d.namespace !== 'twitch-embed-player-proxy' || d.eventName !== 'UPDATE_STATE' || !d.params) return
       const v = d.params, n: Partial<Reading> = {}
@@ -154,12 +169,18 @@ export function framePlayer(frame: HTMLIFrameElement, site: Site): Player {
     exact: false, nudged: false, nudge: () => {}, onChange: () => {},
     // Between two reports the video goes on.
     read: () => s && { ...s, pos: s.said.pos + (s.playing ? Math.min(2, (now() - s.said.t) / 1000) * s.rate : 0) },
-    play: () => ({ youtube: () => youtube('playVideo'), vimeo: () => vimeo('play'), soundcloud: () => soundcloud('play'), twitch: () => twitch(3) })[site](),
-    pause: () => ({ youtube: () => youtube('pauseVideo'), vimeo: () => vimeo('pause'), soundcloud: () => soundcloud('pause'), twitch: () => twitch(2) })[site](),
-    seek: pos => ({ youtube: () => youtube('seekTo', pos, true), vimeo: () => vimeo('setCurrentTime', pos), soundcloud: () => soundcloud('seekTo', Math.round(pos * 1000)), twitch: () => twitch(4, pos) })[site](),
+    play: () => ({ youtube: () => youtube('playVideo'), vimeo: () => vimeo('play'), soundcloud: () => soundcloud('play'), twitch: () => twitch(3), spotify: () => {
+      if (s && !s.idle && !s.ended) return spotify('resume')
+      spotify('play')
+      // It says nothing while it loads the song, and nothing if the browser wants a click first.
+      clearTimeout(waiting); waiting = window.setTimeout(() => know({ playing: false, idle: true }), 6000)
+      know({ playing: null, idle: false, ended: false })
+    } })[site](),
+    pause: () => ({ youtube: () => youtube('pauseVideo'), vimeo: () => vimeo('pause'), soundcloud: () => soundcloud('pause'), twitch: () => twitch(2), spotify: () => spotify('pause') })[site](),
+    seek: pos => ({ youtube: () => youtube('seekTo', pos, true), vimeo: () => vimeo('setCurrentTime', pos), soundcloud: () => soundcloud('seekTo', Math.round(pos * 1000)), twitch: () => twitch(4, pos), spotify: () => { if (!s || s.idle || s.ended) jump = pos; else spotify('seek', { timestamp: pos }) } })[site](),
     rate: r => { if (site === 'youtube') youtube('setPlaybackRate', r); if (site === 'vimeo') vimeo('setPlaybackRate', r) },
     volume: v => { if (site === 'youtube') youtube('setVolume', Math.round(v * 100)); if (site === 'vimeo') vimeo('setVolume', v); if (site === 'soundcloud') soundcloud('setVolume', Math.round(v * 100)) },
-    destroy: () => { removeEventListener('message', listen); clearInterval(hello) },
+    destroy: () => { removeEventListener('message', listen); clearInterval(hello); clearTimeout(waiting) },
   }
   return p
 }

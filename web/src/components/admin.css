@@ -8,3 +8,6 @@
 .people small { color: var(--dim) }
 .people .locked .avatar { opacity: .45 }
 .people code { user-select: text; -webkit-user-select: text; font-size: 15px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px }
+.admin-part ol { display: grid; gap: 8px; padding-left: 20px; list-style: decimal; font-size: 14.5px; line-height: 1.45 }
+.admin-part ol .link { overflow-wrap: anywhere }
+.admin-part form input { flex: 1; min-width: 0 }

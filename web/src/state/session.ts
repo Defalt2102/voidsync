@@ -8,7 +8,7 @@ import { toast, useUI } from './ui.ts'
 
 interface Session { me: Me | null; ready: boolean; error?: string; features: Features; theme: Theme; /** Why VoidSync is closed right now. */ closed: string | null }
 export const useSession = create<Session>(() => ({
-  me: null, ready: false, closed: null, features: { demo: false, serverFeeds: false, holodex: false, discord: false, klipyKey: null, maxUpload: 50 * 1048576, relay: false, maintenance: false },
+  me: null, ready: false, closed: null, features: { demo: false, serverFeeds: false, holodex: false, discord: false, klipyKey: null, maxUpload: 50 * 1048576, relay: false, maintenance: false, spotify: null },
   theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
 }))
 
@@ -87,6 +87,7 @@ onLive(e => {
     if (e.message !== null) { leave(); useSession.setState({ closed: e.message }) }
     return
   }
+  if (e.t === 'spotify') return useSession.setState(s => ({ features: { ...s.features, spotify: e.client } }))
   if (e.t !== 'me') return
   useSession.setState({ me: e.me })
   if (e.me.theme !== useSession.getState().theme) paint(e.me.theme)

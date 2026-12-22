@@ -14,7 +14,7 @@ const STILL = 350
 export function follow(player: Player, hooks: Hooks) {
   /** While true, the player is still on its way to where it should be, and differences mean nothing. */
   let settling = true, since = performance.now(), nextTry = 0, wait = 1500
-  let rev = -1, touched = 0, touchedFrom = 0, done = false, lead = 0
+  let met = false, rev = -1, touched = 0, touchedFrom = 0, done = false, lead = 0
   let last: { pos: number; t: number } | null = null
   let calm = 0, pause = 4000, chase = 0
   const slack = player.exact ? 0.5 : 1.5
@@ -25,6 +25,8 @@ export function follow(player: Player, hooks: Hooks) {
     const r = player.read(), w = hooks.want(), now = performance.now()
     if (w.rev !== rev) { rev = w.rev; done = false; settle(now) }
     if (!r || r.live) return
+    // The time it took to load isn't the browser refusing to play.
+    if (!met) { met = true; settle(now) }
     const over = r.duration > 0 && w.pos >= r.duration - 0.4
     const off = w.pos - r.pos
 

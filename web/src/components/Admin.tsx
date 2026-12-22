@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 import { Copy, KeyRound, Lock, LockOpen } from 'lucide-react'
 import type { AdminUser } from '../../../shared/types.ts'
 import { errorText } from '../lib/api.ts'
-import { loadAdmin, lock, maintain, resetPassword, useAdmin } from '../state/admin.ts'
+import { loadAdmin, lock, maintain, resetPassword, setSpotify, useAdmin } from '../state/admin.ts'
+import { spotifyRedirect } from '../state/spotify.ts'
 import { toast } from '../state/ui.ts'
 import { Avatar } from './ui.tsx'
 import './admin.css'
@@ -23,6 +24,27 @@ function Maintenance({ message }: { message: string | null }) {
       <label className="field"><span className="label">Message (optional)</span><input value={text} maxLength={200} placeholder="Back in an hour" onChange={e => setText(e.target.value)} /></label>
       {asking ? <div className="row"><button className="btn danger" onClick={() => { setAsking(false); void run(maintain(true, text)) }}>Close it now</button><button className="btn" onClick={() => setAsking(false)}>Cancel</button></div>
         : <button className="btn" onClick={() => setAsking(true)}>Close for maintenance</button>}
+    </section>
+  )
+}
+
+/** Spotify wants every site to have an app of its owner's. */
+function SpotifyApp({ client }: { client: string | null }) {
+  const [id, setId] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  async function save(next: string | null) { setBusy(true); setError(''); try { await setSpotify(next); setId('') } catch (e) { setError(errorText(e)) } finally { setBusy(false) } }
+  if (client) return <section className="admin-part"><h3>Spotify</h3><p>People can link Spotify in their profile. New ones have to be added under “User Management” in your Spotify dashboard first.</p><button className="btn" disabled={busy} onClick={() => void save(null)}>Turn off</button></section>
+  const back = spotifyRedirect().replace('//localhost', '//127.0.0.1')
+  return (
+    <section className="admin-part"><h3>Spotify</h3>
+      <p className="dim">Lets people link Spotify, for whole songs in the radio and live Jams. Spotify allows this for you and five others, for private use. You need Premium.</p>
+      <ol>
+        <li>Create an app at <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">developer.spotify.com/dashboard</a>. Tick “Web API” and “Web Playback SDK”.</li>
+        <li>Give it this redirect address: <button className="link" title="Copy" onClick={() => void navigator.clipboard.writeText(back).then(() => toast('Copied.'), () => toast('Select the address and copy it.'))}>{back}</button></li>
+        <li>Under “User Management”, add the Spotify email of everyone who may link.</li>
+        <li>Paste the app’s client ID here. The client secret isn’t needed.</li>
+      </ol>
+      <form className="row" onSubmit={e => { e.preventDefault(); void save(id) }}><input value={id} placeholder="Client ID" aria-label="Client ID of your Spotify app" autoComplete="off" spellCheck={false} onChange={e => { setId(e.target.value.trim()); setError('') }} /><button className="btn primary" disabled={!id || busy}>Save</button></form>
+      {error && <p className="error" role="alert">{error}</p>}
     </section>
   )
 }
@@ -59,6 +81,7 @@ export function Admin() {
   return (
     <>
       <Maintenance message={view.maintenance} />
+      <SpotifyApp client={view.spotify} />
       <section className="admin-part"><h3>Accounts</h3>
         <input value={q} placeholder="Search names" aria-label="Search accounts" onChange={e => setQ(e.target.value)} />
         <ul className="people">{shown.map(u => <Person key={u.id} u={u} />)}</ul>

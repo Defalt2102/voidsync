@@ -18,6 +18,7 @@ export function admin(db: DB, hub: Hub) {
   const saved = db.prepare("SELECT value FROM settings WHERE key = 'maintenance'").get() as any
   /** The message people see while VoidSync is closed, or null. */
   let closed: string | null = saved?.value ?? null
+  let spotify: string | null = (db.prepare("SELECT value FROM settings WHERE key = 'spotify'").get() as any)?.value ?? null
   const admins = () => (db.prepare('SELECT id FROM users WHERE admin = 1').all() as any[]).map(r => r.id as number)
   const changed = () => hub.send(admins(), { t: 'admin' })
 
@@ -50,7 +51,7 @@ export function admin(db: DB, hub: Hub) {
 
   router.get('/admin', (_req, res) => {
     const users = (db.prepare('SELECT * FROM users ORDER BY display_name COLLATE NOCASE').all() as any[]).map(r => ({ ...toUser(r), created: r.created, admin: !!r.admin, locked: !!r.locked, waiting: !!r.must_change }))
-    res.json({ users, maintenance: closed } satisfies AdminView)
+    res.json({ users, maintenance: closed, spotify } satisfies AdminView)
   })
   router.post('/admin/users/:id/password', async (req, res) => {
     const { id } = target(req), password = temporary(), pass = await hashPassword(password)
@@ -66,6 +67,16 @@ export function admin(db: DB, hub: Hub) {
     changed()
     res.status(204).end()
   })
+  // Not a secret: browsers show it to Spotify when someone links their account.
+  router.put('/admin/spotify', (req, res) => {
+    const { client } = parse(z.object({ client: z.string().trim().regex(/^[0-9a-f]{32}$/i, 'A client ID has 32 letters and digits. It’s on your app’s page in the Spotify dashboard.').nullable() }), req.body)
+    spotify = client
+    if (client === null) db.prepare("DELETE FROM settings WHERE key = 'spotify'").run()
+    else db.prepare("INSERT OR REPLACE INTO settings VALUES ('spotify', ?)").run(client)
+    hub.all({ t: 'spotify', client })
+    changed()
+    res.status(204).end()
+  })
   router.put('/admin/maintenance', (req, res) => {
     const { on, message } = parse(z.object({ on: z.boolean(), message: z.string().trim().max(200, 'Keep the message under 200 characters.').optional() }), req.body)
     closed = on ? message || DEFAULT : null
@@ -76,5 +87,5 @@ export function admin(db: DB, hub: Hub) {
     changed()
     res.status(204).end()
   })
-  return { router, gate, changed, closed: () => closed, stop: () => clearInterval(look) }
+  return { router, gate, changed, closed: () => closed, spotify: () => spotify, stop: () => clearInterval(look) }
 }

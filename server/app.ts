@@ -51,13 +51,14 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
       useDefaults: false,
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
+        // Spotify's player for linked accounts, which only runs as a script of theirs.
+        scriptSrc: ["'self'", 'https://sdk.scdn.co'],
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
         mediaSrc: ["'self'", 'blob:', 'https:'],
         fontSrc: ["'self'", 'data:'],
-        connectSrc: ["'self'", 'ws:', 'wss:', 'https://api.klipy.com', 'https://danbooru.donmai.us', 'https://graphql.anilist.co'],
-        frameSrc: ['https://www.youtube-nocookie.com', 'https://player.twitch.tv', 'https://clips.twitch.tv', 'https://player.kick.com', 'https://player.vimeo.com', 'https://player.bilibili.com', 'https://embed.nicovideo.jp', 'https://syndication.twitter.com', 'https://platform.twitter.com', 'https://x.com', 'https://w.soundcloud.com', 'https://open.spotify.com'],
+        connectSrc: ["'self'", 'ws:', 'wss:', 'https://api.klipy.com', 'https://danbooru.donmai.us', 'https://graphql.anilist.co', 'https://accounts.spotify.com', 'https://api.spotify.com', 'https://open.spotify.com'],
+        frameSrc: ['https://www.youtube-nocookie.com', 'https://player.twitch.tv', 'https://clips.twitch.tv', 'https://player.kick.com', 'https://player.vimeo.com', 'https://player.bilibili.com', 'https://embed.nicovideo.jp', 'https://syndication.twitter.com', 'https://platform.twitter.com', 'https://x.com', 'https://w.soundcloud.com', 'https://open.spotify.com', 'https://sdk.scdn.co'],
         objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"],
       },
     },
@@ -80,7 +81,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   const api = express.Router()
   api.use(csrfGuard, express.json({ limit: '300kb' }), boss.gate, router)
   seeing(db, hub)
-  api.use(requireUser, boss.router, board(db, hub), uploads.router, social(db, hub, uploads), gifs(db, hub), lists(db, hub), rooms(db, hub), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), activity(db, hub), people(db, hub), emoji.router, discord(db, hub, changed).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null), ...(relaying(feeds) ? [relay()] : []))
+  api.use(requireUser, boss.router, board(db, hub), uploads.router, social(db, hub, uploads), gifs(db, hub), lists(db, hub), rooms(db, hub), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), activity(db, hub), people(db, hub), emoji.router, discord(db, hub, changed).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify), ...(relaying(feeds) ? [relay()] : []))
   api.use(() => { throw new HttpError(404, 'There’s nothing at this address.') })
   app.use('/api', api)
 

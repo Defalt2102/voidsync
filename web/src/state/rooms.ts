@@ -65,6 +65,7 @@ export function openRoom(id: number) {
 }
 
 onLive(e => {
+  if (e.t === 'room-jam') { if (loading) again = true; return patch(e.id, () => ({ jam: e.jam })) }
   if (e.t !== 'room' && e.t !== 'room-state' && e.t !== 'room-here' && e.t !== 'room-gone' && e.t !== 'social') return
   // An answer that is on its way may be older than this.
   if (loading) again = true

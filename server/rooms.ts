@@ -8,11 +8,13 @@ import { HttpError, parse, rateLimiter } from './http.ts'
 import { friendIds, type Hub } from './hub.ts'
 import { idOf, joint, jointFor, jointPeople, type JointRow } from './joint.ts'
 import { findUser } from './users.ts'
-import type { Room, RoomState, RoomVideo, Watching } from '../shared/types.ts'
+import { JAM_LINK } from '../shared/jam.ts'
+import type { Jam, Room, RoomState, RoomVideo, Watching } from '../shared/types.ts'
 
 const MAX_QUEUE = 100, MAX_TRACKS = 300
 /** How long a room keeps playing with nobody there, so a reload or a lost connection doesn't pause it. */
 const EMPTY = 12_000
+const JAM = 12 * 3600_000
 
 export function rooms(db: DB, hub: Hub, empty = EMPTY) {
   /** Which rooms each connection has open. */
@@ -24,8 +26,18 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
   /** Where the video is now. */
   const spot = (s: RoomState) => s.pos + (s.playing ? ((Date.now() - s.at) / 1000) * s.rate : 0)
 
+  /** Who hears a Spotify song in full. The others only get a preview, and its end isn't the song's. */
+  const inFull = new Map<number, { video: string; users: Set<number> }>()
+  /** What the host of a Jam is playing. Only kept while the server runs. */
+  const jamming = new Map<number, Jam['now']>()
+  const jamOf = (row: JointRow): Jam | null => {
+    const jam = row.jam && JSON.parse(row.jam)
+    // Nobody ends them here, so an old one goes by itself.
+    return jam && Date.now() - jam.since < JAM ? { url: jam.url, by: jam.by, now: jamming.get(row.id) ?? null } : null
+  }
+
   const { router: r, people, changed, add } = joint<Room>(db, hub, 'room', {
-    full: (base, row) => ({ ...base, queue: queueOf(row), state: stateOf(row), here: hereIn(row.id), radio: !!row.radio }),
+    full: (base, row) => ({ ...base, queue: queueOf(row), state: stateOf(row), here: hereIn(row.id), radio: !!row.radio, jam: jamOf(row) }),
     made: (id, body) => { if (body.radio === true) db.prepare('UPDATE rooms SET radio = 1 WHERE id = ?').run(id) },
     event: room => ({ t: 'room', room }), gone: id => ({ t: 'room-gone', id }),
     left: (id, user) => { for (const o of open.values()) if (o.user === user) o.ids.delete(id); here(id); tellFriends(user) },
@@ -91,11 +103,12 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
     hub.send(people(row.id), { t: 'room-state', id: row.id, state })
     res.json(state)
   })
+  const songTitle = z.string().trim().min(1).max(200)
   r.post('/rooms/:id/videos', (req, res) => {
     const row = jointFor(db, 'room', idOf(req.params.id), req.user.id)
     const p = parse(z.object({ url: z.string().max(1000).regex(/^https?:\/\/\S+$/i, 'That isn’t a link.'), later: z.boolean() }), req.body)
     limit(String(req.user.id))
-    const video = { id: randomBytes(8).toString('hex'), url: p.url }, queue = queueOf(row)
+    const video: RoomVideo = { id: randomBytes(8).toString('hex'), url: p.url }, queue = queueOf(row)
     if (row.radio) {
       if (queue.length >= MAX_TRACKS) throw new HttpError(400, `A playlist holds up to ${MAX_TRACKS} songs.`)
       saveQueue(row.id, [...queue, video])
@@ -105,13 +118,15 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
       saveQueue(row.id, [...queue, video])
     } else start(row, video, req.user.id)
     changed(row.id)
-    res.status(201).end()
+    res.status(201).json({ id: video.id })
   })
   // On to the next one, or to a certain one. When a video ends, every browser asks for this, and only the first counts.
   r.post('/rooms/:id/next', (req, res) => {
     const row = jointFor(db, 'room', idOf(req.params.id), req.user.id)
-    const p = parse(z.object({ from: videoId.nullable(), to: videoId.optional(), ended: z.boolean().optional(), rev: z.number().int().optional() }), req.body)
+    const p = parse(z.object({ from: videoId.nullable(), to: videoId.optional(), ended: z.boolean().optional(), preview: z.boolean().optional(), rev: z.number().int().optional() }), req.body)
     limit(String(req.user.id))
+    const full = inFull.get(row.id), here = hereIn(row.id)
+    if (p.preview && full && full.video === p.from && here.some(u => full.users.has(u))) return void res.status(204).end()
     // A playlist goes round and round.
     const queue = queueOf(row), s = stateOf(row), next = p.to ? queue.find(v => v.id === p.to) : row.radio ? queue[(queue.findIndex(v => v.id === s.video?.id) + 1) % queue.length] : queue[0]
     if ((s.video?.id ?? null) === p.from && (p.rev === undefined || p.rev === s.rev) && (next || !p.to)) {
@@ -119,6 +134,62 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
       start(row, next ?? null, p.ended ? null : req.user.id)
       changed(row.id)
     }
+    res.status(204).end()
+  })
+  r.post('/rooms/:id/full', (req, res) => {
+    const row = jointFor(db, 'room', idOf(req.params.id), req.user.id), { video } = parse(z.object({ video: videoId }), req.body)
+    limit(String(req.user.id))
+    if (inFull.get(row.id)?.video !== video) inFull.set(row.id, { video, users: new Set() })
+    inFull.get(row.id)!.users.add(req.user.id)
+    res.status(204).end()
+  })
+  // A whole album or playlist at once.
+  r.post('/rooms/:id/songs', (req, res) => {
+    const row = jointFor(db, 'room', idOf(req.params.id), req.user.id)
+    const { songs } = parse(z.object({ songs: z.array(z.object({ url: z.string().max(200).regex(/^https:\/\/open\.spotify\.com\/(track|episode)\/\w{10,40}$/), title: songTitle })).min(1).max(MAX_TRACKS) }), req.body)
+    limit(String(req.user.id))
+    if (!row.radio) throw new HttpError(400, 'Only radios keep a playlist.')
+    const queue = queueOf(row), added = songs.slice(0, MAX_TRACKS - queue.length).map((s): RoomVideo => ({ id: randomBytes(8).toString('hex'), ...s }))
+    if (!added.length) throw new HttpError(400, `A playlist holds up to ${MAX_TRACKS} songs.`)
+    saveQueue(row.id, [...queue, ...added])
+    if (!stateOf(row).video) start(row, added[0], req.user.id)
+    changed(row.id)
+    res.status(201).json({ added: added.length })
+  })
+
+  // Spotify lets nobody show a Jam elsewhere, so this keeps its link, and its host's browser says what's on.
+  const jamChanged = (id: number, jam: Jam | null) => hub.send(people(id), { t: 'room-jam', id, jam })
+  r.put('/rooms/:id/jam', (req, res) => {
+    const row = jointFor(db, 'room', idOf(req.params.id), req.user.id)
+    const { url } = parse(z.object({ url: z.string().max(500).regex(JAM_LINK, 'That isn’t the link of a Spotify Jam.') }), req.body)
+    limit(String(req.user.id))
+    if (!row.radio) throw new HttpError(400, 'Jams can be shared in a radio.')
+    jamming.delete(row.id)
+    db.prepare('UPDATE rooms SET jam = ? WHERE id = ?').run(JSON.stringify({ url, by: req.user.id, since: Date.now() }), row.id)
+    // Two kinds of music at once would be a mess.
+    const s = stateOf(row)
+    if (s.playing) save(row.id, s, { playing: false, pos: spot(s) }, req.user.id)
+    changed(row.id)
+    res.status(204).end()
+  })
+  r.delete('/rooms/:id/jam', (req, res) => {
+    const row = jointFor(db, 'room', idOf(req.params.id), req.user.id)
+    limit(String(req.user.id))
+    jamming.delete(row.id)
+    db.prepare('UPDATE rooms SET jam = NULL WHERE id = ?').run(row.id)
+    jamChanged(row.id, null)
+    res.status(204).end()
+  })
+  const seconds = z.number().min(0).max(1e6)
+  r.put('/rooms/:id/jam/now', (req, res) => {
+    const row = jointFor(db, 'room', idOf(req.params.id), req.user.id), jam = jamOf(row)
+    const { now } = parse(z.object({ now: z.object({
+      title: z.string().min(1).max(300), artist: z.string().max(300), cover: z.string().max(300).regex(/^https:\/\/[\w-]+(\.[\w-]+)*\.(scdn\.co|spotifycdn\.com)\/[\w/-]+$/).nullable(),
+      url: z.string().max(200).regex(/^https:\/\/open\.spotify\.com\/(track|episode)\/\w+$/), pos: seconds, duration: seconds, playing: z.boolean() }).nullable() }), req.body)
+    limit(String(req.user.id))
+    if (jam?.by !== req.user.id) throw new HttpError(403, 'Only the host of a Jam knows what it plays.')
+    jamming.set(row.id, now && { ...now, at: Date.now() })
+    jamChanged(row.id, jamOf(row))
     res.status(204).end()
   })
   r.delete('/rooms/:id/videos/:video', (req, res) => {
@@ -131,7 +202,7 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
   })
   // The player knows what a song is called. The first browser to hear it tells the others.
   r.patch('/rooms/:id/videos/:video', (req, res) => {
-    const row = jointFor(db, 'room', idOf(req.params.id), req.user.id), { title } = parse(z.object({ title: z.string().trim().min(1).max(200) }), req.body)
+    const row = jointFor(db, 'room', idOf(req.params.id), req.user.id), { title } = parse(z.object({ title: songTitle }), req.body)
     limit(String(req.user.id))
     const queue = queueOf(row), it = queue.find(v => v.id === req.params.video)
     if (it && it.title !== title) { saveQueue(row.id, queue.map(v => (v === it ? { ...v, title } : v))); changed(row.id) }
