@@ -1,5 +1,10 @@
 # Release notes
 
+## 1.28.2
+
+- **The server no longer crashes** when someone leaves before a picture has loaded.
+  - It happened on newer versions of Node, with pictures that go through your server, such as Discord banners.
+
 ## 1.28.1
 
 - **Blocks no longer crash after an update.** A page left open while VoidSync was updated now moves to the new version by itself.

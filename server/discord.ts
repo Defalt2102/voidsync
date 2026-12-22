@@ -1,13 +1,11 @@
 /** Linking a Discord account: banner, and suggestions of other people who linked theirs. */
 import { randomBytes } from 'node:crypto'
-import { Readable } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
 import { Router, type Request } from 'express'
 import { z } from 'zod'
 import type { DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
 import type { Hub } from './hub.ts'
-import { fetchImage } from './image.ts'
+import { fetchImage, passOn } from './image.ts'
 import { findUser, toMe } from './users.ts'
 import type { Me } from '../shared/types.ts'
 
@@ -99,7 +97,7 @@ export function discord(db: DB, hub: Hub, changed: (me: Me) => void) {
     const kind = u.discord_banner.startsWith('a_') ? 'gif' : 'webp'
     const img = await fetchImage('Discord', 'https://cdn.discordapp.com', `https://cdn.discordapp.com/banners/${u.discord_id}/${u.discord_banner}.${kind}?size=600`)
     res.set({ 'Content-Type': img.type, 'Cache-Control': 'private, max-age=604800, immutable' })
-    await pipeline(Readable.fromWeb(img.body as any), res).catch(() => {})
+    await passOn(img.body, res)
   })
 
   /** Picks up new banners and names while people are online. */

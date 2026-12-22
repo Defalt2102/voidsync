@@ -23,6 +23,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # Newer versions of Node treat some mistakes more strictly.
+      - run: npx --yes -p node@24 npm test
       - run: npm run build
       - name: Check the keys for signing
         if: github.ref == 'refs/heads/main'

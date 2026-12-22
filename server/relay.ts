@@ -2,14 +2,12 @@
  * A way around geo-blocks. Browsers ask here only after a site turned them away directly, see web/src/lib/relay.ts.
  * It reads public posts and pictures from fixed addresses, without anyone's sign-in or key.
  */
-import { Readable } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
 import { Router } from 'express'
 import { z } from 'zod'
 import { getText } from '../sources/upstream.ts'
 import { headers } from '../sources/pixiv.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
-import { danbooruImage, pixivImage } from './image.ts'
+import { danbooruImage, pixivImage, passOn } from './image.ts'
 
 /** `query` lists what may be asked. Anything else, such as a key, is dropped. */
 const FEEDS = [
@@ -33,8 +31,7 @@ export function relay() {
       limitImages(String(req.user.id))
       const img = await image(url.href)
       res.set({ 'Content-Type': img.type, 'Cache-Control': 'private, max-age=604800, immutable' })
-      // A closed tab mid-download is not an error worth reporting.
-      return void await pipeline(Readable.fromWeb(img.body as any), res).catch(() => {})
+      return void await passOn(img.body, res)
     }
     const feed = FEEDS.find(f => f.host === url.host && !url.username && f.paths.test(url.pathname))
     if (!feed) throw new HttpError(400, 'This address isn’t one VoidSync reads.')

@@ -1,6 +1,4 @@
 /** Feeds, lookups and images, for demo data or when SERVER_FEEDS is on. Normally browsers load these themselves. */
-import { Readable } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
 import { Router } from 'express'
 import { z } from 'zod'
 import { discordReady } from './discord.ts'
@@ -8,7 +6,7 @@ import { maxUpload } from './files.ts'
 import { HttpError, parse } from './http.ts'
 import { autocomplete } from '../sources/danbooru.ts'
 import { autocomplete as onGelbooru } from '../sources/gelbooru.ts'
-import { danbooruImage, gelbooruImage, pixivImage } from './image.ts'
+import { danbooruImage, gelbooruImage, pixivImage, passOn } from './image.ts'
 import * as demo from './demo.ts'
 import type { Features } from '../shared/types.ts'
 import type { Feeds } from '../sources/index.ts'
@@ -43,8 +41,7 @@ export function feedRoutes(feeds: Feeds | null, isDemo: boolean, closed: () => b
   for (const [path, load] of [['/pixiv/image', pixivImage], ['/danbooru/image', danbooruImage], ['/gelbooru/image', gelbooruImage]] as const) r.get(path, async (req, res) => {
     const img = await load(parse(z.string().max(500), req.query.u))
     res.set({ 'Content-Type': img.type, 'Cache-Control': 'private, max-age=604800, immutable' })
-    // A closed tab mid-download is not an error worth reporting.
-    await pipeline(Readable.fromWeb(img.body as any), res).catch(() => {})
+    await passOn(img.body, res)
   })
 
   r.get('/youtube/channel/:handle', async (req, res) => {
