@@ -9,12 +9,13 @@ import { toggleFollow, useLibrary } from '../state/library.ts'
 import { signOut, updateMe, useSession } from '../state/session.ts'
 import { useUI } from '../state/ui.ts'
 import { Accounts } from './Accounts.tsx'
+import { part } from '../lib/fresh.ts'
 import { PingSettings } from './Pings.tsx'
 import { ProfilePicture } from './ProfilePicture.tsx'
 import { Blocked, Password, Sharing, Status } from './You.tsx'
 import { Avatar, bannerStyle, IconButton, spring, SuggestInput, Toggle } from './ui.tsx'
 
-const Admin = lazy(() => import('./Admin.tsx').then(m => ({ default: m.Admin })))
+const Admin = lazy(() => part(() => import('./Admin.tsx')).then(m => ({ default: m.Admin })))
 const titles = { follows: 'Following', profile: 'Your profile', admin: 'Admin' }
 
 type Found = { value: string; label: string }

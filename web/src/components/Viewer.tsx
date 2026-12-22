@@ -9,7 +9,8 @@ import { useUI, type View } from '../state/ui.ts'
 import { IconButton } from './ui.tsx'
 import './viewer.css'
 
-const Article = lazy(() => import('./Article.tsx'))
+import { part } from '../lib/fresh.ts'
+const Article = lazy(() => part(() => import('./Article.tsx')))
 function Picture({ src, title }: { src: string; title: string }) {
   const image = useRemoteImage(src)
   return image.failed ? <p>This picture didn’t load.</p> : <img className="whole" src={image.src} alt={title} referrerPolicy="no-referrer" onError={image.onError} />

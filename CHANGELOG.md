@@ -1,5 +1,10 @@
 # Release notes
 
+## 1.28.1
+
+- **Blocks no longer crash after an update.** A page left open while VoidSync was updated now moves to the new version by itself.
+- **When a block does crash,** it says why.
+
 ## 1.28.0
 
 - **New block: Gelbooru.** It works like the Danbooru block, with the same settings.

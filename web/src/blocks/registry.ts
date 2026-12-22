@@ -2,14 +2,15 @@
 import { lazy, type ComponentType } from 'react'
 import { Activity, Boxes, CalendarDays, Clock, Dices, Drama, Hourglass, Image, Images, Library, ListChecks, MessagesSquare, MonitorPlay, Newspaper, Palette, PencilLine, Radio, RadioTower, StickyNote, TvMinimalPlay, type LucideIcon } from 'lucide-react'
 import type { Block, BlockType } from '../../../shared/types.ts'
+import { part } from '../lib/fresh.ts'
 import { XLogo } from './XLogo.tsx'
 
 export interface BlockProps { block: Block; config: Record<string, any>; setConfig: (c: Record<string, unknown>) => void }
 interface Module { View: ComponentType<BlockProps>; Settings: ComponentType<BlockProps> }
 const load = (icon: LucideIcon | typeof XLogo, file: () => Promise<Module>) => ({
   icon,
-  View: lazy(() => file().then(m => ({ default: m.View }))),
-  Settings: lazy(() => file().then(m => ({ default: m.Settings }))),
+  View: lazy(() => part(file).then(m => ({ default: m.View }))),
+  Settings: lazy(() => part(file).then(m => ({ default: m.Settings }))),
 })
 /** Everything but groups, which components/Mat.tsx draws. */
 export type ViewType = Exclude<BlockType, 'group'>

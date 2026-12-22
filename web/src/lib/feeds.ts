@@ -8,6 +8,7 @@ import { HttpError } from '../../../shared/error.ts'
 import type { Watcher } from '../../../sources/watcher.ts'
 import { useSession } from '../state/session.ts'
 import { get } from './api.ts'
+import { part } from './fresh.ts'
 import { useCompanion } from './companion.ts'
 import { reach, useBlocked } from './relay.ts'
 import { watchServerFeed } from './live.ts'
@@ -21,10 +22,10 @@ export const useEpoch = create<{ n: number }>(() => ({ n: 0 }))
 let loading: ReturnType<typeof start> | undefined
 export const local = () => (loading ??= start())
 async function start() {
-  const [sources, up, { Watcher }, { keys }, danbooru, gelbooru, pixiv, streams] = await Promise.all([
+  const [sources, up, { Watcher }, { keys }, danbooru, gelbooru, pixiv, streams] = await part(() => Promise.all([
     import('../../../sources/index.ts'), import('../../../sources/upstream.ts'), import('../../../sources/watcher.ts'), import('../../../sources/keys.ts'),
     import('../../../sources/danbooru.ts'), import('../../../sources/gelbooru.ts'), import('../../../sources/pixiv.ts'), import('../../../sources/streams.ts'),
-  ])
+  ]))
   up.setTransport(async (url, headers) => {
     if (useCompanion.getState().version) return reach(url.href, headers)
     // Danbooru is the one site that lets web pages read it.
