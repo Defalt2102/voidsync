@@ -47,13 +47,12 @@ A guide opens by itself when a computer doesn't have it yet, and any time from t
 2. Open `chrome://extensions` and turn on *Developer mode*.
 3. Drag the zip onto that page. No unpacking needed. If dragging doesn't work, unpack it and choose *Load unpacked*.
 
-**In Firefox,** the guide has you open `about:debugging#/runtime/this-firefox` and load the downloaded file there. Firefox forgets it when it closes, because normal Firefox only keeps extensions signed by Mozilla. Firefox Developer Edition keeps it once `xpinstall.signatures.required` is false in `about:config`.
+**In Firefox,** the guide has an *Add to Firefox* button. It installs `signed/companion-<version>.xpi`, which Mozilla signed, because normal Firefox only keeps signed extensions.
 
-As the owner of the repository you can have it signed, so everyone adds it with one click and keeps it:
+A new companion version has to be signed again, with the same Mozilla account. Without a signed file, the guide falls back to loading it through `about:debugging`, which Firefox forgets when it closes. Two ways to sign:
 
-1. Make a free account on [addons.mozilla.org](https://addons.mozilla.org/developers/addon/api/key/) and create API credentials there.
-2. On GitHub, under *Settings, Secrets and variables, Actions*, save them as `AMO_ISSUER` and `AMO_SECRET`.
-3. Under *Actions*, run *Release* once. It has the companion signed and puts it into `signed/`. Update your server afterwards. New companion versions are signed by themselves.
+- **By hand:** run `node scripts/companion.ts --firefox <folder>`, zip the folder's contents, upload that on [addons.mozilla.org](https://addons.mozilla.org/developers/) as *On your own*, and save the signed file as `signed/companion-<version>.xpi`.
+- **By itself:** create API credentials on [addons.mozilla.org](https://addons.mozilla.org/developers/addon/api/key/) and save them on GitHub under *Settings, Secrets and variables, Actions* as `AMO_ISSUER` and `AMO_SECRET`. The release workflow then signs new versions.
 
 Updates work the same way and replace the old version. To connect the companion to another VoidSync, open that page and click the companion's icon. Clicking it again disconnects. Browsers don't allow websites to install extensions by themselves; only a listing in the Chrome Web Store would make it a single click.
 

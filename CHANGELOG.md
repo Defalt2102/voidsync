@@ -1,5 +1,10 @@
 # Release notes
 
+## 1.27.1
+
+- **Firefox now keeps the companion.** Mozilla signed it, so you add it once, with one click.
+  - Added it before? The guide offers the lasting one after you restart Firefox.
+
 ## 1.27.0
 
 ### Firefox
