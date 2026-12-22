@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { FlipVertical2, Minus, Plus, RotateCw } from 'lucide-react'
 import { errorText } from '../lib/api.ts'
 import { drawCut, fitCut, MAX_ZOOM, whole, zoomCut, type Cut } from '../lib/crop.ts'
-import { cutAvatar, MAX_AVATAR, upload } from '../lib/upload.ts'
+import { bitmapOf, cutAvatar, MAX_AVATAR, upload } from '../lib/upload.ts'
 import { IconButton, Toggle } from './ui.tsx'
 import './avatar.css'
 
@@ -20,7 +20,7 @@ export function AvatarCrop({ file, onDone }: { file: File; onDone: () => void })
   useEffect(() => { dialog.current!.showModal() }, [])
   useEffect(() => {
     let here = true, mine: ImageBitmap | undefined
-    createImageBitmap(file).then(i => { mine = i; if (here) setImg(i); else i.close() }, () => { if (here) setError('This file isn’t an image your browser can read.') })
+    bitmapOf(file).then(i => { mine = i; if (here) setImg(i); else i.close() }, () => { if (here) setError('This file isn’t an image your browser can read.') })
     return () => { here = false; mine?.close() }
   }, [file])
   const shown = keep ? whole : cut

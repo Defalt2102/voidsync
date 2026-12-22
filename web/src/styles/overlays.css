@@ -23,6 +23,8 @@
 @keyframes fade { from { opacity: 0 } }
 .stage { position: relative; min-width: 0; min-height: 0; display: grid; place-items: center; overflow: hidden; padding: 28px 70px; grid-template: minmax(0, 1fr) / minmax(0, 1fr) }
 .stage img { max-width: 100%; max-height: 100%; height: 100%; width: auto; min-width: 0; object-fit: contain; border-radius: 14px; background-size: contain; background-position: center; background-repeat: no-repeat }
+.stage .film { width: 100%; height: 100%; min-height: 0; display: grid; place-items: center; grid-template: minmax(0, 1fr) / minmax(0, 1fr) }
+.stage video { max-width: 100%; max-height: 100%; height: 100%; min-width: 0; object-fit: contain; border-radius: 14px; background: #000 }
 .stage .nav { position: absolute; top: 50%; translate: 0 -50%; width: 46px; height: 46px; background: var(--surface); color: var(--ink); border-radius: 50% }
 .stage .prev { left: 14px }
 .stage .next { right: 14px }

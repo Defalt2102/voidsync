@@ -59,7 +59,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
         imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
         mediaSrc: ["'self'", 'blob:', 'https:'],
         fontSrc: ["'self'", 'data:'],
-        connectSrc: ["'self'", 'ws:', 'wss:', 'https://api.klipy.com', 'https://danbooru.donmai.us', 'https://graphql.anilist.co', 'https://accounts.spotify.com', 'https://api.spotify.com', 'https://open.spotify.com'],
+        connectSrc: ["'self'", 'ws:', 'wss:', 'https://api.klipy.com', 'https://danbooru.donmai.us', /* Videos, see web/public/clips.js. */ 'https://cdn.donmai.us', 'https://*.gelbooru.com', 'https://graphql.anilist.co', 'https://accounts.spotify.com', 'https://api.spotify.com', 'https://open.spotify.com'],
         frameSrc: ['https://www.youtube-nocookie.com', 'https://player.twitch.tv', 'https://clips.twitch.tv', 'https://player.kick.com', 'https://player.vimeo.com', 'https://player.bilibili.com', 'https://embed.nicovideo.jp', 'https://syndication.twitter.com', 'https://platform.twitter.com', 'https://x.com', 'https://w.soundcloud.com', 'https://open.spotify.com', 'https://sdk.scdn.co'],
         objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"],
       },

@@ -14,6 +14,8 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Going around geo-blocks (server / client) | `server/relay.ts` / `web/src/lib/relay.ts` |
 | Browser extension / the page's side of it | `extension/` / `web/src/lib/companion.ts` |
 | The companion in Firefox: manifest / signing (makes `signed/*.xpi`, the guide then offers one click) | `shared/companion.ts` / `scripts/companion.ts`, `.github/workflows/release.yml` |
+| Videos from Danbooru and Gelbooru: ways to them / the player / why it needs a service worker | `web/src/lib/clips.ts`, `fetchVideo` in `server/image.ts` / `web/src/components/ArtVideo.tsx` / `web/public/clips.js` |
+| Which files can be shared, told by their content; cleaning JPEGs | `shared/media.ts` |
 | Overlay for articles, posts, videos | `web/src/lib/inside.ts`, `web/src/components/Viewer.tsx`, `web/src/lib/article.ts` |
 | Files gone after an update of the server, when a page was open | `web/src/lib/fresh.ts` (wrap every lazy `import()` in `part`), `web/src/components/Boundary.tsx` |
 | What's new after an update | `web/src/components/WhatsNew.tsx`, `web/src/lib/notes.ts` (reads `CHANGELOG.md`) |
@@ -101,7 +103,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 - The server runs TypeScript without a build step: no enums, no parameter properties, `.ts` in imports, `import type` for types.
 - Danbooru answers 403 to pictures inside other sites unless the referer is its own. Only the companion can set that, so without it `useWalled` (`remoteImage.ts`) explains instead of showing holes.
 - KLIPY is called from the browser only, never through the server or a cache. Its terms require it.
-- The server never fetches an address supplied by a user, except images on `i.pximg.net`, `cdn.donmai.us` and `img*.gelbooru.com` (`server/image.ts`), and the few fixed addresses in `server/relay.ts`. The relay never gets a key, cookie or sign-in.
+- The server never fetches an address supplied by a user, except images and videos on `i.pximg.net`, `cdn.donmai.us` and `img*.gelbooru.com` (`server/image.ts`), and the few fixed addresses in `server/relay.ts`. The relay never gets a key, cookie or sign-in.
 
 Check with `npm run typecheck`, `npm test`, `npm run build`. `npm run demo` runs without outside sources.
 

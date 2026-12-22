@@ -29,8 +29,8 @@ export function relay() {
     const image = Object.hasOwn(IMAGES, url.host) && !url.username ? IMAGES[url.host] : null
     if (image) {
       limitImages(String(req.user.id))
-      const img = await image(url.href)
-      res.set({ 'Content-Type': img.type, 'Cache-Control': 'private, max-age=604800, immutable' })
+      const img = await image(url.href, req.headers.range)
+      res.status(img.status ?? 200).set({ ...img.headers, 'Content-Type': img.type, 'Cache-Control': 'private, max-age=604800, immutable' })
       return void await passOn(img.body, res)
     }
     const feed = FEEDS.find(f => f.host === url.host && !url.username && f.paths.test(url.pathname))

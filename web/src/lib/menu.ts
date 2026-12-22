@@ -13,6 +13,7 @@ import { useSession } from '../state/session.ts'
 import { sendMessage, titleOf, useSocial, writable } from '../state/social.ts'
 import { openArt, toast } from '../state/ui.ts'
 import { errorText } from './api.ts'
+import { readable } from './clips.ts'
 import { useCompanion } from './companion.ts'
 import { complete } from './details.ts'
 import { openInside, openWindow } from './inside.ts'
@@ -56,13 +57,14 @@ function folderItem(art: Art): Item {
     ...(now ? [{ label: 'Take out of the folder', icon: FolderMinus, run: () => putInFolder(art, null) }] : [])] }
 }
 export function artItems(art: Art, open?: () => void): Section[] {
-  const saved = useLibrary.getState().saved.has(art.key), reachable = !!useCompanion.getState().version || !art.full.startsWith('https:')
+  const saved = useLibrary.getState().saved.has(art.key), film = !!art.video && readable(art.video), reachable = !!useCompanion.getState().version || !art.full.startsWith('https:')
   return [
     [open && { label: 'Open with tags', icon: Maximize2, run: open },
       { label: saved ? 'Remove from collection' : 'Save to collection', icon: saved ? StarOff : Star, run: () => toggleSave(art) },
       folderItem(art),
       shareItem({ attachment: { art } }), followItem(art.source, art.artistKey, art.artist)],
-    [reachable && { label: 'Download picture', icon: FolderDown, run: doing(() => complete(art).then(a => savePicture(a.full, `${a.title} by ${a.artist}`))) },
+    [film && { label: 'Download video', icon: FolderDown, run: doing(() => complete(art).then(a => savePicture(a.video!, `${a.title} by ${a.artist}`))) },
+      reachable && !art.video && { label: 'Download picture', icon: FolderDown, run: doing(() => complete(art).then(a => savePicture(a.full, `${a.title} by ${a.artist}`))) },
       reachable && canCopyPictures() && { label: 'Copy picture', icon: Images, run: doing(() => complete(art).then(a => copyPicture(a.full)), 'Picture copied.') },
       copyItem('Copy link', art.url), windowItem(art.url)],
   ]

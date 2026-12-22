@@ -1,11 +1,13 @@
 /** Gets files ready and sends them, with progress. */
 import { drawCut, type Cut } from './crop.ts'
+import { cleanJpeg, HEAD, sniff } from '../../../shared/media.ts'
 import { ApiError, clientId } from './api.ts'
 
+/** `preview` is empty for a video this browser can't play. */
 export interface Ready { blob: Blob; w: number; h: number; video: boolean; preview: string }
 
 const canvasBlob = (c: HTMLCanvasElement, type: string, q: number) => new Promise<Blob>((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error('This image can’t be read.'))), type, q))
-function draw(img: ImageBitmap, w: number, h: number) {
+function draw(img: CanvasImageSource, w: number, h: number) {
   const c = document.createElement('canvas')
   c.width = w; c.height = h
   const g = c.getContext('2d')!
@@ -14,24 +16,66 @@ function draw(img: ImageBitmap, w: number, h: number) {
   return c
 }
 
-/** Measures a file. Photos are saved anew, which drops the place they were taken from the file. */
+/** Files that were pasted. Some programs only put a picture into the text they copy. */
+export function filesIn(data: DataTransfer): File[] {
+  const files = data.files.length ? [...data.files] : [...data.items].filter(i => i.kind === 'file').flatMap(i => i.getAsFile() ?? [])
+  if (files.length || data.getData('text/plain').trim()) return files
+  const [, type, code] = data.getData('text/html').match(/<img[^>]+src="data:(image\/[\w+-]+);base64,([A-Za-z0-9+/=\s]+)"/) ?? []
+  try { return code ? [new File([Uint8Array.from(atob(code), c => c.charCodeAt(0))], 'picture', { type })] : [] } catch { return [] }
+}
+
+/** Some browsers mix noise into what's drawn, against tracking. A picture must not go through that. */
+let honest: boolean | undefined
+function canDraw() {
+  if (honest !== undefined) return honest
+  const c = document.createElement('canvas'), g = c.getContext('2d')!
+  c.width = c.height = 16; g.fillStyle = '#3c5a78'; g.fillRect(0, 0, 16, 16)
+  try { const { data } = g.getImageData(0, 0, 16, 16); honest = data.every((v, i) => v === [60, 90, 120, 255][i % 4]) } catch { honest = false }
+  return honest
+}
+/** Shows pictures browsers can show, also ones that end too early. */
+async function look(blob: Blob) {
+  const img = new Image(), src = URL.createObjectURL(blob)
+  img.src = src
+  const ok = await img.decode().then(() => true, () => false)
+  return ok && img.naturalWidth ? { img, src, w: img.naturalWidth, h: img.naturalHeight } : (URL.revokeObjectURL(src), null)
+}
+async function film(blob: Blob): Promise<Ready> {
+  const preview = URL.createObjectURL(blob), v = document.createElement('video')
+  v.preload = 'metadata'; v.muted = true
+  const ok = await new Promise<boolean>(done => { v.onloadedmetadata = () => done(true); v.onerror = () => done(false); setTimeout(done, 8000, false); v.src = preview })
+  const { videoWidth: w, videoHeight: h } = v
+  v.removeAttribute('src')
+  if (ok && w) return { blob, w, h, video: true, preview }
+  URL.revokeObjectURL(preview)
+  return { blob, w: 480, h: 270, video: true, preview: '' }
+}
+
+/** For cutting. A picture that ends too early is taken as far as it goes. */
+export const bitmapOf = (file: File) => createImageBitmap(file).catch(async e => {
+  const seen = await look(file)
+  if (!seen) throw e
+  try { return await createImageBitmap(seen.img) } finally { URL.revokeObjectURL(seen.src) }
+})
+
+const MAX_SIDE = 3000
+/** Measures a file. Photos lose what the camera noted, such as the place, and very big ones are made smaller. */
 export async function prepare(file: File): Promise<Ready> {
-  if (file.type.startsWith('video/')) {
-    const preview = URL.createObjectURL(file), v = document.createElement('video')
-    v.preload = 'metadata'; v.muted = true
-    const ok = await new Promise<boolean>(done => { v.onloadedmetadata = () => done(true); v.onerror = () => done(false); v.src = preview })
-    if (!ok || !v.videoWidth) { URL.revokeObjectURL(preview); throw new Error('Your browser can’t play this video. Try an MP4.') }
-    return { blob: file, w: v.videoWidth, h: v.videoHeight, video: true, preview }
+  const type = sniff(new Uint8Array(await file.slice(0, HEAD).arrayBuffer()))
+  if (type?.startsWith('video/')) return film(file)
+  if (type === 'image/heic') throw new Error(`“${file.name}” is an HEIC photo, which most browsers can’t show. Save it as a JPG first.`)
+  if (!type) throw new Error(`“${file.name}” isn’t an image or video VoidSync can share.`)
+  let blob: Blob = file.type === type ? file : new Blob([file], { type })
+  if (type === 'image/jpeg') { const parts = cleanJpeg(new Uint8Array(await file.arrayBuffer())); if (parts) blob = new Blob(parts as BlobPart[], { type }) }
+  const seen = await look(blob)
+  if (!seen) throw new Error(`“${file.name}” is damaged and can’t be read.`)
+  let { w, h } = seen
+  if (type === 'image/jpeg' && Math.max(w, h) > MAX_SIDE && canDraw()) {
+    const s = MAX_SIDE / Math.max(w, h), small = await canvasBlob(draw(seen.img, Math.round(w * s), Math.round(h * s)), 'image/jpeg', 0.9).catch(() => null)
+    if (small) { blob = small; w = Math.round(w * s); h = Math.round(h * s) }
   }
-  const img = await createImageBitmap(file).catch(() => { throw new Error('This file isn’t an image or video VoidSync can share.') })
-  let blob: Blob = file, { width: w, height: h } = img
-  if (file.type === 'image/jpeg') {
-    const s = Math.min(1, 3000 / Math.max(w, h))
-    w = Math.round(w * s); h = Math.round(h * s)
-    blob = await canvasBlob(draw(img, w, h), 'image/jpeg', 0.9)
-  }
-  img.close()
-  return { blob, w, h, video: false, preview: URL.createObjectURL(blob) }
+  URL.revokeObjectURL(seen.src)
+  return { blob, w: Math.min(w, 20_000), h: Math.min(h, 20_000), video: false, preview: URL.createObjectURL(blob) }
 }
 
 export const MAX_AVATAR = 4_000_000

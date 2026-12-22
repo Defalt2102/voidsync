@@ -43,15 +43,17 @@ function describe(tags: string[], id: number) {
 }
 export function parseList(html: string): Listed[] {
   learn(html)
-  return [...html.matchAll(/<a id="p(\d+)"[^>]*>\s*<img src="(https:\/\/img\d\.gelbooru\.com)\/+thumbnails\/(\w\w\/\w\w)\/thumbnail_(\w{32})\.jpg" title="([^"]*)"/g)].flatMap(([, n, host, folder, hash, title]) => {
+  return [...html.matchAll(/<a id="p(\d+)"[^>]*>\s*<img src="(https:\/\/img\d\.gelbooru\.com)\/+thumbnails\/(\w\w\/\w\w)\/thumbnail_(\w{32})\.jpg" title="([^"]*)"(?:[^>]*?class="(\w*)")?/g)].flatMap(([, n, host, folder, hash, title, look]) => {
     const words = decode(title).split(/\s+/).filter(Boolean), rating = words.findLast(w => w.startsWith('rating:'))?.slice(7) ?? ''
     // Without a rating it isn't known what this is.
     if (!RATINGS.includes(rating)) return []
-    const id = Number(n), all = words.filter(w => !/^(rating:[a-z]+|score:-?\d+)$/.test(w)), sample = `${host}/samples/${folder}/sample_${hash}.jpg`
+    // Videos have a still in full size, and are offered as MP4 whatever they were.
+    const film = look === 'webm' && `${host}/images/${folder}/${hash}`
+    const id = Number(n), all = words.filter(w => !/^(rating:[a-z]+|score:-?\d+)$/.test(w)), sample = film ? `${film}.jpg` : `${host}/samples/${folder}/sample_${hash}.jpg`
     return [{
       key: `gelbooru:${id}`, source: 'gelbooru' as const, ...describe(all, id), id, rating, all,
       // Small pictures have no sample. The page then falls back to the thumbnail, see remoteImage.ts.
-      thumb: sample, full: sample, w: 0, h: 0, url: page({ page: 'post', s: 'view', id: n }), createdAt: '',
+      thumb: sample, full: sample, w: 0, h: 0, url: page({ page: 'post', s: 'view', id: n }), createdAt: '', ...(film && { video: `${film}.mp4` }),
     }]
   })
 }
@@ -63,11 +65,12 @@ export function parsePost(html: string, id: number): Partial<Art> | null {
   if (!posted) return null
   learn(html)
   const all = decode(tags ?? '').split(/\s+/).filter(Boolean), image = html.match(/<img[^>]*id="image"[^>]*src="([^"]+)"/)?.[1]?.replace(/(\.com)\/+/, '$1/')
+  const video = html.match(/<source src="(https:\/\/[\w-]+\.gelbooru\.com\/[^"]+\.(?:mp4|webm))"/)?.[1]?.replace(/(\.com)\/+/, '$1/')
   const { artist, ...rest } = describe(all, id)
   return {
     ...(all.length ? { ...rest, artist: artist || 'Unknown artist' } : { artist: 'Unknown artist' }),
     ...(size && { w: +size[1], h: +size[2] }), ...(rating && { explicit: rating === 'questionable' || rating === 'explicit' }),
-    ...(image && /\.(jpe?g|png|gif|webp|avif)$/i.test(image) && { full: decode(image) }),
+    ...(image && /\.(jpe?g|png|gif|webp|avif)$/i.test(image) && { full: decode(image) }), ...(video && { video }),
     // Gelbooru's clock runs on Chicago's winter time.
     createdAt: new Date(`${posted[1]}T${posted[2]}-06:00`).toISOString(),
   }

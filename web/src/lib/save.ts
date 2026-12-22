@@ -1,4 +1,6 @@
 /** Saving and copying things to the person's own computer. */
+import { ending } from '../../../shared/media.ts'
+import { clip } from './clips.ts'
 import { reach } from './relay.ts'
 import { useCompanion } from './companion.ts'
 import { imageUrl, original } from './remoteImage.ts'
@@ -27,7 +29,7 @@ export async function picture(url: string): Promise<Blob> {
   return res.blob()
 }
 export async function savePicture(url: string, title: string) {
-  const b = await picture(url), type = b.type.split(';')[0].split('/')[1]?.replace('jpeg', 'jpg').replace('svg+xml', 'svg') ?? 'jpg'
+  const b = await (/\.(mp4|webm)$/.test(original(url)) ? clip(url) : picture(url)), type = ending(b.type)
   save(b, `${title.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || 'picture'}.${type}`)
 }
 /** Clipboards only take PNG. */

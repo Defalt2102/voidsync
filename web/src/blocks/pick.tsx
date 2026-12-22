@@ -96,6 +96,7 @@ function Picture({ art }: { art: Art }) {
   return (
     <div className={`random-pic ${ready ? 'in' : ''}`} draggable onDragStart={e => dragArt(e, art)}>
       <button type="button" aria-label={`${art.title} by ${art.artist}`} onClick={openOne(art)}>{failed ? <span className="dim">The picture didn’t load</span> : <img src={src} alt="" draggable={false} referrerPolicy="no-referrer" onError={onError} onLoad={() => setReady(true)} />}</button>
+      {art.video && <span className="clip-mark"><Play size={13} /></span>}
       <SaveButton art={art} />
     </div>
   )

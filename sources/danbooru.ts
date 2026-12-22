@@ -46,6 +46,8 @@ export function toArt(p: any): (Art & { rating: string; all: string[] }) | null 
   const full = isImage ? p.large_file_url ?? p.file_url : thumb
   // Banned and restricted posts come without file URLs.
   if (!p.id || !thumb || !full) return null
+  // Animations made of single pictures come as a video too.
+  const video = ['mp4', 'webm', 'zip'].includes(p.file_ext) ? [p.file_ext === 'zip' ? null : p.file_url, p.large_file_url, variant('sample')].find(u => /\.(mp4|webm)$/.test(u ?? '')) : undefined
   const artists = words(p.tag_string_artist)
   const characters = words(p.tag_string_character)
   const all = [...artists, ...characters, ...words(p.tag_string_copyright), ...words(p.tag_string_general), ...words(p.tag_string_meta)]
@@ -55,7 +57,7 @@ export function toArt(p: any): (Art & { rating: string; all: string[] }) | null 
     artist: artists.map(pretty).join(', ') || 'Unknown artist', artistKey: artists[0] ?? '',
     tags: all.slice(0, 60), all,
     thumb, full, w: p.image_width || 1, h: p.image_height || 1,
-    url: `${BASE}/posts/${p.id}`, createdAt: p.created_at, rating: p.rating,
+    url: `${BASE}/posts/${p.id}`, createdAt: p.created_at, rating: p.rating, ...(video && { video }),
   }
 }
 

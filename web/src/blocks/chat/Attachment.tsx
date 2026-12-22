@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Drama, EyeOff, FolderDown, FolderHeart, Hourglass, Images, ListChecks, Maximize2, PencilLine, RadioTower, TvMinimalPlay, UsersRound, type LucideIcon } from 'lucide-react'
+import { Drama, EyeOff, Film, FolderDown, FolderHeart, Hourglass, Images, ListChecks, Maximize2, PencilLine, Play, RadioTower, TvMinimalPlay, UsersRound, type LucideIcon } from 'lucide-react'
 import type { Art, Attachment as Shared, Joint } from '../../../../shared/types.ts'
 import { SaveButton } from '../../components/SaveButton.tsx'
 import { errorText } from '../../lib/api.ts'
@@ -56,7 +56,7 @@ function Post({ art }: { art: Art }) {
   return (
     <div className="shared post" style={{ width: Math.max(200, widthOf(art)) }} draggable onDragStart={e => dragArt(e, art)} onContextMenu={e => offer(e, ...artItems(art, open))}>
       <button type="button" className="open" aria-label={`${art.title} by ${art.artist}. Show tags and details`} onClick={open}>
-        <span className="pic" style={{ aspectRatio: Math.max(0.62, art.w / art.h) }}>{failed ? <small>The picture didn’t load</small> : <img src={src} alt="" draggable={false} referrerPolicy="no-referrer" onError={onError} />}</span>
+        <span className="pic" style={{ aspectRatio: Math.max(0.62, art.w / art.h) }}>{failed ? <small>The picture didn’t load</small> : <img src={src} alt="" draggable={false} referrerPolicy="no-referrer" onError={onError} />}{art.video && <span className="clip-mark"><Play size={24} /></span>}</span>
         <span className="about"><b>{art.title}</b><small>{art.artist}{art.tags.length > 0 && `, ${art.tags.length} tags`}</small></span>
       </button>
       <SaveButton art={art} />
@@ -105,13 +105,16 @@ function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' | 'album' | '
   const { src, failed, onError } = useRemoteImage(a.src)
   const [gone, setGone] = useState(false)
   if (failed && a.kind === 'art') return <p><a href={a.link} target="_blank" rel="noreferrer">{a.title || 'Open the artwork'}</a></p>
+  if (gone && a.kind === 'video') return (
+    <div className="shared invite"><Film size={22} /><span><b>Video</b><small>Can’t play here</small></span>
+      <button type="button" className="btn" onClick={() => void savePicture(a.src, 'VoidSync video').catch(e => toast(errorText(e)))}>Download</button></div>)
   if (failed || gone) return <p className="dim">This {a.kind === 'video' ? 'video' : 'image'} isn’t available anymore.</p>
   const img = <img src={src} alt={a.title || 'Shared image'} draggable={false} referrerPolicy="no-referrer" onError={onError} />
   const view = () => show({ kind: 'image', src: a.src, title: a.title, url: a.kind === 'art' ? a.link : `${location.origin}${a.src}` })
   return (
     <div className="shared" style={{ width: widthOf(a), aspectRatio: `${a.w}/${a.h}` }}
       onContextMenu={e => { if (a.kind === 'image' || a.kind === 'video') offer(e, [a.kind === 'image' && { label: 'View picture', icon: Maximize2, run: view }, { label: a.kind === 'video' ? 'Download video' : 'Download picture', icon: FolderDown, run: () => void savePicture(a.src, `VoidSync ${a.kind}`).catch(() => {}) }]) }}>
-      {a.kind === 'video' ? <video src={a.src} controls preload="metadata" playsInline onError={() => setGone(true)} />
+      {a.kind === 'video' ? <video src={a.src} controls preload="metadata" playsInline onLoadedMetadata={e => { if (!e.currentTarget.videoWidth) setGone(true) }} onError={() => setGone(true)} />
         : a.kind === 'gif' ? <>{img}<FavoriteGif gif={a} /></>
         : <button type="button" aria-label={a.title || 'View picture'} title={a.title} onClick={view}>{img}</button>}
     </div>

@@ -46,8 +46,8 @@ export function feedRoutes(feeds: Feeds | null, isDemo: boolean, closed: () => b
     res.json({ id, name: isDemo ? `Artist ${id}` : await pixiv.artistName(id) })
   })
   for (const [path, load] of [['/pixiv/image', pixivImage], ['/danbooru/image', danbooruImage], ['/gelbooru/image', gelbooruImage]] as const) r.get(path, async (req, res) => {
-    const img = await load(parse(z.string().max(500), req.query.u))
-    res.set({ 'Content-Type': img.type, 'Cache-Control': 'private, max-age=604800, immutable' })
+    const img = await load(parse(z.string().max(500), req.query.u), req.headers.range)
+    res.status(img.status ?? 200).set({ ...img.headers, 'Content-Type': img.type, 'Cache-Control': 'private, max-age=604800, immutable' })
     await passOn(img.body, res)
   })
 

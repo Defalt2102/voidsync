@@ -1,6 +1,6 @@
 import { HttpError } from '../shared/error.ts'
 
-const UA = 'VoidSync/1.0 (self-hosted dashboard)'
+export const UA = 'VoidSync/1.0 (self-hosted dashboard)'
 
 /** At most a few parallel requests per site, so long follow lists stay polite. */
 const PARALLEL = 5

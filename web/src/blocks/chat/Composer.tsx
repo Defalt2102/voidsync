@@ -2,7 +2,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { BarChart3, EyeOff, Image, Pencil, Plus, Reply, SendHorizontal, Smile, X } from 'lucide-react'
+import { BarChart3, EyeOff, Film, Image, Pencil, Plus, Reply, SendHorizontal, Smile, X } from 'lucide-react'
 import type { Art, Gif, Message, Outgoing, User } from '../../../../shared/types.ts'
 import { EmojiPicker } from '../../components/EmojiPicker.tsx'
 import { IconButton, spring } from '../../components/ui.tsx'
@@ -12,7 +12,7 @@ import { gifSent } from '../../lib/klipy.ts'
 import { sendLive } from '../../lib/live.ts'
 import type { Spot } from '../../lib/popover.ts'
 import { imageUrl } from '../../lib/remoteImage.ts'
-import { prepare, upload } from '../../lib/upload.ts'
+import { filesIn, prepare, upload } from '../../lib/upload.ts'
 import { useSession } from '../../state/session.ts'
 import { editMessage, gist, sendMessage } from '../../state/social.ts'
 import { toast } from '../../state/ui.ts'
@@ -62,6 +62,7 @@ export function Composer({ chatId, people, focus, reply, replyName, editing, onR
       try {
         const r = await prepare(f)
         if (r.blob.size > max) { URL.revokeObjectURL(r.preview); throw new Error(`“${f.name}” is too big. The limit is ${Math.floor(max / 1048576)} MB.`) }
+        if (r.video && !r.preview) toast(`Your browser can’t play “${f.name}”. You can still share it, and others can download it.`)
         const key = ++keys, stop = new AbortController()
         setItems(all => [...all, { key, preview: r.preview, video: r.video, part: 0, stop }])
         try {
@@ -153,7 +154,7 @@ export function Composer({ chatId, people, focus, reply, replyName, editing, onR
       {names.length > 0 && <Mentions list={names} active={Math.min(active, names.length - 1)} onPick={mention} onPoint={setActive} />}
       {items.length > 0 && !editing && <ul className="pending"><AnimatePresence mode="popLayout">{items.map(i => (
         <motion.li key={i.key} layout initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={spring}>
-          {i.post ? <span className="post-chip"><XLogo size={18} /><small>{i.post.handle ? `@${i.post.handle}` : 'Post'}</small></span> : i.video ? <video src={i.preview} muted preload="metadata" /> : <img src={i.preview} alt="" draggable={false} referrerPolicy="no-referrer" />}
+          {i.post ? <span className="post-chip"><XLogo size={18} /><small>{i.post.handle ? `@${i.post.handle}` : 'Post'}</small></span> : i.video ? i.preview ? <video src={i.preview} muted preload="metadata" /> : <span className="post-chip"><Film size={18} /><small>Video</small></span> : <img src={i.preview} alt="" draggable={false} referrerPolicy="no-referrer" />}
           {!i.out && !i.post && <progress value={i.part} aria-label="Uploading" />}
           {/* Danbooru says so itself. For your own files, you do. */}
           {i.post ? null : i.out && 'art' in i.out ? i.explicit && <span className="mark on" title="Explicit. It’s blurred for people who haven’t turned that on"><EyeOff size={13} /></span>
@@ -164,11 +165,11 @@ export function Composer({ chatId, people, focus, reply, replyName, editing, onR
         <IconButton label="Add something" disabled={!!editing} onClick={e => openMenu(e.currentTarget, [{ label: 'Image or video', icon: Image, run: () => file.current!.click() }, { label: 'Poll', icon: BarChart3, run: () => { setGifs(false); setPoll(true) } }])}><Plus size={19} /></IconButton>
         <button disabled={!!editing} type="button" className={`gif-btn ${gifs ? 'on' : ''}`} aria-expanded={gifs} onClick={() => { setPoll(false); setGifs(!gifs) }}>GIF</button>
         <IconButton label="Add an emoji" aria-expanded={!!emoji} onMouseDown={e => { e.preventDefault(); focusBox() }} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setEmoji(emoji ? null : { x: r.x, y: r.y - 380, by: e.currentTarget }) }}><Smile size={18} /></IconButton>
-        <input ref={file} type="file" hidden multiple accept="image/png,image/jpeg,image/gif,image/webp,image/avif,video/mp4,video/webm,video/quicktime" onChange={e => { void add([...e.target.files!]); e.target.value = ''; focusBox() }} />
+        <input ref={file} type="file" hidden multiple accept="image/png,image/jpeg,image/gif,image/webp,image/avif,video/*,.mp4,.m4v,.mov,.webm,.mkv,.avi" onChange={e => { void add([...e.target.files!]); e.target.value = ''; focusBox() }} />
         <textarea ref={box} rows={1} value={text} maxLength={2000} placeholder={editing ? 'Edit your message' : 'Message'} aria-label="Message" aria-controls={names.length ? 'mentions' : undefined} aria-activedescendant={names.length ? `mention-${active}` : undefined}
           onSelect={look} onBlur={() => setAt(null)}
           onChange={e => { setText(e.target.value); look(); if (e.target.value) sendLive({ t: 'typing', conversationId: chatId }) }}
-          onPaste={e => { if (e.clipboardData.files.length) { e.preventDefault(); void add([...e.clipboardData.files]) } }}
+          onPaste={e => { const files = filesIn(e.clipboardData); if (files.length) { e.preventDefault(); void add(files) } }}
           onKeyDown={e => {
             if (names.length && !e.nativeEvent.isComposing) {
               const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]

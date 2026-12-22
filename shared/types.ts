@@ -45,6 +45,8 @@ export interface Art {
   createdAt: string
   /** Missing on artwork saved before 1.16. */
   explicit?: boolean
+  /** Set if it's a video. `thumb` and `full` are then a still of it. */
+  video?: string
 }
 
 export interface Tweet {

@@ -25,13 +25,14 @@ export const art = z.object({
   title: z.string().max(500), artist: z.string().max(200), artistKey: z.string().max(200),
   tags: z.array(z.string().max(200)).max(80),
   thumb: image, full: image, url: https,
-  w: z.number(), h: z.number(), createdAt: z.string().max(40), explicit: z.boolean().optional(),
+  w: z.number(), h: z.number(), createdAt: z.string().max(40), explicit: z.boolean().optional(), video: https.optional(),
 })
 /** Artwork other people get to see: from the sites the blocks show and from nowhere else. */
 const picture = z.string().max(500).regex(/^(https:\/\/(cdn\.donmai\.us|img\d\.gelbooru\.com|i\.pximg\.net)\/|\/api\/demo\/art\/)[^\s"'\\]*$/, 'That artwork can’t be shared.')
+const film = z.string().max(500).regex(/^https:\/\/(cdn\.donmai\.us|[\w-]+\.gelbooru\.com)\/[^\s"'\\?#]+\.(mp4|webm)$/, 'That video can’t be shared.')
 const size = z.number().int().min(1).max(50_000)
 export const sharedArt = art.extend({
-  thumb: picture, full: picture, w: size, h: size,
+  thumb: picture, full: picture, w: size, h: size, video: film.optional(),
   url: z.string().max(500).regex(/^https:\/\/(danbooru\.donmai\.us|gelbooru\.com|www\.pixiv\.net)\//, 'That artwork can’t be shared.'),
 })
 const follow = z.object({

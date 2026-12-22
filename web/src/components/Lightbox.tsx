@@ -8,6 +8,7 @@ import { useOverlay } from '../lib/overlay.ts'
 import { imageUrl, useRemoteImage } from '../lib/remoteImage.ts'
 import { toggleFollow, useFollowing } from '../state/library.ts'
 import { useUI } from '../state/ui.ts'
+import { ArtVideo } from './ArtVideo.tsx'
 import { SaveButton } from './SaveButton.tsx'
 import { IconButton, spring } from './ui.tsx'
 
@@ -36,6 +37,9 @@ const slide = {
   enter: (d: number) => ({ opacity: 0, x: d * 120, scale: 0.92 }), in: { opacity: 1, x: 0, scale: 1 },
   leave: (d: number) => ({ opacity: 0, x: d * -120, scale: 0.92 }),
 }
+function Film({ art, dir, ref }: { art: Art; dir: number; ref?: Ref<HTMLDivElement> }) {
+  return <motion.div ref={ref} className="film" custom={dir} variants={slide} initial="enter" animate="in" exit="leave" transition={spring}><ArtVideo art={art} /></motion.div>
+}
 function Picture({ art, dir, ref }: { art: Art; dir: number; ref?: Ref<HTMLImageElement> }) {
   const { src, onError } = useRemoteImage(art.full)
   return <motion.img ref={ref} src={src} onError={onError} alt={art.title} referrerPolicy="no-referrer" style={{ aspectRatio: `${art.w}/${art.h}`, backgroundImage: `url("${imageUrl(art.thumb)}")` }}
@@ -62,12 +66,12 @@ export function Lightbox() {
   return (
     <dialog ref={dialog} tabIndex={-1} className="lightbox" onClose={close} aria-label={art?.title}
       onContextMenu={e => { if (art) offer(e, ...artItems(art)) }}
-      onKeyDown={e => { if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1) }}
-      onClick={e => { if (e.target === e.currentTarget || (e.target as Element).classList.contains('stage')) close() }}>
+      onKeyDown={e => { if ((e.target as Element).matches('video')) return; if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1) }}
+      onClick={e => { if (e.target === e.currentTarget || (e.target as Element).matches('.stage, .film, .art-video')) close() }}>
       {art && box && <>
         <div className="stage">
           <AnimatePresence mode="popLayout" initial={false} custom={dir}>
-            <Picture key={art.key} art={art} dir={dir} />
+            {art.video ? <Film key={art.key} art={art} dir={dir} /> : <Picture key={art.key} art={art} dir={dir} />}
           </AnimatePresence>
           {box.index > 0 && <IconButton className="nav prev" label="Previous" onClick={() => go(-1)}><ChevronLeft /></IconButton>}
           {next && <IconButton className="nav next" label="Next" onClick={() => go(1)}><ChevronRight /></IconButton>}

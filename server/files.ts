@@ -11,6 +11,7 @@ import type { DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
 import { memberIds } from './hub.ts'
 import { findUser, toMe } from './users.ts'
+import { HEAD, shareable, sniff } from '../shared/media.ts'
 import type { Attachment, Me } from '../shared/types.ts'
 
 const MB = 1024 * 1024
@@ -19,20 +20,6 @@ const QUOTA = 2048 * MB
 const DAY = 24 * 3600_000
 /** Earlier avatars a person can go back to. */
 const MAX_PAST = 10
-
-/** Reads the type from the content itself. What the browser claims doesn't count. */
-export function sniff(b: Buffer): string | null {
-  const s = b.toString('latin1')
-  if (s.startsWith('\x89PNG\r\n\x1a\n')) return 'image/png'
-  if (s.startsWith('\xff\xd8\xff')) return 'image/jpeg'
-  if (/^GIF8[79]a/.test(s)) return 'image/gif'
-  if (s.startsWith('RIFF') && s.slice(8, 12) === 'WEBP') return 'image/webp'
-  if (s.startsWith('\x1a\x45\xdf\xa3')) return 'video/webm'
-  if (s.slice(4, 8) !== 'ftyp') return null
-  const brand = s.slice(8, 12)
-  if (/^avi[fs]$/.test(brand)) return 'image/avif'
-  return /^(isom|iso\d|mp4\d|avc1|M4V |dash|MSNV|qt  )$/.test(brand) ? 'video/mp4' : null
-}
 
 export function files(db: DB, dir: string, changed: (me: Me) => void) {
   mkdirSync(dir, { recursive: true })
@@ -53,12 +40,12 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
       await pipeline(req, new Transform({
         transform(chunk: Buffer, _enc, done) {
           size += chunk.length
-          if (head.length < 32) head = Buffer.concat([head, chunk.subarray(0, 32)])
+          if (head.length < HEAD) head = Buffer.concat([head, chunk.subarray(0, HEAD)])
           done(size > o.max ? tooBig() : null, chunk)
         },
       }), createWriteStream(path, { flags: 'wx' }))
       const type = sniff(head)
-      if (!type || !o.type.test(type)) throw new HttpError(415, o.wrong)
+      if (!shareable(type) || !o.type.test(type)) throw new HttpError(415, o.wrong)
       db.prepare('INSERT INTO files (id, user_id, conversation_id, type, size, w, h, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
         .run(id, req.user.id, o.conversation, type, size, o.w, o.h, Date.now())
       return id
@@ -75,7 +62,7 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     if (!memberIds(db, id).includes(req.user.id)) throw new HttpError(404, 'That chat doesn’t exist, or you’re not in it.')
     const side = z.coerce.number().int().min(1).max(20_000)
     const { w, h } = parse(z.object({ w: side, h: side }), req.query)
-    res.status(201).json({ id: await save(req, { conversation: id, max: maxUpload(), type: /./, w, h, wrong: 'Share a PNG, JPG, GIF, WebP or AVIF image, or an MP4, MOV or WebM video.' }) })
+    res.status(201).json({ id: await save(req, { conversation: id, max: maxUpload(), type: /./, w, h, wrong: 'Share a PNG, JPG, GIF, WebP or AVIF image, or a video such as MP4, MOV, WebM or MKV.' }) })
   })
 
   r.get('/files/:id', (req, res) => {

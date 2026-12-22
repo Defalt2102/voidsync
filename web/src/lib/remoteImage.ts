@@ -10,7 +10,7 @@ import { onServer } from './feeds.ts'
 
 const HOSTS = /^https:\/\/(cdn\.donmai\.us|img\d\.gelbooru\.com|i\.pximg\.net)\//
 /** Gelbooru has no sample of small pictures. Its thumbnail then has to do. */
-export const smaller = (url: string) => { const s = url.replace(/^(https:\/\/img\d\.gelbooru\.com\/)samples\/(.+)\/sample_/, '$1thumbnails/$2/thumbnail_'); return s === url ? undefined : s }
+export const smaller = (url: string) => { const s = url.replace(/^(https:\/\/img\d\.gelbooru\.com\/)(?:samples\/(.+)\/sample_|images\/(.+)\/(?=\w{32}\.jpg$))/, '$1thumbnails/$2$3/thumbnail_'); return s === url ? undefined : s }
 /** Older saves point at the server's copy. */
 export const original = (url: string) => { const m = url.match(/^\/api\/(?:(?:pixiv|danbooru|gelbooru)\/image|relay)\?u=(.+)$/); return m ? decodeURIComponent(m[1]) : url }
 /** Hosts that refused this browser, and when. For a while, images skip the direct attempt. */
@@ -64,6 +64,7 @@ function first(url: string): string | undefined {
   if (relayed(u)) return relayUrl(u)
   return copies.get(u) ?? (refused.has(host) && useCompanion.getState().version ? undefined : u)
 }
+export const copyOnServer = (u: string) => second(u)
 const second = (u: string) => (onServer() ? `/api/${u.includes('pximg') ? 'pixiv' : u.includes('gelbooru') ? 'gelbooru' : 'danbooru'}/image?u=${encodeURIComponent(u)}` : undefined)
 export const imageUrl = (url: string) => first(url) ?? ''
 

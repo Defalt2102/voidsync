@@ -1,5 +1,21 @@
 # Release notes
 
+## 1.37.0
+
+### Videos
+
+- **Danbooru and Gelbooru videos play.** They carry a play sign. Click one to watch it, also when it was shared in a chat.
+  - In Firefox, and where VoidSync runs without https, Gelbooru's videos open in a small window instead.
+- **More kinds of video in chats.** MP4, MOV, M4V, WebM, MKV, AVI and others can be pasted, dropped or picked.
+  - If a browser can't play one, it can still be downloaded.
+
+---
+
+### Pictures in chats
+
+- **JPEGs can be pasted again.** Slightly damaged ones were turned away, and some browsers garbled them.
+  - Photos are now sent as they are, only without the place they were taken. Very large ones are still made smaller.
+
 ## 1.36.0
 
 ### Shared boards
