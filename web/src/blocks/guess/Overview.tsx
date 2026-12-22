@@ -1,4 +1,4 @@
-/** What's been answered so far, by answer. Folds out beside the block. */
+/** What's been answered so far, by answer. Folds out beside the block, on a phone it's tabs that filter the guesses. */
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronRight } from 'lucide-react'
@@ -6,6 +6,12 @@ import type { Game, Guess } from '../../../../shared/types.ts'
 import { called } from '../../state/social.ts'
 
 const TABS = [['yes', 'Yes'], ['partly', 'Partly'], ['no', 'No']] as const
+export type Shown = 'all' | (typeof TABS)[number][0]
+/** For phones, where nothing fits beside the block. */
+export const Filter = ({ it, shown, onShow }: { it: Game; shown: Shown; onShow: (s: Shown) => void }) => (
+  <div className="answer-tabs" role="group" aria-label="Which guesses to show">{([['all', 'All'], ...TABS] as const).map(([k, l]) =>
+    <button key={k} type="button" className={k} aria-pressed={shown === k} onClick={() => onShow(k)}>{l} <b>{it.guesses.filter(g => (k === 'all' ? g.text && !g.hint && !g.trait && !g.ask : g.answer === k)).length}</b></button>)}</div>
+)
 export function Overview({ it }: { it: Game }) {
   const here = useRef<HTMLElement>(null), [block, setBlock] = useState<HTMLElement | null>(null), [open, setOpen] = useState(false), [left, setLeft] = useState(false), [tab, setTab] = useState<Guess['answer']>('yes')
   // The block itself cuts off whatever sticks out of it, its frame doesn't.

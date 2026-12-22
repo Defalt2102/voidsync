@@ -61,7 +61,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Galleries: one per block and board, copied when a block is copied or leaves a shared board, `bind` (server, addresses under `/gallerys` / client) / what can be dropped, and how it's copied | `server/galleries.ts`, `keep` in `server/files.ts` / `web/src/state/galleries.ts`, `web/src/blocks/gallery.tsx` / `web/src/lib/pictures.ts` |
 | Drawing board (server / client) | `server/drawings.ts` / `web/src/blocks/draw.tsx`, `web/src/lib/ink.ts` (strokes on a canvas) |
 | Guess the character (server / client) | `server/games.ts`, `shared/guess.ts` (is it the right name) / `web/src/blocks/guess.tsx`, `web/src/lib/anilist.ts` (characters, how niche) |
-| Its looks: words and questions answered by themselves / counting Danbooru's tags / filter / answers beside the block | `shared/looks.ts` / `sources/looks.ts` / `web/src/lib/looks.ts` / `web/src/blocks/guess/Overview.tsx` |
+| Its looks: words and questions answered by themselves / counting Danbooru's tags / filter / answers beside the block, on phones as tabs | `shared/looks.ts` / `sources/looks.ts` / `web/src/lib/looks.ts` / `web/src/blocks/guess/Overview.tsx` |
 | Countdowns (server / client) | `server/countdowns.ts` / `web/src/blocks/countdown.tsx`, `web/src/lib/countdown.ts` |
 | Friend activity (server / client) | `server/activity.ts` (called through `hub.did`) / `web/src/state/activity.ts`, `web/src/components/Shares.tsx` |
 | Reminders | `web/src/lib/reminders.ts` (collects them from the blocks), `extension/background.js` (shows them) |

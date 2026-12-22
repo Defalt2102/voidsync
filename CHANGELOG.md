@@ -1,5 +1,14 @@
 # Release notes
 
+## 1.40.2
+
+### Guess the character on phones
+
+- **Answers are tabs now.** All, Yes, Partly and No sit right above the guesses.
+  - Tap one to see only those. Nothing covers the game or slides off the screen anymore.
+  - On a computer, they still fold out beside the block.
+- **Works on its side too.** The character is on the left, the guesses on the right.
+
 ## 1.40.1
 
 ### Release tracker

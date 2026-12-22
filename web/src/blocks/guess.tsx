@@ -14,7 +14,8 @@ import { compact } from '../lib/time.ts'
 import { games } from '../state/joints.ts'
 import { useSession } from '../state/session.ts'
 import { called, useOnline } from '../state/social.ts'
-import { Overview } from './guess/Overview.tsx'
+import { Filter, Overview, type Shown } from './guess/Overview.tsx'
+import { usePhone } from '../components/Phone.tsx'
 import type { BlockProps } from './registry.ts'
 import './guess.css'
 
@@ -79,10 +80,12 @@ const Told = ({ t }: { t: Traits | null | undefined }) => (known(t).length ? <ul
 function Table({ it, config, setConfig }: { it: Game } & Pick<BlockProps, 'config' | 'setConfig'>) {
   const me = useSession(s => s.me)!, [share, setShare] = useState(false), [picking, setPicking] = useState(false), [text, setText] = useState('')
   const hosting = it.host === me.id, going = it.on && !it.open, host = it.members.find(m => m.id === it.host), list = useRef<HTMLDivElement>(null), who = (id: number) => it.members.find(m => m.id === id)
-  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' }) }, [it.guesses.length, it.round, it.open])
+  const phone = usePhone(), [picked, setPicked] = useState<Shown>('all'), only = phone ? picked : 'all', guesses = only === 'all' ? it.guesses : it.guesses.filter(g => g.answer === only)
+  useEffect(() => setPicked('all'), [it.round])
+  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' }) }, [it.guesses.length, it.round, it.open, picked])
   const wins = Object.entries(it.wins).filter(([id]) => who(+id)).sort((a, b) => b[1] - a[1])
   const answer = (g: Guess, a: Guess['answer']) => void games.call('PATCH', `${it.id}/guesses/${g.id}`, { answer: g.answer === a ? null : a })
-  async function guess() { const t = text.trim(); if (!t) return; setText(''); if (!await games.call('POST', `${it.id}/guesses`, { text: t })) setText(t) }
+  async function guess() { const t = text.trim(); if (!t) return; setText(''); setPicked('all'); if (!await games.call('POST', `${it.id}/guesses`, { text: t })) setText(t) }
   const hint = (hint: string, more?: object) => () => games.call('POST', `${it.id}/hint`, { hint, ...more }), h = it.hints
   const [own, setOwn] = useState<string | null>(null), next = who(it.next ?? 0), nextOn = useOnline(it.next ?? undefined), mayPass = !going && it.on && (hosting || it.next === me.id) && it.members.length > 1
   const waiting = it.guesses.some(g => g.ask && !g.done && g.by === me.id), name = (k: string) => TRAITS.find(t => t[0] === k)![1]
@@ -107,7 +110,7 @@ function Table({ it, config, setConfig }: { it: Game } & Pick<BlockProps, 'confi
   return (
     <div className="joint guess" onContextMenu={e => offer(e, [shareItem({ attachment: { game: it.id } }), copyItem('Copy code', it.code)])}>
       <Head kit={kit} it={it} share={share} onShare={setShare} />
-      {it.on && <Overview it={it} />}
+      {it.on && !phone && <Overview it={it} />}
       <Announce it={it} name={byName} />
       {share && <Share kit={kit} it={it} />}
       <div className="stage">
@@ -131,12 +134,14 @@ function Table({ it, config, setConfig }: { it: Game } & Pick<BlockProps, 'confi
       </div>
       {going && hosting && own !== null && <form className="own-hint" onSubmit={e => { e.preventDefault(); void tellOwn() }}><input value={own} autoFocus maxLength={200} placeholder="Write a hint for everyone" aria-label="Your hint" autoComplete="off" onChange={e => setOwn(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setOwn(null) } }} /><button className="btn primary" disabled={!own.trim()}>Give hint</button><IconButton label="Cancel" type="button" onClick={() => setOwn(null)}><X size={16} /></IconButton></form>}
       {wins.length > 0 && <div className="wins"><Trophy size={14} />{wins.slice(0, 8).map(([id, n]) => <span key={id}>{called(who(+id)!)} <b>{n}</b></span>)}</div>}
+      {it.on && phone && it.guesses.length > 0 && <Filter it={it} shown={only} onShow={setPicked} />}
       <div className="guesses" ref={list} aria-live="polite">
-        {it.guesses.map(g => { const u = who(g.by); return g.hint || g.trait || g.ask ? <div key={g.id} className={`used-hint ${g.ask && !g.done ? 'open' : ''}`}>{g.ask ? <Hand size={14} /> : <Lightbulb size={14} />}{news(g, byName(g.by))}
+        {guesses.map(g => { const u = who(g.by); return g.hint || g.trait || g.ask ? <div key={g.id} className={`used-hint ${g.ask && !g.done ? 'open' : ''}`}>{g.ask ? <Hand size={14} /> : <Lightbulb size={14} />}{news(g, byName(g.by))}
           {g.ask && (g.done ? <em>{g.done === 'given' ? 'Given' : 'Not now'}</em> : hosting && going && <><button type="button" className="btn primary" onClick={give(g)}>Give</button><button type="button" className="btn" onClick={() => void games.call('POST', `${it.id}/asks/${g.id}/decline`)}>Not now</button></>)}</div> : (
           <div key={g.id} className={`said-guess ${g.answer ?? ''}`}>{u && <Avatar user={u} size={24} />}<p><small>{u ? called(u) : 'Someone who left'}</small>{g.text}</p>
             {hosting && going ? <span className="answers">{([['yes', 'Yes'], ['partly', 'Partly'], ['no', 'No']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={g.answer === k} title={g.auto && g.answer === k ? 'Answered by VoidSync. Pick another if it’s wrong' : undefined} onClick={() => answer(g, k)}>{l}</button>)}<IconButton label="That’s right, they win" onClick={() => answer(g, 'right')}><Trophy size={15} /></IconButton></span>
               : g.answer && <em title={g.auto ? 'Answered by VoidSync' : undefined}>{{ yes: 'Yes', no: 'No', partly: 'Partly', right: 'Correct' }[g.answer]}</em>}</div>) })}
+        {only !== 'all' && !guesses.length && <p className="dim">{only === 'partly' ? 'Nothing was partly right yet.' : `No question was answered with ${only} yet.`}</p>}
         {going && !it.guesses.length && <p className="dim">{hosting ? (it.members.length > 1 ? 'Waiting for the first guess.' : 'Share the game, so there’s someone to guess.') : 'Is it a hero? Do they have blue hair? Go on.'}</p>}
       </div>
       {going && !hosting && <form onSubmit={e => { e.preventDefault(); void guess() }}><IconButton type="button" label={waiting ? 'The host hasn’t answered your request yet' : 'Ask the host for a hint'} disabled={waiting} onClick={e => openMenu(e.currentTarget, [{ label: 'Any hint', icon: Hand, run: ask('any') }],
