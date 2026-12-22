@@ -10,3 +10,4 @@
 .folder[aria-pressed=true] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent) }
 .folder.over { border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 24%, transparent); scale: 1.06 }
 .folders input { width: 150px; padding: 4px 10px; font-size: 13.5px; border-radius: 9px }
+.shared-folder { flex: none; height: auto; max-height: 60%; border-bottom: 1px solid var(--line) }

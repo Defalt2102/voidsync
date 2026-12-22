@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Check, MessageCircle, UserMinus, UserPlus, X } from 'lucide-react'
 import type { User } from '../../../../shared/types.ts'
-import { Avatar, bannerStyle, IconButton } from '../../components/ui.tsx'
+import { showCard } from '../../components/ProfileCard.tsx'
+import { joinFriend } from '../../state/rooms.ts'
+import { Avatar, bannerStyle, IconButton, modes } from '../../components/ui.tsx'
 import { api, errorText } from '../../lib/api.ts'
 import { openDm, useSocial } from '../../state/social.ts'
 import { toast } from '../../state/ui.ts'
@@ -9,7 +11,7 @@ import { toast } from '../../state/ui.ts'
 const attempt = (p: Promise<unknown>) => p.catch(e => toast(errorText(e)))
 
 export function Friends({ onOpen }: { onOpen: (id: number) => void }) {
-  const { friends, incoming, outgoing, suggested } = useSocial()
+  const { friends, incoming, outgoing, suggested, watching } = useSocial()
   const [name, setName] = useState('')
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null)
   const [leaving, setLeaving] = useState<number | null>(null)
@@ -23,7 +25,7 @@ export function Friends({ onOpen }: { onOpen: (id: number) => void }) {
     } catch (err) { setNote({ text: errorText(err), bad: true }) }
   }
   const row = (u: User, online: boolean | undefined, line: string, actions: React.ReactNode) => (
-    <div className={`person ${u.banner ? 'bannered' : ''}`} style={bannerStyle(u)} key={u.id}><Avatar user={u} online={online} /><span className="grow"><b>{u.displayName}</b><small>{line}</small></span>{actions}</div>
+    <div className={`person ${u.banner ? 'bannered' : ''}`} style={bannerStyle(u)} key={u.id}><button type="button" className="open" title="Show profile" onClick={e => showCard(u, e.currentTarget.firstElementChild!)}><Avatar user={u} online={online} /><span className="grow"><b>{u.displayName}</b><small>{line}</small></span></button>{actions}</div>
   )
   const remove = (u: User) => attempt(api('DELETE', `/friends/${u.id}`))
   const message = (u: User) => openDm(u.id).then(onOpen, e => toast(errorText(e)))
@@ -38,7 +40,10 @@ export function Friends({ onOpen }: { onOpen: (id: number) => void }) {
       {incoming.map(u => row(u, undefined, 'wants to be friends', <>
         <IconButton className="yes" label={`Accept ${u.displayName}`} onClick={() => attempt(api('POST', `/friends/${u.id}/accept`))}><Check size={17} /></IconButton>
         <IconButton label={`Decline ${u.displayName}`} onClick={() => remove(u)}><X size={17} /></IconButton></>))}
-      {[...friends].sort((a, b) => Number(b.online) - Number(a.online) || a.displayName.localeCompare(b.displayName)).map(u => row(u, u.online, leaving === u.id ? 'Remove this friend?' : u.online ? 'Online' : `@${u.username}`, leaving === u.id
+      {friends.some(f => watching[f.id]) && <h4 className="label people-title">Watching now</h4>}
+      {friends.filter(f => watching[f.id]).map(u => <div className="person" key={`w${u.id}`}><Avatar user={u} online={u.online} /><span className="grow"><b>{watching[u.id].name}</b><small>{u.displayName} is in this watchroom</small></span><button className="btn primary" onClick={() => attempt(joinFriend(u.id))}>Join</button></div>)}
+      {friends.some(f => watching[f.id]) && <h4 className="label people-title">Friends</h4>}
+      {[...friends].sort((a, b) => Number(b.online) - Number(a.online) || a.displayName.localeCompare(b.displayName)).map(u => row(u, u.online, leaving === u.id ? 'Remove this friend?' : u.status || (u.online ? modes[u.mode] : `@${u.username}`), leaving === u.id
         ? <><button className="btn danger" onClick={() => { setLeaving(null); void remove(u) }}>Remove</button><button className="btn" onClick={() => setLeaving(null)}>Keep</button></>
         : <><IconButton label={`Message ${u.displayName}`} onClick={() => void message(u)}><MessageCircle size={17} /></IconButton>
           <IconButton label={`Remove ${u.displayName}`} onClick={() => setLeaving(u.id)}><UserMinus size={16} /></IconButton></>))}

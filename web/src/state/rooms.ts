@@ -25,6 +25,8 @@ function keep(r: Room) {
 
 export async function createRoom(name: string) { const r = await api<Room>('POST', '/rooms', { name }); keep(r); return r.id }
 export async function joinRoom(code: string) { const r = await api<Room>('POST', '/rooms/join', { code }); keep(r); return r.id }
+/** Into the watchroom a friend is in. */
+export async function joinFriend(user: number) { const r = await api<Room>('POST', `/friends/${user}/room`); keep(r); openRoom(r.id) }
 export async function roomCall(method: string, path: string, body?: unknown) { try { await api(method, `/rooms/${path}`, body); return true } catch (e) { toast(errorText(e)); return false } }
 /** This person played, paused, jumped or changed the speed. Everyone follows. */
 export async function control(id: number, d: { playing: boolean; pos: number; rate: number }) {

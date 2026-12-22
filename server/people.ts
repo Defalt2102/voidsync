@@ -1,0 +1,48 @@
+/** What's between two people: profile cards, private names and notes, blocking. */
+import { Router } from 'express'
+import { z } from 'zod'
+import type { DB } from './db.ts'
+import { HttpError, parse } from './http.ts'
+import type { Hub } from './hub.ts'
+import { idOf } from './joint.ts'
+import { contactIds, findUser, toUser } from './users.ts'
+import type { Card } from '../shared/types.ts'
+
+export function people(db: DB, hub: Hub) {
+  const r = Router()
+  /** Someone this person has to do with. Others look like they don't exist. */
+  function known(me: number, id: number) {
+    const row = findUser(db, id), mine = findUser(db, me)
+    if (!row || (id !== me && !contactIds(db, me).includes(id) && !(row.discord_id && mine.discord_id) && !db.prepare('SELECT 1 FROM barred WHERE user_id = ? AND other = ?').get(me, id))) throw new HttpError(404, 'That person isn’t here anymore.')
+    return row
+  }
+  r.get('/users/:id/card', (req, res) => {
+    const u = known(req.user.id, idOf(req.params.id))
+    res.json({ ...toUser(u), bio: u.bio, since: u.created } satisfies Card)
+  })
+  // Only for your own eyes. Both empty removes them.
+  r.put('/users/:id/note', (req, res) => {
+    const me = req.user.id, { id } = known(me, idOf(req.params.id))
+    const { nick, note } = parse(z.object({ nick: z.string().trim().max(32, 'Keep the nickname under 32 characters.'), note: z.string().trim().max(1000, 'Keep the note under 1,000 characters.') }), req.body)
+    if (nick || note) db.prepare('INSERT INTO notes VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET nick = excluded.nick, note = excluded.note').run(me, id, nick, note)
+    else db.prepare('DELETE FROM notes WHERE user_id = ? AND other = ?').run(me, id)
+    hub.send([me], { t: 'social' })
+    res.status(204).end()
+  })
+  // Ends the friendship too. The other person isn't told.
+  r.put('/users/:id/block', (req, res) => {
+    const me = req.user.id, { id } = known(me, idOf(req.params.id))
+    if (id === me) throw new HttpError(400, 'You can’t block yourself.')
+    db.prepare('INSERT OR IGNORE INTO barred VALUES (?, ?)').run(me, id)
+    db.prepare('DELETE FROM friendships WHERE (requester = ?1 AND addressee = ?2) OR (requester = ?2 AND addressee = ?1)').run(me, id)
+    hub.send([me, id], { t: 'social' })
+    res.status(204).end()
+  })
+  r.delete('/users/:id/block', (req, res) => {
+    const me = req.user.id, id = idOf(req.params.id)
+    db.prepare('DELETE FROM barred WHERE user_id = ? AND other = ?').run(me, id)
+    hub.send([me, id], { t: 'social' })
+    res.status(204).end()
+  })
+  return r
+}

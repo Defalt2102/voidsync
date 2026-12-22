@@ -51,7 +51,11 @@ export async function signIn(mode: 'login' | 'register', username: string, passw
   if (mode === 'register') me.theme = (await api<Me>('PATCH', '/me', { theme: useSession.getState().theme })).theme
   await enter(me)
 }
-export const choosePassword = async (password: string) => enter(await api<Me>('POST', '/me/password', { password }))
+/** Without `current` after a reset, when the temporary one was just used. */
+export async function choosePassword(password: string, current?: string) {
+  const me = await api<Me>('POST', '/me/password', { password, current })
+  if (current === undefined) await enter(me)
+}
 export async function signOut() {
   try { await api('POST', '/auth/logout'); leave() } catch (e) { toast(errorText(e)) }
 }

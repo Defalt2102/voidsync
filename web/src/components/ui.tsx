@@ -1,7 +1,7 @@
 import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { X } from 'lucide-react'
-import type { User } from '../../../shared/types.ts'
+import type { Mode, User } from '../../../shared/types.ts'
 
 export const spring = { type: 'spring', stiffness: 420, damping: 32 } as const
 
@@ -9,12 +9,13 @@ export function IconButton({ label, children, className = '', ...rest }: { label
   return <button type="button" className={`icon-btn ${className}`} aria-label={label} title={label} {...rest}>{children}</button>
 }
 
-export function Avatar({ user, online, size = 34 }: { user: Pick<User, 'displayName' | 'hue' | 'avatar'>; online?: boolean; size?: number }) {
+export const modes: Record<Mode, string> = { on: 'Online', away: 'Away', dnd: 'Do not disturb' }
+export function Avatar({ user, online, size = 34 }: { user: Pick<User, 'displayName' | 'hue' | 'avatar'> & { mode?: Mode }; online?: boolean; size?: number }) {
   return (
     <span className="avatar" style={{ '--h': user.hue, width: size, height: size, fontSize: size * 0.42 } as any} aria-hidden>
       {[...user.displayName][0]?.toUpperCase()}
       {user.avatar && <img src={user.avatar} alt="" draggable={false} />}
-      {online !== undefined && <i className={online ? 'on' : ''} />}
+      {online !== undefined && <i className={online ? `on ${user.mode ?? ''}` : ''} />}
     </span>
   )
 }

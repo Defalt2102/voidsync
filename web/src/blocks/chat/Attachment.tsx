@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { EyeOff, FolderDown, Images, ListChecks, Maximize2, TvMinimalPlay, type LucideIcon } from 'lucide-react'
+import { EyeOff, FolderDown, FolderHeart, Images, ListChecks, Maximize2, TvMinimalPlay, type LucideIcon } from 'lucide-react'
 import type { Art, Attachment as Shared } from '../../../../shared/types.ts'
 import { SaveButton } from '../../components/SaveButton.tsx'
 import { errorText } from '../../lib/api.ts'
 import { joinRoom, needRooms, openRoom, useRooms } from '../../state/rooms.ts'
+import { joinAlbum, openAlbum, useAlbums } from '../../state/albums.ts'
 import { joinList, needLists, openList, useLists } from '../../state/lists.ts'
 import { showArtist } from '../../state/board.ts'
 import { useSession } from '../../state/session.ts'
@@ -39,6 +40,7 @@ function Veiled({ a }: { a: Shared & { src: string } }) {
 function Bare({ a }: { a: Shared }) {
   if (a.kind === 'list') return <ListInvite a={a} />
   if (a.kind === 'room') return <RoomInvite a={a} />
+  if (a.kind === 'album') return <AlbumInvite a={a} />
   // Drawn by the message, which has the votes.
   if (a.kind === 'poll') return null
   return a.kind === 'art' && a.art ? <Post art={a.art} /> : <Media a={a} />
@@ -73,6 +75,11 @@ function RoomInvite({ a }: { a: Extract<Shared, { kind: 'room' }> }) {
   return <Invite icon={TvMinimalPlay} name={room?.name ?? a.title} about={room?.here.length ? `${room.here.length} watching now` : 'Watchroom'}
     on={!!room} loaded={loaded} open={async () => openRoom(room ? a.room : await joinRoom(a.code))} />
 }
+function AlbumInvite({ a }: { a: Extract<Shared, { kind: 'album' }> }) {
+  const album = useAlbums(s => s.albums[a.album]), loaded = useAlbums(s => s.loaded)
+  return <Invite icon={FolderHeart} name={album?.name ?? a.title} about={album ? `${album.count} artwork${album.count === 1 ? '' : 's'}` : 'Shared folder'}
+    on={!!album} loaded={loaded} open={async () => openAlbum(album ? a.album : await joinAlbum(a.code))} />
+}
 function Invite({ icon: Icon, name, about, on, loaded, open }: { icon: LucideIcon; name: string; about: string; on: boolean; loaded: boolean; open: () => Promise<void> }) {
   const [busy, setBusy] = useState(false)
   const go = () => { setBusy(true); open().catch(e => toast(errorText(e))).finally(() => setBusy(false)) }
@@ -83,7 +90,7 @@ function Invite({ icon: Icon, name, about, on, loaded, open }: { icon: LucideIco
   )
 }
 
-function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' | 'poll' }> }) {
+function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' | 'album' | 'poll' }> }) {
   const { src, failed, onError } = useRemoteImage(a.src)
   const [gone, setGone] = useState(false)
   if (failed && a.kind === 'art') return <p><a href={a.link} target="_blank" rel="noreferrer">{a.title || 'Open the artwork'}</a></p>

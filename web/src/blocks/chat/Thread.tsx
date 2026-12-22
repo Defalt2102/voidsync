@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type D
 import { ArrowDown, ArrowLeft, ChevronDown, Ellipsis, Pin, PinOff, Search, Star } from 'lucide-react'
 import type { Conversation, Message as Msg } from '../../../../shared/types.ts'
 import { EmojiPicker } from '../../components/EmojiPicker.tsx'
+import { showCard } from '../../components/ProfileCard.tsx'
 import { PingOffer } from '../../components/Pings.tsx'
 import { Avatar, bannerStyle, IconButton } from '../../components/ui.tsx'
 import { api, errorText } from '../../lib/api.ts'
@@ -125,8 +126,8 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
       {over && <div className="drop-here">Drop to share</div>}
       <header className={other?.banner ? 'bannered' : ''} style={bannerStyle(other)}>
         {onBack && <IconButton label="Back to chats" onClick={onBack}><ArrowLeft size={18} /></IconButton>}
-        {other && <Avatar user={other} online={friends.find(f => f.id === other.id)?.online ?? false} size={28} />}
-        <b>{titleOf(chat, me.id)}</b>
+        {other ? <button type="button" className="other" title="Show profile" onClick={e => showCard(other, e.currentTarget)}><Avatar user={other} online={friends.find(f => f.id === other.id)?.online ?? false} size={28} /><span><b>{titleOf(chat, me.id)}</b>{other.status && <small>{other.status}</small>}</span></button>
+          : <b>{titleOf(chat, me.id)}</b>}
         <button className="icon-btn star" aria-pressed={chat.favorite} aria-label={starred} title={starred} onClick={() => void setFavorite(chat.id, !chat.favorite)}><Star size={17} /></button>
         <IconButton label="Search and shared media" aria-expanded={finding} onClick={() => setFinding(!finding)}><Search size={17} /></IconButton>
         <IconButton label="Chat options" onClick={e => openMenu(e.currentTarget, [muteItem(chat), { label: starred, icon: Star, run: () => setFavorite(chat.id, !chat.favorite) }])}><Ellipsis size={18} /></IconButton>
@@ -198,7 +199,7 @@ function GroupInfo({ chat, onLeft }: { chat: Conversation; onLeft: () => void })
         <form className="row" onSubmit={e => { e.preventDefault(); void run(api('PATCH', `/conversations/${chat.id}`, { name })) }}>
           <input value={name} maxLength={50} aria-label="Group name" onChange={e => setName(e.target.value)} /><button className="btn" disabled={!name.trim() || name.trim() === chat.name}>Rename</button></form>
       )}
-      {chat.members.map(m => <div className="person" key={m.id}><Avatar user={m} online={m.id === me.id || online.includes(m.id)} size={28} /><span className="grow"><b>{m.displayName}{m.id === me.id && ' (you)'}</b></span>{m.id === chat.ownerId && <small className="dim">Owner</small>}</div>)}
+      {chat.members.map(m => <div className="person" key={m.id}><button type="button" className="face-btn" aria-label={`Profile of ${m.displayName}`} onClick={e => showCard(m, e.currentTarget)}><Avatar user={m} online={m.id === me.id || online.includes(m.id)} size={28} /></button><span className="grow"><b>{m.displayName}{m.id === me.id && ' (you)'}</b>{m.status && <small>{m.status}</small>}</span>{m.id === chat.ownerId && <small className="dim">Owner</small>}</div>)}
       {friends.length > 0 && <><span className="label">Add friends</span><PickFriends friends={friends} picked={picked} onChange={pick} />
         {picked.length > 0 && <button className="btn primary" onClick={() => void run(api('POST', `/conversations/${chat.id}/members`, { members: picked }), () => pick([]))}>Add {picked.length} to group</button>}</>}
       {sure ? <div className="row"><button className="btn danger" onClick={() => void run(api('POST', `/conversations/${chat.id}/leave`), onLeft)}>Leave for good</button><button className="btn" onClick={() => setSure(false)}>Stay</button></div>

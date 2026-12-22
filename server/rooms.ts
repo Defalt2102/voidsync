@@ -4,9 +4,10 @@ import type { WebSocket } from 'ws'
 import { z } from 'zod'
 import type { DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
-import type { Hub } from './hub.ts'
+import { friendIds, type Hub } from './hub.ts'
 import { idOf, joint, jointFor, jointPeople, type JointRow } from './joint.ts'
-import type { Room, RoomState, RoomVideo } from '../shared/types.ts'
+import { findUser } from './users.ts'
+import type { Room, RoomState, RoomVideo, Watching } from '../shared/types.ts'
 
 const MAX_QUEUE = 100
 /** How long a room keeps playing with nobody there, so a reload or a lost connection doesn't pause it. */
@@ -22,10 +23,10 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
   /** Where the video is now. */
   const spot = (s: RoomState) => s.pos + (s.playing ? ((Date.now() - s.at) / 1000) * s.rate : 0)
 
-  const { router: r, people, changed } = joint<Room>(db, hub, 'room', {
+  const { router: r, people, changed, add } = joint<Room>(db, hub, 'room', {
     full: (base, row) => ({ ...base, queue: queueOf(row), state: stateOf(row), here: hereIn(row.id) }),
     event: room => ({ t: 'room', room }), gone: id => ({ t: 'room-gone', id }),
-    left: (id, user) => { for (const o of open.values()) if (o.user === user) o.ids.delete(id); here(id) },
+    left: (id, user) => { for (const o of open.values()) if (o.user === user) o.ids.delete(id); here(id); tellFriends(user) },
   })
   const limit = rateLimiter(300, 60_000, 'That’s a lot of changes at once. Wait a moment and try again.')
 
@@ -54,11 +55,24 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
       } catch { /* the server is shutting down */ }
     }, empty).unref())
   }
+  hub.watching = (user): Watching | null => {
+    const id = [...open.values()].filter(o => o.user === user).flatMap(o => [...o.ids]).at(-1)
+    if (id === undefined || !findUser(db, user)?.watching) return null
+    return (db.prepare('SELECT id, name FROM rooms WHERE id = ?').get(id) as unknown as Watching | undefined) ?? null
+  }
+  const tellFriends = (user: number) => { if (findUser(db, user)?.watching) hub.send(friendIds(db, user), { t: 'watching', userId: user, room: hub.watching(user) }) }
+  // One click, no code: straight into the room a friend is in.
+  r.post('/friends/:id/room', (req, res) => {
+    const friend = idOf(req.params.id), room = friendIds(db, req.user.id).includes(friend) ? hub.watching(friend) : null
+    if (!room) throw new HttpError(404, 'They’re not in a watchroom anymore.')
+    res.json(add(room.id, req.user.id))
+  })
   hub.onRooms = (ws, user, ids) => {
     const before = open.get(ws)?.ids ?? new Set<number>()
     const now = new Set(ids.filter(id => before.has(id) || jointPeople(db, 'room', id).includes(user)))
     if (now.size) open.set(ws, { user, ids: now }); else open.delete(ws)
     for (const id of new Set([...before, ...now])) if (before.has(id) !== now.has(id)) here(id)
+    if (before.size !== now.size || [...now].some(id => !before.has(id))) tellFriends(user)
   }
 
   const videoId = z.string().max(20)

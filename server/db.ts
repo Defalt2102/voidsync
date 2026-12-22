@@ -139,6 +139,37 @@ export function openDb(path: string): DB {
       choice INTEGER NOT NULL,
       PRIMARY KEY (message_id, user_id, choice)
     );
+    CREATE TABLE IF NOT EXISTS barred (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      other INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (user_id, other)
+    );
+    CREATE INDEX IF NOT EXISTS barred_other ON barred(other);
+    CREATE TABLE IF NOT EXISTS notes (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      other INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      nick TEXT NOT NULL, note TEXT NOT NULL,
+      PRIMARY KEY (user_id, other)
+    );
+    CREATE TABLE IF NOT EXISTS albums (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL, code TEXT NOT NULL UNIQUE,
+      owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS album_members (
+      album_id INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (album_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS album_members_user ON album_members(user_id);
+    CREATE TABLE IF NOT EXISTS album_arts (
+      album_id INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+      key TEXT NOT NULL, data TEXT NOT NULL,
+      by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created INTEGER NOT NULL,
+      PRIMARY KEY (album_id, key)
+    );
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `)
   // Columns added after 1.0. Older databases get them on the next start.
@@ -146,7 +177,7 @@ export function openDb(path: string): DB {
     const has = new Set((db.prepare(`PRAGMA table_info(${table})`).all() as any[]).map(c => c.name))
     for (const [name, type] of Object.entries(columns)) if (!has.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
   }
-  add('users', { admin: 'INTEGER NOT NULL DEFAULT 0', locked: 'INTEGER NOT NULL DEFAULT 0', must_change: 'INTEGER NOT NULL DEFAULT 0', receipts: 'INTEGER NOT NULL DEFAULT 1', explicit: 'INTEGER NOT NULL DEFAULT 0', seen_version: 'TEXT', avatar: 'TEXT', discord_id: 'TEXT', discord_name: 'TEXT', discord_banner: 'TEXT', discord_accent: 'INTEGER', discord_refresh: 'TEXT', discord_synced: 'INTEGER' })
+  add('users', { admin: 'INTEGER NOT NULL DEFAULT 0', locked: 'INTEGER NOT NULL DEFAULT 0', must_change: 'INTEGER NOT NULL DEFAULT 0', receipts: 'INTEGER NOT NULL DEFAULT 1', mode: "TEXT NOT NULL DEFAULT 'on'", status: "TEXT NOT NULL DEFAULT ''", bio: "TEXT NOT NULL DEFAULT ''", watching: 'INTEGER NOT NULL DEFAULT 0', explicit: 'INTEGER NOT NULL DEFAULT 0', seen_version: 'TEXT', avatar: 'TEXT', discord_id: 'TEXT', discord_name: 'TEXT', discord_banner: 'TEXT', discord_accent: 'INTEGER', discord_refresh: 'TEXT', discord_synced: 'INTEGER' })
   add('messages', { attachment: 'TEXT', reply_to: 'INTEGER', mentions: 'TEXT', edited: 'INTEGER', pinned: 'INTEGER' })
   add('saves', { folder: 'INTEGER REFERENCES folders(id) ON DELETE SET NULL' })
   add('members', { favorite: 'INTEGER NOT NULL DEFAULT 0', muted: 'INTEGER NOT NULL DEFAULT 0' })

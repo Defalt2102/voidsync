@@ -9,9 +9,15 @@ export interface User {
   avatar: string | null
   /** An image address or a #colour, from a linked Discord account. */
   banner: string | null
+  /** Away and do not disturb are chosen, not measured. The second silences pings. */
+  mode: Mode
+  status: string
 }
+export type Mode = 'on' | 'away' | 'dnd'
+/** A profile, opened by clicking a name. */
+export interface Card extends User { bio: string; since: number }
 /** `discord` is the name on the linked Discord account. */
-export interface Me extends User { theme: Theme; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean; admin: boolean; /** Signed in with a temporary password. */ mustChange: boolean; /** Shows others what you've read in chats, and you what they have. */ receipts: boolean }
+export interface Me extends User { theme: Theme; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean; admin: boolean; /** Signed in with a temporary password. */ mustChange: boolean; /** Shows others what you've read in chats, and you what they have. */ receipts: boolean; bio: string; /** Lets friends see which watchroom you're in, and join it. */ watching: boolean }
 export interface AdminUser extends User { created: number; admin: boolean; locked: boolean; /** Hasn't replaced the temporary password yet. */ waiting: boolean }
 export interface AdminView { users: AdminUser[]; /** What people see while VoidSync is closed. Null while it's open. */ maintenance: string | null }
 /** What the server can do, and the limits the browser should know. */
@@ -80,10 +86,12 @@ export type Attachment =
   | { kind: 'list'; list: number; code: string; title: string }
   /** An invitation to a watchroom. */
   | { kind: 'room'; room: number; code: string; title: string }
+  /** An invitation to a shared folder. */
+  | { kind: 'album'; album: number; code: string; title: string }
   /** `title` is the question. Who voted for what is in the message's `votes`. */
   | { kind: 'poll'; title: string; options: string[]; multi: boolean }
 /** What the browser sends: an upload by its id, or a GIF or artwork as it is. */
-export type Outgoing = { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { poll: { title: string; options: string[]; multi: boolean } }
+export type Outgoing = { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { poll: { title: string; options: string[]; multi: boolean } }
 export interface Reaction { emoji: string; users: number[] }
 /** The message a reply answers, shortened. `kind` tells what was attached. */
 export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null }
@@ -106,13 +114,19 @@ export interface Conversation {
 export interface Friend extends User { online: boolean }
 /** Someone else who linked Discord. */
 export interface Suggested extends User { mutual: number }
-export interface Social { /** Friends and people in your groups who are here right now. */ online: number[];  suggested: Suggested[]; friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[] }
+/** A watchroom a friend is in. */
+export interface Watching { id: number; name: string }
+export interface Social { blocked: User[]; /** Names and notes only you see, by user. */ notes: Record<number, { nick: string; note: string }>; /** Friends in a watchroom who share that. */ watching: Record<number, Watching>; /** Friends and people in your groups who are here right now. */ online: number[];  suggested: Suggested[]; friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[] }
 
 /** What people own together, and join with a code. */
 export interface Joint { id: number; name: string; code: string; ownerId: number | null; members: User[] }
 /** `by` is who checked it. `rev` counts changes, so an older version never replaces a newer one. */
 export interface ListItem { id: string; text: string; done: boolean; by: number | null; pos: number; rev: number }
 export interface Checklist extends Joint { items: ListItem[] }
+
+/** A shared folder. What's in it loads separately. */
+export interface Album extends Joint { count: number }
+export interface AlbumArt { art: Art; /** Who added it. */ by: number | null }
 
 export interface RoomVideo { id: string; url: string }
 /**
@@ -141,6 +155,10 @@ export type ServerEvent =
   | { t: 'room-state'; id: number; state: RoomState }
   | { t: 'room-here'; id: number; here: number[] }
   | { t: 'room-gone'; id: number }
+  | { t: 'album'; album: Album }
+  | { t: 'album-art'; album: number; key: string; item: AlbumArt | null; count: number }
+  | { t: 'album-gone'; id: number }
+  | { t: 'watching'; userId: number; room: Watching | null }
   | { t: 'social' }
   /** Something in the admin panel changed. */
   | { t: 'admin' }

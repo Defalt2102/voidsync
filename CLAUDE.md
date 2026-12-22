@@ -42,7 +42,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Collection and its folders (server / client) | `server/board.ts` / `web/src/state/library.ts`, `web/src/blocks/saved.tsx` |
 | Watchrooms (server / client) | `server/rooms.ts` / `web/src/state/rooms.ts`, `web/src/blocks/room.tsx` |
 | Keeping players in step / steering YouTube, Vimeo, Twitch, files | `web/src/lib/together.ts` / `web/src/lib/players.ts` |
-| Codes, members, sharing of checklists and watchrooms (server / client) | `server/joint.ts` / `web/src/components/Joint.tsx` |
+| Codes, members, sharing of what people own together, such as checklists (server / client) | `server/joint.ts` / `web/src/components/Joint.tsx` |
 | Checklists (server / client) | `server/lists.ts` / `web/src/state/lists.ts`, `web/src/blocks/checklist.tsx` |
 | Emoji picker, floating things | `web/src/components/EmojiPicker.tsx`, `web/src/lib/emoji.json` (names from emojibase, MIT), `web/src/lib/popover.ts` |
 | Message box, uploads, GIF picker | `web/src/blocks/chat/Composer.tsx`, `GifPicker.tsx`, `web/src/lib/upload.ts`, `klipy.ts` |
@@ -52,6 +52,10 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Emotes from Discord servers (server / client) | `server/emotes.ts` (bot connection), `shared/emotes.ts` (how they're written) / `web/src/state/emotes.ts`, `web/src/components/Emote.tsx` |
 | Discord linking | `server/discord.ts`, `web/src/components/Accounts.tsx` |
 | What others see of a user | `server/users.ts` |
+| Profile cards, nicknames and notes, blocking (server / client) | `server/people.ts` / `web/src/components/ProfileCard.tsx`, `called` in `web/src/state/social.ts` |
+| Your own profile: status, sharing, password, blocked people | `web/src/components/You.tsx`, `SidePanel.tsx` |
+| "Watching now" | `hub.watching` in `server/rooms.ts`, `web/src/blocks/chat/Friends.tsx` |
+| Shared folders (server / client) | `server/albums.ts` / `web/src/state/albums.ts`, `web/src/blocks/saved.tsx` |
 | Admins: resets, locks, maintenance / becoming one / the panel / the screens others see | `server/admin.ts` / `server/link-admin.ts` / `web/src/components/Admin.tsx`, `web/src/state/admin.ts` / `web/src/components/Gates.tsx` |
 | Accounts, cookies | `server/auth.ts`, `web/src/state/session.ts` |
 
@@ -67,6 +71,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 - The extension reads fixed addresses only, checks which page asks, and never hands cookies to a page. X's are only copied into a partitioned jar of the same browser. After changing it, raise its version in `manifest.json` (the guide then asks everyone to update, so do it only when needed), and `NEEDS` in `state/x.ts` if X blocks depend on it. Articles are fetched without sign-ins. Keep it that way.
 - **Avoid changes that need a new companion version or a new `.env` setting.** Each one is work for every user or for the server's owner. First look for a way in the page or the server, with a sensible default. If there is none, it's allowed: say why in the release notes, and keep older companions and existing `.env` files working.
 - `sources/watcher.ts` polls each distinct feed once and pushes changes. Blocks use `useFeed`, which subscribes.
+- All CSS ends up in one file. Start selectors of a part with its own outermost class, so names like `.tile` don't reach other blocks.
 - A group is a block of type `group`, drawn by `Mat.tsx`; blocks on it carry its id in `group`. Focus only changes where blocks are shown (`focus.rects`) and is never saved.
 - The camera and drags write to the DOM directly, not through React state.
 - The server runs TypeScript without a build step: no enums, no parameter properties, `.ts` in imports, `import type` for types.

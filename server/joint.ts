@@ -1,11 +1,11 @@
-/** What several people own together: checklists and watchrooms. A code lets others join, everyone sees changes at once. */
+/** What several people own together, such as checklists and watchrooms. A code lets others join, everyone sees changes at once. */
 import { randomInt } from 'node:crypto'
 import { Router } from 'express'
 import { z } from 'zod'
 import { tx, type DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
 import type { Hub } from './hub.ts'
-import { toUser } from './users.ts'
+import { toUser, type JOINTS } from './users.ts'
 import type { Joint, ServerEvent } from '../shared/types.ts'
 
 const MAX_MINE = 50, MAX_PEOPLE = 50
@@ -14,9 +14,8 @@ const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 const newCode = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('').replace(/^.{4}/, '$&-')
 export const idOf = (v: string) => parse(z.coerce.number().int().positive(), v)
 
-/** The tables are `lists` and `list_members`, or `rooms` and `room_members`. */
-export type JointKind = 'list' | 'room'
-const NOUN: Record<JointKind, string> = { list: 'checklist', room: 'watchroom' }
+export type JointKind = (typeof JOINTS)[number]
+const NOUN: Record<JointKind, string> = { list: 'checklist', room: 'watchroom', album: 'shared folder' }
 export interface JointRow { id: number; name: string; code: string; owner_id: number | null; [column: string]: any }
 
 /** The one with this id, if this person is on it. */
@@ -51,6 +50,15 @@ export function joint<T extends Joint>(db: DB, hub: Hub, kind: JointKind, o: {
     if ((db.prepare(`SELECT count(*) n FROM ${kind}_members WHERE user_id = ?`).get(userId) as any).n >= MAX_MINE) throw new HttpError(400, `You have ${MAX_MINE} ${noun}s. Leave one first.`)
   }
   const enter = (id: number, userId: number) => db.prepare(`INSERT INTO ${kind}_members VALUES (?, ?)`).run(id, userId)
+  /** Puts someone on it, if they aren't already. */
+  function add(id: number, userId: number) {
+    const on = people(id)
+    if (on.includes(userId)) return full(db.prepare(`SELECT * FROM ${kind}s WHERE id = ?`).get(id))
+    room(userId)
+    if (on.length >= MAX_PEOPLE) throw new HttpError(400, `${noun[0].toUpperCase()}${noun.slice(1)}s hold up to ${MAX_PEOPLE} people.`)
+    enter(id, userId)
+    return changed(id)
+  }
   const name = z.string().trim().min(1, `Give the ${noun} a name.`).max(60, 'Keep the name under 60 characters.')
 
   r.get(path, (req, res) => {
@@ -72,12 +80,7 @@ export function joint<T extends Joint>(db: DB, hub: Hub, kind: JointKind, o: {
     limitCodes(String(me))
     const row = db.prepare(`SELECT * FROM ${kind}s WHERE code = ?`).get(`${raw.slice(0, 4)}-${raw.slice(4)}`) as any
     if (!row) throw new HttpError(404, `No ${noun} has this code. Check it, or ask for a new one.`)
-    const on = people(row.id)
-    if (on.includes(me)) return void res.json(full(row))
-    room(me)
-    if (on.length >= MAX_PEOPLE) throw new HttpError(400, `${noun[0].toUpperCase()}${noun.slice(1)}s hold up to ${MAX_PEOPLE} people.`)
-    enter(row.id, me)
-    res.json(changed(row.id))
+    res.json(add(row.id, me))
   })
   r.patch(`${path}/:id`, (req, res) => {
     const row = jointFor(db, kind, idOf(req.params.id), req.user.id)
@@ -109,5 +112,5 @@ export function joint<T extends Joint>(db: DB, hub: Hub, kind: JointKind, o: {
     if (left) changed(row.id)
     res.status(204).end()
   })
-  return { router: r, people, changed }
+  return { router: r, people, changed, add }
 }

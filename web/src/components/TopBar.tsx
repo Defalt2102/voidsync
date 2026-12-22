@@ -1,10 +1,14 @@
 import { useEffect, useRef } from 'react'
-import { Heart, LayoutGrid, Maximize, MessageCircle, Minus, Moon, Plus, Shield, Sun } from 'lucide-react'
+import { BellOff, Circle, Clock3, Heart, type LucideIcon, LayoutGrid, Maximize, MessageCircle, Minus, Moon, Plus, Shield, Sun } from 'lucide-react'
 import { camera, fit, onCamera, showChat, tidy, zoomAt } from '../state/board.ts'
-import { toggleTheme, useSession } from '../state/session.ts'
+import { toggleTheme, updateMe, useSession } from '../state/session.ts'
 import { useUnread } from '../state/social.ts'
 import { useUI } from '../state/ui.ts'
-import { Avatar, IconButton } from './ui.tsx'
+import { Avatar, IconButton, modes } from './ui.tsx'
+import { offer } from '../lib/menu.ts'
+import type { Mode } from '../../../shared/types.ts'
+
+const icons: Record<Mode, LucideIcon> = { on: Circle, away: Clock3, dnd: BellOff }
 
 export function TopBar() {
   const me = useSession(s => s.me)!, theme = useSession(s => s.theme), demo = useSession(s => s.features.demo), closed = useSession(s => s.features.maintenance)
@@ -25,7 +29,8 @@ export function TopBar() {
         <IconButton label={unread ? `Messages, ${unread} new` : 'Messages'} onClick={() => showChat()}><MessageCircle size={18} />{unread > 0 && <b className="badge" key={unread}>{unread > 99 ? '99+' : unread}</b>}</IconButton>
         <IconButton label={theme === 'dark' ? 'Use light mode' : 'Use dark mode'} onClick={e => toggleTheme(e.currentTarget.getBoundingClientRect())}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</IconButton>
         {me.admin && <IconButton label="Admin" onClick={() => toggle('admin')}><Shield size={18} /></IconButton>}
-        <button className="me" aria-label="Your profile" title="Your profile" onClick={() => toggle('profile')}><Avatar user={me} size={32} /></button>
+        <button className="me" aria-label="Your profile" title="Your profile" onClick={() => toggle('profile')}
+          onContextMenu={e => offer(e, (Object.keys(modes) as Mode[]).map(mode => ({ label: mode === me.mode ? `${modes[mode]} (now)` : modes[mode], icon: icons[mode], run: () => updateMe({ mode }) })))}><Avatar user={me} online={me.mode === 'on' ? undefined : true} size={32} /></button>
       </nav>
       <div className="bar zoom" role="toolbar" aria-label="View">
         <button className="btn ghost" onClick={tidy} title="Pack all blocks neatly"><LayoutGrid size={16} />Tidy up</button>

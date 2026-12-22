@@ -1,7 +1,7 @@
 /** WebSocket hub: every live update to a browser goes through here. */
 import type { IncomingMessage, Server } from 'node:http'
 import { WebSocketServer, type WebSocket } from 'ws'
-import type { ClientEvent, ServerEvent } from '../shared/types.ts'
+import type { ClientEvent, ServerEvent, Watching } from '../shared/types.ts'
 import { sessionFrom } from './auth.ts'
 import type { DB } from './db.ts'
 import { sameOrigin } from './http.ts'
@@ -15,6 +15,8 @@ export class Hub {
   private watcher: Watcher
   /** Set by rooms.ts. Hears which watchrooms a connection has open. */
   onRooms: (ws: WebSocket, userId: number, ids: number[]) => void = () => {}
+  /** Set by rooms.ts. The watchroom someone is in, if they share that with friends. */
+  watching: (userId: number) => Watching | null = () => null
   /** Set by admin.ts. False for people VoidSync is closed for. */
   welcome: (id: number) => boolean = () => true
   constructor(db: DB, watcher: Watcher) { this.db = db; this.watcher = watcher }

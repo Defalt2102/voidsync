@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react'
+import { EyeOff } from 'lucide-react'
 import type { Art } from '../../../shared/types.ts'
 import { SaveButton } from '../components/SaveButton.tsx'
 import { dragArt } from '../lib/drag.ts'
-import { artItems, offer } from '../lib/menu.ts'
+import { artItems, offer, type Item } from '../lib/menu.ts'
 import { useRemoteImage, useWalled } from '../lib/remoteImage.ts'
 import { openArt } from '../state/ui.ts'
 
@@ -10,7 +11,7 @@ const target = { s: 120, m: 190, l: 300 } as const
 const GAP = 8
 
 /** Masonry with absolute positions: only tiles near the viewport exist, and new work pushes old work aside smoothly. */
-export function ArtWall({ items, size, scroller, onEnd }: { items: Art[]; size: keyof typeof target; scroller: RefObject<HTMLDivElement | null>; onEnd?: () => void }) {
+export function ArtWall({ items, size, scroller, onEnd, veil, more }: { /** Blurs these until they're clicked. */ veil?: (art: Art) => boolean; /** What else the menu of one offers. */ more?: (art: Art) => Item; items: Art[]; size: keyof typeof target; scroller: RefObject<HTMLDivElement | null>; onEnd?: () => void }) {
   const [view, setView] = useState({ width: 0, height: 0, top: 0 })
   useEffect(() => {
     const el = scroller.current!
@@ -40,16 +41,18 @@ export function ArtWall({ items, size, scroller, onEnd }: { items: Art[]; size: 
     return { tiles, height: Math.max(...cols) }
   }, [items, size, view.width])
 
+  const [bare, uncover] = useState<Set<string>>(new Set()), hidden = (a: Art) => !!veil?.(a) && !bare.has(a.key)
+  const open = (i: number) => { const seen = items.filter(a => !hidden(a)); openArt(seen, seen.indexOf(items[i])) }
   const near = layout.height > 0 && view.top + view.height * 2.2 > layout.height
   useEffect(() => { if (near) onEnd?.() }, [near, onEnd, items.length])
 
   return (
     <div className="wall" style={{ height: layout.height }}>
       {layout.tiles.map((t, i) => t.y + t.h > view.top - 500 && t.y < view.top + view.height + 700 && (
-        <div className="tile" key={t.art.key} style={{ transform: `translate(${t.x}px,${t.y}px)`, width: t.w, height: t.h }}
-          draggable onDragStart={e => dragArt(e, t.art)} onContextMenu={e => offer(e, ...artItems(t.art, () => openArt(items, i)))}>
-          <button onClick={() => openArt(items, i)} aria-label={`${t.art.title} by ${t.art.artist}`}>
-            <Thumb url={t.art.thumb} />
+        <div className={`tile ${hidden(t.art) ? 'veil' : ''}`} key={t.art.key} style={{ transform: `translate(${t.x}px,${t.y}px)`, width: t.w, height: t.h }}
+          draggable onDragStart={e => dragArt(e, t.art)} onContextMenu={e => offer(e, ...(more ? [[more(t.art)]] : []), ...artItems(t.art, hidden(t.art) ? undefined : () => open(i)))}>
+          <button onClick={() => (hidden(t.art) ? uncover(new Set(bare).add(t.art.key)) : open(i))} aria-label={hidden(t.art) ? 'Explicit picture. Show it' : `${t.art.title} by ${t.art.artist}`}>
+            <Thumb url={t.art.thumb} />{hidden(t.art) && <span className="cover"><EyeOff size={18} />Explicit</span>}
             <span className="caption"><b>{t.art.title}</b><small>{t.art.artist}</small></span>
           </button>
           <SaveButton art={t.art} />

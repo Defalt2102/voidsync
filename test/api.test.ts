@@ -572,3 +572,57 @@ test('chats: editing, pins, polls, search, muting and who has seen what', async 
   await b.call('PATCH', '/me', { receipts: false })
   assert.deepEqual([(await chat(a)).seen, (await chat(b)).seen], [{}, {}])
 })
+
+test('people: status, cards, nicknames, blocking, and changing your password', async () => {
+  const a = await signUp('pe_a'), b = await signUp('pe_b'), c = await signUp('pe_c')
+  await befriend(a, b)
+  const social = async (who: Client) => (await who.call('GET', '/social')).body
+  await b.call('PATCH', '/me', { mode: 'dnd', status: 'drawing', bio: 'Hi.\nI draw.' })
+  assert.deepEqual([(await social(a)).friends[0].mode, (await social(a)).friends[0].status], ['dnd', 'drawing'])
+  assert.equal((await a.call('GET', `/users/${b.id}/card`)).body.bio, 'Hi.\nI draw.')
+  assert.equal((await c.call('GET', `/users/${b.id}/card`)).status, 404)
+  await a.call('PUT', `/users/${b.id}/note`, { nick: 'Bee', note: 'likes tea' })
+  assert.deepEqual((await social(a)).notes[b.id], { nick: 'Bee', note: 'likes tea' })
+  assert.deepEqual((await social(b)).notes, {})
+  await a.call('PUT', `/users/${b.id}/note`, { nick: '', note: '' })
+  assert.deepEqual((await social(a)).notes, {})
+  // Blocking, inside a group both stay in.
+  const { id: g } = (await a.call('POST', '/conversations', { type: 'group', name: 'Both', members: [b.id] })).body
+  assert.equal((await a.call('PUT', `/users/${b.id}/block`)).status, 204)
+  const [sa, sb] = [await social(a), await social(b)]
+  assert.deepEqual([sa.friends, sa.blocked.map((u: any) => u.id), sb.blocked, sb.friends], [[], [b.id], [], []])
+  assert.ok(!sa.conversations.some((x: any) => x.type === 'dm'))
+  assert.equal((await b.call('POST', '/friends', { username: 'pe_a' })).status, 404)
+  assert.equal((await a.call('POST', '/friends', { username: 'pe_b' })).status, 400)
+  const said = await b.call('POST', `/conversations/${g}/messages`, { body: 'hey @pe_a' })
+  assert.deepEqual(said.body.mentions, [])
+  const chat = (await social(a)).conversations.find((x: any) => x.id === g)
+  assert.deepEqual([chat.unread, chat.last], [0, null])
+  await a.call('DELETE', `/users/${b.id}/block`)
+  assert.equal((await b.call('POST', '/friends', { username: 'pe_a' })).status, 200)
+  // Password.
+  assert.equal((await a.call('POST', '/me/password', { current: 'wrong one', password: 'a new password' })).status, 403)
+  assert.equal((await a.call('POST', '/me/password', { password: 'a new password' })).status, 403)
+  assert.equal((await a.call('POST', '/me/password', { current: 'correct horse', password: 'correct horse' })).status, 400)
+  const other = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'pe_a', password: 'correct horse' }) })
+  const cookie = other.headers.get('set-cookie')!.split(';')[0]
+  assert.equal((await a.call('POST', '/me/password', { current: 'correct horse', password: 'a new password' })).status, 200)
+  assert.equal(await (await fetch(`${base}/api/me`, { headers: { cookie } })).json(), null)
+  assert.equal((await a.call('GET', '/me')).body.username, 'pe_a')
+})
+
+test('shared folders: for members only, from known sites only', async () => {
+  const a = await signUp('al_a'), b = await signUp('al_b'), c = await signUp('al_c')
+  const { id, code, count } = (await a.call('POST', '/albums', { name: 'Skies' })).body
+  assert.equal(count, 0)
+  const art = { key: 'danbooru:77', source: 'danbooru', title: 'Sky', artist: 'someone', artistKey: 'someone', tags: ['sky'], thumb: 'https://cdn.donmai.us/a.jpg', full: 'https://cdn.donmai.us/b.jpg', url: 'https://danbooru.donmai.us/posts/77', w: 10, h: 10, createdAt: '2026-01-01', explicit: false }
+  assert.equal((await b.call('PUT', `/albums/${id}/arts`, art)).status, 404)
+  assert.equal((await b.call('POST', '/albums/join', { code })).status, 200)
+  assert.equal((await b.call('PUT', `/albums/${id}/arts`, art)).status, 204)
+  assert.equal((await b.call('PUT', `/albums/${id}/arts`, { ...art, key: 'danbooru:78', full: 'https://evil.example/x.jpg' })).status, 400)
+  assert.deepEqual((await a.call('GET', `/albums/${id}/arts`)).body.map((x: any) => [x.art.key, x.by]), [['danbooru:77', b.id]])
+  assert.equal((await a.call('GET', '/albums')).body[0].count, 1)
+  assert.equal((await c.call('GET', `/albums/${id}/arts`)).status, 404)
+  await a.call('DELETE', `/albums/${id}/arts/danbooru:77`)
+  assert.deepEqual((await b.call('GET', `/albums/${id}/arts`)).body, [])
+})

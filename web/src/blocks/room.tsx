@@ -12,6 +12,7 @@ import { useBoard } from '../state/board.ts'
 import { focusOn, leaveFocus } from '../state/groups.ts'
 import { control, createRoom, enterRoom, joinRoom, needRooms, roomCall, spot, useRooms } from '../state/rooms.ts'
 import { useSession } from '../state/session.ts'
+import { called } from '../state/social.ts'
 import type { BlockProps } from './registry.ts'
 import './room.css'
 
@@ -58,7 +59,7 @@ function Inside({ room, blockId }: { room: Room; blockId: string }) {
     const old = before.current
     before.current = state
     const who = state.by !== me.id && state.rev > old.rev && room.members.find(m => m.id === state.by)
-    if (who) setSaid({ rev: state.rev, text: `${who.displayName} ${change(old, state)}` })
+    if (who) setSaid({ rev: state.rev, text: `${called(who)} ${change(old, state)}` })
   }, [state])
 
   async function add(raw: string, later: boolean) {
@@ -75,7 +76,7 @@ function Inside({ room, blockId }: { room: Room; blockId: string }) {
   return (
     <div className="room joint" onContextMenu={e => offer(e, [{ label: focused ? 'Leave focus' : 'Focus on this watchroom', icon: focused ? Minimize2 : Focus, run: toggle }, shareItem({ attachment: { room: room.id } }), copyItem('Copy code', room.code)],
       [queue.length > 0 && { label: 'Skip to next', icon: SkipForward, run: () => next() }, !!state.video && !queue.length && { label: 'Take the video off', icon: Square, run: () => next() }])}>
-      <Head kit={kit} it={room} share={share} onShare={setShare} faces={{ users: here, title: `Here now: ${here.map(m => m.displayName).join(', ')}` }}>
+      <Head kit={kit} it={room} share={share} onShare={setShare} faces={{ users: here, title: `Here now: ${here.map(called).join(', ')}` }}>
         <button type="button" className="btn ghost focus-room" onClick={toggle}>{focused ? <><Minimize2 size={15} />Leave focus</> : <><Focus size={15} />Focus</>}</button>
       </Head>
       {share && <Share kit={kit} it={room} />}

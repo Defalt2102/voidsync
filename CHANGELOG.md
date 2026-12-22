@@ -1,5 +1,38 @@
 # Release notes
 
+## 1.24.0
+
+### Friends
+
+- **Status:** say what you're up to, or that you're away.
+  - It's at the top of your profile. Right-clicking your picture works too.
+  - "Busy" means do not disturb: pings stay silent.
+- **Profile cards:** click a name or picture to see their banner, a few words about them and the groups you share.
+- **Nicknames and notes** for friends, on their card. Only you see them.
+- **Watching now:** see which watchroom a friend is in and join with one click.
+  - Off unless you turn it on, in your profile under "What friends see".
+- **Block someone** on their card. They aren't told.
+
+---
+
+### Collection
+
+- **Shared folders:** collect art together. Press "Share a folder" in the collection block.
+  - Friends join by code or from a chat, and everyone sees new pictures at once.
+
+---
+
+### Your account
+
+- **Change your password** yourself, at the bottom of your profile.
+  - Other devices are signed out.
+
+---
+
+### Fixed
+
+- **Pictures are arranged properly again** in Danbooru, Pixiv and your collection. The last update had mixed them up.
+
 ## 1.23.0
 
 ### Writing in chats

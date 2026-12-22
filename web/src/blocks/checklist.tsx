@@ -7,6 +7,7 @@ import { Avatar, IconButton, spring } from '../components/ui.tsx'
 import { NOTE } from '../lib/drag.ts'
 import { copyItem, offer, shareItem, type Item } from '../lib/menu.ts'
 import { addItem, createList, editItem, joinList, listCall, needLists, removeItem, useLists } from '../state/lists.ts'
+import { called } from '../state/social.ts'
 import type { BlockProps } from './registry.ts'
 import './checklist.css'
 
@@ -116,7 +117,7 @@ const Row = ({ list, item, mark, up, down, onDragOver, onDragEnd }: {
         {item.done && <><Check size={14} strokeWidth={3} />{Array.from({ length: 6 }, (_, n) => <i key={n} style={{ '--n': n } as CSSProperties} />)}</>}</button>
       <textarea rows={1} value={draft ?? item.text} maxLength={300} aria-label={`Edit “${item.text}”`} onChange={e => setDraft(e.target.value)} onBlur={commit}
         onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.blur() } else if (e.key === 'Escape') { e.stopPropagation(); setDraft(null) } }} />
-      {who && <span title={`Checked by ${who.displayName}`}><Avatar user={who} size={20} /></span>}
+      {who && <span title={`Checked by ${called(who)}`}><Avatar user={who} size={20} /></span>}
       <IconButton label="Remove entry" onClick={() => removeItem(list.id, item.id)}><X size={15} /></IconButton>
     </motion.li>
   )

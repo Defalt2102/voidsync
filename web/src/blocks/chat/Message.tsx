@@ -6,10 +6,11 @@ import { inWords } from '../../../../shared/emotes.ts'
 import { withEmotes } from '../../components/Emote.tsx'
 import { onlyEmotes } from '../../state/emotes.ts'
 import { Avatar } from '../../components/ui.tsx'
+import { showCard } from '../../components/ProfileCard.tsx'
 import { copyItem, offer, openMenu, type Section } from '../../lib/menu.ts'
 import type { Spot } from '../../lib/popover.ts'
 import { useSession } from '../../state/session.ts'
-import { deleteMessage, gist, pinMessage, react, useOnline } from '../../state/social.ts'
+import { deleteMessage, gist, pinMessage, react, useOnline, useSocial } from '../../state/social.ts'
 import { splitPosts } from '../../lib/posts.ts'
 import { Attachment } from './Attachment.tsx'
 import { Poll } from './Poll.tsx'
@@ -20,7 +21,7 @@ function linkify(s: string, pinged: User[], me: number): ReactNode[] {
   const pattern = mentionPattern(pinged.map(u => u.username))
   const names = (part: string, k: number) => (pattern ? part.split(pattern).map((p, i) => {
     const u = i % 2 && pinged.find(u => u.username.toLowerCase() === p.toLowerCase())
-    return u ? <b key={`${k}-${i}`} className={`mention ${u.id === me ? 'you' : ''}`} title={`@${u.username}`}>@{u.displayName}</b> : <Fragment key={`${k}-${i}`}>{withEmotes(p)}</Fragment>
+    return u ? <b key={`${k}-${i}`} className={`mention ${u.id === me ? 'you' : ''}`} title={`@${u.username}`} onClick={e => showCard(u, e.currentTarget)}>@{u.displayName}</b> : <Fragment key={`${k}-${i}`}>{withEmotes(p)}</Fragment>
   }) : [<Fragment key={k}>{withEmotes(part)}</Fragment>])
   return s.split(/(https?:\/\/[^\s<>"]+)/).flatMap((p, i) => (i % 2 ? <a key={i} href={p} target="_blank" rel="noreferrer nofollow">{p}</a> : names(p, i)))
 }
@@ -41,6 +42,8 @@ export const Message = memo(function Message({ m, lead, group, people, readOnly,
   const more = (): Section[] => [[!readOnly && mine && (!!m.body || !!m.attachment) && m.attachment?.kind !== 'poll' && { label: 'Edit message', icon: Pencil, run: () => on.edit(m) },
     !readOnly && { label: m.pinned ? 'Unpin message' : 'Pin message', icon: m.pinned ? PinOff : Pin, run: () => pinMessage(m, !m.pinned) },
     !!m.body && copyItem('Copy message', inWords(m.body)), mine && { label: 'Delete message', icon: Trash2, danger: true, run: () => setSure(true) }]]
+  const blocked = useSocial(s => s.blocked.some(b => b.id === m.userId)), [shown, setShown] = useState(false)
+  if (blocked && !shown) return <div className="msg lead" data-id={m.id}><button type="button" className="btn ghost dim" onClick={() => setShown(true)}>Message from someone you blocked. Show it</button></div>
   const time = new Date(m.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
   return (
     <div className={`msg ${mine ? 'mine' : ''} ${lead ? 'lead' : ''} ${m.mentions.includes(me) ? 'to-me' : ''}`} data-id={m.id} tabIndex={-1}
@@ -48,7 +51,7 @@ export const Message = memo(function Message({ m, lead, group, people, readOnly,
         const at = { x: e.clientX, y: e.clientY }
         offer(e, [!readOnly && { label: 'Reply', icon: Reply, run: () => on.reply(m) }, !readOnly && { label: 'Add a reaction', icon: SmilePlus, run: () => on.pick(m, at) }, ...more()[0]])
       }}>
-      {!mine && group && (lead ? <Avatar user={who} online={people.has(m.userId) ? online : undefined} size={26} /> : <i className="pad-avatar" />)}
+      {!mine && group && (lead ? <button type="button" className="face-btn" aria-label={`Profile of ${who.displayName}`} disabled={!('id' in who)} onClick={e => 'id' in who && showCard(who, e.currentTarget)}><Avatar user={who} online={people.has(m.userId) ? online : undefined} size={26} /></button> : <i className="pad-avatar" />)}
       <div className="bubble">{!mine && lead && group && <small>{who.displayName}</small>}
         {m.reply && <button type="button" className="quote" title="Go to this message" onClick={() => on.jump(m.reply!.id)}><b>{nameOf(m.reply.userId)}</b><span>{gist(m.reply)}</span></button>}
         {rest && <p className={onlyEmotes(rest) ? 'big' : ''} title={time}>{linkify(rest, m.mentions.flatMap(id => people.get(id) ?? []), me)}{m.edited && <small className="edited">edited</small>}</p>}

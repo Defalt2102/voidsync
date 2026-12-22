@@ -15,13 +15,19 @@ import { toast } from './ui.ts'
 
 interface Thread { messages: Message[]; done: boolean }
 interface State extends Social { loaded: boolean; threads: Record<number, Thread>; typing: Record<number, Record<number, number>>; /** Pinned messages of chats that were opened. */ pins: Record<number, Message[]> }
-const blank: State = { online: [], suggested: [], friends: [], incoming: [], outgoing: [], conversations: [], loaded: false, threads: {}, typing: {}, pins: {} }
+const blank: State = { online: [], suggested: [], friends: [], incoming: [], outgoing: [], conversations: [], loaded: false, threads: {}, typing: {}, pins: {}, blocked: [], notes: {}, watching: {} }
 export const useSocial = create<State>(() => blank)
 /** Conversations open on screen right now, so they never count as unread. */
 const open = new Map<number, number>()
 
+/** What you call someone, for lists that don't come from here. */
+export const called = (u: User) => useSocial.getState().notes[u.id]?.nick || u.displayName
+const isBlocked = (id: number) => useSocial.getState().blocked.some(b => b.id === id)
 export async function loadSocial() {
-  const s = await get<Social>('/social')
+  const got = await get<Social>('/social')
+  // Private nicknames stand in for names wherever people are listed.
+  const as = <T extends User>(list: T[]) => list.map(u => (got.notes[u.id]?.nick ? { ...u, displayName: got.notes[u.id].nick } : u))
+  const s = { ...got, friends: as(got.friends), incoming: as(got.incoming), outgoing: as(got.outgoing), suggested: as(got.suggested), conversations: got.conversations.map(c => ({ ...c, members: as(c.members) })) }
   useSocial.setState({ ...s, loaded: true })
   for (const c of s.conversations) if (c.unread && reading(c.id)) void markRead(c.id)
 }
@@ -75,6 +81,8 @@ async function rated(o?: Outgoing): Promise<Outgoing | undefined> {
   // Not sure counts as explicit.
   return { art: { ...o.art, explicit: found?.items[0]?.explicit ?? true } }
 }
+/** An artwork the way others can see it. */
+export const shareable = async (art: Art) => ((await rated(portable({ art }))) as { art: Art }).art
 export async function sendMessage(id: number, body: string, given?: Outgoing, replyTo?: number) {
   const attachment = await rated(portable(given))
   append(id, [await api<Message>('POST', `/conversations/${id}/messages`, { body, attachment, replyTo })])
@@ -130,7 +138,7 @@ export async function react(m: Message, emoji: string) {
 /** You can only write to people who are still your friends. */
 export const writable = (c: Conversation, me: number, friends: Friend[]) => c.type === 'group' || c.members.some(m => m.id !== me && friends.some(f => f.id === m.id))
 /** One line for the chat list. */
-export const gist = (m: Message | Quote) => inWords(splitPosts(m.body).rest) || (m.body && 'Post on X') || { image: 'Image', video: 'Video', gif: 'GIF', art: 'Artwork', list: 'Checklist', room: 'Watchroom', poll: 'Poll' }[('kind' in m ? m.kind : m.attachment?.kind) ?? 'image']
+export const gist = (m: Message | Quote) => inWords(splitPosts(m.body).rest) || (m.body && 'Post on X') || { image: 'Image', video: 'Video', gif: 'GIF', art: 'Artwork', list: 'Checklist', room: 'Watchroom', album: 'Shared folder', poll: 'Poll' }[('kind' in m ? m.kind : m.attachment?.kind) ?? 'image']
 export async function openDm(userId: number) {
   const { id } = await api<{ id: number }>('POST', '/conversations', { type: 'dm', userId })
   await loadSocial()
@@ -165,7 +173,8 @@ function received(m: Message, from: User) {
   if (s.threads[m.conversationId]) append(m.conversationId, [m])
   setTyping(m.conversationId, m.userId, 0)
   const c = s.conversations.find(c => c.id === m.conversationId), me = useSession.getState().me!.id
-  if (m.mentions.includes(me) && c?.muted !== 'all') void ping(m, from, c, reading(m.conversationId), () => showChat(m.conversationId))
+  if (isBlocked(from.id)) return
+  if (m.mentions.includes(me) && c?.muted !== 'all' && useSession.getState().me!.mode !== 'dnd') void ping(m, { ...from, displayName: called(from) }, c, reading(m.conversationId), () => showChat(m.conversationId))
   if (!c) return refresh()
   patch(c.id, { last: m, unread: mine ? 0 : c.unread + 1, pings: mine ? 0 : c.pings + (m.mentions.includes(me) ? 1 : 0), ...(mine && { lastRead: m.id }) })
   if (!mine && reading(c.id)) void markRead(c.id)
@@ -182,7 +191,8 @@ onLive(e => {
   if (e.t === 'favorite') patch(e.conversationId, { favorite: e.on })
   if (e.t === 'message-gone') gone(e.conversationId, e.messageId)
   if (e.t === 'presence') useSocial.setState(s => ({ online: [...s.online.filter(id => id !== e.userId), ...(e.online ? [e.userId] : [])], friends: s.friends.map(f => (f.id === e.userId ? { ...f, online: e.online } : f)) }))
-  if (e.t === 'typing') {
+  if (e.t === 'watching') useSocial.setState(s => { const { [e.userId]: _, ...watching } = s.watching; return { watching: e.room ? { ...watching, [e.userId]: e.room } : watching } })
+  if (e.t === 'typing' && !isBlocked(e.userId)) {
     setTyping(e.conversationId, e.userId, Date.now() + 3000)
     setTimeout(() => { if ((useSocial.getState().typing[e.conversationId]?.[e.userId] ?? 0) <= Date.now()) setTyping(e.conversationId, e.userId, 0) }, 3100)
   }

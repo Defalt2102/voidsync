@@ -11,6 +11,7 @@ import { useUI } from '../state/ui.ts'
 import { Accounts } from './Accounts.tsx'
 import { PingSettings } from './Pings.tsx'
 import { ProfilePicture } from './ProfilePicture.tsx'
+import { Blocked, Password, Sharing, Status } from './You.tsx'
 import { Avatar, bannerStyle, IconButton, spring, SuggestInput, Toggle } from './ui.tsx'
 
 const Admin = lazy(() => import('./Admin.tsx').then(m => ({ default: m.Admin })))
@@ -90,22 +91,26 @@ function Profile() {
   const me = useSession(s => s.me)!
   const [name, setName] = useState(me.displayName)
   const [hue, setHue] = useState(me.hue)
-  useEffect(() => { setName(me.displayName); setHue(me.hue) }, [me.displayName, me.hue])
+  const [bio, setBio] = useState(me.bio)
+  useEffect(() => { setName(me.displayName); setHue(me.hue); setBio(me.bio) }, [me.displayName, me.hue, me.bio])
   return (
     <>
       <div className={`profile ${me.banner ? 'bannered' : ''}`} style={bannerStyle(me)}><Avatar user={{ displayName: name || me.username, hue, avatar: me.avatar }} size={76} /><div><b>{me.displayName}</b><span className="dim">@{me.username}</span></div></div>
+      <Status />
       <ProfilePicture />
       <p className="dim">Friends add you with your username.</p>
-      <form className="field" onSubmit={e => { e.preventDefault(); void updateMe({ displayName: name.trim(), hue }) }}>
+      <form className="field" onSubmit={e => { e.preventDefault(); void updateMe({ displayName: name.trim(), hue, bio: bio.trim() }) }}>
         <label className="field"><span className="label">Display name</span><input value={name} maxLength={32} required onChange={e => setName(e.target.value)} /></label>
+        <label className="field"><span className="label">About you</span><textarea value={bio} maxLength={300} rows={3} placeholder="Shown when someone clicks your name" onChange={e => setBio(e.target.value)} /></label>
         <label className="field"><span className="label">Colour without a picture</span><input className="hue" type="range" min={0} max={359} value={hue} onChange={e => setHue(+e.target.value)} /></label>
-        <button className="btn primary" disabled={!name.trim() || (name.trim() === me.displayName && hue === me.hue)}>Save profile</button>
+        <button className="btn primary" disabled={!name.trim() || (name.trim() === me.displayName && hue === me.hue && bio.trim() === me.bio)}>Save profile</button>
       </form>
       <ExplicitSetting />
       <PingSettings />
-      <section className="accounts"><h3>Chats</h3>
-        <Toggle label="Show what I’ve read" hint="Small pictures under messages show who has read them. If you turn this off, you don’t see others’ either." on={me.receipts} onChange={receipts => void updateMe({ receipts })} /></section>
+      <Sharing />
       <Accounts />
+      <Password />
+      <Blocked />
       <button className="btn" onClick={() => { useUI.setState({ panel: null }); void signOut() }}><LogOut size={16} />Sign out</button>
     </>
   )

@@ -23,6 +23,12 @@ button.person:hover, .person.on { background: var(--raised) }
 .new-group > :not(div) { margin-inline: 12px }
 .thread > header { display: flex; align-items: center; gap: 9px; padding: 6px 10px; min-height: 46px; border-bottom: 1px solid var(--line); flex: none }
 .thread > header > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.thread > header .other { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; text-align: left; border-radius: 10px }
+.other > span { min-width: 0 }
+.other b, .other small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.other small { color: var(--dim); font-size: 12px; line-height: 1.2 }
+.person .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left }
+.mention { cursor: pointer }
 .thread > header .btn { font-size: 13px; padding: 5px 8px; gap: 4px }
 .thread > header .btn svg { transition: rotate .4s var(--spring) }
 .thread > header .btn.open svg { rotate: 180deg }

@@ -6,6 +6,7 @@ import { CompanionGuide } from './components/CompanionGuide.tsx'
 import { Closed, NewPassword } from './components/Gates.tsx'
 import { ContextMenu } from './components/ContextMenu.tsx'
 import { Lightbox } from './components/Lightbox.tsx'
+import { ProfileCard } from './components/ProfileCard.tsx'
 import { SidePanel } from './components/SidePanel.tsx'
 import { Sky } from './components/Sky.tsx'
 import { Toasts } from './components/Toasts.tsx'
@@ -14,6 +15,7 @@ import { Viewer } from './components/Viewer.tsx'
 import { VoidDock } from './components/VoidDock.tsx'
 import { WhatsNew } from './components/WhatsNew.tsx'
 import { errorText } from './lib/api.ts'
+import { loadAlbums } from './state/albums.ts'
 import { loadBoard } from './state/board.ts'
 import { loadEmotes } from './state/emotes.ts'
 import { loadGifs } from './state/gifs.ts'
@@ -30,7 +32,7 @@ export function App() {
   useEffect(() => {
     if (!id) return
     // Blocks can show up before the library and chats have arrived.
-    for (const load of [loadBoard, loadLibrary, loadSocial, loadGifs, loadEmotes]) load().catch(e => toast(errorText(e)))
+    for (const load of [loadBoard, loadLibrary, loadSocial, loadAlbums, loadGifs, loadEmotes]) load().catch(e => toast(errorText(e)))
   }, [id])
 
   // A file dropped beside a chat shouldn't replace the page.
@@ -42,7 +44,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      {id ? <><Canvas /><TopBar /><VoidDock /><SidePanel /><Lightbox /><Viewer /><WhatsNew /><CompanionGuide /><ContextMenu /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
+      {id ? <><Canvas /><TopBar /><VoidDock /><SidePanel /><Lightbox /><Viewer /><WhatsNew /><CompanionGuide /><ContextMenu /><ProfileCard /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
         <main className="offline"><p>{error}</p><button className="btn primary" onClick={() => void boot()}>Try again</button></main>
       )}
       <Toasts />

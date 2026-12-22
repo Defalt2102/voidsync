@@ -5,8 +5,9 @@
 import { create } from 'zustand'
 import type { SyntheticEvent } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { Copy, ExternalLink, Folder, FolderDown, FolderMinus, FolderPlus, Forward, Images, Link2, Maximize2, Star, StarOff, UserMinus, UserPlus } from 'lucide-react'
+import { Copy, ExternalLink, Folder, FolderDown, FolderHeart, FolderMinus, FolderPlus, Forward, Images, Link2, Maximize2, Star, StarOff, UserMinus, UserPlus } from 'lucide-react'
 import type { Art, FollowSource, Outgoing } from '../../../shared/types.ts'
+import { addToAlbum, useAlbums } from '../state/albums.ts'
 import { freeName, newFolder, putInFolder, toggleFollow, toggleSave, useLibrary } from '../state/library.ts'
 import { useSession } from '../state/session.ts'
 import { sendMessage, titleOf, useSocial, writable } from '../state/social.ts'
@@ -46,9 +47,10 @@ export function followItem(source: FollowSource, value: string, label: string): 
 }
 /** Puts an artwork in a folder, or takes it out. */
 function folderItem(art: Art): Item {
-  const { folders, places } = useLibrary.getState(), now = places[art.key]
+  const { folders, places } = useLibrary.getState(), now = places[art.key], shared = Object.values(useAlbums.getState().albums)
   return { label: now ? 'Move to another folder' : 'Put in a folder', icon: Folder, more: [
     ...folders.filter(f => f.id !== now).map((f): Item => ({ label: f.name, icon: Folder, run: () => putInFolder(art, f.id) })),
+    ...shared.map((a): Item => ({ label: a.name, icon: FolderHeart, run: doing(() => addToAlbum(a.id, art), `Added to “${a.name}”.`) })),
     { label: 'New folder', icon: FolderPlus, run: doing(async () => { const f = await newFolder(freeName()); await putInFolder(art, f.id); toast(`Put in “${f.name}”. Double-click its name in your collection to rename it.`) }) },
     ...(now ? [{ label: 'Take out of the folder', icon: FolderMinus, run: () => putInFolder(art, null) }] : [])] }
 }

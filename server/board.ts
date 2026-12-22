@@ -26,6 +26,13 @@ export const art = z.object({
   thumb: image, full: image, url: https,
   w: z.number(), h: z.number(), createdAt: z.string().max(40), explicit: z.boolean().optional(),
 })
+/** Artwork other people get to see: from the sites the blocks show and from nowhere else. */
+const picture = z.string().max(500).regex(/^(https:\/\/(cdn\.donmai\.us|i\.pximg\.net)\/|\/api\/demo\/art\/)[^\s"'\\]*$/, 'That artwork can’t be shared.')
+const size = z.number().int().min(1).max(50_000)
+export const sharedArt = art.extend({
+  thumb: picture, full: picture, w: size, h: size,
+  url: z.string().max(500).regex(/^https:\/\/(danbooru\.donmai\.us|www\.pixiv\.net)\//, 'That artwork can’t be shared.'),
+})
 const follow = z.object({
   source: z.enum(['danbooru', 'pixiv', 'twitter', 'youtube']),
   value: z.string().trim().min(1).max(200),
