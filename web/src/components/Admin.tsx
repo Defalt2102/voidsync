@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Copy, Download, KeyRound, Lock, LockOpen } from 'lucide-react'
 import type { AdminUser, SuggestionState } from '../../../shared/types.ts'
 import { errorText } from '../lib/api.ts'
-import { loadAdmin, lock, maintain, resetPassword, setSpotify, useAdmin } from '../state/admin.ts'
+import { loadAdmin, lock, maintain, resetPassword, setSpotify, setYoutube, useAdmin } from '../state/admin.ts'
 import { spotifyRedirect } from '../state/spotify.ts'
 import { asText, KINDS, loadSuggestions, mark, STATES, takeBack, useSuggestions } from '../state/suggestions.ts'
 import { toast } from '../state/ui.ts'
@@ -46,6 +46,25 @@ function SpotifyApp({ client }: { client: string | null }) {
         <li>Paste the app’s client ID here. The client secret isn’t needed.</li>
       </ol>
       <form className="row" onSubmit={e => { e.preventDefault(); void save(id) }}><input value={id} placeholder="Client ID" aria-label="Client ID of your Spotify app" autoComplete="off" spellCheck={false} onChange={e => { setId(e.target.value.trim()); setError('') }} /><button className="btn primary" disabled={!id || busy}>Save</button></form>
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
+  )
+}
+
+/** The companion finds songs without a key. This is for everyone who doesn't have it. */
+function SongSearch({ on }: { on: boolean }) {
+  const [key, setKey] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  async function save(next: string | null) { setBusy(true); setError(''); try { await setYoutube(next); setKey('') } catch (e) { setError(errorText(e)) } finally { setBusy(false) } }
+  if (on) return <section className="admin-part"><h3>Song search</h3><p>People without the companion can search songs in the radio too, about 100 times a day in total.</p><button className="btn" disabled={busy} onClick={() => void save(null)}>Turn off and delete the key</button></section>
+  return (
+    <section className="admin-part"><h3>Song search</h3>
+      <p className="dim">Optional. With the companion, songs in the radio are found without this. A free YouTube key lets everyone else search too, about 100 times a day in total.</p>
+      <ol>
+        <li>Create a project at <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">console.cloud.google.com</a> and turn on “YouTube Data API v3”.</li>
+        <li>Under “Credentials”, create an API key. Restrict it to that API.</li>
+        <li>Paste it here. It stays on this server, and nobody can read it again.</li>
+      </ol>
+      <form className="row" onSubmit={e => { e.preventDefault(); void save(key) }}><input type="password" value={key} placeholder="API key" aria-label="YouTube API key" autoComplete="off" spellCheck={false} onChange={e => { setKey(e.target.value.trim()); setError('') }} /><button className="btn primary" disabled={!key || busy}>Save</button></form>
       {error && <p className="error" role="alert">{error}</p>}
     </section>
   )
@@ -102,6 +121,7 @@ export function Admin() {
     <>
       <Maintenance message={view.maintenance} />
       <Suggestions />
+      <SongSearch on={view.youtube} />
       <SpotifyApp client={view.spotify} />
       <section className="admin-part"><h3>Accounts</h3>
         <input value={q} placeholder="Search names" aria-label="Search accounts" onChange={e => setQ(e.target.value)} />

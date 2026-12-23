@@ -8,6 +8,7 @@ import { onlyEmotes } from '../../state/emotes.ts'
 import { Avatar } from '../../components/ui.tsx'
 import { showCard } from '../../components/ProfileCard.tsx'
 import { copyItem, offer, openMenu, type Section } from '../../lib/menu.ts'
+import { radioItem } from '../../state/radio.ts'
 import type { Spot } from '../../lib/popover.ts'
 import { useSession } from '../../state/session.ts'
 import { deleteMessage, gist, pinMessage, react, useOnline, useSocial } from '../../state/social.ts'
@@ -39,7 +40,7 @@ export const Message = memo(function Message({ m, lead, group, people, readOnly,
   const nameOf = (id: number) => (id === me ? 'You' : people.get(id)?.displayName ?? former.displayName)
   // Keeps the cursor in the message box.
   const stay = (e: MouseEvent) => e.preventDefault()
-  const more = (): Section[] => [[!readOnly && mine && (!!m.body || !!m.attachment) && m.attachment?.kind !== 'poll' && { label: 'Edit message', icon: Pencil, run: () => on.edit(m) },
+  const more = (song = false): Section[] => [[song && radioItem(m.body), !readOnly && mine && (!!m.body || !!m.attachment) && m.attachment?.kind !== 'poll' && { label: 'Edit message', icon: Pencil, run: () => on.edit(m) },
     !readOnly && { label: m.pinned ? 'Unpin message' : 'Pin message', icon: m.pinned ? PinOff : Pin, run: () => pinMessage(m, !m.pinned) },
     !!m.body && copyItem('Copy message', inWords(m.body)), mine && { label: 'Delete message', icon: Trash2, danger: true, run: () => setSure(true) }]]
   const blocked = useSocial(s => s.blocked.some(b => b.id === m.userId)), [shown, setShown] = useState(false)
@@ -52,7 +53,7 @@ export const Message = memo(function Message({ m, lead, group, people, readOnly,
     <div className={`msg ${mine ? 'mine' : ''} ${lead ? 'lead' : ''} ${m.mentions.includes(me) ? 'to-me' : ''}`} data-id={m.id} tabIndex={-1}
       onContextMenu={e => {
         const at = { x: e.clientX, y: e.clientY }
-        offer(e, [!readOnly && { label: 'Reply', icon: Reply, run: () => on.reply(m) }, !readOnly && { label: 'Add a reaction', icon: SmilePlus, run: () => on.pick(m, at) }, ...more()[0]])
+        offer(e, [!readOnly && { label: 'Reply', icon: Reply, run: () => on.reply(m) }, !readOnly && { label: 'Add a reaction', icon: SmilePlus, run: () => on.pick(m, at) }, radioItem(m.body), ...more()[0]])
       }}>
       {!mine && group && (lead ? <button type="button" className="face-btn" aria-label={`Profile of ${who.displayName}`} disabled={!('id' in who)} onClick={e => 'id' in who && showCard(who, e.currentTarget)}><Avatar user={who} online={people.has(m.userId) ? online : undefined} size={26} /></button> : <i className="pad-avatar" />)}
       <div className="bubble">{!mine && lead && group && <small>{who.displayName}</small>}
@@ -69,7 +70,7 @@ export const Message = memo(function Message({ m, lead, group, people, readOnly,
         {!sure && (!readOnly || mine) && <div className="tools">
           {!readOnly && <>{!post && add}
           <button type="button" aria-label="Reply" title="Reply" onMouseDown={stay} onClick={() => on.reply(m)}><Reply size={16} /></button></>}
-          <button type="button" aria-label="More" title="More" onMouseDown={stay} onClick={e => openMenu(e.currentTarget, ...more())}><Ellipsis size={16} /></button>
+          <button type="button" aria-label="More" title="More" onMouseDown={stay} onClick={e => openMenu(e.currentTarget, ...more(true))}><Ellipsis size={16} /></button>
         </div>}
       </div>
     </div>

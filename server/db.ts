@@ -265,7 +265,7 @@ export function openDb(path: string): DB {
   add('saves', { folder: 'INTEGER REFERENCES folders(id) ON DELETE SET NULL' })
   add('folders', { sfw: 'INTEGER NOT NULL DEFAULT 0' })
   add('albums', { sfw: 'INTEGER NOT NULL DEFAULT 0' })
-  add('rooms', { radio: 'INTEGER NOT NULL DEFAULT 0', jam: 'TEXT' })
+  add('rooms', { radio: 'INTEGER NOT NULL DEFAULT 0', jam: 'TEXT', rules: 'TEXT', stations: 'TEXT', /* The radio of a shared board, see radio.ts. */ desk_id: 'INTEGER REFERENCES desks(id) ON DELETE CASCADE' })
   add('countdowns', { at: 'INTEGER', yearly: 'INTEGER NOT NULL DEFAULT 0' })
   // Which block a gallery belongs to, on which shared board (none for people's own), and since when that block is gone.
   add('gallerys', { block: 'TEXT', desk_id: 'INTEGER REFERENCES desks(id) ON DELETE CASCADE', gone: 'INTEGER' })
@@ -277,6 +277,7 @@ export function openDb(path: string): DB {
   add('duels', { state: 'TEXT' })
   add('members', { favorite: 'INTEGER NOT NULL DEFAULT 0', muted: 'INTEGER NOT NULL DEFAULT 0' })
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_discord ON users(discord_id)')
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS rooms_desk ON rooms(desk_id)')
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS conversations_desk ON conversations(desk_id)')
   // Finding words in chats: capitals and accents don't matter, and emotes count as their names.
   db.function('holds', { deterministic: true }, (text: any, q: any) => (text && fold(inWords(String(text))).includes(String(q)) ? 1 : 0))

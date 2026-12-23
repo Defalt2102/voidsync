@@ -23,6 +23,17 @@ export function sniff(b: Uint8Array): string | null {
   // Sound, and raw pictures of cameras.
   return /^(M4[AB] |crx |jxl )$/.test(brand) ? null : 'video/mp4'
 }
+/** The same for sound. A video counts too, as only its sound is played. */
+export function sniffSound(b: Uint8Array): string | null {
+  const s = at(b, 0, HEAD)
+  if (s.startsWith('ID3') || (b[0] === 0xff && (b[1] & 0xe6) === 0xe2)) return 'audio/mpeg'
+  if (b[0] === 0xff && (b[1] & 0xf6) === 0xf0) return 'audio/aac'
+  if (s.startsWith('fLaC')) return 'audio/flac'
+  if (s.startsWith('RIFF') && s.startsWith('WAVE', 8)) return 'audio/wav'
+  if (s.startsWith('OggS')) return 'audio/ogg'
+  if (s.startsWith('\x1a\x45\xdf\xa3')) return 'audio/webm'
+  return s.startsWith('ftyp', 4) && !/^(avi[fs]|hei|hev|mif1|msf1|crx|jxl)/.test(s.slice(8, 12)) ? 'audio/mp4' : null
+}
 /** What people can share. HEIC isn't among it, since hardly any browser shows it. */
 export const shareable = (type: string | null): type is string => !!type && type !== 'image/heic'
 const ENDINGS: Record<string, string> = { jpeg: 'jpg', 'svg+xml': 'svg', 'x-matroska': 'mkv', 'x-msvideo': 'avi', 'x-ms-wmv': 'wmv', ogg: 'ogv', '3gpp': '3gp', quicktime: 'mov', mpeg: 'mpg' }

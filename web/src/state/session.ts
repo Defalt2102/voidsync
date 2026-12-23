@@ -10,7 +10,7 @@ import { openProfile, toast } from './ui.ts'
 
 interface Session { me: Me | null; ready: boolean; error?: string; features: Features; theme: Theme; /** The hue of the accent colour. */ accent: number; look: Look; /** Why VoidSync is closed right now. */ closed: string | null }
 export const useSession = create<Session>(() => ({
-  me: null, ready: false, closed: null, features: { demo: false, serverFeeds: false, holodex: false, discord: false, klipyKey: null, maxUpload: 50 * 1048576, relay: false, maintenance: false, spotify: null },
+  me: null, ready: false, closed: null, features: { demo: false, serverFeeds: false, holodex: false, discord: false, klipyKey: null, maxUpload: 50 * 1048576, relay: false, maintenance: false, spotify: null, songs: false },
   theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
   accent: Number(document.documentElement.style.getPropertyValue('--hue') || ACCENT),
   look: readLook(remembered()),
@@ -111,6 +111,7 @@ onLive(e => {
     if (e.message !== null) { leave(); useSession.setState({ closed: e.message }) }
     return
   }
+  if (e.t === 'songs') return useSession.setState(s => ({ features: { ...s.features, songs: e.on } }))
   if (e.t === 'spotify') return useSession.setState(s => ({ features: { ...s.features, spotify: e.client } }))
   if (e.t !== 'me') return
   useSession.setState({ me: e.me })

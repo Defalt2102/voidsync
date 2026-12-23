@@ -1,5 +1,37 @@
 # Release notes
 
+## 1.55.0
+
+### A new radio
+
+- **Pick a genre, and it plays**: live stations for lofi, anime, K-pop, synthwave and more
+  - No account, no link and no setup
+- **Search songs by name** and add them with a click
+  - This takes the companion. The one you have is new enough
+  - There's an optional update for places where YouTube asks about cookies first
+- **Spotify links just work**: the same song plays from YouTube, for everyone
+- **Whole playlists by link**, from YouTube, SoundCloud and Spotify
+- **It no longer goes silent**: a blocked song is replaced, or skipped with a note
+
+---
+
+### Listening together
+
+- **A small player on every board**, so the music goes on wherever you are
+- **Every shared board has its own radio**, and everyone on it is already in
+- **Add songs from a chat**: right-click a message with a link, then "Add to radio"
+- **Reactions, likes** and who added which song
+- **Skip by vote**, if the radio's owner turns it on in the settings
+- **When the playlist ends**, a station or your favourites can go on
+
+---
+
+### Your own sound
+
+- **Add your own files**: drop MP3, FLAC and others into the radio
+- **Share a browser tab's sound** live with everyone listening
+  - Your browser connects straight to theirs. This needs Chrome, Edge or Opera on a computer
+
 ## 1.54.2
 
 - **No sound while you're in VoidSync**: messages and pings are only heard when you're in another tab or program

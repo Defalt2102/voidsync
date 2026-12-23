@@ -34,6 +34,7 @@ npm start        # http://localhost:3000
 - **Checklists** to share. Send one to a chat or give friends its code, and everyone ticks things off together.
 - **Shared boards** that friends arrange together live, with a **Shared-Chat** only its members see, and **templates** to start from or pass on with a code.
 - **Galleries** for any picture: drop files, artworks, pictures from chats or other websites, and arrange them. They’re only yours on your own boards, and everyone’s on a shared one. Keep them in rows, or place, resize and turn them freely.
+- **Radio:** pick a genre and it plays, or search a song by name. Everyone listening hears the same, on every board, without an account anywhere. Links from YouTube, SoundCloud and Spotify, whole playlists, your own files and the sound of a browser tab work too. A shared board has its own radio.
 - **Drawing boards, radios, countdowns and a guessing game** to share the same way. The game's characters come from AniList.
 - **Friend activity** shows what friends saved, watched or finished. Nobody shares anything until they turn it on.
 - **Watchrooms** to watch videos together, shared the same way. Playing, pausing and jumping happen for everyone. YouTube, Vimeo, Twitch videos and video files stay in step.
@@ -91,6 +92,7 @@ Both are optional and set up once per server, in `.env`.
 - **GIF search:** get a free key at [partner.klipy.com](https://partner.klipy.com) and set `KLIPY_API_KEY`. Browsers call KLIPY directly, as its terms require, so people signed in to your server can see the key.
 - **Discord:** create an application at [discord.com/developers/applications](https://discord.com/developers/applications). Under *OAuth2*, add the redirect `http://localhost:3000/api/discord/callback` (or your own address with the same ending), then set `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`. VoidSync only asks for the Discord name, picture and banner. People who link Discord can see each other under "Friends you might know". Discord doesn't share real friends lists with apps it hasn't approved.
 - **Spotify:** needs no setting in `.env`. An admin (`npm run admin`) finds the steps in the admin panel. It takes an app from [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard), whose owner needs Premium, and an address of VoidSync with https. Spotify allows its owner and five others to link their accounts, for private use.
+- **Song search in the radio:** works through the companion. For people without it, an admin can save a free YouTube key in the admin panel, with no setting in `.env`.
 - **Emotes from your Discord server:** everyone on your VoidSync can use them in messages and reactions. You choose the server by inviting a bot to it:
   1. Open your application at [discord.com/developers/applications](https://discord.com/developers/applications), or create one. Under *Bot*, press *Reset Token* and copy the token.
   2. Set `DISCORD_BOT_TOKEN` in `.env` and restart VoidSync. Treat the token like a password.

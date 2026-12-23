@@ -1078,3 +1078,106 @@ test('big files arrive in pieces, in any order', async () => {
   const text = await start(20); await raw(a, 'PUT', `/uploads/${text}/0`, Buffer.alloc(20, 65)); assert.equal((await raw(a, 'POST', at + text)).status, 415)
   const gone = await start(20); assert.equal((await raw(a, 'DELETE', `/uploads/${gone}`)).status, 204); assert.equal((await raw(a, 'PUT', `/uploads/${gone}/0`, Buffer.alloc(20))).status, 404)
 })
+
+const sockets: WebSocket[] = []
+after(() => { for (const w of sockets) w.terminate() })
+async function live(a: { cookie: () => string }) {
+  const ws = new WebSocket(`${base.replace('http', 'ws')}/ws`, { headers: { cookie: a.cookie(), origin: base } }), got: any[] = []
+  sockets.push(ws)
+  ws.on('message', m => got.push(JSON.parse(String(m))))
+  await new Promise(done => ws.once('open', done))
+  return { got, say: async (m: unknown) => { ws.send(JSON.stringify(m)); await new Promise(done => setTimeout(done, 60)) }, stop: async () => { ws.close(); await new Promise(done => setTimeout(done, 80)) } }
+}
+
+test('radio: stations, votes, songs nobody can play, and what comes at the end', async () => {
+  const a = await signUp('st_a'), b = await signUp('st_b'), c = await signUp('st_c')
+  const r = (await a.call('POST', '/rooms', { name: 'Mix', radio: true })).body, at = `/rooms/${r.id}`
+  await b.call('POST', '/rooms/join', { code: r.code }); await c.call('POST', '/rooms/join', { code: r.code })
+  const now = async () => (await a.call('GET', '/rooms')).body.find((x: any) => x.id === r.id)
+  // A station isn't on the playlist, and "next" leads back to it.
+  assert.equal((await b.call('POST', `${at}/station`, { url: 'https://radio.example/lofi', title: 'Lofi', cover: 'http://plain.example/x.png' })).status, 400)
+  assert.equal((await b.call('POST', `${at}/station`, { url: 'https://radio.example/lofi', title: 'Lofi', cover: null })).status, 201)
+  assert.equal((await a.call('POST', `${at}/list`, { later: true, videos: [1, 2, 3].map(n => ({ url: `https://youtu.be/aaaaaaaaaa${n}`, title: `Song ${n}`, find: n === 3 ? { q: 'Song 3 Artist' } : undefined })) })).body.added, 3)
+  let s = await now(); const [x, y, z] = s.queue.map((v: any) => v.id)
+  assert.deepEqual([s.state.video.station, s.state.video.title, s.stations.length, s.queue[0].by], [true, 'Lofi', 1, a.id])
+  await b.call('POST', `${at}/next`, { from: s.state.video.id }); assert.equal((await now()).state.video.id, x)
+  // Votes: more than half of those listening. Whoever added the song and the owner needn't ask.
+  assert.equal((await b.call('PUT', `${at}/rules`, { skip: 'vote' })).status, 403)
+  assert.equal((await a.call('PUT', `${at}/rules`, { skip: 'vote' })).status, 204)
+  const [wa, wb, wc] = [await live(a), await live(b), await live(c)]
+  for (const w of [wa, wb, wc]) await w.say({ t: 'rooms', ids: [r.id] })
+  assert.equal((await b.call('POST', `${at}/next`, { from: x })).status, 403)
+  assert.equal((await b.call('DELETE', `${at}/videos/${x}`)).status, 403)
+  assert.equal((await b.call('POST', `${at}/videos`, { url: 'https://youtu.be/bbbbbbbbbbb', later: false })).status, 403)
+  assert.equal((await now()).queue.length, 3)
+  await b.call('POST', `${at}/vote`, { video: x }); s = await now(); assert.deepEqual([s.votes, s.state.video.id], [[b.id], x])
+  await c.call('POST', `${at}/vote`, { video: x }); s = await now(); assert.deepEqual([s.votes, s.state.video.id], [[], y])
+  // As long as one can hear it, it goes on. Then another version takes its place, at most twice.
+  const broken = (who: any, v: any, other: any = null) => who.call('POST', `${at}/broken`, { video: v.id, url: v.url, other })
+  await broken(b, s.state.video, { url: 'https://youtu.be/ccccccccccc', title: 'Song 2 live' }); await broken(c, s.state.video); assert.equal((await now()).state.video.url, 'https://youtu.be/aaaaaaaaaa2')
+  await wa.stop(); s = await now(); assert.deepEqual([s.state.video.id, s.state.video.url, s.queue[1].tries], [y, 'https://youtu.be/ccccccccccc', 1])
+  await broken(b, s.state.video, { url: 'https://youtu.be/ddddddddddd' }); await broken(c, s.state.video); s = await now(); assert.equal(s.state.video.url, 'https://youtu.be/ddddddddddd')
+  await broken(b, s.state.video, { url: 'https://youtu.be/eeeeeeeeeee' }); await broken(c, s.state.video); s = await now(); assert.deepEqual([s.state.video.id, s.queue[1].broken], [z, true])
+  // A name was looked up, and only the first answer counts.
+  await b.call('POST', `${at}/videos/${z}/found`, { url: s.queue[2].url, to: 'https://youtu.be/fffffffffff' }); await c.call('POST', `${at}/videos/${z}/found`, { url: s.queue[2].url, to: 'https://youtu.be/ggggggggggg' })
+  s = await now(); assert.deepEqual([s.state.video.url, s.queue[2].url, s.queue[2].find], ['https://youtu.be/fffffffffff', 'https://youtu.be/fffffffffff', undefined])
+  // The end of the playlist: what people chose, passing over what can't be played.
+  await b.call('PUT', `${at}/videos/${x}/like`, { on: true }); await b.call('PUT', `${at}/videos/${x}/like`, { on: true }); assert.deepEqual((await now()).queue[0].likes, [b.id])
+  const over = async () => { const s = (await now()).state; await b.call('POST', `${at}/next`, { from: s.video.id, ended: true, rev: s.rev }) }
+  await a.call('PUT', `${at}/rules`, { then: 'station' }); await over(); s = await now(); assert.deepEqual([s.state.video.station, s.queue[2].plays, s.rules], [true, 1, { skip: 'vote', then: 'station' }])
+  await a.call('PUT', `${at}/rules`, { then: 'favourites' }); await a.call('POST', `${at}/next`, { from: s.state.video.id, to: z }); await over(); s = await now(); assert.ok(s.state.auto && s.state.video.id !== y)
+  await a.call('PUT', `${at}/rules`, { then: 'again' }); await a.call('POST', `${at}/next`, { from: s.state.video.id, to: z }); await over(); assert.equal((await now()).state.video.id, x)
+  // Everything broken: silence instead of going round forever.
+  await a.call('DELETE', `${at}/videos/${z}`); s = await now(); await broken(b, s.state.video); await broken(c, s.state.video); assert.equal((await now()).state.video, null)
+  assert.equal((await b.call('POST', `${at}/cheer`, { emoji: '🔥' })).status, 204); assert.equal((await b.call('POST', `${at}/cheer`, { emoji: '<b>' })).status, 400)
+  await new Promise(done => setTimeout(done, 60)); assert.ok(wc.got.some(m => m.t === 'room-cheer' && m.by === b.id)); await wb.stop(); await wc.stop()
+})
+
+test('radio: the sound of a tab, passed on only between its owner and those listening', async () => {
+  const a = await signUp('ca_a'), b = await signUp('ca_b'), c = await signUp('ca_c')
+  const r = (await a.call('POST', '/rooms', { name: 'Mix', radio: true })).body, at = `/rooms/${r.id}`
+  await b.call('POST', '/rooms/join', { code: r.code })
+  await a.call('POST', `${at}/station`, { url: 'https://radio.example/lofi', title: 'Lofi', cover: null })
+  const now = async () => (await a.call('GET', '/rooms')).body.find((x: any) => x.id === r.id)
+  const [wa, wb, wc] = [await live(a), await live(b), await live(c)]
+  await wb.say({ t: 'rooms', ids: [r.id] }); await wa.say({ t: 'rooms', ids: [r.id], cast: { room: r.id, peer: 'tab-a' } })
+  let s = await now(); assert.deepEqual([s.cast, s.state.playing], [{ by: a.id, peer: 'tab-a' }, false])
+  // Only one at a time.
+  await wb.say({ t: 'rooms', ids: [r.id], cast: { room: r.id, peer: 'tab-b' } }); assert.equal((await now()).cast.by, a.id)
+  const signal = (to: number, peer: string, from: string) => ({ t: 'signal', room: r.id, to, peer, from, data: { hello: 1 } }), heard = (w: any) => w.got.filter((m: any) => m.t === 'signal').length
+  await wb.say(signal(a.id, 'tab-a', 'ear-b')); assert.equal(heard(wa), 1)
+  await wa.say(signal(b.id, 'ear-b', 'tab-a')); assert.equal(heard(wb), 1)
+  await wb.say(signal(a.id, 'other', 'ear-b')); await wc.say(signal(a.id, 'tab-a', 'ear-c')); await wa.say(signal(c.id, 'ear-c', 'tab-a')); assert.deepEqual([heard(wa), heard(wc)], [1, 0])
+  await wa.stop(); assert.equal((await now()).cast, null); await wb.stop(); await wc.stop()
+})
+
+test('radio: own files are heard by its people only, and go with their song', async () => {
+  const a = await signUp('so_a'), b = await signUp('so_b'), c = await signUp('so_c')
+  const r = (await a.call('POST', '/rooms', { name: 'Mix', radio: true })).body, room = (await a.call('POST', '/rooms', { name: 'Films' })).body, at = `/rooms/${r.id}`
+  await b.call('POST', '/rooms/join', { code: r.code })
+  const send = (id: number, body: Buffer) => fetch(`${base}/api/rooms/${id}/sound-files`, { method: 'POST', body: body as any, headers: { 'Content-Type': 'application/octet-stream', cookie: a.cookie() } })
+  const mp3 = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(400)])
+  assert.equal((await send(r.id, Buffer.from('<html><script>alert(1)</script></html>'))).status, 415)
+  assert.equal((await send(room.id, mp3)).status, 400)
+  const up = await send(r.id, mp3); assert.equal(up.status, 201); const file = (await up.json() as any).id
+  assert.equal((await b.call('POST', `${at}/sounds`, { file, title: 'Theirs' })).status, 400)
+  assert.equal((await a.call('POST', `${at}/sounds`, { file, title: 'My song' })).status, 201)
+  const get = (x: any) => fetch(`${base}/api/files/${file}`, { headers: { cookie: x.cookie() } })
+  const ok = await get(b); assert.deepEqual([ok.status, ok.headers.get('content-type')], [200, 'audio/mpeg']); await ok.arrayBuffer(); assert.equal((await get(c)).status, 404)
+  const s = (await a.call('GET', '/rooms')).body.find((x: any) => x.id === r.id); assert.deepEqual([s.queue[0].title, s.state.video.url], ['My song', `/api/files/${file}`])
+  await b.call('DELETE', `${at}/videos/${s.queue[0].id}`); await new Promise(done => setTimeout(done, 60)); assert.equal((await get(a)).status, 404)
+})
+
+test('radio: a shared board has its own, and its people are those on the board', async () => {
+  const a = await signUp('rdk_a'), b = await signUp('rdk_b'), c = await signUp('rdk_c')
+  const d = (await a.call('POST', '/desks', { name: 'Ours' })).body, rooms = async (x: any) => (await x.call('GET', '/rooms')).body
+  await b.call('POST', '/desks/join', { code: d.code }); assert.equal((await rooms(b)).length, 0)
+  const put = (id: string) => b.call('PATCH', `/desks/${d.id}/blocks`, { add: [{ id, type: 'radio', x: 0, y: 0, w: 456, h: 528, z: 1, config: {} }], change: [], remove: [] })
+  assert.equal((await put('r1')).status, 204); await put('r2')
+  const [r] = await rooms(a); assert.deepEqual([(await rooms(a)).length, r.desk, r.radio, r.name, r.ownerId, r.members.length], [1, d.id, true, 'Ours', a.id, 2])
+  await c.call('POST', '/desks/join', { code: d.code }); assert.equal((await rooms(c))[0].id, r.id)
+  // It can't be entered, left or renamed by itself.
+  const e = await signUp('rdk_e'); assert.equal((await e.call('POST', '/rooms/join', { code: r.code })).status, 400)
+  assert.equal((await b.call('DELETE', `/rooms/${r.id}/members/${b.id}`)).status, 400); assert.equal((await b.call('PATCH', `/rooms/${r.id}`, { name: 'x' })).status, 400)
+  await a.call('DELETE', `/desks/${d.id}/members/${b.id}`); assert.equal((await rooms(b)).length, 0); assert.equal((await b.call('POST', `/rooms/${r.id}/next`, { from: null })).status, 404)
+})

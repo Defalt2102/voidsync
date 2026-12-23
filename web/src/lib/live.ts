@@ -16,9 +16,9 @@ let announce = 0
 
 const send = (e: ClientEvent) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(e)) }
 export const sendLive = send
-let rooms: number[] = []
+let rooms: number[] = [], casting: { room: number; peer: string } | undefined
 /** Tells who's in which watchroom. Said again on every new connection. */
-export function announceRooms(ids: number[]) { rooms = ids; send({ t: 'rooms', ids }) }
+export function announceRooms(ids: number[], cast?: { room: number; peer: string }) { rooms = ids; casting = cast; send({ t: 'rooms', ids, ...(cast && { cast }) }) }
 
 let seeing: string[] = []
 /** Tells what shared things are in view. */
@@ -36,7 +36,7 @@ function open() {
     tries = 0
     onStatus(true)
     watchChanged()
-    if (rooms.length) announceRooms(rooms)
+    if (rooms.length) announceRooms(rooms, casting)
     if (seeing.length) announceSeeing(seeing)
     // Anything may have changed while we were away.
     if (opened) reconnects.forEach(fn => fn())

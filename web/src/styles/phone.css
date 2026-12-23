@@ -1,7 +1,7 @@
 /* The same query as PHONE in state/board.ts. */
 @media (max-width: 720px), (max-height: 480px) and (pointer: coarse) {
   :root { --head: 56px; --strip: 42px; --foot: calc(62px + env(safe-area-inset-bottom)) }
-  .viewport { inset: calc(var(--head) + var(--strip)) 0 var(--foot); overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; touch-action: pan-x pan-y; cursor: default; scrollbar-width: none }
+  .viewport { inset: calc(var(--head) + var(--strip)) 0 calc(var(--foot) + var(--tuner, 0px)); overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; touch-action: pan-x pan-y; cursor: default; scrollbar-width: none }
   .viewport::-webkit-scrollbar { display: none }
   .world { position: static; width: max-content; min-width: 100%; height: 100%; transform: none !important; display: flex; gap: 0 }
   .dots, #ghost, .grip, .bar.zoom, .bar.boards, .shared-tab, .cursors, .world > .block-chat:not(.block-deskchat), .dock-label { display: none }

@@ -56,7 +56,10 @@ export async function steer(id: number, d: { playing: boolean; pos: number; rate
 
 /** Says that a block shows this room, until the returned function is called. */
 const shown: number[] = []
-const tell = () => announceRooms([...new Set(shown)])
+let casting: { room: number; peer: string } | undefined
+const tell = () => announceRooms([...new Set(shown)], casting)
+/** This tab shares its sound in a radio, or doesn't anymore. See lib/cast.ts. */
+export function tellCast(cast?: { room: number; peer: string }) { casting = cast; tell() }
 export function enterRoom(id: number) {
   shown.push(id); tell()
   return () => { shown.splice(shown.indexOf(id), 1); tell() }
@@ -73,16 +76,19 @@ async function load() {
 function reload() { if (loading) again = true; else loading = load().catch(() => {}).finally(() => { loading = null }) }
 /** Rooms load once something on screen needs them. */
 export function needRooms() { if (!useRooms.getState().loaded && !loading) reload() }
+export const roomsLoaded = async () => { needRooms(); await loading; return Object.values(useRooms.getState().rooms) }
 
 /** Goes to the block showing this room, or adds one. */
 export function openRoom(id: number) {
-  const type = useRooms.getState().rooms[id]?.radio ? 'radio' : 'room', b = seek(b => b.type === type && b.config.room === id)
+  const room = useRooms.getState().rooms[id], type = room?.radio ? 'radio' : 'room', b = seek(b => b.type === type && (b.config.room === id || (!!room?.desk && !b.config.room && b.board === `desk:${room.desk}`)))
   if (b) flyTo(b)
-  else addBlock(type, { room: id })
+  else if (!room?.desk) addBlock(type, { room: id })
 }
 
 onLive(e => {
   if (e.t === 'room-jam') { if (loading) again = true; return patch(e.id, () => ({ jam: e.jam })) }
+  // Its own radio goes with a shared board.
+  if (e.t === 'desk-gone') useRooms.setState(s => ({ rooms: Object.fromEntries(Object.entries(s.rooms).filter(([, r]) => r.desk !== e.id)) }))
   if (e.t !== 'room' && e.t !== 'room-state' && e.t !== 'room-here' && e.t !== 'room-gone' && e.t !== 'social') return
   // An answer that is on its way may be older than this.
   if (loading) again = true

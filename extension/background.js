@@ -17,6 +17,8 @@ const ROUTES = [
   { host: 'www.youtube.com', paths: /^\/feeds\/videos\.xml$/ },
   // This page also holds account details, so only the channel's id and name are passed on.
   { host: 'www.youtube.com', paths: /^\/@[^/]+$/, cookies: true, only: [/"externalId":"UC[\w-]{22}"/, /<meta property="og:title" content="[^"]+"/] },
+  // Songs for the radio, where YouTube asks about cookies before it shows anything. This page too holds account details.
+  { host: 'www.youtube.com', paths: /^\/results$/, query: /^\?search_query=[^&]+$/, cookies: true, pick: found },
   // Whether a channel is live. This page too is cut down to what the block shows.
   { host: 'www.youtube.com', paths: /^\/channel\/UC[\w-]{22}\/live$/, cookies: true, only: [
     /<link rel="canonical" href="[^"]+">/, /"isLiveNow":(true|false)/, /"isUpcoming":true/, /"startTimestamp":"[^"]+"/, /<meta name="title" content="[^"]*"/, /"ownerChannelName":"(?:[^"\\]|\\.)*"/, /"originalViewCount":"\d+"/] },
@@ -26,6 +28,18 @@ const ROUTES = [
   { host: 'news.google.com', paths: /^\/rss\/search$/ },
   { host: 'www.reddit.com', paths: /^\/r\/\w+\/hot\.rss$/ },
 ]
+/** Of a page of search results, the videos: what they're called, whose they are and how long. */
+function found(text) {
+  const songs = [], raw = text.match(/var ytInitialData = (\{.*?\});<\/script>/s)?.[1]
+  const look = v => {
+    if (!v || typeof v !== 'object' || songs.length >= 20) return
+    const r = v.videoRenderer
+    if (r?.videoId) songs.push({ videoId: r.videoId, title: r.title, lengthText: r.lengthText, ownerText: { runs: [{ text: r.ownerText?.runs?.[0]?.text }] } })
+    else for (const x of Object.values(v)) look(x)
+  }
+  if (raw) look(JSON.parse(raw))
+  return JSON.stringify(songs.map(videoRenderer => ({ videoRenderer })))
+}
 const HEADERS = ['x-apikey', 'accept', 'accept-language']
 const MAX = 20 * 1024 * 1024
 
@@ -82,7 +96,7 @@ async function load({ url, headers = {} }) {
   const type = res.headers.get('content-type') ?? ''
   if (!route.image) {
     const text = await res.text()
-    return { status: res.status, type, text: route.only ? route.only.map(r => text.match(r)?.[0] ?? '').join('\n') : text }
+    return { status: res.status, type, text: route.pick ? route.pick(text) : route.only ? route.only.map(r => text.match(r)?.[0] ?? '').join('\n') : text }
   }
   if (!/^image\/(jpeg|png|gif|webp|avif)/.test(type)) return { status: res.ok ? 415 : res.status, type: '', text: '' }
   const bytes = new Uint8Array(await res.arrayBuffer())

@@ -18,6 +18,10 @@ export function admin(db: DB, hub: Hub) {
   const saved = db.prepare("SELECT value FROM settings WHERE key = 'maintenance'").get() as any
   /** The message people see while VoidSync is closed, or null. */
   let closed: string | null = saved?.value ?? null
+  /** Set by app.ts: whether YouTube takes a key. Null if it can't be reached. */
+  const hooks = { works: async (_key: string): Promise<boolean | null> => null }
+  /** Finds songs for people without the companion, see songs.ts. Only the server ever uses it. */
+  let youtube: string | null = (db.prepare("SELECT value FROM settings WHERE key = 'youtube'").get() as any)?.value ?? null
   let spotify: string | null = (db.prepare("SELECT value FROM settings WHERE key = 'spotify'").get() as any)?.value ?? null
   const admins = () => (db.prepare('SELECT id FROM users WHERE admin = 1').all() as any[]).map(r => r.id as number)
   const changed = () => hub.send(admins(), { t: 'admin' })
@@ -51,7 +55,7 @@ export function admin(db: DB, hub: Hub) {
 
   router.get('/admin', (_req, res) => {
     const users = (db.prepare('SELECT * FROM users ORDER BY display_name COLLATE NOCASE').all() as any[]).map(r => ({ ...toUser(r), created: r.created, admin: !!r.admin, locked: !!r.locked, waiting: !!r.must_change }))
-    res.json({ users, maintenance: closed, spotify } satisfies AdminView)
+    res.json({ users, maintenance: closed, spotify, youtube: !!youtube } satisfies AdminView)
   })
   router.post('/admin/users/:id/password', async (req, res) => {
     const { id } = target(req), password = temporary(), pass = await hashPassword(password)
@@ -77,6 +81,16 @@ export function admin(db: DB, hub: Hub) {
     changed()
     res.status(204).end()
   })
+  router.put('/admin/youtube', async (req, res) => {
+    const { key } = parse(z.object({ key: z.string().trim().regex(/^[\w-]{30,60}$/, 'That doesn’t look like an API key. It’s about 39 letters and digits, and begins with AIza.').nullable() }), req.body)
+    if (key && await hooks.works(key) === false) throw new HttpError(400, 'YouTube doesn’t accept this key. Check that “YouTube Data API v3” is turned on for it.')
+    youtube = key
+    if (key === null) db.prepare("DELETE FROM settings WHERE key = 'youtube'").run()
+    else db.prepare("INSERT OR REPLACE INTO settings VALUES ('youtube', ?)").run(key)
+    hub.all({ t: 'songs', on: !!key })
+    changed()
+    res.status(204).end()
+  })
   router.put('/admin/maintenance', (req, res) => {
     const { on, message } = parse(z.object({ on: z.boolean(), message: z.string().trim().max(200, 'Keep the message under 200 characters.').optional() }), req.body)
     closed = on ? message || DEFAULT : null
@@ -87,5 +101,5 @@ export function admin(db: DB, hub: Hub) {
     changed()
     res.status(204).end()
   })
-  return { router, gate, changed, closed: () => closed, spotify: () => spotify, stop: () => clearInterval(look) }
+  return { router, gate, changed, closed: () => closed, spotify: () => spotify, youtube: () => youtube, hooks, stop: () => clearInterval(look) }
 }

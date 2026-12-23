@@ -1,3 +1,4 @@
+import type { THEN } from './radio.ts'
 import type { FolderRef } from './bots.ts'
 import type { EmoteServer } from './emotes.ts'
 import type { Look } from './look.ts'
@@ -26,9 +27,9 @@ export type Share = 'saved' | 'watched' | 'finished'
 /** Something a friend did. `art` for saved, `url` for watched, `title` and `place` (the checklist) for finished. */
 export interface Activity { id: number; user: User; kind: Share; at: number; art?: Art; url?: string; title?: string; place?: string }
 export interface AdminUser extends User { created: number; admin: boolean; locked: boolean; /** Hasn't replaced the temporary password yet. */ waiting: boolean }
-export interface AdminView { users: AdminUser[]; /** What people see while VoidSync is closed. Null while it's open. */ maintenance: string | null; /** The client ID of the owner's Spotify app. */ spotify: string | null }
+export interface AdminView { users: AdminUser[]; /** What people see while VoidSync is closed. Null while it's open. */ maintenance: string | null; /** The client ID of the owner's Spotify app. */ spotify: string | null; /** Whether a YouTube key was entered. */ youtube: boolean }
 /** What the server can do, and the limits the browser should know. */
-export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean; maintenance: boolean; /** The client ID accounts link Spotify with. */ spotify: string | null }
+export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean; maintenance: boolean; /** The client ID accounts link Spotify with. */ spotify: string | null; /** Songs can be searched through the server. */ songs: boolean }
 
 export interface Art {
   key: string
@@ -154,15 +155,29 @@ export interface Checklist extends Joint { items: ListItem[] }
 export interface Album extends Joint { count: number; /** As with own folders. Its owner decides. */ sfw?: true }
 export interface AlbumArt { art: Art; /** Who added it. */ by: number | null }
 
-/** `title` is what its player calls it, on radios. */
-export interface RoomVideo { id: string; url: string; title?: string }
+/** Everything but `id` and `url` is only used on radios. `title` is what its player calls it. */
+export interface RoomVideo {
+  id: string; url: string; title?: string
+  /** Who added it. */ by?: number
+  /** Internet radio: runs without an end, and isn't on the playlist. */ station?: boolean; cover?: string
+  /** Only its name is known. Whoever can looks for it (`s`: how long it should be), see web/src/lib/songs.ts. */ find?: { q: string; s?: number }
+  /** Nobody could play it, so it's passed over. `tries` counts the other versions that were looked for. */ broken?: boolean; tries?: number
+  likes?: number[]; plays?: number
+}
+/** Found on YouTube. `s` is its length in seconds, 0 for something live. */
+export interface Song { id: string; title: string; by: string; s: number }
+export interface RadioRules { /** Whether one person can skip a song, or most of those listening have to agree. */ skip: 'anyone' | 'vote'; then: (typeof THEN)[number] }
+/** Someone shares the sound of a browser tab. `peer` is the tab it comes from. */
+export interface Cast { by: number; peer: string }
 /**
  * What a watchroom plays. While `playing`, the video is at `pos` seconds plus the time since `at`, times `rate`.
  * `at` and `now` (when this was sent) are the server's clock. `by` is who changed it last.
  */
-export interface RoomState { video: RoomVideo | null; playing: boolean; pos: number; rate: number; at: number; rev: number; by: number | null; now: number }
+export interface RoomState { video: RoomVideo | null; playing: boolean; pos: number; rate: number; at: number; rev: number; by: number | null; now: number; /** The radio picks by itself, see `then`. */ auto?: boolean }
 /** A radio keeps its whole playlist in `queue`, what's playing included. A watchroom only what's next. */
-export interface Room extends Joint { radio: boolean; queue: RoomVideo[]; state: RoomState; /** Who has it open right now. */ here: number[]; /** A Spotify Jam shared in a radio, instead of its playlist. */ jam: Jam | null }
+export interface Room extends Joint { radio: boolean; queue: RoomVideo[]; state: RoomState; /** Who has it open right now. */ here: number[]; /** A Spotify Jam shared in a radio, instead of its playlist. */ jam: Jam | null
+  /** The shared board it belongs to. Its people are those on the board. */ desk?: number
+  rules: RadioRules; /** Stations that were on, the last one first. */ stations: RoomVideo[]; /** Who wants to skip the song. */ votes: number[]; cast: Cast | null }
 /** Something written in a watchroom. It stays for a day. */
 export interface RoomNote { id: number; userId: number; body: string; attachment: Attachment | null; createdAt: number }
 /** Runs in the Spotify app. `now` is what its host is playing, if they linked Spotify, as of `at` on the server's clock. */
@@ -264,6 +279,9 @@ export type ServerEvent =
   | { t: 'room-gone'; id: number }
   | { t: 'room-note'; room: number; note: RoomNote; from: User }
   | { t: 'room-note-gone'; room: number; id: number }
+  | { t: 'room-cheer'; id: number; emoji: string; by: number }
+  /** Two browsers getting to know each other, to pass on sound. */
+  | { t: 'signal'; room: number; by: number; peer: string; from: string; data: unknown }
   | { t: 'room-jam'; id: number; jam: Jam | null }
   | { t: 'album'; album: Album }
   | { t: 'album-art'; album: number; key: string; item: AlbumArt | null; count: number }
@@ -312,6 +330,7 @@ export type ServerEvent =
   | { t: 'admin' }
   | { t: 'maintenance'; message: string | null }
   | { t: 'spotify'; client: string | null }
+  | { t: 'songs'; on: boolean }
   /** Signed out by an admin. */
   | { t: 'out'; why: string }
   | { t: 'read'; conversationId: number }
@@ -335,7 +354,8 @@ export type ClientEvent =
   /** The complete set of feeds this tab shows, as "kind?query". */
   | { t: 'watch'; feeds: string[] }
   /** Every watchroom open in this tab. */
-  | { t: 'rooms'; ids: number[] }
+  | { t: 'rooms'; ids: number[]; /** This tab shares its sound in one of them. */ cast?: { room: number; peer: string } }
+  | { t: 'signal'; room: number; to: number; peer: string; from: string; data: unknown }
   /** Everything shared that this tab has in view, as `games:5`. */
   | { t: 'seeing'; what: string[] }
   | { t: 'ink'; drawing: number; stroke: Omit<Stroke, 'by'> }

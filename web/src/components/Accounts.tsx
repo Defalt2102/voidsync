@@ -63,9 +63,9 @@ function Companion({ version }: { version: string | null }) {
 function Spotify() {
   const possible = useSession(s => !!s.features.spotify), admin = useSession(s => s.me!.admin), { link, trouble } = useSpotify(), [busy, setBusy] = useState(false)
   const wrong = wrongAddress()
-  if (link) return <Row name="Spotify" text={trouble ?? `Linked as ${link.name}, in this browser. The radio plays whole songs, and your Jams show what’s on.`}><button className="btn" onClick={unlinkSpotify}>Unlink</button></Row>
-  if (!possible) return <Row name="Spotify" text={admin ? 'For whole songs in the radio, and Jams that show what’s on. It needs a Spotify app of yours first.' : 'Not set up on this server yet.'}>{admin && <button className="btn" onClick={() => useUI.setState({ panel: 'admin' })}>Set up</button>}</Row>
-  return <Row name="Spotify" text={wrong ?? 'With Premium, the radio plays whole Spotify songs, in step with everyone. Your Jams show what’s on. The sign-in stays in this browser.'}>
+  if (link) return <Row name="Spotify" text={trouble ?? `Linked as ${link.name}, in this browser. The radio’s settings let you play Spotify links from Spotify, and your Jams show what’s on.`}><button className="btn" onClick={unlinkSpotify}>Unlink</button></Row>
+  if (!possible) return <Row name="Spotify" text={admin ? 'For Jams that show what’s on, and songs straight from Spotify. The radio plays Spotify links without it. It needs a Spotify app of yours first.' : 'Not set up on this server yet.'}>{admin && <button className="btn" onClick={() => useUI.setState({ panel: 'admin' })}>Set up</button>}</Row>
+  return <Row name="Spotify" text={wrong ?? 'Not needed for Spotify links, the radio plays those anyway. With Premium they can come straight from Spotify, and your Jams show what’s on. The sign-in stays in this browser.'}>
     {!wrong && <button className="btn primary" disabled={busy} onClick={() => { setBusy(true); linkSpotify().catch(e => { toast(errorText(e)); setBusy(false) }) }}>Link</button>}</Row>
 }
 

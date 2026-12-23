@@ -18,6 +18,8 @@ export interface Player {
   read: () => Reading | null
   play: (refused: () => void) => void; pause: () => void; seek: (pos: number) => void; rate: (rate: number) => void
   destroy: () => void; onChange: () => void
+  /** It can't be played here: it's gone, blocked in this country, or only allowed on its own site. */
+  onFail?: () => void
   /** From 0 to 1, only for this person. */
   volume: (v: number) => void
   /** Can be moved by fractions of a second. */
@@ -92,6 +94,8 @@ export function framePlayer(frame: HTMLIFrameElement, site: Site): Player {
   /** Position and state often come apart. A position alone keeps the state. */
   const hear: Record<Site, (d: any) => void> = {
     youtube: d => {
+      // 5 is about this browser and 153 about this page, so another version wouldn't help.
+      if (d.event === 'onError') { if ([2, 100, 101, 150].includes(Number(d.info))) p.onFail?.(); return }
       const i = d.event === 'onStateChange' ? { playerState: d.info } : ['infoDelivery', 'initialDelivery'].includes(d.event) ? d.info : null
       if (!i) return
       const state = i.playerState, n: Partial<Reading> = {}
@@ -103,6 +107,7 @@ export function framePlayer(frame: HTMLIFrameElement, site: Site): Player {
       if (Object.keys(n).length) know(n)
     },
     vimeo: d => {
+      if (d.event === 'error' && /NotFound|Privacy|Password/i.test(String(d.data?.name))) return p.onFail?.()
       const v = d.data ?? {}, n: Partial<Reading> = {}
       if (d.event === 'ready') { for (const e of ['play', 'playing', 'pause', 'ended', 'timeupdate', 'seeking', 'seeked', 'bufferstart', 'bufferend', 'playbackratechange']) vimeo('addEventListener', e); vimeo('getVideoTitle'); return know({ playing: false }) }
       if (d.method === 'getVideoTitle') return typeof d.value === 'string' ? know({ title: d.value }) : undefined
@@ -121,7 +126,8 @@ export function framePlayer(frame: HTMLIFrameElement, site: Site): Player {
     // Times are in milliseconds. It never says how long a song is unless asked.
     soundcloud: d => {
       const v = d.value
-      if (d.method === 'ready') { for (const e of ['play', 'pause', 'finish', 'playProgress', 'seek']) soundcloud('addEventListener', e); soundcloud('getDuration'); soundcloud('getCurrentSound'); return know({ playing: false }) }
+      if (d.method === 'ready') { for (const e of ['play', 'pause', 'finish', 'playProgress', 'seek', 'error']) soundcloud('addEventListener', e); soundcloud('getDuration'); soundcloud('getCurrentSound'); return know({ playing: false }) }
+      if (d.method === 'error') return p.onFail?.()
       if (!s) return
       if (d.method === 'getDuration' && typeof v === 'number') return know({ duration: v / 1000 })
       if (d.method === 'getCurrentSound' && v?.title) return know({ title: String(v.title) })

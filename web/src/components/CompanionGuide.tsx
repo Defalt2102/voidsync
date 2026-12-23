@@ -18,7 +18,10 @@ import './companion-guide.css'
 const LATER = 'voidsync-guide-later', DAY = 86_400_000
 const snooze = (days: number) => { try { localStorage.setItem(LATER, String(Date.now() + days * DAY)) } catch { /* private mode */ } }
 const snoozed = () => { try { return Number(localStorage.getItem(LATER)) > Date.now() } catch { return false } }
-export const outdated = (version: string | null) => !!version && newer(__COMPANION__, version)
+/** Older ones are asked to update. Raise it only when most people need what's new, and otherwise ask where it's missing, as the radio's search does. */
+const ENOUGH = '1.8.0'
+export const outdated = (version: string | null) => !!version && newer(ENOUGH, version)
+const updatable = (version: string | null) => !!version && newer(__COMPANION__, version)
 
 export function CompanionGuide() {
   const open = useUI(s => s.guide), version = useCompanion(s => s.version), loaded = useBoard(s => s.loaded)
@@ -43,7 +46,7 @@ export function CompanionGuide() {
     <dialog ref={dialog} className="guide" aria-labelledby="guide" onCancel={e => { e.preventDefault(); close() }}>
       {open && <div className="scroll">
         <IconButton className="close" label="Close" onClick={() => close()}><X size={20} /></IconButton>
-        {version && !outdated(version) ? <Done onClose={() => close()} /> : browser() ? <Steps update={!!version} onLater={() => close()} onNever={() => close(3650)} /> : <Elsewhere onClose={() => close(3650)} />}
+        {version && !updatable(version) ? <Done onClose={() => close()} /> : browser() ? <Steps update={!!version} onLater={() => close()} onNever={() => close(3650)} /> : <Elsewhere onClose={() => close(3650)} />}
       </div>}
     </dialog>
   )

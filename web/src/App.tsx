@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { MotionConfig } from 'motion/react'
 import { AuthScreen } from './components/AuthScreen.tsx'
 import { Boards } from './components/Boards.tsx'
@@ -24,14 +24,20 @@ import './lib/reminders.ts'
 import './state/history.ts'
 import './state/spotify.ts'
 import { errorText } from './lib/api.ts'
+import { part } from './lib/fresh.ts'
 import { loadAlbums } from './state/albums.ts'
 import { loadBoard } from './state/board.ts'
 import { loadEmotes } from './state/emotes.ts'
 import { loadGifs } from './state/gifs.ts'
 import { loadLibrary } from './state/library.ts'
+import { useRadio } from './state/radio.ts'
 import { boot, useSession } from './state/session.ts'
 import { loadSocial, useDeskUnread, useUnread } from './state/social.ts'
 import { toast } from './state/ui.ts'
+
+const RadioPlayer = lazy(() => part(() => import('./components/RadioPlayer.tsx')))
+/** Plays on whichever board you are, once you've tuned in to a radio. */
+function Tuner() { const on = useRadio(s => !!s.tuned); return on ? <Suspense><RadioPlayer /></Suspense> : null }
 
 /** Boards, bottom left. On a phone, everything is at the bottom. */
 function Places() { useLooking(); return usePhone() ? <Phone /> : <Boards /> }
@@ -57,7 +63,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion={still ? 'always' : 'user'}>
-      {id ? <><Canvas /><TopBar /><VoidDock /><Places /><Templates /><QuickSearch /><SidePanel /><Lightbox /><Viewer /><WhatsNew /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
+      {id ? <><Canvas /><TopBar /><VoidDock /><Places /><Tuner /><Templates /><QuickSearch /><SidePanel /><Lightbox /><Viewer /><WhatsNew /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
         <main className="offline"><p>{error}</p><button className="btn primary" onClick={() => void boot()}>Try again</button></main>
       )}
       <Toasts />

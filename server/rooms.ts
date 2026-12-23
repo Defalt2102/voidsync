@@ -8,19 +8,23 @@ import { HttpError, parse, rateLimiter } from './http.ts'
 import { friendIds, type Hub } from './hub.ts'
 import { idOf, joint, jointFor, jointPeople, type JointRow } from './joint.ts'
 import { findUser } from './users.ts'
+import { radio, rulesOf, songTitle, stationsOf } from './radio.ts'
 import { JAM_LINK } from '../shared/jam.ts'
-import type { Jam, Room, RoomState, RoomVideo, Watching } from '../shared/types.ts'
+import type { Cast, Jam, Room, RoomState, RoomVideo, Watching } from '../shared/types.ts'
 
 const MAX_QUEUE = 300, MAX_TRACKS = 300
 /** How long a room keeps playing with nobody there, so a reload or a lost connection doesn't pause it. */
 const EMPTY = 12_000
 const JAM = 12 * 3600_000
 
-export function rooms(db: DB, hub: Hub, empty = EMPTY) {
+export function rooms(db: DB, hub: Hub, files: { keepSound: (id: string, user: number, room: number) => void; release: (src: string) => void }, empty = EMPTY) {
   /** Which rooms each connection has open. */
-  const open = new Map<WebSocket, { user: number; ids: Set<number> }>()
+  const open = new Map<WebSocket, { user: number; ids: Set<number>; cast?: { room: number; peer: string } }>()
   const leaving = new Map<number, NodeJS.Timeout>()
   const hereIn = (id: number) => [...new Set([...open.values()].filter(o => o.ids.has(id)).map(o => o.user))]
+  /** Whoever began first. It ends with their connection, and goes on if that comes back. */
+  const castOf = (id: number): Cast | null => { const o = [...open.values()].find(o => o.cast?.room === id); return o ? { by: o.user, peer: o.cast!.peer } : null }
+  const newId = () => randomBytes(8).toString('hex')
   const stateOf = (row: JointRow): RoomState => ({ video: null, playing: false, pos: 0, rate: 1, at: 0, rev: 0, by: null, ...(row.state && JSON.parse(row.state)), now: Date.now() })
   const queueOf = (row: JointRow): RoomVideo[] => JSON.parse(row.queue)
   /** Where the video is now. */
@@ -37,10 +41,11 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
   }
 
   const { router: r, people, changed, add } = joint<Room>(db, hub, 'room', {
-    full: (base, row) => ({ ...base, queue: queueOf(row), state: stateOf(row), here: hereIn(row.id), radio: !!row.radio, jam: jamOf(row) }),
+    full: (base, row) => ({ ...base, ownerId: ownerOf(row), ...(row.desk_id && { desk: row.desk_id, name: (db.prepare('SELECT name FROM desks WHERE id = ?').get(row.desk_id) as any)?.name ?? base.name }), rules: rulesOf(row), stations: stationsOf(row), votes: row.radio ? votesOf(row) : [], cast: castOf(row.id), queue: queueOf(row), state: stateOf(row), here: hereIn(row.id), radio: !!row.radio, jam: jamOf(row) }),
     made: (id, body) => { if (body.radio === true) db.prepare('UPDATE rooms SET radio = 1 WHERE id = ?').run(id) },
+    bound: row => !!row.desk_id,
     event: room => ({ t: 'room', room }), gone: id => ({ t: 'room-gone', id }),
-    left: (id, user) => { for (const o of open.values()) if (o.user === user) o.ids.delete(id); here(id); tellFriends(user) },
+    left: (id, user) => dropped(id, user),
   })
   const limit = rateLimiter(300, 60_000, 'That’s a lot of changes at once. Wait a moment and try again.')
 
@@ -50,12 +55,17 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
     return { ...s, now: Date.now() }
   }
   const saveQueue = (id: number, queue: RoomVideo[]) => db.prepare('UPDATE rooms SET queue = ? WHERE id = ?').run(JSON.stringify(queue), id)
-  const start = (row: JointRow, video: RoomVideo | null, by: number | null) => save(row.id, stateOf(row), { video, playing: !!video, pos: 0, rate: 1 }, by)
+  const start = (row: JointRow, video: RoomVideo | null, by: number | null, auto?: boolean) => { if (row.radio) noted(row.id, video); return save(row.id, stateOf(row), { video, playing: !!video, pos: 0, rate: 1, auto: auto || undefined }, by) }
+  function dropped(id: number, user: number) { for (const o of open.values()) if (o.user === user) { o.ids.delete(id); if (o.cast?.room === id) o.cast = undefined } here(id); tellFriends(user) }
+  const { router: radios, next: after, maySkip, votesOf, count, noted, ownerOf, removed } = radio(db, hub, { stateOf, queueOf, saveQueue, start, hereIn, changed: id => void changed(id), limit: k => limit(k), newId, dropped, castOf, files })
+  r.use(radios)
 
   /** Someone came or went. Tells everyone, and pauses once nobody's left. */
   function here(id: number) {
     const now = hereIn(id)
     hub.send(people(id), { t: 'room-here', id, here: now })
+    // With fewer people, a vote may be over.
+    if (now.length && count(id)) changed(id)
     clearTimeout(leaving.get(id)); leaving.delete(id)
     if (now.length) return
     leaving.set(id, setTimeout(() => {
@@ -72,7 +82,7 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
   hub.watching = (user): Watching | null => {
     const id = [...open.values()].filter(o => o.user === user).flatMap(o => [...o.ids]).at(-1)
     if (id === undefined || !findUser(db, user)?.watching) return null
-    const room = db.prepare('SELECT id, name, radio FROM rooms WHERE id = ?').get(id) as any
+    const room = db.prepare('SELECT id, name, radio FROM rooms WHERE id = ? AND desk_id IS NULL').get(id) as any
     return room ? { id: room.id, name: room.name, radio: !!room.radio } : null
   }
   const tellFriends = (user: number) => { if (findUser(db, user)?.watching) hub.send(friendIds(db, user), { t: 'watching', userId: user, room: hub.watching(user) }) }
@@ -82,10 +92,17 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
     if (!room) throw new HttpError(404, 'They’re not in a watchroom anymore.')
     res.json(add(room.id, req.user.id))
   })
-  hub.onRooms = (ws, user, ids) => {
-    const before = open.get(ws)?.ids ?? new Set<number>()
+  hub.onRooms = (ws, user, ids, asked) => {
+    const before = open.get(ws)?.ids ?? new Set<number>(), was = open.get(ws)?.cast, c = asked as { room: number; peer: string } | undefined
     const now = new Set(ids.filter(id => before.has(id) || jointPeople(db, 'room', id).includes(user)))
-    if (now.size) open.set(ws, { user, ids: now }); else open.delete(ws)
+    const cast = c && now.has(c.room) && typeof c.peer === 'string' && c.peer.length <= 40 && (castOf(c.room)?.by ?? user) === user ? { room: c.room, peer: c.peer } : undefined
+    if (now.size) open.set(ws, { user, ids: now, cast }); else open.delete(ws)
+    if (was?.room !== cast?.room || was?.peer !== cast?.peer) for (const id of new Set([was?.room, cast?.room])) if (id && db.prepare('SELECT 1 FROM rooms WHERE id = ? AND radio = 1').get(id)) {
+      const row = db.prepare('SELECT * FROM rooms WHERE id = ?').get(id) as unknown as JointRow, s = stateOf(row)
+      // Two kinds of music at once would be a mess.
+      if (cast?.room === id && s.playing) save(id, s, { playing: false, pos: spot(s) }, user)
+      changed(id)
+    }
     for (const id of new Set([...before, ...now])) if (before.has(id) !== now.has(id)) here(id)
     if (before.size !== now.size || [...now].some(id => !before.has(id))) tellFriends(user)
   }
@@ -103,15 +120,16 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
     hub.send(people(row.id), { t: 'room-state', id: row.id, state })
     res.json(state)
   })
+  const find = z.object({ q: z.string().trim().min(1).max(300), s: z.number().min(0).max(1e5).optional() }).optional()
   const videoUrl = z.string().max(1000).regex(/^https?:\/\/\S+$/i, 'That isn’t a link.')
-  const songTitle = z.string().trim().min(1).max(200)
   r.post('/rooms/:id/videos', (req, res) => {
     const row = jointFor(db, 'room', idOf(req.params.id), req.user.id)
-    const p = parse(z.object({ url: videoUrl, later: z.boolean() }), req.body)
+    const p = parse(z.object({ url: videoUrl, later: z.boolean(), title: songTitle.optional(), find }), req.body)
     limit(String(req.user.id))
-    const video: RoomVideo = { id: randomBytes(8).toString('hex'), url: p.url }, queue = queueOf(row)
+    const video: RoomVideo = { id: newId(), url: p.url, ...(row.radio && { by: req.user.id, title: p.title, find: p.find }) }, queue = queueOf(row)
     if (row.radio) {
       if (queue.length >= MAX_TRACKS) throw new HttpError(400, `A playlist holds up to ${MAX_TRACKS} songs.`)
+      if (!p.later && !maySkip(row, req.user.id)) throw new HttpError(403, 'People vote on skipping here.')
       saveQueue(row.id, [...queue, video])
       if (!p.later || !stateOf(row).video) start(row, video, req.user.id)
     } else if (p.later && stateOf(row).video) {
@@ -124,10 +142,18 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
   // A whole playlist at once. Played right away, it goes before what's waiting.
   r.post('/rooms/:id/list', (req, res) => {
     const row = jointFor(db, 'room', idOf(req.params.id), req.user.id)
-    const p = parse(z.object({ videos: z.array(z.object({ url: videoUrl, title: songTitle.optional() })).min(1).max(MAX_QUEUE), later: z.boolean() }), req.body)
+    const p = parse(z.object({ videos: z.array(z.object({ url: videoUrl, title: songTitle.optional(), find })).min(1).max(MAX_QUEUE), later: z.boolean() }), req.body)
     limit(String(req.user.id))
-    if (row.radio) throw new HttpError(400, 'Only watchrooms take these.')
-    const queue = queueOf(row), all = p.videos.map((v): RoomVideo => ({ id: randomBytes(8).toString('hex'), ...v })), now = p.later && stateOf(row).video ? null : all.shift()!
+    const queue = queueOf(row), all = p.videos.map(({ find, ...v }): RoomVideo => ({ id: newId(), ...v, ...(row.radio && { by: req.user.id, find }) }))
+    if (row.radio) {
+      const added = all.slice(0, MAX_TRACKS - queue.length)
+      if (!added.length) throw new HttpError(400, `A playlist holds up to ${MAX_TRACKS} songs.`)
+      saveQueue(row.id, [...queue, ...added])
+      if (!stateOf(row).video) start(row, added[0], req.user.id)
+      changed(row.id)
+      return void res.status(201).json({ added: added.length })
+    }
+    const now = p.later && stateOf(row).video ? null : all.shift()!
     const added = all.slice(0, MAX_QUEUE - queue.length)
     if (!now && !added.length) throw new HttpError(400, `The list holds up to ${MAX_QUEUE} videos.`)
     saveQueue(row.id, p.later ? [...queue, ...added] : [...added, ...queue])
@@ -151,10 +177,13 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
     const full = inFull.get(row.id), here = hereIn(row.id)
     if (p.preview && full && full.video === p.from && here.some(u => full.users.has(u))) return void res.status(204).end()
     // A playlist goes round and round.
-    const queue = queueOf(row), s = stateOf(row), next = p.to ? queue.find(v => v.id === p.to) : row.radio ? queue[(queue.findIndex(v => v.id === s.video?.id) + 1) % queue.length] : queue[0]
+    const queue = queueOf(row), s = stateOf(row), then = p.to || !row.radio ? null : after(row, !!p.ended), next = p.to ? queue.find(v => v.id === p.to) : row.radio ? then?.video : queue[0]
     if ((s.video?.id ?? null) === p.from && (p.rev === undefined || p.rev === s.rev) && (next || !p.to)) {
+      if (row.radio && !p.ended && !maySkip(row, req.user.id)) throw new HttpError(403, 'People vote on skipping here.')
       if (!row.radio) saveQueue(row.id, queue.filter(v => v !== next))
-      start(row, next ?? null, p.ended ? null : req.user.id)
+      // Heard to the end. A song someone picks may work again.
+      else if (p.ended || next?.broken) saveQueue(row.id, queue.map(({ broken, ...v }) => ({ ...v, ...(broken && v.id !== next?.id && { broken }), ...(p.ended && v.id === p.from && { plays: (v.plays ?? 0) + 1 }) })))
+      start(row, next ?? null, p.ended ? null : req.user.id, then?.auto)
       changed(row.id)
     }
     res.status(204).end()
@@ -172,7 +201,7 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
     const { songs } = parse(z.object({ songs: z.array(z.object({ url: z.string().max(200).regex(/^https:\/\/open\.spotify\.com\/(track|episode)\/\w{10,40}$/), title: songTitle })).min(1).max(MAX_TRACKS) }), req.body)
     limit(String(req.user.id))
     if (!row.radio) throw new HttpError(400, 'Only radios keep a playlist.')
-    const queue = queueOf(row), added = songs.slice(0, MAX_TRACKS - queue.length).map((s): RoomVideo => ({ id: randomBytes(8).toString('hex'), ...s }))
+    const queue = queueOf(row), added = songs.slice(0, MAX_TRACKS - queue.length).map((s): RoomVideo => ({ id: newId(), ...s, by: req.user.id }))
     if (!added.length) throw new HttpError(400, `A playlist holds up to ${MAX_TRACKS} songs.`)
     saveQueue(row.id, [...queue, ...added])
     if (!stateOf(row).video) start(row, added[0], req.user.id)
@@ -218,7 +247,9 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
   r.delete('/rooms/:id/videos/:video', (req, res) => {
     const row = jointFor(db, 'room', idOf(req.params.id), req.user.id)
     const queue = queueOf(row), rest = queue.filter(v => v.id !== req.params.video)
+    if (row.radio && stateOf(row).video?.id === req.params.video && !maySkip(row, req.user.id)) throw new HttpError(403, 'People vote on skipping here.')
     saveQueue(row.id, rest)
+    if (row.radio) removed(queue.find(v => v.id === req.params.video))
     if (row.radio && stateOf(row).video?.id === req.params.video) start(row, rest[queue.findIndex(v => v.id === req.params.video) % (rest.length || 1)] ?? null, req.user.id)
     changed(row.id)
     res.status(204).end()

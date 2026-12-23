@@ -9,6 +9,7 @@ import { api } from '../../lib/api.ts'
 import { openWindow } from '../../lib/inside.ts'
 import { playingNow, SpotifyError } from '../../lib/spotify.ts'
 import { serverNow } from '../../lib/clock.ts'
+import { jamLink } from '../../lib/tracks.ts'
 import { roomCall } from '../../state/rooms.ts'
 import { useSession } from '../../state/session.ts'
 import { called } from '../../state/social.ts'
@@ -64,5 +65,19 @@ export function JamCard({ room, jam }: { room: Room; jam: Jam }) {
         {now && <a href={now.url} target="_blank" rel="noreferrer">Song on Spotify</a>}
       </div>
     </section>
+  )
+}
+/** In the block's settings, as only people with Spotify can use it. */
+export function JamStart({ room }: { room: Room }) {
+  const [url, setUrl] = useState(''), [error, setError] = useState('')
+  async function share() {
+    const to = jamLink(url, true)
+    if (!to) return setError('That isn’t the link of a Spotify Jam.')
+    if (await roomCall('PUT', `${room.id}/jam`, { url: to })) setUrl('')
+  }
+  return (
+    <form className="field" onSubmit={e => { e.preventDefault(); void share() }}><label className="label" htmlFor="jam-link">Spotify Jam</label>
+      <div className="row"><input id="jam-link" className="grow" value={url} maxLength={500} placeholder="Link of your Jam" autoComplete="off" onChange={e => { setUrl(e.target.value); setError('') }} /><button className="btn" disabled={!url.trim()}>Share</button></div>
+      {error ? <p className="error" role="alert">{error}</p> : <small>In Spotify, start a Jam, choose to invite others and copy the link. Everyone in this radio can then join with one click.</small>}</form>
   )
 }

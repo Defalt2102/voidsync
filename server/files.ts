@@ -12,7 +12,7 @@ import { HttpError, parse, rateLimiter } from './http.ts'
 import { idOf, jointFor, jointPeople } from './joint.ts'
 import { memberIds } from './hub.ts'
 import { findUser, toMe } from './users.ts'
-import { HEAD, PIECE, shareable, sniff } from '../shared/media.ts'
+import { HEAD, PIECE, shareable, sniff, sniffSound } from '../shared/media.ts'
 import type { Attachment, Me } from '../shared/types.ts'
 
 const MB = 1024 * 1024
@@ -65,7 +65,7 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   })
   r.delete('/uploads/:id', async (req, res) => { await forget(mine(req).id); res.status(204).end() })
   /** One that arrived in pieces, now that it's all here. */
-  async function whole(req: Request, o: { max: number; type: RegExp; wrong: string }) {
+  async function whole(req: Request, o: { max: number; type: RegExp; wrong: string; sound?: boolean }) {
     const from = String(req.query.from), a = arriving.get(from)
     if (!a || a.user !== req.user.id || a.got.size !== Math.ceil(a.size / PIECE)) throw lost()
     // From here on it's this request's.
@@ -74,7 +74,7 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
       if (a.size > o.max) throw tooBig(o.max)
       const f = await open(pathOf(from)), head = Buffer.alloc(HEAD)
       try { await f.read(head, 0, HEAD, 0) } finally { await f.close() }
-      const type = sniff(head)
+      const type = (o.sound ? sniffSound : sniff)(head)
       if (!shareable(type) || !o.type.test(type)) throw new HttpError(415, o.wrong)
       // A name nobody has seen before.
       const id = randomBytes(16).toString('hex')
@@ -84,7 +84,7 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   }
 
   /** Streams the request body to disk, so big videos never sit in memory. With `from`, takes one that came in pieces. */
-  async function save(req: Request, o: { conversation: number | null; gallery?: number; room?: number; max: number; type: RegExp; w: number; h: number; wrong: string }) {
+  async function save(req: Request, o: { conversation: number | null; gallery?: number; room?: number; max: number; type: RegExp; w: number; h: number; wrong: string; sound?: boolean }) {
     ;(o.gallery ? limitPics : limit)(String(req.user.id))
     const add = (id: string, type: string, size: number) => db.prepare('INSERT INTO files (id, user_id, conversation_id, gallery_id, room_id, type, size, w, h, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(id, req.user.id, o.conversation, o.gallery ?? null, o.room ?? null, type, size, o.w, o.h, Date.now())
@@ -101,7 +101,7 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
           done(size > o.max ? tooBig(o.max) : null, chunk)
         },
       }), createWriteStream(path, { flags: 'wx' }))
-      const type = sniff(head)
+      const type = (o.sound ? sniffSound : sniff)(head)
       if (!shareable(type) || !o.type.test(type)) throw new HttpError(415, o.wrong)
       add(id, type, size)
       return id
@@ -131,6 +131,12 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     const room = jointFor(db, 'room', idOf(req.params.id), req.user.id), side = z.coerce.number().int().min(1).max(20_000)
     const { w, h } = parse(z.object({ w: side, h: side }), req.query)
     res.status(201).json({ id: await save(req, { conversation: null, room: room.id, max: maxUpload(), type: /^(image|video)\//, w, h, wrong: 'Share a PNG, JPG, GIF, WebP or AVIF image, or a video such as MP4, MOV, WebM or MKV.' }) })
+  })
+
+  r.post('/rooms/:id/sound-files', async (req, res) => {
+    const room = jointFor(db, 'room', idOf(req.params.id), req.user.id)
+    if (!room.radio) throw new HttpError(400, 'Only radios take these.')
+    res.status(201).json({ id: await save(req, { conversation: null, room: room.id, max: maxUpload(), type: /^audio\//, sound: true, w: 1, h: 1, wrong: 'That isn’t a sound file VoidSync knows. MP3, M4A, FLAC, WAV, OGG and WebM work.' }) })
   })
 
   r.get('/files/:id', (req, res) => {
@@ -198,6 +204,10 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   }
   const claim = (id: string, userId: number, conversation: number) => claimIn('conversation_id', id, userId, conversation)
   const claimForRoom = (id: string, userId: number, room: number) => claimIn('room_id', id, userId, room)
+  /** A song someone brought to a radio. It stays until it's taken off the playlist. */
+  function keepSound(id: string, userId: number, room: number) {
+    if (!db.prepare("UPDATE files SET used = 1 WHERE id = ? AND user_id = ? AND room_id = ? AND used = 0 AND type LIKE 'audio/%' RETURNING id").get(id, userId, room)) throw new HttpError(400, 'That upload has expired. Add the file again.')
+  }
   /** Deletes what was attached to a message. */
   const release = (src: string) => void drop(src.split('/').at(-1)!).catch(e => console.error('Deleting a file failed:', e))
   /** Keeps an upload in its gallery, and tells its type. Works again for a day after the picture was removed, for undoing that. */
@@ -218,5 +228,5 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     db.prepare('INSERT INTO files (id, user_id, gallery_id, type, size, w, h, used, created) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)').run(copy, userId, gallery, f.type, f.size, f.w, f.h, Date.now())
     return copy
   }
-  return { router: r, claim, claimForRoom, release, keep, letGo, again }
+  return { router: r, claim, claimForRoom, keepSound, release, keep, letGo, again }
 }

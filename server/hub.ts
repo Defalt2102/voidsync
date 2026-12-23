@@ -14,7 +14,11 @@ export class Hub {
   private db: DB
   private watcher: Watcher
   /** Set by rooms.ts. Hears which watchrooms a connection has open. */
-  onRooms: (ws: WebSocket, userId: number, ids: number[]) => void = () => {}
+  onRooms: (ws: WebSocket, userId: number, ids: number[], cast?: unknown) => void = () => {}
+  /** Set by radio.ts. Introduces two browsers to each other. */
+  onSignal: (userId: number, m: unknown) => void = () => {}
+  /** Set by radio.ts. Keeps the radio of a shared board, and with `make` starts it. */
+  deskRadio: (desk: number, make?: boolean) => void = () => {}
   /** Set by seeing.ts. Hears what a connection has in view. */
   onSeeing: (ws: WebSocket, userId: number, what: string[]) => void = () => {}
   /** Set by rooms.ts. The watchroom someone is in, if they share that with friends. */
@@ -102,12 +106,12 @@ export class Hub {
       try {
         const m = JSON.parse(String(raw)) as ClientEvent
         if (m.t === 'watch' && Array.isArray(m.feeds)) return this.watcher.set(ws, m.feeds.filter(f => typeof f === 'string').slice(0, 60))
-        if (m.t === 'rooms' && Array.isArray(m.ids)) return this.onRooms(ws, id, m.ids.filter(Number.isInteger).slice(0, 20))
+        if (m.t === 'rooms' && Array.isArray(m.ids)) return this.onRooms(ws, id, m.ids.filter(Number.isInteger).slice(0, 20), m.cast)
         if (m.t === 'seeing' && Array.isArray(m.what)) return this.onSeeing(ws, id, m.what.filter(w => typeof w === 'string').slice(0, 60))
-        if (m.t === 'ink' || m.t === 'cursor' || m.t === 'gallery-shift') {
+        if (m.t === 'ink' || m.t === 'cursor' || m.t === 'gallery-shift' || m.t === 'signal') {
           const now = Math.floor(Date.now() / 1000)
           if (now !== second) { second = now; inks = 0 }
-          return ++inks > 60 ? undefined : m.t === 'gallery-shift' ? this.onShift(id, m) : m.t === 'ink' ? this.onInk(id, m) : this.onCursor(id, m)
+          return ++inks > 60 ? undefined : m.t === 'signal' ? this.onSignal(id, m) : m.t === 'gallery-shift' ? this.onShift(id, m) : m.t === 'ink' ? this.onInk(id, m) : this.onCursor(id, m)
         }
         if (m.t !== 'typing' || !Number.isInteger(m.conversationId) || Date.now() - lastTyping < 800) return
         lastTyping = Date.now()

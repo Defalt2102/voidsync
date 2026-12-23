@@ -32,6 +32,8 @@ export function joint<T extends Joint>(db: DB, hub: Hub, kind: JointKind, o: {
   /** Something new was just made. */
   made?: (id: number, body: any) => void
   event: (whole: T) => ServerEvent; gone: (id: number) => ServerEvent
+  /** It belongs to something else, which decides who's on it and what it's called. */
+  bound?: (row: JointRow) => boolean
   /** How many people fit. */
   max?: number
   /** Someone came to it with a code or an invitation. */
@@ -53,6 +55,7 @@ export function joint<T extends Joint>(db: DB, hub: Hub, kind: JointKind, o: {
     else hub.send(people(id), o.event(whole))
     return whole
   }
+  const free = (row: JointRow) => { if (o.bound?.(row)) throw new HttpError(400, `This ${noun} belongs to a shared board.`); return row }
   function room(userId: number) {
     if ((db.prepare(`SELECT count(*) n FROM ${kind}_members WHERE user_id = ?`).get(userId) as any).n >= MAX_MINE) throw new HttpError(400, `You have ${MAX_MINE} ${noun}s. Leave one first.`)
   }
@@ -61,6 +64,7 @@ export function joint<T extends Joint>(db: DB, hub: Hub, kind: JointKind, o: {
   function add(id: number, userId: number) {
     const on = people(id)
     if (on.includes(userId)) return full(db.prepare(`SELECT * FROM ${kind}s WHERE id = ?`).get(id), userId)
+    free(db.prepare(`SELECT * FROM ${kind}s WHERE id = ?`).get(id) as any)
     room(userId)
     if (on.length >= most) throw new HttpError(400, o.max ? `This ${noun} is full. There’s room for ${most} players.` : `${noun[0].toUpperCase()}${noun.slice(1)}s hold up to ${most} people.`)
     enter(id, userId)
@@ -93,7 +97,7 @@ export function joint<T extends Joint>(db: DB, hub: Hub, kind: JointKind, o: {
     res.json(add(row.id, me))
   })
   r.patch(`${path}/:id`, (req, res) => {
-    const row = jointFor(db, kind, idOf(req.params.id), req.user.id)
+    const row = free(jointFor(db, kind, idOf(req.params.id), req.user.id))
     db.prepare(`UPDATE ${kind}s SET name = ? WHERE id = ?`).run(parse(z.object({ name }), req.body).name, row.id)
     changed(row.id)
     res.status(204).end()
@@ -108,7 +112,7 @@ export function joint<T extends Joint>(db: DB, hub: Hub, kind: JointKind, o: {
   })
   // Leaving, or being removed by the owner. The last one out deletes it.
   r.delete(`${path}/:id/members/:user`, (req, res) => {
-    const row = jointFor(db, kind, idOf(req.params.id), req.user.id), who = idOf(req.params.user)
+    const row = free(jointFor(db, kind, idOf(req.params.id), req.user.id)), who = idOf(req.params.user)
     if (who !== req.user.id && row.owner_id !== req.user.id) throw new HttpError(403, `Only the ${noun}’s owner can remove people.`)
     const left = tx(db, () => {
       db.prepare(`DELETE FROM ${kind}_members WHERE ${kind}_id = ? AND user_id = ?`).run(row.id, who)

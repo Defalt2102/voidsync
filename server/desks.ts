@@ -45,8 +45,8 @@ export function desks(db: DB, hub: Hub) {
   const { router: r, people } = joint<Desk>(db, hub, 'desk', {
     full: (base, d) => ({ ...base, blocks: (db.prepare('SELECT count(*) n FROM desk_blocks WHERE desk_id = ?').get(d.id) as any).n }),
     event: desk => ({ t: 'desk', desk }), gone: id => ({ t: 'desk-gone', id }),
-    joined: (id, user) => { for (const row of db.prepare('SELECT data, by FROM desk_blocks WHERE desk_id = ? AND by IS NOT NULL').all(id) as any[]) open(JSON.parse(row.data), row.by, [user]); hub.deskPeople(id); seat(id) },
-    left: (id, user) => { hub.deskPeople(id); seat(id); hub.send([user], { t: 'social' }) },
+    joined: (id, user) => { for (const row of db.prepare('SELECT data, by FROM desk_blocks WHERE desk_id = ? AND by IS NOT NULL').all(id) as any[]) open(JSON.parse(row.data), row.by, [user]); hub.deskPeople(id); seat(id); hub.deskRadio(id) },
+    left: (id, user) => { hub.deskPeople(id); seat(id); hub.deskRadio(id); hub.send([user], { t: 'social' }) },
   })
   const limit = rateLimiter(600, 60_000, 'That’s a lot of changes at once. Wait a moment and try again.')
 
@@ -88,6 +88,7 @@ export function desks(db: DB, hub: Hub) {
     const on = people(d.id)
     for (const b of placed) open(b, me, on)
     if (chatting(d.id) !== talked) seat(d.id, true)
+    if (upsert.some(b => b.type === 'radio' && !b.config.room)) hub.deskRadio(d.id, true)
     // A gallery or frame placed here becomes everyone's, or a copy of it does.
     for (const b of placed) if (jointOf(b)?.[0] === 'gallery') try {
       const { id } = hub.gallery(me, b.id, d.id, b.config.id as number)
