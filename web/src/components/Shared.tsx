@@ -6,7 +6,7 @@ import { lookAt, useSeen } from '../lib/seeing.ts'
 import { switchBoard, useBoard } from '../state/board.ts'
 import { deskCall, deskId, desks, keyOf } from '../state/desks.ts'
 import { useSession } from '../state/session.ts'
-import { called } from '../state/social.ts'
+import { called, useDeskUnread } from '../state/social.ts'
 import { useUI } from '../state/ui.ts'
 import { Share, Start, type Kit } from './Joint.tsx'
 import { Avatar } from './ui.tsx'
@@ -23,6 +23,9 @@ export function Faces({ desk }: { desk: Desk }) {
   return here.length ? <span className="faces" title={`Here now: ${here.map(called).join(', ')}`}>{here.slice(0, 4).map(m => <Avatar key={m.id} user={m} size={22} />)}{here.length > 4 && <small>+{here.length - 4}</small>}</span> : null
 }
 
+/** New messages in a board's Shared-Chat, or in all of them. */
+export function News({ desk }: { desk?: number }) { const n = useDeskUnread(desk); return n > 0 ? <b className="badge" key={n} title={`${n} new in Shared-Chat`}>{n > 99 ? '99+' : n}</b> : null }
+
 /** The boards, a new one, joining one, and what can be done with the one that's open. */
 export function SharedList() {
   const all = desks.use(s => s.all), board = useBoard(s => s.board), now = all[deskId(board) ?? 0] as Desk | undefined
@@ -31,7 +34,7 @@ export function SharedList() {
   const list = Object.values(all), last = now?.members.length === 1
   return <>
     {list.length > 0 && <ul className="desks">{list.map(d => (
-      <li key={d.id}><button type="button" className="btn ghost" data-board={keyOf(d.id)} aria-current={d === now} onClick={() => (d === now ? useUI.setState({ shared: false, places: false }) : go(d.id))}><LayoutDashboard size={16} /><span>{d.name}</span><Faces desk={d} /><small>{d.members.length === 1 ? 'Only you' : `${d.members.length} people`}</small></button></li>))}</ul>}
+      <li key={d.id}><button type="button" className="btn ghost" data-board={keyOf(d.id)} aria-current={d === now} onClick={() => (d === now ? useUI.setState({ shared: false, places: false }) : go(d.id))}><LayoutDashboard size={16} /><span>{d.name}</span><News desk={d.id} /><Faces desk={d} /><small>{d.members.length === 1 ? 'Only you' : `${d.members.length} people`}</small></button></li>))}</ul>}
     {now && <section className="joint this">
       <div className="row"><input className="name" value={draft ?? now.name} maxLength={60} aria-label="Name of this shared board" onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
         onBlur={() => { if (draft?.trim() && draft.trim() !== now.name) void deskCall('PATCH', String(now.id), { name: draft.trim() }); setDraft(null) }} />
@@ -64,7 +67,7 @@ export function SharedTab() {
   }, [open])
   return (
     <div className="shared-tab bar" ref={box}>
-      <button type="button" className="btn ghost" aria-expanded={open} aria-current={!!now} data-shared onClick={() => useUI.setState({ shared: !open })}><UsersRound size={16} /><span>{now ? now.name : 'Shared'}</span>{now && <Faces desk={now} />}</button>
+      <button type="button" className="btn ghost" aria-expanded={open} aria-current={!!now} data-shared onClick={() => useUI.setState({ shared: !open })}><UsersRound size={16} /><span>{now ? now.name : 'Shared'}</span><News />{now && <Faces desk={now} />}</button>
       {open && <section className={`shared-panel ${drag ? 'dropping' : ''}`} aria-label="Shared boards"><div className="scroll"><h2>{drag ? 'Drop it on a board' : 'Shared boards'}</h2><SharedList /></div></section>}
     </div>
   )

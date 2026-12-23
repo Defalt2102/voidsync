@@ -15,10 +15,10 @@ export const toUser = (r: any): User => ({
 export const toMe = (r: any): Me => ({ ...toUser(r), theme: r.theme, accent: r.accent, look: readLook(r.look), discord: r.discord_name, seen: r.seen_version, offered: !!r.discord_offered, explicit: !!r.explicit, admin: !!r.admin, mustChange: !!r.must_change, bio: r.bio, watching: !!r.watching, shares: (r.shares || '').split(',').filter(Boolean) as Share[] })
 export const findUser = (db: DB, id: number) => db.prepare('SELECT * FROM users WHERE id = ?').get(id) as any
 
-/** Who sees whether someone is here: friends, and everyone in the same group chat, unless one of them blocked the other. */
+/** Who sees whether someone is here: friends, and everyone in the same group chat or Shared-Chat, unless one of them blocked the other. */
 export const watcherIds = (db: DB, id: number): number[] => (db.prepare(`
   SELECT id FROM (SELECT addressee id FROM friendships WHERE requester = ?1 AND accepted = 1 UNION SELECT requester FROM friendships WHERE addressee = ?1 AND accepted = 1
-  UNION SELECT b.user_id FROM members a JOIN conversations c ON c.id = a.conversation_id AND c.type = 'group' JOIN members b ON b.conversation_id = c.id WHERE a.user_id = ?1 AND b.user_id != ?1)
+  UNION SELECT b.user_id FROM members a JOIN conversations c ON c.id = a.conversation_id AND c.type != 'dm' JOIN members b ON b.conversation_id = c.id WHERE a.user_id = ?1 AND b.user_id != ?1)
   WHERE NOT EXISTS (SELECT 1 FROM barred WHERE (user_id = ?1 AND other = id) OR (user_id = id AND other = ?1))`).all(id) as any[]).map(r => r.id)
 
 /** Friends, open requests, and everyone sharing a chat or anything people own together. */

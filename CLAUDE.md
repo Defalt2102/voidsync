@@ -6,7 +6,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | --- | --- |
 | One block | `web/src/blocks/<type>.tsx` (exports `View`, `Settings`) and its `.css`. Chat's parts are in `blocks/chat/`. |
 | One artist's works, or one tag, in a Danbooru, Gelbooru or Pixiv block | `web/src/blocks/ByArtist.tsx`, `showArtist`, `showTag` in `web/src/state/board.ts` |
-| Danbooru and Gelbooru blocks: what they share / Gelbooru's own | `web/src/blocks/Booru.tsx` / `sources/gelbooru.ts` (reads public pages, its API wants a key), `web/src/lib/details.ts` (artist and full picture, looked up one at a time) |
+| Danbooru and Gelbooru blocks: what they share (search in the header: `BooruSearch`, any block can export a `Head`) / Gelbooru's own | `web/src/blocks/Booru.tsx` / `sources/gelbooru.ts` (reads public pages, its API wants a key), `web/src/lib/details.ts` (artist and full picture, looked up one at a time) |
 | Block names, sizes, defaults | `web/src/blocks/meta.ts` |
 | One source | `sources/<name>.ts` (runs in the browser, or on the server with `SERVER_FEEDS`) |
 | Feed parameters, poll intervals | `sources/index.ts` |
@@ -44,6 +44,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Pan, pinch, empty state | `web/src/components/Canvas.tsx` |
 | Colours, buttons, inputs | `web/src/styles/base.css` |
 | Friends, chats (server / client) | `server/social.ts` / `web/src/state/social.ts` |
+| Shared-Chat (`deskchat`), the one chat of a shared board: who's in it (`seat`) / the block, a `Thread` without the list / kept apart as `deskChats`, unread, in view | `server/desks.ts` / `web/src/blocks/deskchat.tsx` / `web/src/state/social.ts` |
 | Chat list, favourites | `web/src/blocks/chat.tsx`, `chat/ChatRow.tsx` |
 | Pings: who's meant / sound, notifications / name list | `shared/mentions.ts` / `web/src/state/pings.ts` (plays `web/src/sounds/ping.mp3`), `web/src/components/Pings.tsx` / `chat/Mentions.tsx` |
 | Explicit pictures: blur / marking / the setting | `chat/Attachment.tsx` (`Veiled`) / `Composer.tsx`, `rated` in `web/src/state/social.ts`, `explicit` in `sources/danbooru.ts` / `web/src/components/Profile.tsx` |

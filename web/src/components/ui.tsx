@@ -47,6 +47,16 @@ export function Toggle({ label, hint, on, onChange }: { label: string; hint?: st
 export interface Suggestion { value: string; detail?: string }
 
 /** A list you type into. `clean` turns raw input into an entry, or explains why it can't. */
+/** What was entered, each with a way to take it out. */
+export const Chips = ({ items, display = v => v, onChange }: { items: string[]; display?: (v: string) => string; onChange: (items: string[]) => void }) => (
+  <ul className="chips">
+    {items.map(v => (
+      <motion.li key={v} layout initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring}>
+        {display(v)}<button type="button" aria-label={`Remove ${display(v)}`} onClick={() => onChange(items.filter(x => x !== v))}><X size={13} /></button>
+      </motion.li>
+    ))}
+  </ul>
+)
 export function ListInput({ label, items, placeholder, hint, clean, suggest, display = v => v, onChange }: {
   label: string; items: string[]; placeholder: string; hint?: string
   clean?: (raw: string) => string | { error: string }
@@ -66,15 +76,7 @@ export function ListInput({ label, items, placeholder, hint, clean, suggest, dis
       <span className="label">{label}</span>
       <SuggestInput label={label} placeholder={placeholder} suggest={suggest} onAdd={add} onType={() => setError('')} />
       {error ? <p className="error" role="alert">{error}</p> : hint && <small>{hint}</small>}
-      {items.length > 0 && (
-        <ul className="chips">
-          {items.map(v => (
-            <motion.li key={v} layout initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring}>
-              {display(v)}<button type="button" aria-label={`Remove ${display(v)}`} onClick={() => onChange(items.filter(x => x !== v))}><X size={13} /></button>
-            </motion.li>
-          ))}
-        </ul>
-      )}
+      {items.length > 0 && <Chips items={items} display={display} onChange={onChange} />}
     </div>
   )
 }

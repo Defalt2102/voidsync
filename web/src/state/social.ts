@@ -9,14 +9,14 @@ import { loadFeed } from '../lib/feeds.ts'
 import { address } from '../lib/useFeed.ts'
 import { splitPosts } from '../lib/posts.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
-import { showChat } from './board.ts'
+import { showChat, showDeskChat } from './board.ts'
 import { clearPing, ping } from './pings.ts'
 import { useSession } from './session.ts'
 import { toast } from './ui.ts'
 
 interface Thread { messages: Message[]; done: boolean }
 interface State extends Social { loaded: boolean; threads: Record<number, Thread>; typing: Record<number, Record<number, number>>; /** Pinned messages of chats that were opened. */ pins: Record<number, Message[]> }
-const blank: State = { online: [], suggested: [], friends: [], incoming: [], outgoing: [], conversations: [], loaded: false, threads: {}, typing: {}, pins: {}, blocked: [], notes: {}, watching: {} }
+const blank: State = { online: [], suggested: [], friends: [], incoming: [], outgoing: [], conversations: [], deskChats: [], loaded: false, threads: {}, typing: {}, pins: {}, blocked: [], notes: {}, watching: {} }
 export const useSocial = create<State>(() => blank)
 /** Conversations open on screen right now, so they never count as unread. */
 const open = new Map<number, number>()
@@ -24,16 +24,25 @@ const open = new Map<number, number>()
 /** What you call someone, for lists that don't come from here. */
 export const called = (u: User) => useSocial.getState().notes[u.id]?.nick || u.displayName
 const isBlocked = (id: number) => useSocial.getState().blocked.some(b => b.id === id)
+const lists = (s: Pick<Social, 'conversations' | 'deskChats'>, f: (c: Conversation) => Conversation) => ({ conversations: s.conversations.map(f), deskChats: s.deskChats.map(f) })
+/** A chat by its id, those of shared boards too. */
+const chatOf = (id: number) => { const s = useSocial.getState(); return s.conversations.find(c => c.id === id) ?? s.deskChats.find(c => c.id === id) }
 export async function loadSocial() {
   const got = await get<Social>('/social')
   // Private nicknames stand in for names wherever people are listed.
   const as = <T extends User>(list: T[]) => list.map(u => (got.notes[u.id]?.nick ? { ...u, displayName: got.notes[u.id].nick } : u))
-  const s = { ...got, friends: as(got.friends), incoming: as(got.incoming), outgoing: as(got.outgoing), suggested: as(got.suggested), conversations: got.conversations.map(c => ({ ...c, members: as(c.members) })) }
+  const s = { ...got, friends: as(got.friends), incoming: as(got.incoming), outgoing: as(got.outgoing), suggested: as(got.suggested), ...lists(got, c => ({ ...c, members: as(c.members) })) }
   useSocial.setState({ ...s, loaded: true })
-  for (const c of s.conversations) if (c.unread && reading(c.id)) void markRead(c.id)
+  for (const c of [...s.conversations, ...s.deskChats]) if (c.unread && reading(c.id)) void markRead(c.id)
 }
 const refresh = () => void loadSocial().catch(() => {})
-const reading = (id: number) => open.has(id) && !document.hidden && document.hasFocus()
+/** Shared-Chats in view. They're always open on their board, so being open says nothing. */
+const inView = new Set<number>()
+export function setInView(id: number, on: boolean) {
+  if (on) inView.add(id); else inView.delete(id)
+  if (on && reading(id)) void markRead(id)
+}
+const reading = (id: number) => open.has(id) && (inView.has(id) || !chatOf(id)?.desk) && !document.hidden && document.hasFocus()
 
 function append(id: number, incoming: Message[], done?: boolean) {
   useSocial.setState(s => {
@@ -43,21 +52,21 @@ function append(id: number, incoming: Message[], done?: boolean) {
   })
 }
 const patch = (id: number, p: Partial<Conversation>) =>
-  useSocial.setState(s => ({ conversations: s.conversations.map(c => (c.id === id ? { ...c, ...p } : c)) }))
+  useSocial.setState(s => lists(s, c => (c.id === id ? { ...c, ...p } : c)))
 
 const read = (id: number) => {
-  patch(id, { unread: 0, pings: 0, lastRead: useSocial.getState().conversations.find(c => c.id === id)?.last?.id ?? 0 })
+  patch(id, { unread: 0, pings: 0, lastRead: chatOf(id)?.last?.id ?? 0 })
   clearPing(id)
 }
 export async function markRead(id: number) {
-  if (!useSocial.getState().conversations.find(c => c.id === id)?.unread) return
+  if (!chatOf(id)?.unread) return
   read(id)
   await api('POST', `/conversations/${id}/read`).catch(() => {})
 }
 export function openThread(id: number) {
   open.set(id, (open.get(id) ?? 0) + 1)
   // Back to where reading stopped, which can be further than one page.
-  const c = useSocial.getState().conversations.find(c => c.id === id)
+  const c = chatOf(id)
   if (!useSocial.getState().threads[id]) void loadOlder(id, c && c.unread > 35 ? c.lastRead : undefined)
   if (!useSocial.getState().pins[id]) void loadPins(id)
   if (reading(id)) void markRead(id)
@@ -157,7 +166,7 @@ export async function setFavorite(id: number, favorite: boolean) {
   try { await api('PUT', `/conversations/${id}/favorite`, { on: favorite }) } catch (e) { patch(id, { favorite: !favorite }); toast(errorText(e)) }
 }
 export async function setMuted(id: number, muted: Muted) {
-  const before = useSocial.getState().conversations.find(c => c.id === id)?.muted ?? 'no'
+  const before = chatOf(id)?.muted ?? 'no'
   patch(id, { muted })
   try { await api('PUT', `/conversations/${id}/mute`, { muted }) } catch (e) { patch(id, { muted: before }); toast(errorText(e)) }
 }
@@ -165,6 +174,8 @@ export async function setMuted(id: number, muted: Muted) {
 export const loud = (c: Conversation) => (c.muted === 'no' ? c.unread : c.muted === 'pings' ? c.pings : 0)
 export const titleOf = (c: Conversation, me: number) => c.name ?? c.members.find(m => m.id !== me)?.displayName ?? 'Deleted account'
 export const useUnread = () => useSocial(s => s.conversations.reduce((n, c) => n + loud(c), 0) + s.incoming.length)
+/** The same for the Shared-Chat of a shared board, or of all of them. */
+export const useDeskUnread = (desk?: number) => useSocial(s => s.deskChats.reduce((n, c) => n + (desk === undefined || c.desk === desk ? loud(c) : 0), 0))
 
 function setTyping(conversationId: number, userId: number, until: number) {
   useSocial.setState(s => ({ typing: { ...s.typing, [conversationId]: { ...s.typing[conversationId], [userId]: until } } }))
@@ -174,9 +185,9 @@ function received(m: Message, from: User) {
   const s = useSocial.getState()
   if (s.threads[m.conversationId]) append(m.conversationId, [m])
   setTyping(m.conversationId, m.userId, 0)
-  const c = s.conversations.find(c => c.id === m.conversationId), me = useSession.getState().me!.id
+  const c = chatOf(m.conversationId), me = useSession.getState().me!.id
   if (isBlocked(from.id)) return
-  if (m.mentions.includes(me) && c?.muted !== 'all' && useSession.getState().me!.mode !== 'dnd') void ping(m, { ...from, displayName: called(from) }, c, reading(m.conversationId), () => showChat(m.conversationId))
+  if (m.mentions.includes(me) && c?.muted !== 'all' && useSession.getState().me!.mode !== 'dnd') void ping(m, { ...from, displayName: called(from) }, c, reading(m.conversationId), () => (c?.desk ? showDeskChat(c.desk) : showChat(m.conversationId)))
   if (!c) return refresh()
   patch(c.id, { last: m, unread: mine ? 0 : c.unread + 1, pings: mine ? 0 : c.pings + (m.mentions.includes(me) ? 1 : 0), ...(mine && { lastRead: m.id }) })
   if (!mine && reading(c.id)) void markRead(c.id)
@@ -186,6 +197,7 @@ onLive(e => {
   if (e.t === 'message') received(e.message, e.from)
   if (e.t === 'reactions') setReactions(e.conversationId, e.messageId, e.reactions)
   if (e.t === 'social') refresh()
+  if (e.t === 'desk') { const c = useSocial.getState().deskChats.find(c => c.desk === e.desk.id); if (c && (c.name !== e.desk.name || c.ownerId !== e.desk.ownerId)) patch(c.id, { name: e.desk.name, ownerId: e.desk.ownerId }) }
   if (e.t === 'read') read(e.conversationId)
   if (e.t === 'message-changed') changed(e.message)
   if (e.t === 'muted') patch(e.conversationId, { muted: e.muted })

@@ -1,5 +1,24 @@
 # Release notes
 
+## 1.49.0
+
+### Shared-Chat, a new block for shared boards
+
+- **One chat for everyone on the board**: no list, no tabs, just the conversation
+  - Whoever joins the board is in it, whoever leaves is out
+  - Nobody else can be added, and it stays off your own boards and out of your chat list
+- **It does what the normal chat does**: replies, reactions, pictures, videos, GIFs, polls, pins, pings and search
+- **New messages show on the Shared button**, bottom left
+- **Removing the block keeps the messages**, add it again and they're back
+
+---
+
+### Danbooru and Gelbooru
+
+- **Search tags right in the block's header**, without opening the settings
+  - Your chosen tags are below it, each with an x to remove it
+  - Searching while the block shows what you follow or what's trending switches it to your chosen tags
+
 ## 1.48.2
 
 ### Firefox

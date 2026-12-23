@@ -1,14 +1,15 @@
 /** Block type → icon and lazily loaded UI. To add a block: a file here, an entry here, an entry in meta.ts. */
 import { lazy, type ComponentType } from 'react'
-import { Activity, Bot, Boxes, CalendarDays, Clapperboard, Clock, Dices, Drama, Frame, GalleryThumbnails, Hourglass, Image, Images, Library, ListChecks, MessagesSquare, MonitorPlay, Newspaper, Palette, PencilLine, Radio, RadioTower, StickyNote, TvMinimalPlay, type LucideIcon } from 'lucide-react'
+import { Activity, Bot, Boxes, CalendarDays, Clapperboard, Clock, Dices, Drama, Frame, GalleryThumbnails, Hourglass, Image, Images, Library, ListChecks, MessageSquareText, MessagesSquare, MonitorPlay, Newspaper, Palette, PencilLine, Radio, RadioTower, StickyNote, TvMinimalPlay, type LucideIcon } from 'lucide-react'
 import type { Block, BlockType } from '../../../shared/types.ts'
 import { part } from '../lib/fresh.ts'
 import { XLogo } from './XLogo.tsx'
 
 export interface BlockProps { block: Block; config: Record<string, any>; setConfig: (c: Record<string, unknown>) => void }
-interface Module { View: ComponentType<BlockProps>; Settings: ComponentType<BlockProps> }
-const load = (icon: LucideIcon | typeof XLogo, file: () => Promise<Module>) => ({
+interface Module { View: ComponentType<BlockProps>; Settings: ComponentType<BlockProps>; /** Goes into the block's header. */ Head?: ComponentType<BlockProps> }
+const load = (icon: LucideIcon | typeof XLogo, file: () => Promise<Module>, head = false) => ({
   icon,
+  Head: head ? lazy(() => part(file).then(m => ({ default: m.Head! }))) : undefined,
   View: lazy(() => part(file).then(m => ({ default: m.View }))),
   Settings: lazy(() => part(file).then(m => ({ default: m.Settings }))),
 })
@@ -16,14 +17,15 @@ const load = (icon: LucideIcon | typeof XLogo, file: () => Promise<Module>) => (
 export type ViewType = Exclude<BlockType, 'group'>
 export const registry: Record<ViewType, ReturnType<typeof load>> & { group: { icon: LucideIcon } } = {
   group: { icon: Boxes },
-  danbooru: load(Image, () => import('./danbooru.tsx')),
-  gelbooru: load(Images, () => import('./gelbooru.tsx')),
+  danbooru: load(Image, () => import('./danbooru.tsx'), true),
+  gelbooru: load(Images, () => import('./gelbooru.tsx'), true),
   pixiv: load(Palette, () => import('./pixiv.tsx')),
   twitter: load(XLogo, () => import('./twitter.tsx')),
   streams: load(Radio, () => import('./streams.tsx')),
   news: load(Newspaper, () => import('./news.tsx')),
   video: load(MonitorPlay, () => import('./video.tsx')),
   chat: load(MessagesSquare, () => import('./chat.tsx')),
+  deskchat: load(MessageSquareText, () => import('./deskchat.tsx')),
   saved: load(Library, () => import('./saved.tsx')),
   note: load(StickyNote, () => import('./note.tsx')),
   checklist: load(ListChecks, () => import('./checklist.tsx')),

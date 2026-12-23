@@ -77,6 +77,8 @@ export interface Follow { source: FollowSource; value: string; label: string }
 export type BlockType =
   | 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist' | 'room'
   | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess' | 'releases' | 'gallery' | 'frame'
+  /** Only on shared boards: the one chat everyone there has. */
+  | 'deskchat'
   /** Only for admins, and never on a shared board. */
   | 'bot'
   /** A mat other blocks lie on. It's stored like a block, so it syncs like one. */
@@ -119,7 +121,9 @@ export interface Quote { id: number; userId: number; body: string; kind: Attachm
 export interface Message { id: number; conversationId: number; userId: number; body: string; attachment: Attachment | null; createdAt: number; reply: Quote | null; reactions: Reaction[]; /** Who it pings. */ mentions: number[]; edited: boolean; pinned: boolean; /** For a poll: who chose each option. */ votes?: number[][] }
 export type Muted = 'no' | 'pings' | 'all'
 export interface Conversation {
-  id: number; type: 'dm' | 'group'; name: string | null; ownerId: number | null
+  id: number; type: 'dm' | 'group' | 'desk'; name: string | null; ownerId: number | null
+  /** The shared board whose Shared-Chat this is. */
+  desk?: number
   members: User[]; last: Message | null; unread: number
   /** How many of the unread messages ping you. */
   pings: number
@@ -135,7 +139,7 @@ export interface Friend extends User { online: boolean }
 export interface Suggested extends User { mutual: number }
 /** A watchroom a friend is in. */
 export interface Watching { id: number; name: string; radio?: boolean }
-export interface Social { blocked: User[]; /** Names and notes only you see, by user. */ notes: Record<number, { nick: string; note: string }>; /** Friends in a watchroom who share that. */ watching: Record<number, Watching>; /** Friends and people in your groups who are here right now. */ online: number[];  suggested: Suggested[]; friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[] }
+export interface Social { blocked: User[]; /** Names and notes only you see, by user. */ notes: Record<number, { nick: string; note: string }>; /** Friends in a watchroom who share that. */ watching: Record<number, Watching>; /** Friends and people in your groups who are here right now. */ online: number[];  suggested: Suggested[]; friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[]; /** Those of shared boards. They’re kept apart so they never show up among your chats. */ deskChats: Conversation[] }
 
 /** What people own together, and join with a code. */
 export interface Joint { id: number; name: string; code: string; ownerId: number | null; members: User[] }

@@ -89,15 +89,16 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     const friends: Friend[] = friendIds(db, me).map(id => ({
       ...toUser(findUser(db, id)), online: hub.online(id),
     }))
-    const conversations = (db.prepare(`
-      SELECT c.*, m.last_read, m.favorite, m.muted FROM conversations c JOIN members m ON m.conversation_id = c.id WHERE m.user_id = ?1
+    const all = (db.prepare(`
+      SELECT c.*, m.last_read, m.favorite, m.muted, d.name desk_name, d.owner_id desk_owner FROM conversations c JOIN members m ON m.conversation_id = c.id LEFT JOIN desks d ON d.id = c.desk_id WHERE m.user_id = ?1
+        AND (c.desk_id IS NULL OR EXISTS (SELECT 1 FROM desk_blocks b WHERE b.desk_id = c.desk_id AND json_extract(b.data, '$.type') = 'deskchat'))
         AND NOT (c.type = 'dm' AND EXISTS (SELECT 1 FROM members o JOIN barred b ON b.user_id = ?1 AND b.other = o.user_id WHERE o.conversation_id = c.id))`).all(me) as any[])
       .map((c): Conversation => {
         const { n, pings } = db.prepare(`SELECT count(*) n, count(CASE WHEN EXISTS (SELECT 1 FROM json_each(mentions) WHERE value = ?3) THEN 1 END) pings
           FROM messages WHERE conversation_id = ?1 AND id > ?2 AND user_id != ?3 AND user_id NOT IN (SELECT other FROM barred WHERE user_id = ?3)`).get(c.id, c.last_read, me) as any
         const last = db.prepare('SELECT * FROM messages WHERE conversation_id = ? AND user_id NOT IN (SELECT other FROM barred WHERE user_id = ?) ORDER BY id DESC LIMIT 1').get(c.id, me)
         return {
-          id: c.id, type: c.type, name: c.name, ownerId: c.owner_id,
+          id: c.id, type: c.type, name: c.desk_name ?? c.name, ownerId: c.desk_owner ?? c.owner_id, ...(c.desk_id && { desk: c.desk_id }),
           members: (db.prepare('SELECT u.* FROM members m JOIN users u ON u.id = m.user_id WHERE m.conversation_id = ?').all(c.id) as any[]).map(toUser),
           last: last ? toMessages(db, [last])[0] : null,
           unread: n, pings, favorite: !!c.favorite, muted: MUTED[c.muted] ?? 'no', lastRead: c.last_read,
@@ -113,7 +114,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
         AND NOT EXISTS (SELECT 1 FROM friendships f WHERE (f.requester = ?1 AND f.addressee = u.id) OR (f.requester = u.id AND f.addressee = ?1))
       ORDER BY mutual DESC, u.created DESC LIMIT 30`).all(me) as any[]).map((u): Suggested => ({ ...toUser(u), mutual: u.mutual }))
     res.json({
-      friends, conversations, suggested, blocked,
+      friends, conversations: all.filter(c => !c.desk), deskChats: all.filter(c => c.desk), suggested, blocked,
       notes: Object.fromEntries((db.prepare('SELECT other, nick, note FROM notes WHERE user_id = ?').all(me) as any[]).map(n => [n.other, { nick: n.nick, note: n.note }])),
       watching: Object.fromEntries(friends.flatMap(f => { const w = hub.watching(f.id); return w ? [[f.id, w]] : [] })),
       online: watcherIds(db, me).filter(id => hub.online(id)),
@@ -189,7 +190,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
   })
   r.post('/conversations/:id/members', (req, res) => {
     const c = membership(idOf(req.params.id), req.user.id)
-    if (c.type !== 'group') throw new HttpError(400, 'Start a group to talk with more people.')
+    if (c.type !== 'group') throw new HttpError(400, c.type === 'desk' ? 'Only people on the shared board can be in this chat.' : 'Start a group to talk with more people.')
     const { members } = parse(z.object({ members: ids }), req.body)
     requireFriends(req.user.id, members)
     const current = memberIds(db, c.id)
@@ -202,7 +203,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
   })
   r.post('/conversations/:id/leave', (req, res) => {
     const c = membership(idOf(req.params.id), req.user.id)
-    if (c.type !== 'group') throw new HttpError(400, 'Private chats can’t be left. Remove the friend instead.')
+    if (c.type !== 'group') throw new HttpError(400, c.type === 'desk' ? 'This chat belongs to the shared board. Leave that instead.' : 'Private chats can’t be left. Remove the friend instead.')
     tx(db, () => {
       db.prepare('DELETE FROM members WHERE conversation_id = ? AND user_id = ?').run(c.id, req.user.id)
       const heir = memberIds(db, c.id)[0]

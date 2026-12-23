@@ -30,7 +30,7 @@ import { loadEmotes } from './state/emotes.ts'
 import { loadGifs } from './state/gifs.ts'
 import { loadLibrary } from './state/library.ts'
 import { boot, useSession } from './state/session.ts'
-import { loadSocial, useUnread } from './state/social.ts'
+import { loadSocial, useDeskUnread, useUnread } from './state/social.ts'
 import { toast } from './state/ui.ts'
 
 /** Boards, bottom left. On a phone, everything is at the bottom. */
@@ -39,7 +39,7 @@ function Places() { useLooking(); return usePhone() ? <Phone /> : <Boards /> }
 export function App() {
   const { ready, error, closed } = useSession()
   const id = useSession(s => (s.me?.mustChange ? undefined : s.me?.id)), choosing = useSession(s => s.me?.mustChange)
-  const unread = useUnread()
+  const unread = useUnread() + useDeskUnread()
   useEffect(() => { document.title = unread ? `(${unread}) VoidSync` : 'VoidSync' }, [unread])
   useEffect(() => {
     if (!id) return

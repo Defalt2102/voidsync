@@ -46,6 +46,7 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
   const [reply, setReply] = useState<Msg | null>(null), [picking, setPicking] = useState<{ m: Msg; at: Spot } | null>(null)
   const other = chat.type === 'dm' ? chat.members.find(m => m.id !== me.id) : undefined
   const readOnly = !!other && !friends.some(f => f.id === other.id)
+  const desk = chat.type === 'desk'
   const here = useSocial(s => chat.members.filter(m => m.id !== me.id && s.online.includes(m.id)).length)
   const starred = chat.favorite ? 'Remove from favourites' : 'Add to favourites'
   const others = useMemo(() => chat.members.filter(m => m.id !== me.id), [chat.members, me.id])
@@ -110,6 +111,7 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
   }
   const toEnd = () => { stick.current = true; setAtEnd(true); const el = list.current!; el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }) }
   const firstNew = line === null ? undefined : messages.find(m => m.id > line && m.userId !== me.id)?.id
+  const members = <button className={`btn ghost members ${info ? 'open' : ''}`} aria-expanded={info} onClick={() => setInfo(!info)}>{chat.members.length === 1 ? 'Only you' : `${chat.members.length} members`}{here > 0 && <span className="here">{here} online</span>}<ChevronDown size={15} /></button>
   return (
     <div className={`thread ${over ? 'over' : ''}`} onDragOver={e => { if (!readOnly && accepts(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true) } }}
       onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) }}
@@ -118,11 +120,12 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
       <header className={other?.banner ? 'bannered' : ''} style={bannerStyle(other)}>
         {onBack && <IconButton label="Back to chats" onClick={onBack}><ArrowLeft size={18} /></IconButton>}
         {other ? <button type="button" className="other" title="Show profile" onClick={e => showCard(other, e.currentTarget)}><Avatar user={other} online={friends.find(f => f.id === other.id)?.online ?? false} size={28} /><span><b>{titleOf(chat, me.id)}</b>{other.status && <small>{other.status}</small>}</span></button>
-          : <b>{titleOf(chat, me.id)}</b>}
-        <button className="icon-btn star" aria-pressed={chat.favorite} aria-label={starred} title={starred} onClick={() => void setFavorite(chat.id, !chat.favorite)}><Star size={17} /></button>
+          : !desk && <b>{titleOf(chat, me.id)}</b>}
+        {desk && members}
+        {!desk && <button className="icon-btn star" aria-pressed={chat.favorite} aria-label={starred} title={starred} onClick={() => void setFavorite(chat.id, !chat.favorite)}><Star size={17} /></button>}
         <IconButton label="Search and shared media" aria-expanded={finding} onClick={() => setFinding(!finding)}><Search size={17} /></IconButton>
-        <IconButton label="Chat options" onClick={e => openMenu(e.currentTarget, [muteItem(chat), { label: starred, icon: Star, run: () => setFavorite(chat.id, !chat.favorite) }])}><Ellipsis size={18} /></IconButton>
-        {chat.type === 'group' && <button className={`btn ghost ${info ? 'open' : ''}`} aria-expanded={info} onClick={() => setInfo(!info)}>{chat.members.length} members{here > 0 && <span className="here">{here} online</span>}<ChevronDown size={15} /></button>}
+        <IconButton label="Chat options" onClick={e => openMenu(e.currentTarget, [muteItem(chat), !desk && { label: starred, icon: Star, run: () => setFavorite(chat.id, !chat.favorite) }])}><Ellipsis size={18} /></IconButton>
+        {chat.type === 'group' && members}
       </header>
       {info && <GroupInfo chat={chat} onLeft={onLeft} />}
       {pins.length > 0 && <Pins pins={pins} readOnly={readOnly} onJump={id => void jump(id)} />}
@@ -138,7 +141,7 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
             <Fragment key={m.id}>
               {day && <p className="day">{dayOf(m.createdAt)}</p>}
               {m.id === firstNew && <p className="new-line" role="separator">New messages</p>}
-              <Message m={m} lead={lead || m.id === firstNew} group={chat.type === 'group'} people={people} readOnly={readOnly} on={on} />
+              <Message m={m} lead={lead || m.id === firstNew} group={chat.type !== 'dm'} people={people} readOnly={readOnly} on={on} />
             </Fragment>
           )
         })}
@@ -179,20 +182,20 @@ function GroupInfo({ chat, onLeft }: { chat: Conversation; onLeft: () => void })
   const me = useSession(s => s.me)!
   const all = useSocial(s => s.friends), online = useSocial(s => s.online)
   const friends = all.filter(f => !chat.members.some(m => m.id === f.id))
-  const [picked, pick] = useState<number[]>([])
+  const desk = chat.type === 'desk', [picked, pick] = useState<number[]>([])
   const [name, setName] = useState(chat.name ?? '')
   const [sure, setSure] = useState(false)
   const run = async (p: Promise<unknown>, then?: () => void) => { try { await p; then?.() } catch (e) { toast(errorText(e)) } }
   return (
     <div className="scroll group-info">
-      {chat.ownerId === me.id && (
+      {!desk && chat.ownerId === me.id && (
         <form className="row" onSubmit={e => { e.preventDefault(); void run(api('PATCH', `/conversations/${chat.id}`, { name })) }}>
           <input value={name} maxLength={50} aria-label="Group name" onChange={e => setName(e.target.value)} /><button className="btn" disabled={!name.trim() || name.trim() === chat.name}>Rename</button></form>
       )}
       {chat.members.map(m => <div className="person" key={m.id}><button type="button" className="face-btn" aria-label={`Profile of ${m.displayName}`} onClick={e => showCard(m, e.currentTarget)}><Avatar user={m} online={m.id === me.id || online.includes(m.id)} size={28} /></button><span className="grow"><b>{m.displayName}{m.id === me.id && ' (you)'}</b>{m.status && <small>{m.status}</small>}</span>{m.id === chat.ownerId && <small className="dim">Owner</small>}</div>)}
-      {friends.length > 0 && <><span className="label">Add friends</span><PickFriends friends={friends} picked={picked} onChange={pick} />
+      {!desk && friends.length > 0 && <><span className="label">Add friends</span><PickFriends friends={friends} picked={picked} onChange={pick} />
         {picked.length > 0 && <button className="btn primary" onClick={() => void run(api('POST', `/conversations/${chat.id}/members`, { members: picked }), () => pick([]))}>Add {picked.length} to group</button>}</>}
-      {sure ? <div className="row"><button className="btn danger" onClick={() => void run(api('POST', `/conversations/${chat.id}/leave`), onLeft)}>Leave for good</button><button className="btn" onClick={() => setSure(false)}>Stay</button></div>
+      {desk ? <p className="dim">Everyone on this shared board is in here, and nobody else.</p> : sure ? <div className="row"><button className="btn danger" onClick={() => void run(api('POST', `/conversations/${chat.id}/leave`), onLeft)}>Leave for good</button><button className="btn" onClick={() => setSure(false)}>Stay</button></div>
         : <button className="btn" onClick={() => setSure(true)}>Leave group</button>}
     </div>
   )

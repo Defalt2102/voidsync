@@ -152,8 +152,8 @@ export const updateBlock = (id: string, p: Partial<Block>, now = false) => chang
 export const updateConfig = (id: string, config: Record<string, unknown>) =>
   updateBlock(id, { config: { ...useBoard.getState().blocks[id]?.config, ...config } })
 
-/** Blocks that can be added here. The Discord bot is for admins, on their own boards. */
-export const offered = () => blockOrder.filter(t => t !== 'bot' || (!!useSession.getState().me?.admin && !deskId(useBoard.getState().board)))
+/** Blocks that can be added here. The Discord bot is for admins, on their own boards. A Shared-Chat is for shared ones. */
+export const offered = () => { const shared = !!deskId(useBoard.getState().board), admin = !!useSession.getState().me?.admin; return blockOrder.filter(t => (t === 'bot' ? admin && !shared : t !== 'deskchat' || shared)) }
 const topZ = () => Math.max(0, ...Object.values(useBoard.getState().blocks).map(b => b.z))
 export function raise(id: string) {
   // Nothing lies on top of each other there.
@@ -253,6 +253,7 @@ export function moveToBoard(id: string, to: string) {
   if (!b || boardOf(b) === to) return
   const there = Object.values(elsewhere).filter(o => boardOf(o) === to), on = b.type === 'group' ? membersOf(blocks, id) : []
   if (deskId(to) && [b, ...on].some(m => m.type === 'bot')) return toast('A Discord bot connection stays on your own boards.')
+  if ([b, ...on].some(m => m.type === 'deskchat')) return toast('A Shared-Chat stays on its shared board.')
   if (there.length + on.length + 1 > 60) return toast('A board holds up to 60 blocks.')
   let dx = 0
   while (there.some(o => hits({ ...b, x: b.x + dx }, o))) dx += GRID * 2
@@ -305,6 +306,8 @@ export function addGroup(r: Rect, take?: string[]) {
 /** `at` is the middle of the new block, in canvas coordinates. Without it, the nearest free spot is used. */
 export function addBlock(type: BlockType, config: Record<string, unknown> = {}, at?: { x: number; y: number } | null, size?: { w: number; h: number }) {
   const m = meta[type]
+  const only = type === 'deskchat' && Object.values(useBoard.getState().blocks).find(b => b.type === type && b.board === useBoard.getState().board)
+  if (only) { toast('This board has its Shared-Chat already.'); setTimeout(() => flyTo(only), 60); return only.id }
   if (type !== 'group' && !roomFor(1)) return null
   // Placed on a mat, it belongs there.
   const mat = at ? matAt(useBoard.getState().blocks, at) : undefined
@@ -362,6 +365,15 @@ export function showChat(open?: number) {
   if (!chat) return void addBlock('chat', open ? { open } : {})
   if (open && chat.config.open !== open) updateConfig(chat.id, { open })
   flyTo(chat)
+}
+
+/** The Shared-Chat of a shared board. */
+export function showDeskChat(desk: number) {
+  const b = Object.values(everything()).find(b => b.type === 'deskchat' && deskId(b.board) === desk)
+  if (!b) return
+  useUI.setState({ chat: null, places: false, shared: false })
+  if (!b.config.pin || isStacked()) switchBoard(b.board!)
+  setTimeout(() => flyTo(b), 60)
 }
 
 /** Lays rectangles out without gaps, starting at 0, 0. */

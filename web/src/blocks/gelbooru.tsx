@@ -8,7 +8,7 @@ import { imageUrl, smaller } from '../lib/remoteImage.ts'
 import type { Feed } from '../lib/useFeed.ts'
 import { useUI } from '../state/ui.ts'
 import { ArtWall } from './ArtWall.tsx'
-import { BooruSettings, BooruWall } from './Booru.tsx'
+import { BooruSearch, BooruSettings, BooruWall } from './Booru.tsx'
 import type { BlockProps } from './registry.ts'
 
 /** Older companions don't read Gelbooru. */
@@ -47,5 +47,5 @@ export function View({ config, setConfig }: BlockProps) {
     <div className="state"><p>Gelbooru takes the newest VoidSync companion.</p><p className="dim">It only shows its pictures with it.</p><button className="btn primary" onClick={() => useUI.setState({ guide: true })}>Update it</button></div>)
   return <BooruWall site="gelbooru" config={config} setConfig={setConfig}>{feed => <Wall feed={feed} size={config.size} />}</BooruWall>
 }
-export const Settings = ({ config, setConfig }: BlockProps) => <BooruSettings site="gelbooru" config={config} setConfig={setConfig} now="Today"
-  hint="Put a space between tags to find posts with all of them. No account needed." />
+export const Settings = ({ config, setConfig }: BlockProps) => <BooruSettings site="gelbooru" config={config} setConfig={setConfig} now="Today" />
+export const Head = ({ block, config, setConfig }: BlockProps) => <BooruSearch narrow={block.w < 340} site="gelbooru" config={config} setConfig={setConfig} hint="Put a space between tags to find posts with all of them. No account needed." />
