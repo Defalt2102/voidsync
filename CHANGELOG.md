@@ -1,5 +1,13 @@
 # Release notes
 
+## 1.48.2
+
+### Firefox
+
+- **Frames no longer turn white** after moving them around a lot
+  - Firefox can run out of memory for pictures when many are open
+  - Blocks don't tilt and grow while you drag them there anymore, as that used up far more of it
+
 ## 1.48.1
 
 ### Watchroom

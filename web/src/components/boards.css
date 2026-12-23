@@ -40,6 +40,8 @@
 :is(.block, .mat).held { transition: transform .09s linear, width .09s linear, height .09s linear }
 .block.held { z-index: 99997 !important }
 .block.held .shell { transform-origin: var(--hold, 50% 50%); rotate: var(--tilt, 0deg); scale: 1.025; border-color: var(--accent); box-shadow: 0 40px 80px -20px #000c, 0 0 0 1px var(--accent); transition: scale .4s var(--spring), rotate .16s, border-color .25s, box-shadow .3s, border-radius .3s, opacity .3s }
+/* See .block.dragging in canvas.css. */
+@supports (-moz-appearance: none) { .block.held .shell { rotate: none; scale: none } }
 .block.held.doomed .shell { scale: .35 }
 .leaving { z-index: 99996 !important; transition: none }
 .mat.leaving { z-index: 0 !important }

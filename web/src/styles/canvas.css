@@ -18,6 +18,8 @@ body:is(.moving, .grabbed) iframe { pointer-events: none }
 .shell { height: 100%; display: flex; flex-direction: column; background: color-mix(in srgb, var(--surface), transparent var(--airy)); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; transition: scale .4s var(--spring), border-color .25s, box-shadow .3s, border-radius .3s, opacity .3s }
 .block:hover .shell { border-color: color-mix(in srgb, var(--accent) 42%, var(--line)) }
 .block.dragging .shell { transform-origin: var(--hold, 50% 50%); rotate: var(--tilt, 0deg); scale: 1.025; border-color: var(--accent); box-shadow: 0 40px 80px -20px #000c, 0 0 0 1px var(--accent) }
+/* Firefox decodes a picture anew for every size it's drawn at. Once its memory for pictures is full, a block that was tilted and grown for a drag stayed blank after it. There, a drag only lifts it. */
+@supports (-moz-appearance: none) { .block.dragging .shell { rotate: none; scale: none } }
 .block.doomed .shell { scale: .35; opacity: .8; border-radius: 48px }
 .block-head { display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 6px 0 15px; flex: none; cursor: grab; touch-action: none; border-bottom: 1px solid var(--line); border-radius: 17px 17px 0 0; outline-offset: -3px }
 .block.dragging .block-head { cursor: grabbing }
