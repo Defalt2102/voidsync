@@ -168,5 +168,13 @@ export function board(db: DB, hub: Hub) {
     hub.send([me], { t: 'place', key: req.params.key, folder })
     res.status(204).end()
   })
+  // Many at once. What isn't in the collection anymore is passed over.
+  r.put('/places', (req, res) => {
+    const me = req.user.id, { keys, folder } = parse(z.object({ keys: z.array(z.string().max(200)).min(1).max(1000), folder: z.number().int().positive().nullable() }), req.body)
+    if (folder && !foldersOf(me).some(f => f.id === folder)) throw folderGone()
+    const moved = db.prepare('UPDATE saves SET folder = ? WHERE user_id = ? AND key IN (SELECT value FROM json_each(?)) RETURNING key').all(folder, me, JSON.stringify(keys)) as unknown as { key: string }[]
+    if (moved.length) hub.send([me], { t: 'places', keys: moved.map(m => m.key), folder })
+    res.status(204).end()
+  })
   return r
 }

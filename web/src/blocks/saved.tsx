@@ -1,17 +1,17 @@
 /** The collection: saved artworks, sorted into folders. */
-import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
-import { Folder as Closed, FolderHeart, FolderMinus, FolderOpen, FolderPlus, Pencil, Trash2, UsersRound } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
+import { Folder as Closed, FolderHeart, FolderMinus, FolderOpen, FolderPlus, Pencil, SquareCheck, SquareX, Trash2, UserRound, UsersRound, X } from 'lucide-react'
 import type { Album, Art, Folder } from '../../../shared/types.ts'
 import { Head, Manage, Share, Start, type Kit } from '../components/Joint.tsx'
-import { Segmented } from '../components/ui.tsx'
+import { IconButton, Segmented } from '../components/ui.tsx'
 import { api, errorText } from '../lib/api.ts'
-import { ART } from '../lib/drag.ts'
-import { offer } from '../lib/menu.ts'
+import { ART, artsIn } from '../lib/drag.ts'
+import { folderItem, offer, openMenu } from '../lib/menu.ts'
 import { newFolder, putInFolder, useLibrary } from '../state/library.ts'
-import { addToAlbum, createAlbum, joinAlbum, openArts, takeFromAlbum, useAlbums } from '../state/albums.ts'
+import { addAllToAlbum, createAlbum, joinAlbum, openArts, takeFromAlbum, useAlbums } from '../state/albums.ts'
 import { useSession } from '../state/session.ts'
 import { toast } from '../state/ui.ts'
-import { ArtWall, sizes } from './ArtWall.tsx'
+import { ArtWall, sizes, type Picking } from './ArtWall.tsx'
 import type { BlockProps } from './registry.ts'
 import './feed.css'
 import './saved.css'
@@ -22,23 +22,40 @@ const albumOf = (p: Place) => (typeof p === 'string' && p[0] === 'a' && p !== 'a
 const kit: Kit<Album> = { noun: 'shared folder', path: 'albums', example: 'Wallpapers, references…', icon: FolderHeart, detail: a => `${a.count}`, create: createAlbum, join: joinAlbum, outgoing: album => ({ album }) }
 const run = (p: Promise<unknown>) => void p.catch(e => toast(errorText(e)))
 
+function put(arts: Art[], to: Place) {
+  const { places, saved } = useLibrary.getState()
+  if (albumOf(to)) return void addAllToAlbum(albumOf(to), arts)
+  // Everything is in "All" already, so dropping there only saves.
+  void putInFolder(to === 'all' ? arts.filter(a => !saved.has(a.key) || !places[a.key]) : arts, typeof to === 'number' ? to : null)
+}
 /** Takes artworks dropped on it, from this block or any other. */
-function useDrop(to: Place) {
+function useDrop(take: (arts: Art[]) => void, off = false) {
   const [over, setOver] = useState(false)
-  return { over, on: {
+  return { over: over && !off, on: off ? {} : {
     onDragOver: (e: DragEvent) => { if (e.dataTransfer.types.includes(ART)) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; setOver(true) } },
     onDragLeave: (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) },
     onDrop: (e: DragEvent) => {
-      const art = e.dataTransfer.getData(ART)
+      const arts = artsIn(e.dataTransfer)
       setOver(false)
-      if (!art) return
+      if (!arts.length) return
       e.preventDefault(); e.stopPropagation()
-      const a = JSON.parse(art) as Art, { places } = useLibrary.getState()
-      if (albumOf(to)) return void addToAlbum(albumOf(to), a)
-      // Everything is in "All" already, so dropping there only saves.
-      void putInFolder(a, to === 'all' ? places[a.key] ?? null : to === 'none' ? null : to as number)
+      take(arts)
     },
   } }
+}
+/** Whether something of this block is being dragged. The folders then show that they take it. */
+function useSorting() {
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    if (!on) return
+    // A tile that went away doesn't say that its drag ended. The pointer only moves again after it.
+    const end = () => setOn(false), when = ['dragend', 'drop', 'pointermove'] as const
+    document.body.classList.add('sorting')
+    for (const t of when) addEventListener(t, end, true)
+    return () => { document.body.classList.remove('sorting'); for (const t of when) removeEventListener(t, end, true) }
+  }, [on])
+  // Browsers give up a drag when the page changes right as it starts.
+  return { on, start: () => void setTimeout(() => setOn(true)) }
 }
 function Name({ value, onDone }: { value: string; onDone: (name: string) => void }) {
   const done = useRef(false)
@@ -46,11 +63,11 @@ function Name({ value, onDone }: { value: string; onDone: (name: string) => void
   return <input autoFocus defaultValue={value} maxLength={40} aria-label="Folder name" placeholder="Folder name" onFocus={e => e.target.select()} onBlur={e => end(e.target.value)}
     onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) end(e.currentTarget.value); if (e.key === 'Escape') { e.stopPropagation(); end('') } }} />
 }
-function Tab({ to, folder, label, count, on, onOpen }: { to: Place; folder?: Folder; label: string; count: number; on: boolean; onOpen: () => void }) {
-  const drop = useDrop(to), [naming, setNaming] = useState(false)
+function Tab({ to, folder, label, count, on, onOpen, onPut, ready }: { onPut: (arts: Art[]) => void; /** Something that could go here is being dragged. */ ready: boolean; to: Place; folder?: Folder; label: string; count: number; on: boolean; onOpen: () => void }) {
+  const drop = useDrop(onPut), [naming, setNaming] = useState(false)
   if (folder && naming) return <Name value={folder.name} onDone={name => { setNaming(false); if (name && name !== folder.name) run(api('PATCH', `/folders/${folder.id}`, { name })) }} />
   return (
-    <button className={`folder ${drop.over ? 'over' : ''}`} aria-pressed={on} title={folder ? `${label}. Double-click to rename` : label} {...drop.on} onClick={onOpen} onDoubleClick={() => setNaming(!!folder)}
+    <button className={`folder ${drop.over ? 'over' : ''} ${ready ? 'ready' : ''}`} aria-pressed={on} title={folder ? `${label}. Double-click to rename` : label} {...drop.on} onClick={onOpen} onDoubleClick={() => setNaming(!!folder)}
       onContextMenu={e => folder && offer(e, [{ label: 'Rename folder', icon: Pencil, run: () => setNaming(true) },
         { label: 'Delete folder', icon: Trash2, more: [{ label: 'Delete, and keep its artworks', icon: Trash2, danger: true, run: () => run(api('DELETE', `/folders/${folder.id}`)) }] }])}>
       {albumOf(to) > 0 && <FolderHeart size={15} />}{folder && (on ? <FolderOpen size={15} /> : <Closed size={15} />)}<span>{label}</span><small>{count}</small>
@@ -60,7 +77,7 @@ function Tab({ to, folder, label, count, on, onOpen }: { to: Place; folder?: Fol
 
 export function View({ config, setConfig }: BlockProps) {
   const { saves, loaded, folders, places } = useLibrary()
-  const scroller = useRef<HTMLDivElement>(null), [adding, setAdding] = useState(false)
+  const scroller = useRef<HTMLDivElement>(null), [adding, setAdding] = useState<Art[] | null>(null)
   // The folder may have been deleted elsewhere.
   const albums = useAlbums(s => s.albums), arts = useAlbums(s => s.arts), me = useSession(s => s.me)!
   const [starting, setStarting] = useState(false), [share, setShare] = useState(false)
@@ -71,29 +88,58 @@ export function View({ config, setConfig }: BlockProps) {
   // Someone else's explicit picture is blurred for people who haven't turned those on.
   const others = useMemo(() => new Set(inside?.filter(x => x.by !== me.id && x.art.explicit !== false).map(x => x.art.key)), [inside, me.id])
   const counts = useMemo(() => { const n = new Map<number, number>(); for (const id of Object.values(places)) n.set(id, (n.get(id) ?? 0) + 1); return n }, [places])
-  const drop = useDrop(place)
-  const open = (folder: Place) => { setStarting(false); setShare(false); setConfig({ folder }); if (scroller.current) scroller.current.scrollTop = 0 }
-  const tab = (to: Place, label: string, count: number, folder?: Folder) => <Tab key={to} to={to} folder={folder} label={label} count={count} on={place === to} onOpen={() => open(to)} />
+  // Choosing several, to sort them together.
+  const [picked, setPicked] = useState<Set<string> | null>(null), last = useRef(''), sorting = useSorting()
+  const chosen = useMemo(() => (picked ? items.filter(a => picked.has(a.key)) : []), [items, picked])
+  /** Ready for the next ones. */
+  const sorted = () => setPicked(p => p && new Set())
+  const pick: Picking = {
+    keys: picked,
+    toggle(art, range) {
+      const next = new Set(picked), from = range ? items.findIndex(a => a.key === last.current) : -1, to = items.indexOf(art)
+      if (from >= 0) for (const a of items.slice(Math.min(from, to), Math.max(from, to) + 1)) next.add(a.key)
+      else if (!next.delete(art.key)) next.add(art.key)
+      last.current = art.key
+      setPicked(next)
+    },
+    along: art => (picked?.has(art.key) ? chosen : [art]),
+    menu: art => (picked?.has(art.key) && chosen.length > 1 ? [[folderItem(chosen, sorted), { label: 'Select none', icon: SquareX, run: sorted }]] : null),
+  }
+  const byArtist = (art: Art) => items.filter(a => a.source === art.source && a.artistKey === art.artistKey)
+  const drop = useDrop(arts => put(arts, place), sorting.on), take = useDrop(arts => setAdding(arts))
+  const keys = (e: KeyboardEvent) => {
+    if (!picked || (e.target as Element).closest('input')) return
+    if (e.key === 'Escape') setPicked(null); else if (e.key.toLowerCase() === 'a' && (e.ctrlKey || e.metaKey)) setPicked(new Set(items.map(a => a.key))); else return
+    e.preventDefault(); e.stopPropagation()
+  }
+  const open = (folder: Place) => { setPicked(null); last.current = ''; setStarting(false); setShare(false); setConfig({ folder }); if (scroller.current) scroller.current.scrollTop = 0 }
+  const tab = (to: Place, label: string, count: number, folder?: Folder) => <Tab key={to} to={to} folder={folder} label={label} count={count} on={place === to} onOpen={() => open(to)} onPut={arts => { put(arts, to); sorted() }} ready={sorting.on && place !== to && (to !== 'all' || !!album)} />
   return (
-    <div className="collection" {...drop.on}>
+    <div className="collection" onDragStartCapture={sorting.start} onKeyDown={keys}>
       {loaded && <div className="folders" role="group" aria-label="Folders">
         {tab('all', 'All', saves.length)}
         {folders.map(f => tab(f.id, f.name, counts.get(f.id) ?? 0, f))}
         {folders.length > 0 && tab('none', 'Unsorted', saves.length - Object.keys(places).length)}
         {Object.values(albums).map(a => tab(`a${a.id}`, a.name, a.count))}
-        {adding ? <Name value="" onDone={name => { setAdding(false); if (name) run(newFolder(name).then(f => open(f.id))) }} />
-          : <button className="folder" onClick={() => setAdding(true)}><FolderPlus size={15} /><span>New folder</span></button>}
+        {adding ? <Name value="" onDone={name => { setAdding(null); if (name) run(newFolder(name).then(f => { if (!adding.length) return open(f.id); sorted(); return putInFolder(adding, f.id) })) }} />
+          : <button className={`folder ${take.over ? 'over' : ''} ${sorting.on ? 'ready' : ''}`} {...take.on} onClick={() => setAdding([])}><FolderPlus size={15} /><span>New folder</span></button>}
         <button className="folder" aria-expanded={starting} title="Collect together with others" onClick={() => setStarting(!starting)}><UsersRound size={15} /><span>Share a folder</span></button>
+        {items.length > 0 && !starting && <button className="folder" aria-pressed={!!picked} title="Select several, to sort them together" onClick={() => setPicked(picked ? null : new Set())}><SquareCheck size={15} /><span>Select</span></button>}
       </div>}
       {starting ? <div className="scroll pad"><Start kit={kit} mine={albums} onPick={id => open(`a${id}`)} /></div> : <>
       {album && <div className="joint shared-folder"><Head kit={kit} it={album} share={share} onShare={setShare} />{share && <Share kit={kit} it={album} />}</div>}
-      <div className="scroll feed" ref={scroller}>
-        {items.length ? <ArtWall items={items} size={config.size} scroller={scroller} veil={album && !me.explicit ? a => others.has(a.key) : undefined}
-          more={album && (a => ({ label: 'Take out of this folder', icon: FolderMinus, run: () => takeFromAlbum(album.id, a.key) }))} />
+      <div className="shelf" {...drop.on}><div className="scroll feed" ref={scroller}>
+        {items.length ? <ArtWall pick={pick} items={items} size={config.size} scroller={scroller} veil={album && !me.explicit ? a => others.has(a.key) : undefined}
+          more={a => [album && { label: 'Take out of this folder', icon: FolderMinus, run: () => takeFromAlbum(album.id, a.key) },
+            { label: 'Select', icon: SquareCheck, run: () => pick.toggle(a, false) }, !!a.artistKey && byArtist(a).length > 1 && { label: `Select all ${byArtist(a).length} by ${a.artist}`, icon: UserRound, run: () => { setPicked(new Set([...(picked ?? []), ...byArtist(a).map(x => x.key)])) } }]} />
           : (album ? inside : loaded) && <div className="state">{album ? <><p>This folder is empty.</p><p className="dim">Drag artworks onto it, or right-click one and pick “Put in a folder”. Everyone in it sees them at once.</p></> : !saves.length ? <><p>Your collection is empty.</p><p className="dim">Press the star on any artwork, or drag it here.</p></>
             : place === 'none' ? <p>Everything is in a folder.</p> : <><p>This folder is empty.</p><p className="dim">Drag artworks onto its name, or right-click one and pick “Put in a folder”.</p></>}</div>}
-      </div></>}
-      {drop.over && <div className="drop-here">Drop to save here</div>}
+      </div>{drop.over && <div className="drop-here">{place === 'all' || place === 'none' ? 'Drop to save here' : 'Drop to put it in this folder'}</div>}</div>
+      {picked && <div className="picking" role="toolbar" aria-label="Selected artworks">
+        <span role="status">{chosen.length ? <><b>{chosen.length} selected.</b> <span className="by-mouse">Drag them onto a folder.</span></> : 'Click artworks. Shift-click selects a row of them.'}</span>
+        <button className="btn" onClick={() => setPicked(new Set(chosen.length === items.length ? [] : items.map(a => a.key)))}>{chosen.length === items.length ? 'Select none' : 'Select all'}</button>
+        <button className="btn primary" disabled={!chosen.length} onClick={e => openMenu(e.currentTarget, folderItem(chosen, sorted).more!)}><Closed size={15} />Put in a folder</button>
+        <IconButton label="Done selecting" onClick={() => setPicked(null)}><X size={17} /></IconButton></div>}</>}
     </div>
   )
 }

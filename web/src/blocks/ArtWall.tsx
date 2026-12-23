@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { EyeOff, Play } from 'lucide-react'
+import { Check, EyeOff, Play } from 'lucide-react'
 import type { Art } from '../../../shared/types.ts'
 import { SaveButton } from '../components/SaveButton.tsx'
 import { dragArt } from '../lib/drag.ts'
-import { artItems, offer, type Item } from '../lib/menu.ts'
+import { artItems, offer, type Section } from '../lib/menu.ts'
 import { useRemoteImage, useWalled } from '../lib/remoteImage.ts'
 import { openArt } from '../state/ui.ts'
 
@@ -11,7 +11,9 @@ const target = { s: 120, m: 190, l: 300 } as const
 const GAP = 8
 
 /** Masonry with absolute positions: only tiles near the viewport exist, and new work pushes old work aside smoothly. */
-export function ArtWall({ items, size, scroller, onEnd, veil, more, onLook }: { /** Someone is pointing at this one. */ onLook?: (art: Art) => unknown; /** Blurs these until they're clicked. */ veil?: (art: Art) => boolean; /** What else the menu of one offers. */ more?: (art: Art) => Item; items: Art[]; size: keyof typeof target; scroller: RefObject<HTMLDivElement | null>; onEnd?: () => void }) {
+/** Choosing several of them. `keys` is null while nobody does. */
+export interface Picking { keys: Set<string> | null; toggle: (art: Art, range: boolean) => void; /** What goes along when this one is dragged. */ along: (art: Art) => Art[]; /** The menu for all that's chosen, if this one is among them. */ menu: (art: Art) => Section[] | null }
+export function ArtWall({ items, size, scroller, onEnd, veil, more, onLook, pick }: { pick?: Picking; /** Someone is pointing at this one. */ onLook?: (art: Art) => unknown; /** Blurs these until they're clicked. */ veil?: (art: Art) => boolean; /** What else the menu of one offers. */ more?: (art: Art) => Section; items: Art[]; size: keyof typeof target; scroller: RefObject<HTMLDivElement | null>; onEnd?: () => void }) {
   const [view, setView] = useState({ width: 0, height: 0, top: 0 })
   useEffect(() => {
     const el = scroller.current!
@@ -51,13 +53,13 @@ export function ArtWall({ items, size, scroller, onEnd, veil, more, onLook }: { 
   return (
     <div className="wall" style={{ height: layout.height }}>
       {layout.tiles.map((t, i) => t.y + t.h > view.top - 500 && t.y < view.top + view.height + 700 && (
-        <div className={`tile ${hidden(t.art) ? 'veil' : ''}`} key={t.art.key} style={{ transform: `translate(${t.x}px,${t.y}px)`, width: t.w, height: t.h }}
-          onPointerEnter={() => look(t.art)} onPointerLeave={() => clearTimeout(pointing.current)} draggable onDragStart={e => dragArt(e, t.art)} onContextMenu={e => offer(e, ...(more ? [[more(t.art)]] : []), ...artItems(t.art, hidden(t.art) ? undefined : () => open(i)))}>
-          <button onClick={() => (hidden(t.art) ? uncover(new Set(bare).add(t.art.key)) : open(i))} aria-label={hidden(t.art) ? 'Explicit picture. Show it' : t.art.artist ? `${t.art.title} by ${t.art.artist}` : t.art.title}>
+        <div className={`tile ${hidden(t.art) ? 'veil' : ''} ${pick?.keys?.has(t.art.key) ? 'picked' : ''}`} key={t.art.key} style={{ transform: `translate(${t.x}px,${t.y}px)`, width: t.w, height: t.h }}
+          onPointerEnter={() => look(t.art)} onPointerLeave={() => clearTimeout(pointing.current)} draggable onDragStart={e => dragArt(e, t.art, pick?.along(t.art))} onContextMenu={e => offer(e, ...(pick?.menu(t.art) ?? [...(more ? [more(t.art)] : []), ...artItems(t.art, hidden(t.art) ? undefined : () => open(i))]))}>
+          <button aria-pressed={pick?.keys ? pick.keys.has(t.art.key) : undefined} onClick={e => (pick && (pick.keys || e.ctrlKey || e.metaKey || e.shiftKey) ? pick.toggle(t.art, e.shiftKey) : hidden(t.art) ? uncover(new Set(bare).add(t.art.key)) : open(i))} aria-label={hidden(t.art) ? 'Explicit picture. Show it' : t.art.artist ? `${t.art.title} by ${t.art.artist}` : t.art.title}>
             <Thumb url={t.art.thumb} />{t.art.video && !hidden(t.art) && <span className="clip-mark" title="Video"><Play size={13} /></span>}{hidden(t.art) && <span className="cover"><EyeOff size={18} />Explicit</span>}
             <span className="caption"><b>{t.art.title}</b><small>{t.art.artist}</small></span>
           </button>
-          <SaveButton art={t.art} />
+          {pick?.keys ? <span className="tick" aria-hidden><Check size={16} strokeWidth={3} /></span> : <SaveButton art={t.art} />}
         </div>
       ))}
     </div>

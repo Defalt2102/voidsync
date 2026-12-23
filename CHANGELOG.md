@@ -1,5 +1,23 @@
 # Release notes
 
+## 1.43.0
+
+### Collection
+
+- **Sort many at once.** Press "Select", click artworks, then drag them onto a folder or press "Put in a folder".
+  - Shift-click selects everything in between. Ctrl-click starts selecting right away, Ctrl+A takes all.
+  - Right-click an artwork to select everything by its artist.
+- **Dragging onto a folder is easy now.** The folders light up instead of vanishing behind "Drop to save here".
+  - Drop on "New folder" to make one for what you're dragging.
+- **Undo** a move with one click.
+- Several artworks can also be dragged into a chat or a gallery together.
+
+---
+
+### Artworks
+
+- **"Check artist's other works"** is now also beside the opened picture, not only in chats.
+
 ## 1.42.2
 
 ### Frame

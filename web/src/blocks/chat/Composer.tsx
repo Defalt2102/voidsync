@@ -3,11 +3,11 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'reac
 import { flushSync } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { BarChart3, EyeOff, Film, Image, Pencil, Plus, Reply, SendHorizontal, Smile, X } from 'lucide-react'
-import type { Art, Gif, Message, Outgoing, Pic, User } from '../../../../shared/types.ts'
+import type { Gif, Message, Outgoing, Pic, User } from '../../../../shared/types.ts'
 import { EmojiPicker } from '../../components/EmojiPicker.tsx'
 import { IconButton, spring } from '../../components/ui.tsx'
 import { errorText } from '../../lib/api.ts'
-import { ART, NOTE, PIC } from '../../lib/drag.ts'
+import { artsIn, NOTE, PIC } from '../../lib/drag.ts'
 import { gifSent } from '../../lib/klipy.ts'
 import { sendLive } from '../../lib/live.ts'
 import type { Spot } from '../../lib/popover.ts'
@@ -77,10 +77,10 @@ export function Composer({ chatId, people, focus, reply, replyName, editing, onR
     focus: focusBox,
     drop(data) {
       focusBox()
-      const art = data.getData(ART)
-      if (art) {
-        const a = JSON.parse(art) as Art
-        return setItems(all => [...all, { key: ++keys, preview: imageUrl(a.thumb), video: false, part: 1, stop: new AbortController(), explicit: a.explicit, out: { art: a } }].slice(0, 10))
+      const arts = artsIn(data)
+      if (arts.length) {
+        if (arts.length + live.current.length > 10) toast('You can share up to 10 at once.')
+        return setItems(all => [...all, ...arts.map((a): Item => ({ key: ++keys, preview: imageUrl(a.thumb), video: false, part: 1, stop: new AbortController(), explicit: a.explicit, out: { art: a } }))].slice(0, 10))
       }
       const pic = data.getData(PIC)
       if (pic) {

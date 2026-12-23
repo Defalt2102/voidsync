@@ -24,13 +24,14 @@ function setSave(key: string, art: Art | null) {
   const { saves, saved } = useLibrary.getState()
   if (saved.has(key) === !!art) return
   setSaves(art ? [art, ...saves] : saves.filter(a => a.key !== key))
-  if (!art) setPlace(key, null)
+  if (!art) setPlaces([key], null)
 }
 
-function setPlace(key: string, folder: number | null) {
+function setPlaces(keys: string[], folder: number | null) {
   useLibrary.setState(s => {
-    const { [key]: _, ...places } = s.places
-    return { places: folder ? { ...places, [key]: folder } : places }
+    const places = { ...s.places }
+    for (const key of keys) if (folder) places[key] = folder; else delete places[key]
+    return { places }
   })
 }
 function setFolders(folders: Folder[]) {
@@ -55,15 +56,21 @@ export async function toggleSave(art: Art) {
   try { await (on ? api('PUT', '/saves', art) : api('DELETE', `/saves/${encodeURIComponent(art.key)}`)) } catch (e) { setSave(art.key, on ? null : art); toast(errorText(e)) }
 }
 /** Moves artworks into a folder, or out of any with null. What isn't in the collection yet is saved first. */
-export async function putInFolder(art: Art, folder: number | null) {
-  art = await complete(art)
-  const { saved, places } = useLibrary.getState(), before = places[art.key] ?? null, fresh = !saved.has(art.key)
-  if (!fresh && before === folder) return
-  setSave(art.key, art); setPlace(art.key, folder)
+export async function putInFolder(given: Art | Art[], folder: number | null, undo = true) {
+  const list = await Promise.all([given].flat().map(complete)), { saves, saved, places, folders } = useLibrary.getState(), at = (a: Art) => places[a.key] ?? null
+  const fresh = list.filter(a => !saved.has(a.key)), old = list.filter(a => saved.has(a.key) && at(a) !== folder), keys = [...(folder ? fresh : []), ...old].map(a => a.key)
+  if (!fresh.length && !old.length) return
+  if (fresh.length) setSaves([...fresh, ...saves])
+  setPlaces(keys, folder)
   try {
-    if (fresh) await api('PUT', '/saves', art)
-    if (folder || !fresh) await api('PUT', `/saves/${encodeURIComponent(art.key)}/folder`, { folder })
-  } catch (e) { toast(errorText(e)); await loadLibrary().catch(() => {}) }
+    // The one shown first is saved last, as the newest.
+    for (const a of [...fresh].reverse()) await api('PUT', '/saves', a)
+    for (let i = 0; i < keys.length; i += 1000) await api('PUT', '/places', { keys: keys.slice(i, i + 1000), folder })
+  } catch (e) { toast(errorText(e)); return void await loadLibrary().catch(() => {}) }
+  if (!undo || !old.length) return
+  const name = folders.find(f => f.id === folder)?.name, n = keys.length
+  toast(folder ? `${n > 1 ? `${n} artworks put` : 'Put'} in “${name ?? 'the new folder'}”.` : `${n > 1 ? `${n} artworks taken` : 'Taken'} out of the folder.`,
+    { label: 'Undo', run: async () => { for (const back of new Set(old.map(at))) await putInFolder(old.filter(a => at(a) === back && useLibrary.getState().saved.has(a.key)), back, false) } })
 }
 export const newFolder = (name: string) => api<Folder>('POST', '/folders', { name })
 /** A name nobody has to think about. */
@@ -76,7 +83,8 @@ onLive(e => {
   if (e.t === 'follow') setFollow(e.follow, e.on)
   if (e.t === 'save') setSave(e.key, e.art)
   if (e.t === 'folders') setFolders(e.folders)
-  if (e.t === 'place') setPlace(e.key, e.folder)
+  if (e.t === 'place') setPlaces([e.key], e.folder)
+  if (e.t === 'places') setPlaces(e.keys, e.folder)
 })
 onReconnect(() => void loadLibrary().catch(() => {}))
 useSession.subscribe((s, p) => { if (!s.me && p.me) useLibrary.setState(blank) })

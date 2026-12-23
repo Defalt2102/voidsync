@@ -7,7 +7,7 @@ import type { SyntheticEvent } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { Copy, ExternalLink, Folder, FolderDown, FolderHeart, FolderMinus, FolderPlus, Forward, Images, Link2, Maximize2, Star, StarOff, UserMinus, UserPlus } from 'lucide-react'
 import type { Art, FollowSource, Outgoing } from '../../../shared/types.ts'
-import { addToAlbum, useAlbums } from '../state/albums.ts'
+import { addAllToAlbum, useAlbums } from '../state/albums.ts'
 import { freeName, newFolder, putInFolder, toggleFollow, toggleSave, useLibrary } from '../state/library.ts'
 import { useSession } from '../state/session.ts'
 import { sendMessage, titleOf, useSocial, writable } from '../state/social.ts'
@@ -47,21 +47,22 @@ export function followItem(source: FollowSource, value: string, label: string): 
   const on = useLibrary.getState().follows.some(f => f.source === source && f.value === value)
   return { label: `${on ? 'Unfollow' : 'Follow'} ${label}`, icon: on ? UserMinus : UserPlus, run: () => toggleFollow({ source, value, label }) }
 }
-/** Puts an artwork in a folder, or takes it out. */
-function folderItem(art: Art): Item {
-  const { folders, places } = useLibrary.getState(), now = places[art.key], shared = Object.values(useAlbums.getState().albums)
-  return { label: now ? 'Move to another folder' : 'Put in a folder', icon: Folder, more: [
-    ...folders.filter(f => f.id !== now).map((f): Item => ({ label: f.name, icon: Folder, run: () => putInFolder(art, f.id) })),
-    ...shared.map((a): Item => ({ label: a.name, icon: FolderHeart, run: doing(() => addToAlbum(a.id, art), `Added to “${a.name}”.`) })),
-    { label: 'New folder', icon: FolderPlus, run: doing(async () => { const f = await newFolder(freeName()); await putInFolder(art, f.id); toast(`Put in “${f.name}”. Double-click its name in your collection to rename it.`) }) },
-    ...(now ? [{ label: 'Take out of the folder', icon: FolderMinus, run: () => putInFolder(art, null) }] : [])] }
+/** Puts artworks in a folder, or takes them out. `then` runs once one was picked. */
+export function folderItem(arts: Art[], then?: () => void): Item {
+  const { folders, places } = useLibrary.getState(), all = [...new Set(arts.map(a => places[a.key]))], now = all.length === 1 ? all[0] : undefined, shared = Object.values(useAlbums.getState().albums)
+  const more: Item[] = [
+    ...folders.filter(f => f.id !== now).map((f): Item => ({ label: f.name, icon: Folder, run: () => putInFolder(arts, f.id) })),
+    ...shared.map((a): Item => ({ label: a.name, icon: FolderHeart, run: arts.length > 1 ? () => addAllToAlbum(a.id, arts) : doing(() => addAllToAlbum(a.id, arts), `Added to “${a.name}”.`) })),
+    { label: 'New folder', icon: FolderPlus, run: doing(async () => { const f = await newFolder(freeName()); await putInFolder(arts, f.id, false); toast(`Put in “${f.name}”. Double-click its name in your collection to rename it.`) }) },
+    ...(all.some(f => f) ? [{ label: 'Take out of the folder', icon: FolderMinus, run: () => putInFolder(arts, null) }] : [])]
+  return { label: arts.length > 1 ? `Put ${arts.length} in a folder` : now ? 'Move to another folder' : 'Put in a folder', icon: Folder, more: then ? more.map(i => ({ ...i, run: () => { then(); return i.run!() } })) : more }
 }
 export function artItems(art: Art, open?: () => void): Section[] {
   const saved = useLibrary.getState().saved.has(art.key), film = !!art.video && readable(art.video), reachable = !!useCompanion.getState().version || !art.full.startsWith('https:')
   return [
     [open && { label: 'Open with tags', icon: Maximize2, run: open },
       { label: saved ? 'Remove from collection' : 'Save to collection', icon: saved ? StarOff : Star, run: () => toggleSave(art) },
-      folderItem(art),
+      folderItem([art]),
       shareItem({ attachment: { art } }), followItem(art.source, art.artistKey, art.artist)],
     [film && { label: 'Download video', icon: FolderDown, run: doing(() => complete(art).then(a => savePicture(a.video!, `${a.title} by ${a.artist}`))) },
       reachable && !art.video && { label: 'Download picture', icon: FolderDown, run: doing(() => complete(art).then(a => savePicture(a.full, `${a.title} by ${a.artist}`))) },

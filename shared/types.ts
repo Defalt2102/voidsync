@@ -258,6 +258,7 @@ export type ServerEvent =
   | { t: 'emotes'; servers: EmoteServer[] }
   | { t: 'folders'; folders: Folder[] }
   | { t: 'place'; key: string; folder: number | null }
+  | { t: 'places'; keys: string[]; folder: number | null }
   | { t: 'gif'; id: string; gif: Gif | null }
   | { t: 'me'; me: Me }
   | { t: 'feed'; feed: string; page: Page<any> }

@@ -1,6 +1,6 @@
 /** Turns whatever was dropped or pasted into pictures that can be kept: files, artworks, pictures from chats and from other websites. */
 import type { Art, Pic } from '../../../shared/types.ts'
-import { ART, NOTE, PIC } from './drag.ts'
+import { ART, artsIn, NOTE, PIC } from './drag.ts'
 import { original } from './remoteImage.ts'
 import { picture } from './save.ts'
 import { filesIn, prepare, type Ready } from './upload.ts'
@@ -12,8 +12,8 @@ export const maybePictures = (types: readonly string[]) => ['Files', ART, PIC, N
 const web = (u: string | null | undefined) => (u && (/^data:image\//.test(u) || /^https:\/\/\S+$/.test(u) || u.startsWith(`${location.origin}/api/`)) ? u : undefined)
 const looksLikeOne = /\.(jpe?g|png|gif|webp|avif|bmp|svg)(:\w+)?([?#]|$)/i
 export function sourcesIn(data: DataTransfer): Source[] {
-  const art = data.getData(ART), pic = data.getData(PIC)
-  if (art) { const a = JSON.parse(art) as Art; return [{ urls: [a.full, a.thumb], title: `${a.title} by ${a.artist}`, art: a, link: a.url, explicit: a.explicit }] }
+  const arts = artsIn(data), pic = data.getData(PIC)
+  if (arts.length) return arts.map(a => ({ urls: [a.full, a.thumb], title: `${a.title} by ${a.artist}`, art: a, link: a.url, explicit: a.explicit }))
   if (pic) { const p = JSON.parse(pic) as Pic; return [{ urls: [p.src], title: p.title, link: p.link, explicit: p.explicit, art: p.art }] }
   const files = filesIn(data)
   if (files.length) return files.map(file => ({ file }))

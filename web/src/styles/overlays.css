@@ -32,6 +32,8 @@
 .details { background: var(--surface); border-left: 1px solid var(--line); padding: 24px 22px; overflow: auto; display: flex; flex-direction: column; gap: 14px }
 .details h2 { font: 400 22px/1.25 var(--display); padding-right: 36px; overflow-wrap: anywhere; text-wrap: balance }
 .details .row { flex-wrap: wrap }
+.details .works { flex: 1 1 100%; justify-content: center; background: color-mix(in srgb, var(--accent) 15%, transparent) }
+.details .works:hover { background: color-mix(in srgb, var(--accent) 28%, transparent) }
 .details .row > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere }
 .tag { padding: 4px 11px; border-radius: 99px; font-size: 13.5px; background: var(--raised); color: var(--ink); transition: background .2s, color .2s, transform .35s var(--spring) }
 button.tag:hover { background: var(--line) }

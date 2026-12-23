@@ -32,6 +32,22 @@ function put(id: number, key: string, item: AlbumArt | null) {
 export async function addToAlbum(id: number, art: Art) {
   try { const ready = await shareable(art); put(id, ready.key, { art: ready, by: useSession.getState().me!.id }); await api('PUT', `/albums/${id}/arts`, ready) } catch (e) { toast(errorText(e)); if (useAlbums.getState().arts[id]) void openArts(id) }
 }
+/** Several at once, in small loads. */
+export async function addAllToAlbum(id: number, arts: Art[]) {
+  if (arts.length === 1) return addToAlbum(id, arts[0])
+  const by = useSession.getState().me!.id, name = useAlbums.getState().albums[id]?.name
+  let refused = 0
+  try {
+    // From the end, so that they keep their order: the newest is shown first.
+    for (let end = arts.length; end > 0; end -= 40) {
+      const ready = (await Promise.all(arts.slice(Math.max(0, end - 40), end).map(shareable))).reverse()
+      for (const art of ready) put(id, art.key, { art, by })
+      refused += (await api<{ refused: number }>('PUT', `/albums/${id}/arts/many`, { arts: ready })).refused
+    }
+    toast(refused ? `${arts.length - refused} of ${arts.length} artworks added to “${name}”. The others can’t be shared.` : `${arts.length} artworks added to “${name}”.`)
+  } catch (e) { toast(errorText(e)); refused = 1 }
+  if (refused && useAlbums.getState().arts[id]) void openArts(id)
+}
 export async function takeFromAlbum(id: number, key: string) {
   put(id, key, null)
   try { await api('DELETE', `/albums/${id}/arts/${encodeURIComponent(key)}`) } catch (e) { toast(errorText(e)); void openArts(id) }
