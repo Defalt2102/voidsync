@@ -49,6 +49,28 @@ export function chime() {
   return true
 }
 
+/* ---------- Whoever is in VoidSync right now sees what comes in, so it stays silent ---------- */
+
+const here = () => !document.hidden && document.hasFocus()
+/** Held while someone is in this tab, so the other tabs know. */
+let leave: (() => void) | null = null
+/** Only one at a time: several events come at once, and a second hold would never be let go. */
+let holding = false
+function mark() {
+  if (!here()) { leave?.(); leave = null }
+  else if (!holding && navigator.locks) {
+    holding = true
+    void navigator.locks.request('voidsync-here', { mode: 'shared' }, () => new Promise<void>(r => { leave = r; mark() }))
+      .then(() => { holding = false; mark() }, () => { holding = false })
+  }
+}
+for (const type of ['focus', 'blur']) addEventListener(type, mark)
+document.addEventListener('visibilitychange', mark)
+// Leaving out of a player or another frame tells the page nothing.
+setInterval(mark, 1000)
+mark()
+const inAnyTab = async () => here() || !!(await navigator.locks?.query().catch(() => null))?.held?.some(l => l.name === 'voidsync-here')
+
 /* ---------- Showing one ---------- */
 
 const shown = new Map<number, Notification>()
@@ -66,21 +88,20 @@ async function mySay(id: number | string, first: boolean) {
     }).catch(() => mine(true))
   })
 }
-/** A message without a ping. Only tabs that may make sound take part, and it's heard while the chat is open, too. */
+/** A message without a ping. Only tabs that may make sound take part, and only while nobody is in VoidSync. */
 export async function knock(m: Message) {
-  if (usePings.getState().sound && canPlay() && await mySay(`${m.id}-sound`, true)) chime()
+  if (usePings.getState().sound && canPlay() && !(await inAnyTab()) && await mySay(`${m.id}-sound`, true)) chime()
 }
 export async function ping(m: Message, from: User, chat: Conversation | undefined, seen: boolean, open: () => void) {
-  // A tab that shows this chat right now, or may make sound, goes first.
-  if (!(await mySay(m.id, seen || !!canPlay()))) return
+  // The tab someone is in goes first, or else one that may make sound.
+  const busy = await inAnyTab()
+  if (!(await mySay(m.id, here() || (!busy && canPlay()))) || seen) return
   const s = usePings.getState(), title = `${from.displayName} pinged you${chat?.name ? ` in ${chat.name}` : ''}`
-  const heard = s.sound && chime()
-  // Whoever is reading along has seen it.
-  if (seen) return
+  const heard = s.sound && !busy && chime()
   if (s.popup && access() === 'granted') try {
     clearPing(m.conversationId)
-    // The system plays its own sound unless ours was heard or sound is off.
-    const n = new Notification(title, { body: inWords(m.body).slice(0, 200), icon: from.avatar ?? '/logo.svg', tag: `ping-${m.id}`, requireInteraction: true, silent: heard || !s.sound })
+    // The system plays its own sound unless ours was heard, sound is off or someone is here.
+    const n = new Notification(title, { body: inWords(m.body).slice(0, 200), icon: from.avatar ?? '/logo.svg', tag: `ping-${m.id}`, requireInteraction: true, silent: heard || busy || !s.sound })
     n.onclick = () => { window.focus(); n.close(); open() }
     shown.set(m.conversationId, n)
   } catch { /* phones only allow this in installed apps */ }

@@ -1,5 +1,9 @@
 # Release notes
 
+## 1.54.2
+
+- **No sound while you're in VoidSync**: messages and pings are only heard when you're in another tab or program
+
 ## 1.54.1
 
 - **New sound for messages**: every message in a private chat now makes one
