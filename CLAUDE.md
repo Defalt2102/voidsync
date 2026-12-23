@@ -47,7 +47,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Friends, chats (server / client) | `server/social.ts` / `web/src/state/social.ts` |
 | Shared-Chat (`deskchat`), the one chat of a shared board: who's in it (`seat`) / the block, a `Thread` without the list / kept apart as `deskChats`, unread, in view | `server/desks.ts` / `web/src/blocks/deskchat.tsx` / `web/src/state/social.ts` |
 | Chat list, favourites | `web/src/blocks/chat.tsx`, `chat/ChatRow.tsx` |
-| Pings: who's meant / their sound and that of private messages (`knock`), notifications / name list | `shared/mentions.ts` / `web/src/state/pings.ts` (plays `web/src/sounds/message.wav`), `web/src/components/Pings.tsx` / `chat/Mentions.tsx` |
+| Pings: who's meant, `@everyone` by a group's owner (`pings` in `server/social.ts`) / their sound and that of private messages (`knock`), notifications / name list | `shared/mentions.ts` / `web/src/state/pings.ts` (plays `web/src/sounds/message.wav`), `web/src/components/Pings.tsx` / `chat/Mentions.tsx` |
 | Explicit pictures: blur / marking / the setting | `chat/Attachment.tsx` (`Veiled`) / `Composer.tsx`, `rated` in `web/src/state/social.ts`, `explicit` in `sources/danbooru.ts` / `web/src/components/Profile.tsx` |
 | Who's online, and who may see it | `watcherIds` in `server/users.ts`, `server/hub.ts` / `useOnline` in `web/src/state/social.ts` |
 | Pinned chats: place, dragging, staying above fullscreen | `web/src/lib/pins.ts` (used by `BlockFrame.tsx`), `web/src/lib/overlay.ts` (dialogs beside them) |

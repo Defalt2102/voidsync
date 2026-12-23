@@ -1,7 +1,7 @@
 import { Fragment, memo, useState, type MouseEvent, type ReactNode } from 'react'
 import { Ellipsis, Pencil, Pin, PinOff, Reply, SmilePlus, Trash2 } from 'lucide-react'
 import type { Message as Msg, User } from '../../../../shared/types.ts'
-import { mentionPattern } from '../../../../shared/mentions.ts'
+import { EVERYONE, mentionPattern } from '../../../../shared/mentions.ts'
 import { inWords } from '../../../../shared/emotes.ts'
 import { withEmotes } from '../../components/Emote.tsx'
 import { onlyEmotes } from '../../state/emotes.ts'
@@ -18,9 +18,10 @@ import { Poll } from './Poll.tsx'
 import { PostCard } from './PostCard.tsx'
 
 /** Links, and the names of people who were pinged. */
-export function linkify(s: string, pinged: User[], me: number): ReactNode[] {
-  const pattern = mentionPattern(pinged.map(u => u.username))
+export function linkify(s: string, pinged: User[], me: number, everyone = false): ReactNode[] {
+  const pattern = mentionPattern([...(everyone ? [EVERYONE] : []), ...pinged.map(u => u.username)])
   const names = (part: string, k: number) => (pattern ? part.split(pattern).map((p, i) => {
+    if (i % 2 && everyone && p.toLowerCase() === EVERYONE) return <b key={`${k}-${i}`} className={`mention all ${pinged.some(u => u.id === me) ? 'you' : ''}`}>@everyone</b>
     const u = i % 2 && pinged.find(u => u.username.toLowerCase() === p.toLowerCase())
     return u ? <b key={`${k}-${i}`} className={`mention ${u.id === me ? 'you' : ''}`} title={`@${u.username}`} onClick={e => showCard(u, e.currentTarget)}>@{u.displayName}</b> : <Fragment key={`${k}-${i}`}>{withEmotes(p)}</Fragment>
   }) : [<Fragment key={k}>{withEmotes(part)}</Fragment>])
@@ -58,7 +59,7 @@ export const Message = memo(function Message({ m, lead, group, people, readOnly,
       {!mine && group && (lead ? <button type="button" className="face-btn" aria-label={`Profile of ${who.displayName}`} disabled={!('id' in who)} onClick={e => 'id' in who && showCard(who, e.currentTarget)}><Avatar user={who} online={people.has(m.userId) ? online : undefined} size={26} /></button> : <i className="pad-avatar" />)}
       <div className="bubble">{!mine && lead && group && <small>{who.displayName}</small>}
         {m.reply && <button type="button" className="quote" title="Go to this message" onClick={() => on.jump(m.reply!.id)}><b>{nameOf(m.reply.userId)}</b><span>{gist(m.reply)}</span></button>}
-        {rest && <p className={onlyEmotes(rest) ? 'big' : ''} title={time}>{linkify(rest, m.mentions.flatMap(id => people.get(id) ?? []), me)}{m.edited && <small className="edited">edited</small>}</p>}
+        {rest && <p className={onlyEmotes(rest) ? 'big' : ''} title={time}>{linkify(rest, m.mentions.flatMap(id => people.get(id) ?? []), me, m.everyone)}{m.edited && <small className="edited">edited</small>}</p>}
         {posts.map(p => <PostCard key={p.id} post={p} />)}
         {m.attachment?.kind === 'poll' && <Poll m={m} a={m.attachment} people={people} readOnly={readOnly} />}
         {m.attachment && <Attachment a={m.attachment} mine={mine} />}

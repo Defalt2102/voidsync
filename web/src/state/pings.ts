@@ -96,7 +96,7 @@ export async function ping(m: Message, from: User, chat: Conversation | undefine
   // The tab someone is in goes first, or else one that may make sound.
   const busy = await inAnyTab()
   if (!(await mySay(m.id, here() || (!busy && canPlay()))) || seen) return
-  const s = usePings.getState(), title = `${from.displayName} pinged you${chat?.name ? ` in ${chat.name}` : ''}`
+  const s = usePings.getState(), title = `${from.displayName} pinged ${m.everyone ? 'everyone' : 'you'}${chat?.name ? ` in ${chat.name}` : ''}`
   const heard = s.sound && !busy && chime()
   if (s.popup && access() === 'granted') try {
     clearPing(m.conversationId)

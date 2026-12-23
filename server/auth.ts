@@ -4,6 +4,7 @@ import { promisify } from 'node:util'
 import { Router, type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod'
 import { BACKS, MAX_CLEAR } from '../shared/look.ts'
+import { EVERYONE } from '../shared/mentions.ts'
 import type { DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
 import { toMe } from './users.ts'
@@ -104,7 +105,7 @@ export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me:
     const { username, password } = parse(credentials, req.body)
     limitRegister(req.ip ?? '')
     const pass = await hashPassword(password)
-    if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) throw new HttpError(409, 'That username is taken.')
+    if (username.toLowerCase() === EVERYONE || db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) throw new HttpError(409, 'That username is taken.')
     const row = db.prepare(
       'INSERT INTO users (username, display_name, hue, pass, created, seen_version) VALUES (?, ?, ?, ?, ?, ?) RETURNING *',
     ).get(username, username, randomInt(360), pass, Date.now(), VERSION) as any

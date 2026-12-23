@@ -8,7 +8,7 @@ import { gif } from './gifs.ts'
 import { jointFor, type JointKind } from './joint.ts'
 import { findUser, toUser, watcherIds } from './users.ts'
 import { inWords, isEmote } from '../shared/emotes.ts'
-import { mentioned } from '../shared/mentions.ts'
+import { meansEveryone, mentioned } from '../shared/mentions.ts'
 import type { Attachment, Conversation, Friend, Message, Muted, Quote, Reaction, Social, Suggested } from '../shared/types.ts'
 
 const MAX_GROUP = 50
@@ -46,7 +46,7 @@ function toMessages(db: DB, rows: any[]): Message[] {
   for (const v of among('SELECT * FROM votes WHERE message_id IN (SELECT value FROM json_each(?)) ORDER BY rowid', rows.filter(r => r.attachment?.startsWith('{"kind":"poll"')).map(r => r.id))) votes.set(v.message_id, [...(votes.get(v.message_id) ?? []), v])
   return rows.map(r => ({
     id: r.id, conversationId: r.conversation_id, userId: r.user_id, body: r.body, attachment: r.attachment ? JSON.parse(r.attachment) : null, createdAt: r.created,
-    reply: quotes.get(r.reply_to) ?? null, reactions: reactions.get(r.id) ?? [], mentions: r.mentions ? JSON.parse(r.mentions) : [], edited: !!r.edited, pinned: !!r.pinned,
+    reply: quotes.get(r.reply_to) ?? null, reactions: reactions.get(r.id) ?? [], mentions: r.mentions ? JSON.parse(r.mentions) : [], ...(r.everyone && { everyone: true as const }), edited: !!r.edited, pinned: !!r.pinned,
     ...(r.attachment?.startsWith('{"kind":"poll"') && { votes: (JSON.parse(r.attachment).options as string[]).map((_, i) => (votes.get(r.id) ?? []).filter(v => v.choice === i).map(v => v.user_id as number)) }),
   }))
 }
@@ -59,6 +59,12 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
   const limitFinds = rateLimiter(60, 30_000, 'That’s a lot of searches. Wait a moment and try again.')
   /** Who of these a message can ping: nobody who blocked its author. */
   const pingable = (members: number[], me: number) => { const no = new Set((db.prepare('SELECT user_id FROM barred WHERE other = ?').all(me) as any[]).map(b => b.user_id)); return members.filter(id => id !== me && !no.has(id)).map(id => findUser(db, id)) }
+  /** Who a message pings. Only the group's owner (or the shared board's) can ping everyone, `was` keeps that while editing. */
+  function pings(c: any, body: string, me: number, members: number[], was = false) {
+    const people = pingable(members, me), owner = c.desk_id ? (db.prepare('SELECT owner_id FROM desks WHERE id = ?').get(c.desk_id) as any)?.owner_id : c.owner_id
+    const everyone = c.type !== 'dm' && (was || owner === me) && meansEveryone(body), ids = everyone ? people.map(p => p.id) : mentioned(body, people)
+    return { ids: ids.length ? JSON.stringify(ids) : null, everyone: everyone ? 1 : null }
+  }
   const areFriends = (a: number, b: number) => friendIds(db, a).includes(b)
 
   function membership(conversationId: number, userId: number) {
@@ -231,9 +237,9 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     requireWritable(c, me, members)
     if (replyTo && !messageIn(c.id, replyTo)) throw new HttpError(404, 'The message you’re replying to is gone.')
     const attachment: Attachment | null = !a ? null : 'file' in a ? { ...files.claim(a.file, me, c.id), ...(a.explicit && { explicit: true }) } : 'gif' in a ? { kind: 'gif', ...a.gif } : 'list' in a ? invite('list', a.list, me) : 'room' in a ? invite('room', a.room, me) : 'album' in a ? invite('album', a.album, me) : 'drawing' in a ? invite('drawing', a.drawing, me) : 'countdown' in a ? invite('countdown', a.countdown, me) : 'game' in a ? invite('game', a.game, me) : 'tier' in a ? invite('tier', a.tier, me) : 'duel' in a ? invite('duel', a.duel, me) : 'desk' in a ? invite('desk', a.desk, me) : 'poll' in a ? { kind: 'poll', ...a.poll } : { kind: 'art', src: a.art.thumb, link: a.art.url, w: a.art.w, h: a.art.h, title: `${a.art.title} by ${a.art.artist}`.slice(0, 300), art: a.art, ...(a.art.explicit && { explicit: true }) }
-    const pinged = mentioned(body, pingable(members, me))
-    const [message] = toMessages(db, [db.prepare('INSERT INTO messages (conversation_id, user_id, body, attachment, reply_to, mentions, created) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *')
-      .get(c.id, me, body, attachment && JSON.stringify(attachment), replyTo ?? null, pinged.length ? JSON.stringify(pinged) : null, Date.now())])
+    const to = pings(c, body, me, members)
+    const [message] = toMessages(db, [db.prepare('INSERT INTO messages (conversation_id, user_id, body, attachment, reply_to, mentions, everyone, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *')
+      .get(c.id, me, body, attachment && JSON.stringify(attachment), replyTo ?? null, to.ids, to.everyone, Date.now())])
     db.prepare('UPDATE members SET last_read = ? WHERE conversation_id = ? AND user_id = ?').run(message.id, c.id, me)
     hub.send(members, { t: 'message', message, from: toUser(findUser(db, me)) })
     res.status(201).json(message)
@@ -247,14 +253,14 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     return { c, row, members, tell }
   }
   r.patch('/conversations/:id/messages/:message', (req, res) => {
-    const { row, members, tell } = changing(req), me = req.user.id
+    const { c, row, members, tell } = changing(req), me = req.user.id
     if (row.user_id !== me) throw new HttpError(403, 'You can only edit your own messages.')
     const { body } = parse(z.object({ body: words }), req.body)
     if (!body && !row.attachment) throw new HttpError(400, 'Write something, or delete the message instead.')
     limitMessages(String(me))
     if (body !== row.body) {
-      const pinged = mentioned(body, pingable(members, me))
-      db.prepare('UPDATE messages SET body = ?, mentions = ?, edited = ? WHERE id = ?').run(body, pinged.length ? JSON.stringify(pinged) : null, Date.now(), row.id)
+      const to = pings(c, body, me, members, !!row.everyone)
+      db.prepare('UPDATE messages SET body = ?, mentions = ?, everyone = ?, edited = ? WHERE id = ?').run(body, to.ids, to.everyone, Date.now(), row.id)
       tell()
     }
     res.status(204).end()

@@ -456,6 +456,24 @@ test('playlists: which links are one, and where it begins', () => {
   assert.deepEqual(from(['a', 'b', 'c'], 'b'), ['b', 'c', 'a']); assert.deepEqual(from(['a', 'b'], null), ['a', 'b']); assert.deepEqual(from(['a', 'b'], 'z'), ['z', 'a', 'b'])
 })
 
+test('chats: only a group’s owner pings everyone', async () => {
+  const a = await signUp('ev_a'), b = await signUp('ev_b'), c = await signUp('ev_c')
+  for (const [n, x] of [['ev_b', b], ['ev_c', c]] as const) { await a.call('POST', '/friends', { username: n }); await x.call('POST', `/friends/${a.id}/accept`) }
+  const id = (await a.call('POST', '/conversations', { type: 'group', name: 'G', members: [b.id, c.id] })).body.id, dm = (await a.call('POST', '/conversations', { type: 'dm', userId: b.id })).body.id
+  const say = async (who: typeof a, body: string, to = id) => { const m = (await who.call('POST', `/conversations/${to}/messages`, { body })).body; return [m.mentions, m.everyone ?? false] }
+  assert.deepEqual(await say(a, 'Hey @Everyone!'), [[b.id, c.id], true])
+  assert.deepEqual([await say(b, '@everyone'), await say(a, 'x@everyone @everyones'), await say(a, '@everyone', dm), await say(a, '@ev_b')], [[[], false], [[], false], [[], false], [[b.id], false]])
+  const pings = async (who: typeof a) => (await who.call('GET', '/social')).body.conversations.find((x: any) => x.id === id).pings
+  assert.deepEqual([await pings(a), await pings(b), await pings(c)], [0, 1, 1])
+  // Whoever blocked them isn't pinged, and editing follows the text. The next owner may do it too.
+  await c.call('PUT', `/users/${a.id}/block`); const [ids] = await say(a, '@everyone'); await c.call('DELETE', `/users/${a.id}/block`)
+  assert.deepEqual(ids, [b.id])
+  const m = (await a.call('POST', `/conversations/${id}/messages`, { body: '@everyone' })).body; await a.call('PATCH', `/conversations/${id}/messages/${m.id}`, { body: 'nobody' })
+  const now = (await b.call('GET', `/conversations/${id}/messages`)).body.at(-1); assert.deepEqual([now.mentions, now.everyone], [[], undefined])
+  assert.equal((await a.call('POST', `/conversations/${id}/leave`)).status, 204); const next = (await b.call('GET', '/social')).body.conversations.find((x: any) => x.id === id).ownerId
+  assert.deepEqual([(await say(b, '@everyone'))[1], (await say(c, '@everyone'))[1]], [next === b.id, next === c.id])
+  assert.equal((await client().call('POST', '/auth/register', { username: 'Everyone', password: 'correct horse' }, { 'x-forwarded-for': '10.9.0.1' })).status, 409)
+})
 test('chats: pings reach only who is meant, and favourites are your own', async () => {
   const a = await signUp('ping_a'), b = await signUp('ping_b'), c = await signUp('ping_c')
   for (const x of [b, c]) { await a.call('POST', '/friends', { username: x === b ? 'ping_b' : 'ping_c' }); await x.call('POST', `/friends/${a.id}/accept`) }

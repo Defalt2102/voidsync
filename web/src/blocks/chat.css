@@ -28,7 +28,7 @@ button.person:hover, .person.on { background: var(--raised) }
 .other b, .other small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .other small { color: var(--dim); font-size: 12px; line-height: 1.2 }
 .person .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left }
-.mention { cursor: pointer }
+.mention:not(.all) { cursor: pointer }
 .thread > header .btn { font-size: 13px; padding: 5px 8px; gap: 4px }
 .thread > header .btn svg { transition: rotate .4s var(--spring) }
 .thread > header .btn.open svg { rotate: 180deg }
@@ -160,6 +160,7 @@ button.person:hover, .person.on { background: var(--raised) }
 .mentions { margin: 0 8px; padding: 5px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); position: absolute; z-index: 4; inset: auto 0 calc(100% - 4px); animation: drop .2s var(--ease) }
 .mentions li { display: flex; align-items: center; gap: 9px; padding: 6px 9px; border-radius: 10px; cursor: pointer; font-size: 14px }
 .mentions [aria-selected=true] { background: var(--raised) }
+.mentions .all { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--accent) }
 .mentions b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .mentions span:last-child { color: var(--dim); font-size: 13px }
 .ping-offer { display: flex; align-items: center; gap: 9px; flex: none; padding: 7px 8px 7px 13px; border-bottom: 1px solid var(--line); font-size: 13px }

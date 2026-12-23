@@ -16,7 +16,7 @@ export function PingSettings() {
   return (
     <section className="accounts">
       <h3>Messages and pings</h3>
-      <p className="dim">You hear every message in private chats. In group chats, only pings: when someone writes @ and your username. VoidSync has to be open in a tab. While you’re in that tab, it stays silent.</p>
+      <p className="dim">You hear every message in private chats. In group chats, only pings: when someone writes @ and your username, or the group’s owner writes @everyone. VoidSync has to be open in a tab. While you’re in that tab, it stays silent.</p>
       <Toggle label="Play a sound" on={sound} onChange={sound => { usePings.setState({ sound }); if (sound) chime() }} />
       <Toggle label="Show a notification on this computer for pings" on={on} onChange={want => void popups(want)}
         hint={can === 'insecure' ? 'Browsers only allow this when VoidSync is opened with https.' : can === 'denied' ? 'Your browser blocks these for VoidSync. Allow notifications in the site settings, next to the address.' : undefined} />

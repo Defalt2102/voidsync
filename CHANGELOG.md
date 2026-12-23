@@ -1,5 +1,11 @@
 # Release notes
 
+## 1.56.0
+
+- **@everyone in group chats**: whoever created the group can ping all members at once
+  - Type `@` and pick it from the list. On a shared board, its owner can do it in the Shared-Chat
+  - Chats you muted completely stay silent
+
 ## 1.55.0
 
 ### A new radio

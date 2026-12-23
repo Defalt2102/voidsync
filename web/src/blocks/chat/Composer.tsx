@@ -3,6 +3,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'reac
 import { flushSync } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { BarChart3, EyeOff, Film, Image, Pencil, Plus, Reply, SendHorizontal, Smile, X } from 'lucide-react'
+import { EVERYONE } from '../../../../shared/mentions.ts'
 import type { Gif, Message, Outgoing, Pic, User } from '../../../../shared/types.ts'
 import { EmojiPicker } from '../../components/EmojiPicker.tsx'
 import { IconButton, spring } from '../../components/ui.tsx'
@@ -32,8 +33,8 @@ interface Item { key: number; preview: string; video: boolean; part: number; exp
 let keys = 0
 const free = (i: Item) => { i.stop.abort(); if (i.preview.startsWith('blob:')) URL.revokeObjectURL(i.preview) }
 
-export function Composer({ chatId, people, focus, reply, replyName, editing, onReply, onEdit, onEditLast, onSent, room, ref }: {
-  chatId: number; /** It's a watchroom's chat, so `chatId` is that room: shorter, without polls, replies and pings. */ room?: boolean; people: User[]; focus: number; reply: Message | null; replyName: string | null; editing: Message | null; onEdit: (m: Message | null) => void; onEditLast: () => void; onReply: (m: Message | null) => void; onSent: () => void; ref: Ref<Handle>
+export function Composer({ chatId, people, everyone, focus, reply, replyName, editing, onReply, onEdit, onEditLast, onSent, room, ref }: {
+  chatId: number; /** It's a watchroom's chat, so `chatId` is that room: shorter, without polls, replies and pings. */ room?: boolean; people: User[]; /** May ping everyone, as this group's owner. */ everyone?: boolean; focus: number; reply: Message | null; replyName: string | null; editing: Message | null; onEdit: (m: Message | null) => void; onEditLast: () => void; onReply: (m: Message | null) => void; onSent: () => void; ref: Ref<Handle>
 }) {
   const [emoji, setEmoji] = useState<Spot | null>(null)
   const [text, setText] = useState('')
@@ -103,10 +104,10 @@ export function Composer({ chatId, people, focus, reply, replyName, editing, onR
 
   /** Who or which emote could be meant at the cursor. */
   const [at, setAt] = useState<ReturnType<typeof typing>>(null), [active, setActive] = useState(0)
-  const names: Choice[] = !at ? [] : at.emote ? findEmotes(at.q, 6).map(emote => ({ emote })) : room ? [] : matching(people, at.q).map(user => ({ user }))
+  const names: Choice[] = !at ? [] : at.emote ? findEmotes(at.q, 6).map(emote => ({ emote })) : room ? [] : [...(everyone && people.length > 0 && EVERYONE.startsWith(at.q) ? [{ everyone: people.length }] : []), ...matching(people, at.q).map(user => ({ user }))]
   const look = () => { const el = box.current!, t = el.selectionStart === el.selectionEnd ? typing(el.value, el.selectionStart) : null; if (t?.at !== at?.at || t?.q !== at?.q) { setAt(t); setActive(0) } }
   function mention(c: Choice) {
-    const word = 'user' in c ? `@${c.user.username}` : `:${c.emote.code}:`
+    const word = 'user' in c ? `@${c.user.username}` : 'everyone' in c ? `@${EVERYONE}` : `:${c.emote.code}:`
     const el = box.current!, start = at!.at, end = el.selectionStart, next = start + word.length + 1
     // At once, so the next key lands behind it.
     flushSync(() => { setText(t => `${t.slice(0, start)}${word} ${t.slice(end).replace(/^ /, '')}`.slice(0, most)); setAt(null) })

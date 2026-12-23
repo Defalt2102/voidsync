@@ -150,7 +150,7 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
       <div className="foot">
       {!atEnd && <button type="button" className="to-end" aria-label="To the newest message" title="To the newest message" onClick={toEnd}><ArrowDown size={18} />{chat.unread > 0 && <b className="badge">{chat.unread}</b>}</button>}
       {readOnly ? <p className="readonly dim">You’re not friends anymore, so this chat is read-only.</p> : (
-        <Composer ref={composer} chatId={chat.id} people={others} focus={focus} reply={reply} replyName={reply && (reply.userId === me.id ? 'yourself' : people.get(reply.userId)?.displayName ?? 'Former member')} onReply={setReply} onSent={() => { stick.current = true; setAtEnd(true); setLine(null) }}
+        <Composer ref={composer} chatId={chat.id} people={others} everyone={chat.type !== 'dm' && chat.ownerId === me.id} focus={focus} reply={reply} replyName={reply && (reply.userId === me.id ? 'yourself' : people.get(reply.userId)?.displayName ?? 'Former member')} onReply={setReply} onSent={() => { stick.current = true; setAtEnd(true); setLine(null) }}
           editing={editing} onEdit={setEditing} onEditLast={() => { const m = messages.findLast(m => m.userId === me.id && m.body && m.attachment?.kind !== 'poll'); if (m) on.edit(m) }} />
       )}
       </div>

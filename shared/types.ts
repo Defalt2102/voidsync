@@ -122,7 +122,7 @@ export type Outgoing = { file: string; explicit?: boolean } | { gif: Gif } | { a
 export interface Reaction { emoji: string; users: number[] }
 /** The message a reply answers, shortened. `kind` tells what was attached. */
 export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null }
-export interface Message { id: number; conversationId: number; userId: number; body: string; attachment: Attachment | null; createdAt: number; reply: Quote | null; reactions: Reaction[]; /** Who it pings. */ mentions: number[]; edited: boolean; pinned: boolean; /** For a poll: who chose each option. */ votes?: number[][] }
+export interface Message { id: number; conversationId: number; userId: number; body: string; attachment: Attachment | null; createdAt: number; reply: Quote | null; reactions: Reaction[]; /** Who it pings. */ mentions: number[]; /** Its @everyone counts, as the group's owner wrote it. */ everyone?: true; edited: boolean; pinned: boolean; /** For a poll: who chose each option. */ votes?: number[][] }
 export type Muted = 'no' | 'pings' | 'all'
 export interface Conversation {
   id: number; type: 'dm' | 'group' | 'desk'; name: string | null; ownerId: number | null
