@@ -1,5 +1,5 @@
 /**
- * Galleries: the pictures of a gallery block. On a person's own boards they're theirs alone, on a shared board they belong
+ * Galleries: the pictures of a gallery block, or the single one of a frame. On a person's own boards they're theirs alone, on a shared board they belong
  * to everyone there. So each is tied to one block in one place, and becomes another one when the block is copied or taken elsewhere.
  * The files are in files.ts. Tables and addresses are called `gallerys`, like the others in joint.ts.
  */
@@ -14,7 +14,7 @@ import { idOf, jointFor, jointPeople, newCode, type JointRow } from './joint.ts'
 import { toUser } from './users.ts'
 import type { Gallery, Pic, Place } from '../shared/types.ts'
 
-const MAX_PICS = 500, MAX_MINE = 300, DAY = 24 * 3600_000
+const MAX_PICS = 500, MAX_MINE = 1000, DAY = 24 * 3600_000
 /** How long pictures stay after their block was removed. */
 const KEPT = 30 * DAY
 const toPic = (r: any): Pic => ({ ...JSON.parse(r.data), id: r.id, by: r.by, pos: r.pos })
@@ -42,7 +42,7 @@ export function galleries(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof file
   const at = (me: number, block: string, desk: number | null) => (desk ? db.prepare('SELECT * FROM gallerys WHERE desk_id = ? AND block = ?').get(desk, block) : db.prepare('SELECT * FROM gallerys WHERE desk_id IS NULL AND owner_id = ? AND block = ?').get(me, block)) as JointRow | undefined
 
   /** The gallery of a block where it is now. `from` is the one it had elsewhere, or had been copied from: that one comes along, or a copy of it if it's still needed there. */
-  function bind(me: number, block: string, desk: number | null, from: number | null): Gallery {
+  function bind(me: number, block: string, desk: number | null, from: number | null, frame = false): Gallery {
     const src = from ? rowOf(from) : undefined, had = at(me, block, desk), who = desk ? jointPeople(db, 'desk', desk) : [me]
     // Back from another place, it brings what it has now.
     if (had && !(src && src.id !== had.id && src.block === block && src.desk_id !== desk && people(src.id).includes(me))) return full(had)
@@ -58,7 +58,7 @@ export function galleries(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof file
           return [src!.id, belong(src!.id, who)] as const
         }
         if ((db.prepare('SELECT count(*) n FROM gallerys WHERE owner_id = ?').get(me) as any).n >= MAX_MINE) throw new HttpError(400, `You have ${MAX_MINE} galleries. That’s as many as fit.`)
-        const { id } = db.prepare('INSERT INTO gallerys (name, code, owner_id, block, desk_id, created) VALUES (?, ?, ?, ?, ?, ?) RETURNING id').get('Gallery', newCode(), me, block, desk, Date.now()) as any
+        const { id } = db.prepare('INSERT INTO gallerys (name, code, owner_id, block, desk_id, created) VALUES (?, ?, ?, ?, ?, ?) RETURNING id').get(src?.name ?? (frame ? 'Frame' : 'Gallery'), newCode(), me, block, desk, Date.now()) as any
         belong(id, who)
         for (const p of src ? picsOf(src.id) : []) {
           const data = JSON.parse(p.data), copy = (url?: string) => { const f = fileOf(url); if (!f) return url; const n = uploads.again(f, id, me); if (n) made.push(n); return n && `/api/files/${n}` }
@@ -88,10 +88,10 @@ export function galleries(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof file
 
   r.get('/gallerys', (req, res) => { res.json((db.prepare('SELECT t.* FROM gallerys t JOIN gallery_members m ON m.gallery_id = t.id WHERE m.user_id = ? ORDER BY t.id').all(req.user.id) as unknown as JointRow[]).map(full)) })
   r.post('/gallerys', (req, res) => {
-    const n = z.number().int().positive().nullable().default(null), { block, desk, from } = parse(z.object({ block: z.string().min(1).max(40), desk: n, from: n }), req.body)
+    const n = z.number().int().positive().nullable().default(null), { block, desk, from, frame } = parse(z.object({ block: z.string().min(1).max(40), desk: n, from: n, frame: z.boolean().default(false) }), req.body)
     limit(String(req.user.id))
     if (desk) jointFor(db, 'desk', desk, req.user.id)
-    res.json(bind(req.user.id, block, desk, from))
+    res.json(bind(req.user.id, block, desk, from, frame))
   })
   const limit = rateLimiter(600, 60_000, 'That’s a lot of changes at once. Wait a moment and try again.')
   const pos = z.number().finite().min(-1e9).max(1e9), side = z.number().int().min(1).max(20_000)
@@ -111,8 +111,8 @@ export function galleries(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof file
     const added = tx(db, () => {
       if (find(g.id, id)) return false
       if ((db.prepare('SELECT count(*) n FROM gallery_pics WHERE gallery_id = ?').get(g.id) as any).n >= MAX_PICS) throw new HttpError(400, `A gallery holds up to ${MAX_PICS} pictures. Remove some first.`)
-      for (const f of [fileOf(data.src), fileOf(data.thumb)]) if (f) uploads.keep(f, g.id)
-      db.prepare('INSERT INTO gallery_pics (gallery_id, id, data, by, pos) VALUES (?, ?, ?, ?, ?)').run(g.id, id, JSON.stringify(data), req.user.id, pos)
+      const [type] = [fileOf(data.src), fileOf(data.thumb)].map(f => f && uploads.keep(f, g.id))
+      db.prepare('INSERT INTO gallery_pics (gallery_id, id, data, by, pos) VALUES (?, ?, ?, ?, ?)').run(g.id, id, JSON.stringify({ ...data, ...(type?.startsWith('video/') && { video: true }) }), req.user.id, pos)
       return true
     })
     const it = toPic(find(g.id, id))

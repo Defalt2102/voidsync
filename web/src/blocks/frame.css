@@ -1,0 +1,28 @@
+/* Only what's in it shows. The bar appears over it when the pointer is there. */
+.block-frame .shell { background: none; border: 0; border-radius: 14px }
+.block-frame .block-body { overflow: hidden; border-radius: inherit }
+.block-frame .block-head { position: absolute; inset: 0 0 auto; z-index: 7; height: 40px; padding: 0 4px 0 13px; border: 0; border-radius: 14px 14px 0 0; background: linear-gradient(#0c0716b8, transparent); color: #fff; opacity: 0; transition: opacity .25s }
+.block-frame .block-head > svg, .block-frame:not(.titled) .block-head h2 { visibility: hidden }
+.block-frame .block-head > svg { display: none }
+.block-frame:hover .block-head, .block-frame .block-head:is(:focus-visible, :has(:focus-visible)) { opacity: 1 }
+.block-frame .shell:has(.block-settings) .block-head { opacity: 1; background: var(--surface); color: var(--ink) }
+.block-frame .block-settings { padding-top: 40px; min-width: 288px; border-radius: 14px }
+.frame { height: 100%; cursor: grab; touch-action: none }
+.block-frame.dragging .frame { cursor: grabbing }
+.frame .media, .frame .going-up { position: relative; height: 100%; display: grid; place-items: center; grid-template: minmax(0, 1fr) / minmax(0, 1fr) }
+.frame :is(.media, .going-up) > :is(img, video), .frame .art-video { width: 100%; height: 100%; object-fit: contain }
+.frame .art-video img { width: 100%; height: 100%; object-fit: contain }
+.frame .media > video { cursor: default }
+.frame .media > p { padding: 16px; font-size: 13px; text-align: center }
+.frame .going-up > :is(img, video) { opacity: .5 }
+.frame .going-up progress { position: absolute; width: 60%; max-width: 180px }
+.frame .covered > :is(img, video) { filter: blur(26px) }
+.frame .cover { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; background: #0c071680; color: #fff; font-size: 13px; font-weight: 600 }
+.frame .play { position: absolute; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #0c0716b8; color: #fff; transition: scale .3s var(--spring) }
+.frame .play:hover { scale: 1.1 }
+.frame .first { width: 100%; height: 100%; display: grid; place-content: center; justify-items: center; gap: 5px; padding: 12px; border: 2px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 14px; background: var(--surface); color: var(--ink); font-size: 14px; text-align: center; transition: background .25s, border-color .25s }
+.frame .first svg { color: var(--accent) }
+.frame .first small { color: var(--dim) }
+.frame .first:is(:hover, .over) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)) }
+@media (hover: none) { .block-frame .block-head { opacity: 1 } }
+@media (max-width: 720px), (max-height: 480px) and (pointer: coarse) { .frame { touch-action: auto; cursor: auto } .block-frame .shell { box-shadow: none } }

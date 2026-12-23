@@ -1,13 +1,17 @@
-import { useEffect, useRef, type MouseEvent } from 'react'
+import { useEffect, useRef, type DragEvent, type MouseEvent } from 'react'
 import { LayoutGrid, LayoutTemplate, Maximize, Moon, Plus, Sparkles, Sun, UserRound, type LucideIcon } from 'lucide-react'
 import { motion } from 'motion/react'
 import { blockOrder, meta } from '../blocks/meta.ts'
 import { registry } from '../blocks/registry.ts'
 import { offer } from '../lib/menu.ts'
 import { startDots } from '../lib/dots.ts'
+import { ART, NOTE, PIC } from '../lib/drag.ts'
+import { ghost } from '../lib/ghost.ts'
+import { maybePictures, sourcesIn } from '../lib/pictures.ts'
 import { wheelZoom } from '../lib/wheelZoom.ts'
 import { toggleTheme, useSession } from '../state/session.ts'
-import { addBlock, camera, fit, fly, isStacked, onCamera, setCamera, tidy, toWorld, useBoard, zoomAt } from '../state/board.ts'
+import { addBlock, camera, fit, fly, isStacked, onCamera, setCamera, snap, tidy, toWorld, useBoard, zoomAt } from '../state/board.ts'
+import { dropFrames, useAwaited } from '../state/frames.ts'
 import { drawGroup } from '../state/groups.ts'
 import { openProfile, useUI } from '../state/ui.ts'
 import { Cursors } from './Cursors.tsx'
@@ -24,6 +28,28 @@ function menu(e: MouseEvent) {
     [{ label: 'Tidy up', icon: LayoutGrid, run: tidy }, { label: 'Show everything', icon: Maximize, run: fit }, { label: 'Templates', icon: LayoutTemplate, run: () => useUI.setState({ templates: true }) }],
     [{ label: dark ? 'Use light mode' : 'Use dark mode', icon: dark ? Sun : Moon, run: () => toggleTheme(new DOMRect(x, y)) },
       { label: 'Your profile', icon: UserRound, run: () => openProfile() }, { label: 'What’s new', icon: Sparkles, run: () => useUI.setState({ notes: true }) }])
+}
+
+/** A picture over the empty canvas, or over a frame that has one already. It becomes a frame there. */
+function welcome(e: DragEvent) {
+  const { types } = e.dataTransfer, on = document.elementFromPoint(e.clientX, e.clientY)?.closest('.block')
+  // Posts and articles carry pictures too, but are meant as links.
+  return !isStacked() && !useBoard.getState().focus && !e.isDefaultPrevented() && (!on || on.matches('.block-frame')) && maybePictures(types) && (!types.includes(NOTE) || [ART, PIC, 'Files'].some(t => types.includes(t)))
+}
+const SIDE = 240
+const dropping = {
+  onDragOver: (e: DragEvent) => {
+    if (!welcome(e)) return ghost(null)
+    e.preventDefault(); e.dataTransfer.dropEffect = 'copy'
+    const at = toWorld(e.clientX, e.clientY)
+    ghost({ x: snap(at.x - SIDE / 2), y: snap(at.y - SIDE / 2), w: SIDE, h: SIDE })
+  },
+  onDragLeave: (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) ghost(null) },
+  onDrop: (e: DragEvent) => { ghost(null); if (!welcome(e)) return; e.preventDefault(); void dropFrames(sourcesIn(e.dataTransfer), toWorld(e.clientX, e.clientY)) },
+  onDragEnd: () => ghost(null),
+}
+function Awaited() {
+  return useAwaited(s => s.list).map(a => <div key={a.key} className="frame-coming" style={{ left: a.x, top: a.y, width: a.w, height: a.h }}><progress aria-label="Loading the picture" /></div>)
 }
 
 /** What reacts to the pointer itself. Everywhere else, dragging moves the canvas. */
@@ -97,11 +123,12 @@ export function Canvas() {
   }, [])
 
   return (
-    <main className="viewport" ref={view} aria-label="Your canvas" onContextMenu={menu}>
+    <main className="viewport" ref={view} aria-label="Your canvas" onContextMenu={menu} {...dropping}>
       <canvas className="dots" ref={dots} aria-hidden />
       <div className="world" ref={world}>
         <div id="ghost" />
         {order.filter(id => !phone || onPhone(useBoard.getState().blocks[id])).map(id => useBoard.getState().blocks[id]?.type === 'group' ? <Mat key={id} id={id} /> : <BlockFrame key={id} id={id} />)}
+        <Awaited />
         <Cursors />
       </div>
       {loaded && empty && (

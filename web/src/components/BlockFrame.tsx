@@ -13,6 +13,7 @@ import { calm, fall, land, voidCenter } from '../lib/motions.ts'
 import { carrying } from '../lib/cursors.ts'
 import { allBoards, duplicateBlock, edgePan, flyTo, GRID, isStacked, moveToBoard, raise, removeBlock, snap, toWorld, updateConfig, useBoard, type Rect } from '../state/board.ts'
 import { invite, nameOf, putOn, settle, takeOff, wrap } from '../state/groups.ts'
+import { pulled } from '../state/frames.ts'
 import { useUI } from '../state/ui.ts'
 import { BlockSettings } from './BlockSettings.tsx'
 import { Boundary } from './Boundary.tsx'
@@ -33,6 +34,8 @@ export function boardItem(b: Block): Item | null {
   const { board } = useBoard.getState(), boards = allBoards()
   return boards.length < 2 ? null : { label: 'Move to another board', icon: LayoutDashboard, more: boards.filter(x => x.id !== board).map(x => ({ label: x.name, icon: LayoutDashboard, run: () => moveToBoard(b.id, x.id) })) }
 }
+/** What a frame shows keeps its shape. */
+const shapeOf = (b: Block): number => (b.type === 'frame' && b.config.id && b.config.ratio) || 0
 /** The name of another board under the pointer, bottom left. */
 const tabAt = (p: { x: number; y: number }) => { const t = document.elementsFromPoint(p.x, p.y).find(e => (e as HTMLElement).dataset?.board) as HTMLElement | undefined; return t?.dataset.board === useBoard.getState().board ? undefined : t }
 let landing: HTMLElement | undefined
@@ -68,7 +71,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
   const setConfig = useCallback((c: Record<string, unknown>) => updateConfig(id, c), [id])
 
   function grab(e: PointerEvent, edges: { x: number; y: number } | null) {
-    if (e.button || (spot && !pinned) || isStacked() || (e.target as Element).closest('button')) return
+    if (e.button || (spot && !pinned) || isStacked() || (e.target as Element).closest('button, video, input, a, .block-settings')) return
     e.preventDefault()
     const node = el.current!
     node.querySelector<HTMLElement>('.block-head')!.focus({ preventScroll: true })
@@ -76,7 +79,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
     raise(id)
     const b = useBoard.getState().blocks[id]
     const from = toWorld(e.clientX, e.clientY)
-    const m = meta[b.type]
+    const m = meta[b.type], shape = shapeOf(b)
     const pointer = { x: e.clientX, y: e.clientY }
     // Tilting and shrinking happen around the spot that was grabbed.
     const hold = { x: from.x - b.x, y: from.y - b.y }
@@ -84,15 +87,16 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
     let now: Rect = { x: b.x, y: b.y, w: b.w, h: b.h }
     let started = false, over = false, raf = 0, tilt = 0, lastX = b.x
 
+    const sized = (r: { w: number; h: number }) => (shape ? pulled(r.w, r.h, { x: 1, y: 0 }, shape, true) : { w: Math.max(m.minW, snap(r.w)), h: Math.max(m.minH, snap(r.h)) })
     const tick = () => {
       raf = requestAnimationFrame(tick)
       if (!over && !edges) edgePan(pointer)
       const at = toWorld(pointer.x, pointer.y), dx = at.x - from.x, dy = at.y - from.y
       if (edges) {
-        now = { ...now, w: Math.max(m.minW, b.w + dx * edges.x), h: Math.max(m.minH, b.h + dy * edges.y) }
+        now = { ...now, w: Math.max(m.minW, b.w + dx * edges.x), h: Math.max(m.minH, b.h + dy * edges.y), ...(shape && pulled(b.w + dx * edges.x, b.h + dy * edges.y, edges, shape)) }
         Object.assign(node.style, { width: `${now.w}px`, height: `${now.h}px` })
         carrying(id, now)
-        return ghost({ ...now, w: Math.max(m.minW, snap(now.w)), h: Math.max(m.minH, snap(now.h)) })
+        return ghost({ ...now, ...sized(now) })
       }
       now = { ...now, x: b.x + dx, y: b.y + dy }
       const v = voidCenter(), near = Math.hypot(pointer.x - v.x, pointer.y - v.y) < v.reach
@@ -135,7 +139,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
       if (over) return swallow({ ...now, x: now.x + (hold.x - b.w / 2) * 0.65, y: now.y + (hold.y - b.h / 2) * 0.65 }, 0.35)
       if (tab && !edges) { node.style.transform = place(b.x, b.y); return moveToBoard(id, tab) }
       const done = edges
-        ? { w: Math.max(m.minW, snap(now.w)), h: Math.max(m.minH, snap(now.h)) }
+        ? sized(now)
         : { x: snap(now.x), y: snap(now.y) }
       // Written directly too: React skips the DOM when the block lands where it started.
       const f = { ...b, ...done }
@@ -164,7 +168,8 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
     const m = meta[block.type]
     if (d && pinned) { nudgePin(id, d[0] * GRID, d[1] * GRID, e.shiftKey); return e.preventDefault() }
     if (d && spot) return
-    if (d && e.shiftKey) settle(id, { w: Math.max(m.minW, block.w + d[0] * GRID), h: Math.max(m.minH, block.h + d[1] * GRID) })
+    if (d && e.shiftKey && shapeOf(block)) settle(id, pulled(block.w + (d[0] + d[1]) * GRID, 0, { x: 1, y: 0 }, shapeOf(block)))
+    else if (d && e.shiftKey) settle(id, { w: Math.max(m.minW, block.w + d[0] * GRID), h: Math.max(m.minH, block.h + d[1] * GRID) })
     else if (d) settle(id, { x: block.x + d[0] * GRID, y: block.y + d[1] * GRID })
     else if (e.key === 'Delete' || e.key === 'Backspace') swallow(shown)
     else if (e.key === 'Enter') useBoard.setState({ settings: id })
@@ -173,7 +178,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
   }
 
   return (
-    <article ref={el} className={`block block-${block.type} ${away ? 'dimmed' : ''} ${pinned ? `pinned ${pinned.x + pinned.w > innerWidth - 392 ? 'on-right' : ''}` : ''}`} popover={pinned ? 'manual' : undefined} inert={away} data-block={id} aria-label={title}
+    <article ref={el} className={`block block-${block.type} ${block.title ? 'titled' : ''} ${away ? 'dimmed' : ''} ${pinned ? `pinned ${pinned.x + pinned.w > innerWidth - 392 ? 'on-right' : ''}` : ''}`} popover={pinned ? 'manual' : undefined} inert={away} data-block={id} aria-label={title}
       style={{ transform: place(shown.x, shown.y), width: shown.w, height: shown.h, zIndex: spot ? block.z + 2 : block.z, order: Math.round(block.y / 200) * 1000 + Math.round(block.x / 24), ...(pinned && { '--clear': glassOf(block) / 100 }), ...(block.accent && { '--hue': accents[block.accent] }) } as any}
       onPointerDownCapture={() => raise(id)}
       onContextMenu={e => offer(e, [
@@ -188,7 +193,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
           {pin && <IconButton className="pin" label={pin.label} aria-pressed={!!pinned} onClick={pin.run}><pin.icon size={16} /></IconButton>}
           <IconButton label={settings ? 'Close settings' : 'Block settings'} aria-expanded={settings} onClick={() => useBoard.setState({ settings: settings ? null : id })}><Settings2 size={16} /></IconButton>
         </header>
-        <div className="block-body">
+        <div className="block-body" onPointerDown={block.type === 'frame' ? e => grab(e, null) : undefined}>
           <Boundary>
             <Suspense fallback={null}><View block={block} config={block.config} setConfig={setConfig} /></Suspense>
             <AnimatePresence>{settings && <BlockSettings key="s" block={block} setConfig={setConfig} onRemove={() => swallow(shown)} />}</AnimatePresence>

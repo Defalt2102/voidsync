@@ -24,7 +24,7 @@ npm start        # http://localhost:3000
 
 - **A blank, dotted canvas** to fill with blocks. Double-click where you want a block, or drag one out of the menu. Move blocks by their header, resize them at the edges, pan and zoom anywhere. Scroll to zoom, drag the background to move around. *Tidy up* packs everything neatly.
 - **The void.** Blocks come out of the black hole at the bottom. Drop one back in to remove it.
-- **Twenty-two blocks:** Danbooru, Gelbooru, Pixiv, X / Twitter, streams, stream calendar, release tracker, news, video player, watchroom, radio, chat, friend activity, collection, gallery, random pick, drawing board, guess the character, checklist, countdown, note and clock. Add any of them more than once, each with its own settings, name and colour.
+- **Twenty-three blocks:** Danbooru, Gelbooru, Pixiv, X / Twitter, streams, stream calendar, release tracker, news, video player, watchroom, radio, chat, friend activity, collection, gallery, frame, random pick, drawing board, guess the character, checklist, countdown, note and clock. Add any of them more than once, each with its own settings, name and colour.
 - **Groups:** mats that carry several blocks at once. Focus on one, and its blocks fill the screen.
 - **Follow** Danbooru and Gelbooru tags and artists, Pixiv artists, X accounts and YouTube channels.
 - **Chat** with friends in private or group chats, with replies, emoji reactions, deleting, who’s online, typing and unread counts. Share images, videos, artwork and GIFs, upload a profile picture, and link Discord to show your banner and find people you know. Explicit pictures are blurred until you choose to see them. Pin a chat to the screen to keep writing while a video is in fullscreen, and drag posts from X into a chat.

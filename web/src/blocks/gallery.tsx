@@ -68,7 +68,7 @@ export function View({ block, config, setConfig }: BlockProps) {
   const start = (use: number | null, found?: Source[]) => void bindGallery(block.id, desk, use).then(id => found && addPictures(id, found)).catch(e => toast(errorText(e)))
   if (it) return <Wall key={it.id} it={it} size={config.size} free={config.layout === 'free'} onLayout={layout => setConfig({ layout })} />
   const blocks = everything()
-  return <Empty desk={desk} past={Object.values(all).filter(g => g.desk === desk && g.pics.length && !blocks[g.block ?? ''])} onStart={start} />
+  return <Empty desk={desk} past={Object.values(all).filter(g => g.desk === desk && g.name !== 'Frame' && g.pics.length && !blocks[g.block ?? ''])} onStart={start} />
 }
 export function Settings({ block, config, setConfig }: BlockProps) {
   return <>
@@ -149,7 +149,7 @@ function Wall({ it, size, free, onLayout }: { it: Gallery; size?: string; free: 
   )
 }
 /** One picture over everything. Follows along when others add, move or remove some. */
-function Show({ it, id, hidden, menu, onGo }: { it: Gallery; id: string | null; hidden: (p: Pic) => boolean; menu: (p: Pic) => Section[]; onGo: (id: string | null) => void }) {
+export function Show({ it, id, hidden, menu, onGo }: { it: Gallery; id: string | null; hidden: (p: Pic) => boolean; menu: (p: Pic) => Section[]; onGo: (id: string | null) => void }) {
   const dialog = useRef<HTMLDialogElement>(null), list = it.pics.filter(p => !hidden(p)), i = list.findIndex(p => p.id === id), p = list[i], last = useRef(0)
   useEffect(() => { if (i >= 0) last.current = i; else if (id) onGo(list[Math.min(last.current, list.length - 1)]?.id ?? null) })
   const close = () => onGo(null), go = (d: number) => { if (list[i + d]) onGo(list[i + d].id) }
@@ -163,7 +163,7 @@ function Show({ it, id, hidden, menu, onGo }: { it: Gallery; id: string | null; 
       {p && <><div className="stage"><Big key={p.id} pic={p} />
         {i > 0 && <IconButton className="nav prev" label="Previous" onClick={() => go(-1)}><ChevronLeft /></IconButton>}
         {i < list.length - 1 && <IconButton className="nav next" label="Next" onClick={() => go(1)}><ChevronRight /></IconButton>}</div>
-        <footer><span className="grow"><b>{p.title || 'Picture'}</b><small>{i + 1} of {list.length}{by && it.members.length > 1 && `, added by ${called(by)}`}</small></span>
+        <footer><span className="grow"><b>{p.title || 'Picture'}</b><small>{[list.length > 1 && `${i + 1} of ${list.length}`, by && it.members.length > 1 && `${list.length > 1 ? 'added' : 'Added'} by ${called(by)}`].filter(Boolean).join(', ')}</small></span>
           {p.art ? <button type="button" className="btn" onClick={() => { const { art } = p; close(); setTimeout(openOne(art!)) }}>{p.art.video ? <Play size={16} /> : <Images size={16} />}{p.art.video ? 'Play the video' : 'Show the artwork'}</button>
             : p.link && <a className="btn" href={p.link} target="_blank" rel="noreferrer"><ExternalLink size={16} />Where it’s from</a>}
           <button type="button" className="btn" onClick={() => say(savePicture(p.src, p.title || 'Picture'))}><FolderDown size={16} />Download</button>

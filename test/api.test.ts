@@ -944,6 +944,20 @@ test('galleries: private on own boards, shared on shared ones, copies are separa
   // Leaving the board means leaving its pictures.
   await c.call('DELETE', `/desks/${d.id}/members/${c.id}`); assert.deepEqual(await seen(c), []); assert.equal((await raw(c, 'GET', `/files/${file}`)).status, 404)
 })
+test('frames: hold one picture or video, shared and copied like galleries', async () => {
+  const [a, b] = await Promise.all(['fraa', 'frab'].map(n => signUp(n))), film = Buffer.concat([Buffer.from('\0\0\0\x20ftypisom', 'latin1'), Buffer.alloc(200)])
+  const d = (await a.call('POST', '/desks', { name: 'Ours' })).body; await b.call('POST', '/desks/join', { code: d.code })
+  const block = (id: string, config = {}) => ({ id, type: 'frame', x: 0, y: 0, w: 288, h: 240, z: 1, config })
+  await a.call('PATCH', '/board', { upsert: [block('h1')], remove: [] })
+  const g = (await a.call('POST', '/gallerys', { block: 'h1', frame: true })).body; assert.equal(g.name, 'Frame')
+  const src = `/api/files/${(await (await raw(a, 'POST', `/gallerys/${g.id}/files?w=4&h=3`, film)).json() as any).id}`
+  // Whether it's a film is the server's to say.
+  assert.equal((await a.call('POST', `/gallerys/${g.id}/pics`, { id: 'picture-1', pos: 1, src, w: 4, h: 3 })).body.video, true)
+  assert.equal((await a.call('POST', `/gallerys/${g.id}/pics`, { id: 'picture-2', pos: 1, src: 'https://example.com/a.png', w: 4, h: 3, video: true })).body.video, undefined)
+  const copy = (await a.call('POST', '/gallerys', { block: 'h2', from: g.id })).body; assert.deepEqual([copy.name, copy.pics[0].video], ['Frame', true])
+  await a.call('PATCH', `/desks/${d.id}/blocks`, { add: [block('h1', { id: g.id, ratio: 1.5 })], change: [], remove: [] })
+  assert.deepEqual((await b.call('GET', '/gallerys')).body.map((x: any) => [x.desk, x.block]), [[d.id, 'h1']]); assert.equal((await raw(b, 'GET', src.slice(4))).status, 200)
+})
 test('galleries: places in the free layout are shared, and moves are passed on live', async () => {
   const [a, b, c] = await Promise.all(['frea', 'freb', 'frec'].map(n => signUp(n)))
   const d = (await a.call('POST', '/desks', { name: 'Ours' })).body; await b.call('POST', '/desks/join', { code: d.code })

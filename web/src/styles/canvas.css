@@ -10,6 +10,8 @@ body:is(.moving, .grabbed) iframe { pointer-events: none }
 
 #ghost { position: absolute; border-radius: 18px; border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); opacity: 0; z-index: 1; transition: transform .22s var(--ease), width .22s var(--ease), height .22s var(--ease), opacity .2s; pointer-events: none }
 #ghost.on { opacity: .8 }
+.frame-coming { position: absolute; display: grid; place-content: center; padding: 20px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); animation: fade .3s; pointer-events: none }
+.frame-coming progress { width: 120px }
 
 .block { position: absolute; left: 0; top: 0; cursor: default; touch-action: auto; transition: transform .6s var(--spring), width .45s var(--spring), height .45s var(--spring), opacity .4s }
 .block.dragging, .block.resizing { transition: none; will-change: transform; z-index: 99999 !important }

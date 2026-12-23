@@ -75,7 +75,7 @@ export interface Follow { source: FollowSource; value: string; label: string }
 
 export type BlockType =
   | 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist' | 'room'
-  | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess' | 'releases' | 'gallery'
+  | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess' | 'releases' | 'gallery' | 'frame'
   /** A mat other blocks lie on. It's stored like a block, so it syncs like one. */
   | 'group'
 export interface Block {
@@ -165,7 +165,7 @@ export interface Stroke { id: string; by: number | null; color: string; size: nu
 /** Where a picture is in a gallery's free layout: its middle, how wide it is, how it's turned in degrees, and what's on top. */
 export interface Place { x: number; y: number; w: number; r: number; z: number }
 /** `src` is an upload, or an address on another website that doesn't hand out copies. `link` is where it's from, `art` the artwork it was. */
-export interface Pic { id: string; src: string; /** Smaller, for the wall. */ thumb?: string; w: number; h: number; title: string; by: number | null; pos: number; link?: string; explicit?: boolean; art?: Art; /** Missing until it was placed. */ at?: Place }
+export interface Pic { id: string; src: string; /** Smaller, for the wall. */ thumb?: string; w: number; h: number; title: string; by: number | null; pos: number; link?: string; explicit?: boolean; art?: Art; /** A film. Only frames have those. */ video?: boolean; /** Missing until it was placed. */ at?: Place }
 /** Belongs to one block, on someone's own board or on the shared one `desk`. */
 export interface Gallery extends Joint { block: string | null; desk: number | null; pics: Pic[] }
 

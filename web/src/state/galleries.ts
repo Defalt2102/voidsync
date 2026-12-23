@@ -5,7 +5,7 @@ import { api, errorText } from '../lib/api.ts'
 import { fetchSource, type Source } from '../lib/pictures.ts'
 import { onLive, sendLive } from '../lib/live.ts'
 import { beside } from '../lib/pinboard.ts'
-import { smallCopy, upload } from '../lib/upload.ts'
+import { smallCopy, upload, type Ready } from '../lib/upload.ts'
 import { store } from './joints.ts'
 import { recordStep, Step } from './history.ts'
 import { useSession } from './session.ts'
@@ -22,6 +22,7 @@ export const galleries = store<Gallery>('gallerys', 'gallery', (e): Gallery | nu
   return g ? withPic(g, e.id, e.pic) : null
 })
 function here(id: number): Gallery | undefined { return galleries.use.getState().all[id] }
+export const keepPic = (gallery: number, pic: Pic) => put(gallery, pic.id, pic)
 const put = (gallery: number, id: string, pic: Pic | null) => galleries.use.setState(s => (s.all[gallery] ? { all: { ...s.all, [gallery]: withPic(s.all[gallery], id, pic) } } : s))
 
 type Places = Record<string, Place | null>
@@ -72,8 +73,8 @@ export function tellShift(gallery: number, places: Record<string, Place>, now = 
 /** Each block has its own, for the board it's on. See server/galleries.ts. */
 export const galleryOf = (all: Record<number, Gallery>, block: string, desk: number | null) => Object.values(all).find(g => g.block === block && g.desk === desk)
 /** Makes the one for a block, or brings along what it had elsewhere. */
-export async function bindGallery(block: string, desk: number | null, from: number | null = null) {
-  const g = await api<Gallery>('POST', '/gallerys', { block, desk, from })
+export async function bindGallery(block: string, desk: number | null, from: number | null = null, frame = false) {
+  const g = await api<Gallery>('POST', '/gallerys', { block, desk, from, frame })
   galleries.use.setState(s => ({ all: { ...s.all, [g.id]: g } }))
   return g.id
 }
@@ -84,13 +85,19 @@ export interface Coming { id: string; pos: number; preview: string; w: number; h
 export const useComing = create<Record<number, Coming[]>>(() => ({}))
 const coming = (g: number, change: (all: Coming[]) => Coming[]) => useComing.setState(s => ({ [g]: change(s[g] ?? []) }))
 
-const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('')
+export const newPicId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('')
 let free = 3
 const line: (() => void)[] = []
 /** A few at a time, so a whole folder doesn't choke the browser. */
 async function inTurn(job: () => Promise<void>) {
   if (free) free--; else await new Promise<void>(r => line.push(r))
   try { await job() } finally { const next = line.shift(); if (next) next(); else free++ }
+}
+/** Uploads one, and a small copy where that helps. */
+export async function sendUp(gallery: number, got: Ready, onPart: (n: number) => void) {
+  const send = (b: Blob, w: number, h: number, part?: (n: number) => void) => upload<{ id: string }>('POST', `/gallerys/${gallery}/files?w=${w}&h=${h}`, b, part).then(f => `/api/files/${f.id}`)
+  const src = await send(got.blob, got.w, got.h, onPart), small = got.video ? null : await smallCopy(got)
+  return { src, thumb: small ? await send(small.blob, small.w, small.h) : undefined }
 }
 /** Where new pictures go in the free layout, and how tall they get. */
 export interface Spot { x: number; y: number; tall: number }
@@ -101,7 +108,7 @@ export async function addPictures(gallery: number, sources: Source[], before?: s
   const list = sources.slice(0, 100), pics = galleries.use.getState().all[gallery]?.pics ?? [], at = before ? pics.findIndex(p => p.id === before) : -1
   const last = Math.max(0, ...pics.map(p => p.pos), ...(useComing.getState()[gallery] ?? []).map(c => c.pos))
   const from = at < 0 ? last : pics[at - 1]?.pos ?? pics[at].pos - 1, step = at < 0 ? 1 : (pics[at].pos - from) / (list.length + 1)
-  const waiting = list.map((source, i) => ({ source, id: newId(), pos: from + step * (i + 1) })), max = useSession.getState().features.maxUpload, failed: string[] = []
+  const waiting = list.map((source, i) => ({ source, id: newPicId(), pos: from + step * (i + 1) })), max = useSession.getState().features.maxUpload, failed: string[] = []
   coming(gallery, all => [...all, ...waiting.map(w => ({ id: w.id, pos: w.pos, preview: '', w: 1, h: 1, part: 0 }))])
   const top = Math.max(0, ...pics.map(p => p.at?.z ?? 0)), placed = (i: number, w: number, h: number): Place | undefined => spot && { ...beside(spot, i, list.length, w / h), r: 0, z: top + 1 + i }
   await Promise.all(waiting.map(({ source, id, pos }, i) => inTurn(async () => {
@@ -112,13 +119,10 @@ export async function addPictures(gallery: number, sources: Source[], before?: s
       if ('src' in got) src = got.src
       else {
         preview = got.preview
-        if (got.video) throw new Error('Galleries hold pictures. Videos can go into a chat.')
+        if (got.video) throw new Error('Galleries hold pictures. Drop a video on the canvas or into a chat instead.')
         if (got.blob.size > max) throw new Error(`One picture is too big. The limit is ${Math.floor(max / 1048576)} MB.`)
         coming(gallery, all => all.map(c => (c.id === id ? { ...c, preview, w: got.w, h: got.h, at: placed(i, got.w, got.h) } : c)))
-        const send = (b: Blob, w: number, h: number, part?: (n: number) => void) => upload<{ id: string }>('POST', `/gallerys/${gallery}/files?w=${w}&h=${h}`, b, part).then(f => `/api/files/${f.id}`)
-        src = await send(got.blob, got.w, got.h, part => coming(gallery, all => all.map(c => (c.id === id ? { ...c, part } : c))))
-        const small = await smallCopy(got)
-        if (small) thumb = await send(small.blob, small.w, small.h)
+        ;({ src, thumb } = await sendUp(gallery, got, part => coming(gallery, all => all.map(c => (c.id === id ? { ...c, part } : c)))))
       }
       put(gallery, id, await api<Pic>('POST', `/gallerys/${gallery}/pics`, { id, pos, src, thumb, w: got.w, h: got.h, explicit: source.explicit || undefined, at: placed(i, got.w, got.h), ...meta }))
     } catch (e) { failed.push(errorText(e)) } finally {

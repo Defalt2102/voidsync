@@ -124,7 +124,7 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   r.post('/gallerys/:id/files', async (req, res) => {
     const g = jointFor(db, 'gallery', idOf(req.params.id), req.user.id), side = z.coerce.number().int().min(1).max(20_000)
     const { w, h } = parse(z.object({ w: side, h: side }), req.query)
-    res.status(201).json({ id: await save(req, { conversation: null, gallery: g.id, max: maxUpload(), type: /^image\//, w, h, wrong: 'Galleries take PNG, JPG, GIF, WebP and AVIF images.' }) })
+    res.status(201).json({ id: await save(req, { conversation: null, gallery: g.id, max: maxUpload(), type: /^(image|video)\//, w, h, wrong: 'That isn’t a picture or video VoidSync can keep.' }) })
   })
 
   r.get('/files/:id', (req, res) => {
@@ -192,9 +192,11 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   }
   /** Deletes what was attached to a message. */
   const release = (src: string) => void drop(src.split('/').at(-1)!).catch(e => console.error('Deleting a file failed:', e))
-  /** Keeps an upload in its gallery. Works again for a day after the picture was removed, for undoing that. */
-  function keep(id: string, gallery: number) {
-    if (!db.prepare('UPDATE files SET used = 1 WHERE id = ? AND gallery_id = ? AND used = 0 RETURNING id').get(id, gallery)) throw new HttpError(400, 'That upload has expired. Add the picture again.')
+  /** Keeps an upload in its gallery, and tells its type. Works again for a day after the picture was removed, for undoing that. */
+  function keep(id: string, gallery: number): string {
+    const f = db.prepare('UPDATE files SET used = 1 WHERE id = ? AND gallery_id = ? AND used = 0 RETURNING type').get(id, gallery) as any
+    if (!f) throw new HttpError(400, 'That upload has expired. Add the picture again.')
+    return f.type
   }
   const letGo = (id: string) => void db.prepare('UPDATE files SET used = 0, created = ? WHERE id = ?').run(Date.now(), id)
   /** The same file once more, for a copied gallery. Null if it's gone. */

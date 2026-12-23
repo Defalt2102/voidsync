@@ -1,5 +1,17 @@
 # Release notes
 
+## 1.42.0
+
+### New block: Frame
+
+- **Drop a picture on the canvas,** and it hangs there with nothing around it.
+  - From your computer, another website, a gallery, a chat, or a Danbooru, Gelbooru or Pixiv block.
+  - GIFs and video files work too.
+- **Drag it anywhere to move it.** Pull an edge to resize it. It keeps its shape.
+  - Double-click a picture to view it large.
+  - The block's bar only shows while the pointer is on it.
+- **On shared boards, everyone sees it.** On your own boards, only you do.
+
 ## 1.41.3
 
 ### Friend activity

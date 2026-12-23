@@ -278,8 +278,8 @@ export function freeSpot(w: number, h: number, v = viewRect(), but?: string): Re
   return { x: cx, y: cy, w, h }
 }
 
-export const spotAt = (type: BlockType, at: { x: number; y: number }): Rect =>
-  ({ x: snap(at.x - meta[type].w / 2), y: snap(at.y - meta[type].h / 2), w: meta[type].w, h: meta[type].h })
+export const spotAt = (type: BlockType, at: { x: number; y: number }, { w, h }: { w: number; h: number } = meta[type]): Rect =>
+  ({ x: snap(at.x - w / 2), y: snap(at.y - h / 2), w, h })
 
 export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), b => b.toString(36)).join('')
 /** Whether that many more fit. Says so if not. */
@@ -299,12 +299,12 @@ export function addGroup(r: Rect, take?: string[]) {
   return mat
 }
 /** `at` is the middle of the new block, in canvas coordinates. Without it, the nearest free spot is used. */
-export function addBlock(type: BlockType, config: Record<string, unknown> = {}, at?: { x: number; y: number } | null) {
+export function addBlock(type: BlockType, config: Record<string, unknown> = {}, at?: { x: number; y: number } | null, size?: { w: number; h: number }) {
   const m = meta[type]
   if (type !== 'group' && !roomFor(1)) return null
   // Placed on a mat, it belongs there.
   const mat = at ? matAt(useBoard.getState().blocks, at) : undefined
-  const place = at ? spotAt(type, at) : freeSpot(m.w, m.h)
+  const place = at ? spotAt(type, at, size) : freeSpot(m.w, m.h)
   const b: Block | null = type === 'group' ? addGroup(place) : { id: newId(), type, ...place, z: topZ() + 1, ...(mat && { group: mat.id }), config: { ...structuredClone(m.config), ...config } }
   if (!b) return null
   if (type !== 'group') insert([b])
