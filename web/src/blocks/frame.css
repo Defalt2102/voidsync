@@ -6,6 +6,9 @@
 .block-frame .block-head { position: absolute; inset: 0 0 auto; z-index: 7; height: 38px; padding: 0 4px 0 12px; border: 0; border-radius: calc(18px - 3px) calc(18px - 3px) 0 0; background: var(--accent); color: var(--accent-ink); opacity: 0; pointer-events: none; transition: opacity .2s }
 .block-frame .block-head :is(svg, .icon-btn) { color: inherit; opacity: 1 }
 .block-frame .block-head .icon-btn:hover { background: color-mix(in srgb, var(--accent-ink) 18%, transparent) }
+.block-frame .block-head .save { flex: none; width: 34px; height: 34px; margin-right: -9px; border-radius: 10px; transition: background .2s }
+.block-frame .block-head .save .star { color: inherit }
+.block-frame .block-head .save:hover { background: color-mix(in srgb, var(--accent-ink) 18%, transparent) }
 .block-frame:is(:hover, .dragging) .block-head, .block-frame .block-head:is(:focus-visible, :has(:focus-visible)), .block-frame .shell:has(.block-settings) .block-head { opacity: 1; pointer-events: auto }
 .block-frame .block-settings { padding-top: 38px; min-width: 288px; border-radius: 18px }
 .frame { height: 100%; overflow: hidden; border-radius: 18px; cursor: grab; touch-action: none }
@@ -27,9 +30,9 @@
 .frame .first svg { color: var(--accent) }
 .frame .first small { color: var(--dim) }
 .frame .first:is(:hover, .over) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)) }
-/* Nothing points at it on touch screens, so only the button stays there. */
+/* Nothing points at it on touch screens, so only the buttons stay there. */
 @media (hover: none) {
-  .block-frame .shell:not(:has(.block-settings)) .block-head { left: auto; right: 6px; top: 6px; width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 50%; opacity: 1; pointer-events: auto }
-  .block-frame .shell:not(:has(.block-settings)) .block-head > :not(.icon-btn) { display: none }
+  .block-frame .shell:not(:has(.block-settings)) .block-head { left: auto; right: 6px; top: 6px; height: 36px; padding: 0 1px; border-radius: 99px; opacity: 1; pointer-events: auto }
+  .block-frame .shell:not(:has(.block-settings)) .block-head > :not(.icon-btn, .save) { display: none }
 }
 @media (max-width: 720px), (max-height: 480px) and (pointer: coarse) { .frame { touch-action: auto; cursor: auto } }

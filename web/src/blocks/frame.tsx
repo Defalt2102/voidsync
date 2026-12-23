@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { EyeOff, FolderDown, ImagePlus, Images, Maximize2, Play, RefreshCw } from 'lucide-react'
 import type { Gallery, Pic } from '../../../shared/types.ts'
 import { ArtVideo } from '../components/ArtVideo.tsx'
+import { SaveButton } from '../components/SaveButton.tsx'
 import { errorText } from '../lib/api.ts'
 import { copyItem, offer, openOne, windowItem, type Section } from '../lib/menu.ts'
 import { maybePictures, sourcesIn, type Source } from '../lib/pictures.ts'
@@ -24,6 +25,12 @@ const useFrame = (block: BlockProps['block']) => { const desk = deskId(block.boa
 function usePick(id: string) {
   const file = useRef<HTMLInputElement>(null)
   return { pick: () => file.current!.click(), input: <input ref={file} type="file" hidden accept="image/*,video/*,.mkv" onChange={e => { const f = e.target.files![0]; e.target.value = ''; if (f) void fill(id, { file: f }) }} /> }
+}
+
+/** The star. Only artworks can go into the collection, not people's own files. */
+export function Head({ block }: BlockProps) {
+  const art = useFrame(block)?.pics.at(-1)?.art
+  return art ? <SaveButton art={art} /> : null
 }
 
 export function View({ block, config, setConfig }: BlockProps) {

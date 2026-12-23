@@ -1,5 +1,10 @@
 # Release notes
 
+## 1.52.0
+
+- **Frames have the star**, next to their settings, to keep the artwork in your collection
+  - Only for artworks from Danbooru, Gelbooru and Pixiv. Your own files can't go into the collection
+
 ## 1.51.1
 
 - **Artworks can be dragged from a gallery into the collection**, and onto its folders

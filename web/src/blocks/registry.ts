@@ -34,7 +34,7 @@ export const registry: Record<ViewType, ReturnType<typeof load>> & { group: { ic
   draw: load(PencilLine, () => import('./draw.tsx')),
   guess: load(Drama, () => import('./guess.tsx')),
   gallery: load(GalleryThumbnails, () => import('./gallery.tsx')),
-  frame: load(Frame, () => import('./frame.tsx')),
+  frame: load(Frame, () => import('./frame.tsx'), true),
   countdown: load(Hourglass, () => import('./countdown.tsx')),
   calendar: load(CalendarDays, () => import('./calendar.tsx')),
   releases: load(Clapperboard, () => import('./releases.tsx')),
