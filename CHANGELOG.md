@@ -1,5 +1,12 @@
 # Release notes
 
+## 1.41.3
+
+### Friend activity
+
+- **Watched videos show their title** instead of just "YouTube video". This works for YouTube and Vimeo.
+  - Entries from before the update keep their old text.
+
 ## 1.41.2
 
 ### Guess the character

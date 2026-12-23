@@ -23,7 +23,12 @@ export function activity(db: DB, hub: Hub) {
     if (!shares(user).includes(kind)) return
     // Pictures only from the sites the blocks show, as everywhere others see them.
     if (what.art) { const ok = sharedArt.safeParse(what.art); if (!ok.success) return; what = { art: ok.data } }
-    if (db.prepare('SELECT 1 FROM activity WHERE user_id = ? AND kind = ? AND key = ? AND created > ?').get(user, kind, key, Date.now() - AGAIN)) return
+    const old = db.prepare('SELECT id, data FROM activity WHERE user_id = ? AND kind = ? AND key = ? AND created > ? ORDER BY id DESC').get(user, kind, key, Date.now() - AGAIN) as any
+    if (old) {
+      // Its name may only be known now.
+      if (kind !== 'watched' || old.data === JSON.stringify(what)) return
+      return hub.send(friendIds(db, user), { t: 'activity', entry: toEntry(db.prepare('UPDATE activity SET data = ? WHERE id = ? RETURNING *').get(JSON.stringify(what), old.id)) })
+    }
     const row = db.prepare('INSERT INTO activity (user_id, kind, key, data, created) VALUES (?, ?, ?, ?, ?) RETURNING *').get(user, kind, key, JSON.stringify(what), Date.now())
     db.prepare('DELETE FROM activity WHERE user_id = ?1 AND id NOT IN (SELECT id FROM activity WHERE user_id = ?1 ORDER BY id DESC LIMIT ?2)').run(user, KEEP)
     hub.send(friendIds(db, user), { t: 'activity', entry: toEntry(row) })

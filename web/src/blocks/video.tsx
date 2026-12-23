@@ -1,10 +1,24 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ListPlus, Play, SkipForward, X } from 'lucide-react'
 import { IconButton } from '../components/ui.tsx'
-import { parseVideo } from '../lib/video.ts'
-import { useWatched } from '../state/activity.ts'
+import { framePlayer, frameSrc, siteOf } from '../lib/players.ts'
+import { parseVideo, type Playable } from '../lib/video.ts'
+import { titled, useWatched } from '../state/activity.ts'
 import type { BlockProps } from './registry.ts'
 import './video.css'
+
+/** Players that say what they play are listened to. Nothing else is asked of them. */
+const talks = (v: Playable) => { const site = siteOf(v); return site === 'youtube' || site === 'vimeo' ? site : null }
+function Frame({ v, url, auto }: { v: Playable; url: string; auto: boolean }) {
+  const el = useRef<HTMLIFrameElement>(null), site = talks(v)
+  useEffect(() => {
+    if (!site) return
+    const p = framePlayer(el.current!, site)
+    p.onChange = () => titled(url, p.read()?.title)
+    return p.destroy
+  }, [])
+  return <iframe ref={el} src={site ? frameSrc(v, auto, 0) : v.src} title={v.label} allow="autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write" allowFullScreen />
+}
 
 export function View({ config, setConfig }: BlockProps) {
   const [text, setText] = useState('')
@@ -25,7 +39,7 @@ export function View({ config, setConfig }: BlockProps) {
       <div className="screen">
         {!now ? <div className="state"><p>Paste a link below to watch it here.</p><p className="dim">YouTube, Twitch, Kick, Vimeo, Niconico, Bilibili and video files. What you click in a streams block plays here too.</p></div>
           : now.kind === 'file' ? <video key={now.src} src={now.src} controls autoPlay={!!config.play} playsInline onEnded={() => queue.length && next()} />
-          : <iframe key={now.src} src={now.src} title={now.label} allow="autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write" allowFullScreen />}
+          : <Frame key={now.src} v={now} url={config.url} auto={!!config.play} />}
       </div>
       <form onSubmit={e => { e.preventDefault(); take(false) }}>
         <input value={text} onChange={e => { setText(e.target.value); setError('') }} placeholder="Paste a video link" aria-label="Video link" autoComplete="off" />

@@ -695,6 +695,8 @@ test('activity: only for friends, only what was turned on, and gone once turned 
   assert.deepEqual(await seen(b), [['finished', 'Frieren'], ['saved', 'danbooru:3']])
   await a.call('PUT', '/activity/shares', { shares: ['watched'] }); await a.call('POST', '/activity/watched', watch); await a.call('POST', '/activity/watched', watch)
   assert.deepEqual(await seen(b), [['watched', watch.url]])
+  // A name that's only known later takes the place of the old one.
+  await a.call('POST', '/activity/watched', { ...watch, title: 'Big Buck Bunny' }); assert.deepEqual([await seen(b), (await b.call('GET', '/activity')).body[0].title], [[['watched', watch.url]], 'Big Buck Bunny'])
   await a.call('DELETE', `/friends/${b.id}`)
   assert.deepEqual(await seen(b), [])
 })

@@ -11,7 +11,7 @@ import { parseVideo, type Playable } from '../lib/video.ts'
 import { useBoard } from '../state/board.ts'
 import { focusOn, leaveFocus } from '../state/groups.ts'
 import { control, createRoom, enterRoom, joinRoom, needRooms, roomCall, spot, useRooms } from '../state/rooms.ts'
-import { useWatched } from '../state/activity.ts'
+import { titled, useWatched } from '../state/activity.ts'
 import { useSession } from '../state/session.ts'
 import { called } from '../state/social.ts'
 import type { BlockProps } from './registry.ts'
@@ -126,8 +126,9 @@ function Playing({ roomId, video, v, more }: { roomId: number; video: RoomVideo;
   useEffect(() => {
     if (v.kind === 'frame' && !site) return
     let kept = now()!
-    const f = follow(v.kind === 'file' ? filePlayer(el.current!) : framePlayer(el.current!, site!), {
-      want: () => { const s = now(); if (s?.video?.id === video.id) kept = s; return { rev: kept.rev, playing: kept.playing, rate: kept.rate, pos: spot(kept) } },
+    const p = v.kind === 'file' ? filePlayer(el.current!) : framePlayer(el.current!, site!)
+    const f = follow(p, {
+      want: () => { const s = now(); titled(video.url, p.read()?.title); if (s?.video?.id === video.id) kept = s; return { rev: kept.rev, playing: kept.playing, rate: kept.rate, pos: spot(kept) } },
       did: d => { setEnded(false); void control(roomId, d) }, ended: () => setEnded(true), blocked: setBlocked,
     })
     start.current = f.start

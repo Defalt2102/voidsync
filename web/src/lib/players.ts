@@ -104,7 +104,8 @@ export function framePlayer(frame: HTMLIFrameElement, site: Site): Player {
     },
     vimeo: d => {
       const v = d.data ?? {}, n: Partial<Reading> = {}
-      if (d.event === 'ready') { for (const e of ['play', 'playing', 'pause', 'ended', 'timeupdate', 'seeking', 'seeked', 'bufferstart', 'bufferend', 'playbackratechange']) vimeo('addEventListener', e); return know({ playing: false }) }
+      if (d.event === 'ready') { for (const e of ['play', 'playing', 'pause', 'ended', 'timeupdate', 'seeking', 'seeked', 'bufferstart', 'bufferend', 'playbackratechange']) vimeo('addEventListener', e); vimeo('getVideoTitle'); return know({ playing: false }) }
+      if (d.method === 'getVideoTitle') return typeof d.value === 'string' ? know({ title: d.value }) : undefined
       if (d.event === 'play' || d.event === 'playing' || d.event === 'bufferend') Object.assign(n, { playing: true, idle: false, ended: false })
       else if (d.event === 'timeupdate') { if (s?.playing === null) n.playing = true }
       else if (d.event === 'pause') Object.assign(n, { playing: false, idle: false })

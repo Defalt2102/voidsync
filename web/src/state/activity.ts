@@ -14,7 +14,7 @@ export async function setShares(shares: Share[]) { try { useSession.setState({ m
 
 onLive(e => {
   if (!useActivity.getState().loaded) return
-  if (e.t === 'activity') useActivity.setState(s => ({ list: [e.entry, ...s.list.filter(x => x.id !== e.entry.id)].slice(0, 200) }))
+  if (e.t === 'activity') useActivity.setState(s => ({ list: [e.entry, ...s.list.filter(x => x.id !== e.entry.id)].sort((a, b) => b.id - a.id).slice(0, 200) }))
   if (e.t === 'activity-gone') useActivity.setState(s => ({ list: s.list.filter(x => !e.ids.includes(x.id)) }))
   // Friends came or went, or changed how they look.
   if (e.t === 'social') void load()
@@ -22,12 +22,15 @@ onLive(e => {
 onReconnect(() => { if (useActivity.getState().loaded) void load() })
 useSession.subscribe((s, p) => { if (!s.me && p.me) useActivity.setState({ list: [], loaded: false }) })
 
-/** Tells friends what's on, once it has been for a minute, if this person shares that. */
-export function useWatched(url: string | undefined, title: string, playing: boolean) {
+/** What videos are really called, by address. Their players say so while they're on. */
+const titles = new Map<string, string>()
+export const titled = (url: string, title?: string) => { if (title?.trim()) titles.set(url, title.trim().slice(0, 200)) }
+/** Tells friends what's on, once it has been for a minute, if this person shares that. `label` is for videos that don't say their name. */
+export function useWatched(url: string | undefined, label: string, playing: boolean) {
   const on = useSession(s => !!s.me?.shares.includes('watched'))
   useEffect(() => {
     if (!on || !url || !playing) return
-    const t = setTimeout(() => void api('POST', '/activity/watched', { url, title }).catch(() => {}), 60_000)
+    const t = setTimeout(() => void api('POST', '/activity/watched', { url, title: titles.get(url) ?? label }).catch(() => {}), 60_000)
     return () => clearTimeout(t)
-  }, [on, url, title, playing])
+  }, [on, url, label, playing])
 }
