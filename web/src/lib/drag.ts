@@ -29,6 +29,11 @@ export function artsIn(data: DataTransfer): Art[] {
   const art = JSON.parse(raw) as Art
   return data.getData(MANY) && many.some(a => a.key === art.key) ? many : [art]
 }
+/** Also those behind pictures of a gallery or chat. */
+export function artsBehind(data: DataTransfer): Art[] {
+  const pic = data.getData(PIC), { art } = pic ? JSON.parse(pic) as Pic : {}
+  return art ? [art] : artsIn(data)
+}
 export function dragLink(e: DragEvent, url: string, title = '') {
   e.dataTransfer.setData(NOTE, title ? `${title}\n${url}` : url)
   e.dataTransfer.setData('text/uri-list', url)

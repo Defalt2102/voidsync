@@ -1,5 +1,10 @@
 # Release notes
 
+## 1.51.1
+
+- **Artworks can be dragged from a gallery into the collection**, and onto its folders
+  - From both layouts of the gallery
+
 ## 1.51.0
 
 ### Shared folders

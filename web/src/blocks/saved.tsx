@@ -5,7 +5,7 @@ import type { Album, Art, Folder } from '../../../shared/types.ts'
 import { Head, Manage, Share, Start, type Kit } from '../components/Joint.tsx'
 import { IconButton, Segmented, Toggle } from '../components/ui.tsx'
 import { api, errorText } from '../lib/api.ts'
-import { ART, artsIn } from '../lib/drag.ts'
+import { ART, artsBehind, PIC } from '../lib/drag.ts'
 import { folderItem, offer, openMenu } from '../lib/menu.ts'
 import { newFolder, putInFolder, setSfw, useLibrary } from '../state/library.ts'
 import { addAllToAlbum, createAlbum, deleteAlbum, joinAlbum, openArts, setAlbumSfw, takeFromAlbum, useAlbums } from '../state/albums.ts'
@@ -33,13 +33,14 @@ function put(arts: Art[], to: Place) {
 function useDrop(take: (arts: Art[]) => void, off = false) {
   const [over, setOver] = useState(false)
   return { over: over && !off, on: off ? {} : {
-    onDragOver: (e: DragEvent) => { if (e.dataTransfer.types.includes(ART)) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; setOver(true) } },
+    onDragOver: (e: DragEvent) => { if ([ART, PIC].some(t => e.dataTransfer.types.includes(t))) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; setOver(true) } },
     onDragLeave: (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) },
     onDrop: (e: DragEvent) => {
-      const arts = artsIn(e.dataTransfer)
+      const { types } = e.dataTransfer, arts = artsBehind(e.dataTransfer)
       setOver(false)
-      if (!arts.length) return
+      if (!arts.length && !types.includes(PIC)) return
       e.preventDefault(); e.stopPropagation()
+      if (!arts.length) return toast('The collection only keeps artworks from Danbooru, Gelbooru and Pixiv. For other pictures, there’s the gallery.')
       take(arts)
     },
   } }

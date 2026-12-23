@@ -115,7 +115,7 @@ export function Free({ it, waiting, tools, hidden, menu, onOpen, onReveal }: { i
     const a = (from.r * Math.PI) / 180, h = (from.w * p.h) / p.w, corner = Array.isArray(how) ? { x: from.x + (how[0] * from.w * Math.cos(a) - how[1] * h * Math.sin(a)) / 2, y: from.y + (how[0] * from.w * Math.sin(a) + how[1] * h * Math.cos(a)) / 2 } : start
     let cur = from, moved = false, out = false
     const show = (a: Place) => { el.style.transform = place(a); el.style.width = `${a.w}px` }
-    const fill = (d: DataTransfer) => d.setData(PIC, picData(p)), takers = '.thread, .gallery, .viewport'
+    const fill = (d: DataTransfer) => d.setData(PIC, picData(p)), takers = '.thread, .gallery, .folder, .collection .scroll, .viewport'
     const outside = (e: PointerEvent) => how === 'move' && !hidden(p) && !root.current!.closest('.shell')!.contains(document.elementFromPoint(e.clientX, e.clientY))
     const move = (e: PointerEvent) => {
       if (e.pointerId !== id) return
