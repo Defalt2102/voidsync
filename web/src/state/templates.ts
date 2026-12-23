@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { bare } from '../../../shared/own.ts'
 import type { Block, BlockType, Template } from '../../../shared/types.ts'
 import { api, get } from '../lib/api.ts'
+import { retied } from '../lib/arrows.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
 import { meta } from '../blocks/meta.ts'
 import { addBoard, fit, GRID, insert, isStacked, newId, renameBoard, useBoard } from './board.ts'
@@ -35,7 +36,7 @@ export function applyTemplate({ name, blocks }: Pick<Template, 'name' | 'blocks'
   const list = blocks.filter(b => meta[b.type])
   if (onBoard().length) { const id = addBoard(); if (!id) return false; renameBoard(id, name) }
   const ids = new Map(list.map(b => [b.id, newId()]))
-  insert(list.map(b => { const { board: _, ...rest } = bare(structuredClone(b), true); return { ...rest, id: ids.get(b.id)!, group: b.group && ids.get(b.group), config: { ...structuredClone(meta[b.type].config), ...rest.config } } }))
+  insert(list.map(b => { const { board: _, ...rest } = bare(structuredClone(b), true); return { ...rest, id: ids.get(b.id)!, group: b.group && ids.get(b.group), config: { ...structuredClone(meta[b.type].config), ...retied(rest.config, ids) } } }))
   if (!isStacked()) setTimeout(fit, 60)
   return true
 }

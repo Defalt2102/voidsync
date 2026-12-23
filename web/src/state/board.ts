@@ -3,6 +3,7 @@ import { calm } from '../lib/calm.ts'
 import { create } from 'zustand'
 import type { Art, Block, BoardInfo, BoardPatch, BlockType } from '../../../shared/types.ts'
 import { api, clientId, errorText, get } from '../lib/api.ts'
+import { retied } from '../lib/arrows.ts'
 import { around, byPlace, looseIn, matAt, membersOf } from '../lib/mats.ts'
 import { playBack } from '../lib/motions.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
@@ -324,6 +325,7 @@ export function duplicateBlock(id: string) {
   let x = b.x + b.w + GAP
   while (Object.values(blocks).some(o => o !== mat && hits({ x, y: b.y, w: b.w, h: b.h }, o))) x += GRID
   const copy: Block = { ...structuredClone(b), id: newId(), x, z: topZ() + 1 }
+  copy.config = retied(copy.config)
   if (copy.config.pin) copy.config.pin = null
   insert([copy])
   if (mat) change({ [mat.id]: around(mat, [copy]) }, true)

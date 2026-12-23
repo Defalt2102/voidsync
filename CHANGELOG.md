@@ -1,5 +1,15 @@
 # Release notes
 
+## 1.44.0
+
+### Arrows
+
+- **Connect blocks with arrows.** Point at a block and drag one of the dots on its sides to another block or a group.
+  - Without a mouse: right-click a block, or hold it, and choose "Draw an arrow to".
+- **Click an arrow** to give it a label, or to change its shape, line, thickness, direction, ends and colour.
+- **They follow along** when blocks move, and everyone on a shared board sees them.
+  - Undo and redo work for them too. On phones they aren't shown.
+
 ## 1.43.2
 
 ### Artworks

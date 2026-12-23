@@ -7,7 +7,8 @@ import { membersOf } from '../lib/mats.ts'
 import { offer } from '../lib/menu.ts'
 import { edgePan, flyTo, GRID, snap, toWorld, updateBlock, useBoard } from '../state/board.ts'
 import { focusOn, groupSize, leaveFocus, moveGroup, nameOf, removeGroup, resizeGroup, tidyGroup } from '../state/groups.ts'
-import { accents, boardItem } from './BlockFrame.tsx'
+import { Ties } from './Arrows.tsx'
+import { accents, arrowItem, boardItem } from './BlockFrame.tsx'
 import './mat.css'
 
 export const Mat = memo(function Mat({ id }: { id: string }) {
@@ -90,7 +91,7 @@ export const Mat = memo(function Mat({ id }: { id: string }) {
     <section ref={el} className={`mat ${at ? 'focused' : ''} ${dim ? 'dimmed' : ''}`} data-mat={id} inert={dim} aria-label={`Group ${name}, ${count} ${count === 1 ? 'block' : 'blocks'}`}
       style={{ transform: place(r.x, r.y), width: r.w, height: r.h, '--unit': 1 / scale, ...(mat.accent && { '--hue': accents[mat.accent] }) } as any}
       onContextMenu={e => offer(e, at ? [{ label: 'Leave focus', icon: Minimize2, run: leaveFocus }] : [
-        { label: 'Focus on this group', icon: Focus, run: () => focusOn(id) }, { label: 'Zoom to this group', icon: Boxes, run: () => flyTo(mat) }, { label: 'Tidy this group', icon: LayoutGrid, run: () => tidyGroup(id) }, boardItem(mat),
+        { label: 'Focus on this group', icon: Focus, run: () => focusOn(id) }, { label: 'Zoom to this group', icon: Boxes, run: () => flyTo(mat) }, { label: 'Tidy this group', icon: LayoutGrid, run: () => tidyGroup(id) }, arrowItem(mat, e), boardItem(mat),
         { label: 'Rename', icon: Pencil, run: rename }, { label: 'Colour', icon: Palette, more: [{ label: 'Your accent colour', run: () => updateBlock(id, { accent: undefined }) }, ...Object.keys(accents).map(a => ({ label: a[0].toUpperCase() + a.slice(1), run: () => updateBlock(id, { accent: a }) }))] }],
         at ? [] : [{ label: 'Ungroup', icon: Ungroup, run: () => removeGroup(id, false) }, count > 0 && { label: 'Remove with its blocks', icon: Trash2, danger: true, run: () => removeGroup(id, true) }])}>
       <header className="mat-head" tabIndex={0} onPointerDown={e => grab(e, null)} onKeyDown={keys} onDoubleClick={e => { if (!(e.target as Element).closest('button, input')) rename() }}
@@ -101,6 +102,7 @@ export const Mat = memo(function Mat({ id }: { id: string }) {
       </header>
       {!count && <p>Drag blocks here to keep them together.</p>}
       <i className="grip e" onPointerDown={e => grab(e, { x: 1, y: 0 })} /><i className="grip s" onPointerDown={e => grab(e, { x: 0, y: 1 })} /><i className="grip se" onPointerDown={e => grab(e, { x: 1, y: 1 })} />
+      <Ties id={id} />
     </section>
   )
 })

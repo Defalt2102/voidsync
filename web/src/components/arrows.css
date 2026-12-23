@@ -1,0 +1,38 @@
+/* Above the mats and below the blocks, which start at 1. */
+.arrows { position: absolute; left: 0; top: 0; z-index: 0 }
+.arrows svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none }
+.arrows path { fill: none; stroke: var(--accent); stroke-linecap: round; stroke-linejoin: round }
+.arrows .tips { fill: var(--accent); stroke-width: 2 }
+.arrows .reach { stroke-width: 20; opacity: 0; pointer-events: stroke; cursor: pointer; outline: none; transition: opacity .2s }
+.arrows .arrow:is(:hover, .on) .reach, .arrows .reach:focus-visible { opacity: .2 }
+.arrows .draft { opacity: .85 }
+.arrows .draft .reach, body.moving .arrows :is(.reach, button) { pointer-events: none }
+.arrows button { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); width: max-content; max-width: 220px; padding: 4px 11px; border: 1.5px solid var(--accent); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600; line-height: 1.3; text-align: center; overflow-wrap: anywhere; transition: background .2s }
+.arrows button:hover { background: color-mix(in srgb, var(--accent) 16%, var(--surface)) }
+
+/* Outside of the edge, so scrollbars and the handles for resizing stay usable. */
+.tie { position: absolute; z-index: 8; width: 30px; height: 30px; display: grid; place-items: center; cursor: crosshair; touch-action: none }
+.tie::after { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2.5px solid var(--accent); opacity: 0; scale: .3; transition: opacity .2s, scale .35s var(--spring), background .2s }
+.tie:is(.e, .w) { width: 18px; top: calc(50% - 15px) }
+.tie:is(.n, .s) { height: 18px; left: calc(50% - 15px) }
+/* The right and bottom edges reach 6px out for resizing. At the others, the dot's area fills that, so there's no gap to cross. */
+.tie.e { left: calc(100% + 6px) } .tie.s { top: calc(100% + 6px) }
+.tie.w { right: 100%; width: 24px; padding-right: 6px } .tie.n { bottom: 100%; height: 24px; padding-bottom: 6px }
+:is(.block, .mat):hover > .tie::after { opacity: 1; scale: 1 }
+:is(.block, .mat) > .tie:hover::after { scale: 1.45; background: var(--accent) }
+body.moving .tie, .focusing .tie, .block:has(.block-settings) > .tie { visibility: hidden }
+body.tying, body.tying * { cursor: crosshair !important }
+.block.tied .shell, .mat.tied { box-shadow: 0 0 0 3px var(--accent), 0 0 40px -6px var(--accent) }
+@media (hover: none) { .tie { display: none } }
+@media (max-width: 720px), (max-height: 480px) and (pointer: coarse) { .arrows, .tie { display: none } }
+
+.tie-settings { position: fixed; inset: auto; margin: 0; width: 256px; max-height: calc(100dvh - 16px); overflow-y: auto; padding: 12px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); outline: none; animation: menu .32s var(--spring) }
+.tie-settings:popover-open { display: grid; gap: 9px }
+.tie-settings input { width: 100% }
+.tie-settings .segmented { display: flex }
+.tie-settings .segmented button { flex: 1; padding: 6px 0; display: grid; place-items: center }
+.tie-settings .look { display: block; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round }
+.tie-settings .look circle { fill: currentColor }
+.tie-settings .swatches { justify-content: space-between; gap: 0; padding: 4px 3px }
+.tie-settings .swatches button { width: 24px; height: 24px }
+.tie-settings .danger { justify-content: center }

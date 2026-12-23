@@ -14,6 +14,7 @@ import { addBlock, camera, fit, fly, isStacked, onCamera, setCamera, snap, tidy,
 import { dropFrames, useAwaited } from '../state/frames.ts'
 import { drawGroup } from '../state/groups.ts'
 import { openProfile, useUI } from '../state/ui.ts'
+import { Arrows } from './Arrows.tsx'
 import { Cursors } from './Cursors.tsx'
 import { onPhone, usePhone } from './Phone.tsx'
 import { BlockFrame } from './BlockFrame.tsx'
@@ -53,7 +54,7 @@ function Awaited() {
 }
 
 /** What reacts to the pointer itself. Everywhere else, dragging moves the canvas. */
-const solid = '.block, .mat-head, .mat > .grip, .empty'
+const solid = '.block, .mat-head, .mat > .grip, .tie, .arrow, .empty'
 
 export function Canvas() {
   const order = useBoard(s => s.order)
@@ -128,6 +129,7 @@ export function Canvas() {
       <div className="world" ref={world}>
         <div id="ghost" />
         {order.filter(id => !phone || onPhone(useBoard.getState().blocks[id])).map(id => useBoard.getState().blocks[id]?.type === 'group' ? <Mat key={id} id={id} /> : <BlockFrame key={id} id={id} />)}
+        {!phone && <Arrows />}
         <Awaited />
         <Cursors />
       </div>

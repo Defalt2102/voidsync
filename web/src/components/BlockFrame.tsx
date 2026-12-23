@@ -1,6 +1,6 @@
 import { memo, Suspense, useCallback, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { Boxes, CopyPlus, Focus, LayoutDashboard, Plus, Settings2, Trash2, Pin, PinOff, Ungroup } from 'lucide-react'
+import { Boxes, CopyPlus, Focus, Spline, LayoutDashboard, Plus, Settings2, Trash2, Pin, PinOff, Ungroup } from 'lucide-react'
 import { meta } from '../blocks/meta.ts'
 import { registry, type ViewType } from '../blocks/registry.ts'
 import { ripple } from '../lib/dots.ts'
@@ -13,9 +13,11 @@ import { calm, fall, land, voidCenter } from '../lib/motions.ts'
 import { carrying } from '../lib/cursors.ts'
 import { allBoards, duplicateBlock, edgePan, flyTo, GRID, isStacked, moveToBoard, raise, removeBlock, snap, toWorld, updateConfig, useBoard, type Rect } from '../state/board.ts'
 import { invite, nameOf, putOn, settle, takeOff, wrap } from '../state/groups.ts'
+import { connect, targetsOf } from '../state/arrows.ts'
 import { pulled } from '../state/frames.ts'
 import { useUI } from '../state/ui.ts'
 import { BlockSettings } from './BlockSettings.tsx'
+import { Ties } from './Arrows.tsx'
 import { Boundary } from './Boundary.tsx'
 import { Glass, glassOf } from './Glass.tsx'
 import { IconButton } from './ui.tsx'
@@ -30,6 +32,11 @@ function groupItem(b: Block): Item | null {
   return { label: 'Put in a group', icon: Boxes, more: [{ label: 'New group', icon: Plus, run: () => wrap(b.id) }, ...mats.map(m => ({ label: nameOf(m), run: () => putOn(b.id, m.id) }))] }
 }
 
+/** The way to arrows without a mouse. */
+export function arrowItem(b: Block, { clientX: x, clientY: y }: { clientX: number; clientY: number }): Item | null {
+  const others = isStacked() || useBoard.getState().focus ? [] : targetsOf(b)
+  return others.length ? { label: 'Draw an arrow to', icon: Spline, more: others.map(o => ({ label: o.title || meta[o.type].name, icon: registry[o.type as ViewType]?.icon as Item['icon'] ?? Boxes, run: () => connect(b.id, o.id, { x, y }) })) } : null
+}
 export function boardItem(b: Block): Item | null {
   const { board } = useBoard.getState(), boards = allBoards()
   return boards.length < 2 ? null : { label: 'Move to another board', icon: LayoutDashboard, more: boards.filter(x => x.id !== board).map(x => ({ label: x.name, icon: LayoutDashboard, run: () => moveToBoard(b.id, x.id) })) }
@@ -192,7 +199,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
       onPointerDownCapture={() => raise(id)}
       onContextMenu={e => offer(e, [
         !(pinned && inCinema()) && { label: 'Block settings', icon: Settings2, run: () => useBoard.setState({ settings: id }) }, pin, !spot && !pinned && { label: 'Zoom to this block', icon: Focus, run: () => flyTo(block) },
-        { label: 'Duplicate block', icon: CopyPlus, run: () => duplicateBlock(id) }, !pinned && groupItem(block), !pinned && !spot && boardItem(block), { label: 'Remove block', icon: Trash2, danger: true, run: () => swallow(shown) }])}>
+        { label: 'Duplicate block', icon: CopyPlus, run: () => duplicateBlock(id) }, !pinned && arrowItem(block, e), !pinned && groupItem(block), !pinned && !spot && boardItem(block), { label: 'Remove block', icon: Trash2, danger: true, run: () => swallow(shown) }])}>
       <div className="shell">
         <header className="block-head" tabIndex={0} onPointerDown={e => grab(e, null)} onKeyDown={keys}
           onDoubleClick={e => { if (!(e.target as Element).closest('button') && !pinned) flyTo(block) }}
@@ -213,6 +220,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
       <i className="grip e" onPointerDown={e => grab(e, { x: 1, y: 0 })} />
       <i className="grip s" onPointerDown={e => grab(e, { x: 0, y: 1 })} />
       <i className="grip se" onPointerDown={e => grab(e, { x: 1, y: 1 })} />
+      {!pinned && <Ties id={id} />}
     </article>
   )
 })

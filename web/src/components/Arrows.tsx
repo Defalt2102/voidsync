@@ -1,0 +1,135 @@
+/** The arrows between blocks, the dots they're pulled from, and their settings. */
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { Check, Trash2 } from 'lucide-react'
+import { meta } from '../blocks/meta.ts'
+import { arrowsOn, MAX_LABEL, routes, THICK, type Arrow, type Link } from '../lib/arrows.ts'
+import { calm, nodeOf } from '../lib/motions.ts'
+import { layer, usePopover } from '../lib/popover.ts'
+import { useBoard, type Rect } from '../state/board.ts'
+import { DRAFT, draft, draftLink, drawn, keepStep, lastStyle, pullArrow, readArrow, redraw, removeArrow, useArrows, writeArrow } from '../state/arrows.ts'
+import { accents } from './BlockFrame.tsx'
+import { Segmented } from './ui.tsx'
+import './arrows.css'
+
+/** On the sides of a block or group. */
+export const Ties = ({ id }: { id: string }) => <>{(['n', 'e', 's', 'w'] as const).map(s => <i key={s} className={`tie ${s}`} title="Drag to another block to connect them" onPointerDown={e => pullArrow(e, id)} />)}</>
+
+const dashes = { solid: () => undefined, dashed: (w: number) => `${w * 3} ${w * 2.8}`, dotted: (w: number) => `0 ${w * 2.3}` }
+const inks = (a: Pick<Link, 'line' | 'width'>) => ({ strokeWidth: THICK[a.width], strokeDasharray: dashes[a.line](THICK[a.width]) })
+const hueOf = (color?: string) => (color && accents[color] !== undefined ? { '--hue': accents[color] } as any : undefined)
+
+export function Arrows() {
+  const blocks = useBoard(s => s.blocks), focus = useBoard(s => s.focus), board = useBoard(s => (s.loaded ? s.board : '')), open = useArrows(s => s.open)
+  const list = useMemo(() => arrowsOn(blocks).filter(a => !focus || (focus.rects[a.from] && focus.rects[a.to])), [blocks, focus])
+  const box = useRef<HTMLDivElement>(null), links = useRef(list), seen = useRef({ board: '', ids: new Set<string>() })
+  links.current = list
+  const name = (id: string) => blocks[id].title || meta[blocks[id].type].name
+
+  // Blocks move in many ways: dragged here or by others, or springing into place. So the arrows go by where they're seen, for as long as anything moves.
+  const follow = useMemo(() => {
+    const was = new Map<string, string>()
+    let raf = 0, still = 0
+    const draw = () => {
+      if (!box.current) return false
+      const pulled = draftLink(), all = pulled ? [...links.current, pulled] : links.current, rects: Record<string, Rect> = {}
+      for (const id of new Set(all.flatMap(l => [l.from, l.to]))) {
+        const node = nodeOf(id)
+        if (!node?.offsetWidth) continue
+        const m = new DOMMatrix(getComputedStyle(node).transform)
+        rects[id] = { x: m.e, y: m.f, w: node.offsetWidth, h: node.offsetHeight }
+      }
+      if (draft.now && !draft.now.to) rects[DRAFT] = { ...draft.now.at, w: 0, h: 0 }
+      const now = new Map(routes(all, rects).map(r => [r.id, r]))
+      let moved = false
+      for (const g of box.current.querySelectorAll<SVGGElement>('g[data-arrow]')) {
+        const id = g.dataset.arrow!, r = now.get(id), key = r ? r.d + r.tips.join('') : ''
+        if (was.get(id) === key && g.dataset.set) continue
+        moved = true; was.set(id, key); g.dataset.set = '1'
+        g.style.display = r ? '' : 'none'
+        const [reach, line, tips] = g.children, label = box.current.querySelector<HTMLElement>(`button[data-arrow="${id}"]`)
+        if (label) label.hidden = !r
+        if (!r) continue
+        reach.setAttribute('d', r.d + r.tips.join('')); line.setAttribute('d', r.d); tips.setAttribute('d', r.tips.join(''))
+        if (label) label.style.translate = `${r.mid.x}px ${r.mid.y}px`
+      }
+      return moved
+    }
+    const step = () => { still = draw() ? 0 : still + 1; raf = still < 12 ? requestAnimationFrame(step) : 0 }
+    return { draw, start: () => { still = 0; raf ||= requestAnimationFrame(step) }, stop: () => { cancelAnimationFrame(raf); raf = 0 } }
+  }, [])
+  useEffect(() => { redraw.run = follow.draw; return () => { redraw.run = () => {}; follow.stop() } }, [follow])
+  const tied = [...new Set(list.flatMap(a => [a.from, a.to]))].join()
+  useLayoutEffect(() => {
+    if (!tied) return
+    const watch = new MutationObserver(follow.start)
+    for (const id of tied.split(',')) { const node = nodeOf(id); if (node) watch.observe(node, { attributes: true, attributeFilter: ['style'] }) }
+    follow.start()
+    return () => watch.disconnect()
+  }, [tied, board, follow])
+  useLayoutEffect(() => {
+    for (const g of box.current!.querySelectorAll<SVGGElement>('g[data-arrow]')) delete g.dataset.set
+    follow.draw()
+    // One that someone else added, or that came back, draws itself.
+    const before = seen.current, ids = new Set(list.map(a => a.id))
+    if (before.board === board && !focus) for (const id of ids) {
+      if (before.ids.has(id) || drawn.delete(id)) continue
+      const g = box.current!.querySelector(`g[data-arrow="${id}"]`), line = g?.children[1] as SVGPathElement | undefined, rest = [g?.children[2], box.current!.querySelector(`button[data-arrow="${id}"]`)]
+      if (!line?.getAttribute('d')) continue
+      const long = line.getTotalLength()
+      if (calm()) g!.animate({ opacity: [0, 1] }, 250); else line.animate({ strokeDasharray: [`0 ${long + 9}`, `${long} 9`] }, { duration: 480, easing: 'cubic-bezier(.4,0,.2,1)' })
+      for (const n of rest) n?.animate({ opacity: [0, 1] }, { duration: 200, delay: calm() ? 0 : 400, fill: 'backwards' })
+    }
+    seen.current = { board, ids: focus ? before.ids : ids }
+  }, [list, board, focus, follow])
+
+  const show = (a: Link, x: number, y: number) => useArrows.setState({ open: { from: a.from, id: a.id, x, y } })
+  const shown = open && list.find(a => a.id === open.id && a.from === open.from), next = lastStyle()
+  return (
+    <div className="arrows" ref={box}>
+      <svg width="1" height="1">
+        {list.map(a => (
+          <g key={a.id} data-arrow={a.id} className={`arrow ${shown?.id === a.id ? 'on' : ''}`} style={hueOf(a.color)}>
+            <path className="reach" role="button" tabIndex={0} aria-haspopup="dialog" aria-label={`Arrow from ${name(a.from)} to ${name(a.to)}${a.label ? `: ${a.label}` : ''}`} onClick={e => show(a, e.clientX, e.clientY)} onContextMenu={e => { e.preventDefault(); e.stopPropagation(); show(a, e.clientX, e.clientY) }}
+              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { const r = e.currentTarget.getBoundingClientRect(); show(a, r.x + r.width / 2, r.y + r.height / 2) } else if (e.key === 'Delete' || e.key === 'Backspace') removeArrow(a.from, a.id); else return; e.preventDefault() }} />
+            <path className="line" style={inks(a)} /><path className="tips" />
+          </g>
+        ))}
+        <g data-arrow={DRAFT} className="arrow draft" style={{ display: 'none', ...hueOf(next.color) }}><path className="reach" /><path className="line" style={inks(next)} /><path className="tips" /></g>
+      </svg>
+      {list.map(a => a.label && <button key={a.id} type="button" tabIndex={-1} data-arrow={a.id} className="arrow" style={hueOf(a.color)} onClick={e => show(a, e.clientX, e.clientY)} onContextMenu={e => { e.preventDefault(); e.stopPropagation(); show(a, e.clientX, e.clientY) }}>{a.label}</button>)}
+      {open && shown && createPortal(<Settings key={open.id} {...open} arrow={shown} />, layer())}
+    </div>
+  )
+}
+
+/** A little picture of a choice. */
+const Look = ({ name, d, children, ...line }: { name: string; d?: string; children?: ReactNode; strokeWidth?: number; strokeDasharray?: string }) =>
+  <svg className="look" width="30" height="18" viewBox="0 0 30 18" role="img" aria-label={name}><title>{name}</title><path d={d ?? 'M3 9H27'} {...line} />{children}</svg>
+const right = <path d="M20 4.5L27 9L20 13.5" />, left = <path d="M10 4.5L3 9L10 13.5" />
+
+function Settings({ from, id, x, y, arrow }: { from: string; id: string; x: number; y: number; arrow: Link }) {
+  const close = () => useArrows.setState({ open: null }), el = usePopover({ x: x + 10, y: y + 10 }, close), input = useRef<HTMLInputElement>(null)
+  useEffect(() => { input.current!.focus({ preventScroll: true }) }, [])
+  // Everything changed while it's open is undone in one go.
+  useEffect(() => {
+    const before = readArrow(from, id)
+    return () => { const now = readArrow(from, id); if (before && now && JSON.stringify(now) !== JSON.stringify(before)) keepStep(from, id, before) }
+  }, [from, id])
+  const set = (p: Partial<Arrow>) => { const now = readArrow(from, id); if (now) writeArrow(from, id, { ...now, ...p }) }
+  return (
+    <div ref={el} className="tie-settings" role="dialog" aria-label="Arrow" popover="manual" tabIndex={-1} onContextMenu={e => e.stopPropagation()}
+      onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape' || (e.key === 'Enter' && e.target === input.current)) { e.preventDefault(); close() } }}>
+      <input ref={input} defaultValue={arrow.label ?? ''} maxLength={MAX_LABEL} placeholder="Add a label" aria-label="Label" onChange={e => set({ label: e.target.value.trim() || undefined })} />
+      <Segmented label="Shape" value={arrow.shape} onChange={shape => set({ shape })} options={[['curve', <Look name="Curved" d="M3 14C15 14 15 4 27 4" />], ['straight', <Look name="Straight" d="M3 14L27 4" />], ['angle', <Look name="Angled" d="M3 14H12Q15 14 15 11V7Q15 4 18 4H27" />]]} />
+      <Segmented label="Line" value={arrow.line} onChange={line => set({ line })} options={[['solid', <Look name="Solid" />], ['dashed', <Look name="Dashed" strokeDasharray="5 4.5" />], ['dotted', <Look name="Dotted" strokeDasharray="0 4.8" />]]} />
+      <Segmented label="Thickness" value={arrow.width} onChange={width => set({ width })} options={[['thin', <Look name="Thin" strokeWidth={1.5} />], ['medium', <Look name="Medium" strokeWidth={3} />], ['thick', <Look name="Thick" strokeWidth={5} />]]} />
+      <Segmented label="Direction" value={arrow.ends} onChange={ends => set({ ends })} options={[['end', <Look name="Forwards">{right}</Look>], ['start', <Look name="Backwards">{left}</Look>], ['both', <Look name="Both ways">{left}{right}</Look>], ['none', <Look name="Just a line" />]]} />
+      {arrow.ends !== 'none' && <Segmented label="Ends" value={arrow.tip} onChange={tip => set({ tip })} options={[['arrow', <Look name="Arrowhead">{right}</Look>], ['dot', <Look name="Dot"><circle cx="24" cy="9" r="4" /></Look>]]} />}
+      <div className="swatches" role="radiogroup" aria-label="Colour">
+        {[undefined, ...Object.keys(accents)].map(c => <button key={c ?? ''} type="button" role="radio" aria-checked={arrow.color === c} className={c ? '' : 'site'} title={c ? c[0].toUpperCase() + c.slice(1) : 'Your accent colour'} aria-label={c ?? 'Your accent colour'} style={hueOf(c)} onClick={() => set({ color: c })}>{arrow.color === c && <Check size={14} />}</button>)}
+      </div>
+      <button type="button" className="btn ghost danger" onClick={() => removeArrow(from, id)}><Trash2 size={15} />Remove</button>
+    </div>
+  )
+}
