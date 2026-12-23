@@ -1,5 +1,15 @@
 # Release notes
 
+## 1.48.1
+
+### Watchroom
+
+- **YouTube playlists go into the list whole**: paste one, and every video is queued with its title
+  - A link to a video in a playlist starts there
+  - Up to 200 videos of a playlist, as YouTube gives out no more
+  - Private playlists and mixes don't work, YouTube keeps those to itself
+- **Clear the list** with one click, and undo it if that was too quick
+
 ## 1.48.0
 
 ### Discord Bot Connection, a new block for admins

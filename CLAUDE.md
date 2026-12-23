@@ -57,6 +57,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Choosing several artworks / carrying several in one drag | `Picking` in `web/src/blocks/ArtWall.tsx`, `saved.tsx` / `dragArt`, `artsIn` in `web/src/lib/drag.ts` |
 | Watchrooms (server / client) | `server/rooms.ts` / `web/src/state/rooms.ts`, `web/src/blocks/room.tsx` (layout), its parts in `blocks/room/`, all in `room.css` |
 | A watchroom's parts: picture and what lies on it / its player / own buttons, keys / light around it / which links / personal choices, kept in the browser | `Stage.tsx` / `Playing.tsx` / `Controls.tsx` / `Glow.tsx` / `links.ts` / `prefs.ts` |
+| YouTube playlists in a watchroom, taken apart into videos | `web/src/lib/playlist.ts`, `/list` in `server/rooms.ts` |
 | A watchroom's chat, gone after a day (server / client) / its look and own window | `server/roomchat.ts` / `web/src/state/notes.ts` / `web/src/blocks/room/Talk.tsx`, `Composer.tsx` of the chat with `room` |
 | Keeping players in step (`steer` in `rooms.ts` is for our own buttons, `control` for what people do in the player) / steering YouTube, Vimeo, Twitch, files | `web/src/lib/together.ts` / `web/src/lib/players.ts` |
 | Radio: a room with `radio: true` and a playlist that stays / which links it takes | `server/rooms.ts`, `web/src/blocks/radio.tsx` / `web/src/lib/tracks.ts` |

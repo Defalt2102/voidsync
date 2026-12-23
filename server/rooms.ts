@@ -11,7 +11,7 @@ import { findUser } from './users.ts'
 import { JAM_LINK } from '../shared/jam.ts'
 import type { Jam, Room, RoomState, RoomVideo, Watching } from '../shared/types.ts'
 
-const MAX_QUEUE = 100, MAX_TRACKS = 300
+const MAX_QUEUE = 300, MAX_TRACKS = 300
 /** How long a room keeps playing with nobody there, so a reload or a lost connection doesn't pause it. */
 const EMPTY = 12_000
 const JAM = 12 * 3600_000
@@ -103,10 +103,11 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
     hub.send(people(row.id), { t: 'room-state', id: row.id, state })
     res.json(state)
   })
+  const videoUrl = z.string().max(1000).regex(/^https?:\/\/\S+$/i, 'That isn’t a link.')
   const songTitle = z.string().trim().min(1).max(200)
   r.post('/rooms/:id/videos', (req, res) => {
     const row = jointFor(db, 'room', idOf(req.params.id), req.user.id)
-    const p = parse(z.object({ url: z.string().max(1000).regex(/^https?:\/\/\S+$/i, 'That isn’t a link.'), later: z.boolean() }), req.body)
+    const p = parse(z.object({ url: videoUrl, later: z.boolean() }), req.body)
     limit(String(req.user.id))
     const video: RoomVideo = { id: randomBytes(8).toString('hex'), url: p.url }, queue = queueOf(row)
     if (row.radio) {
@@ -119,6 +120,28 @@ export function rooms(db: DB, hub: Hub, empty = EMPTY) {
     } else start(row, video, req.user.id)
     changed(row.id)
     res.status(201).json({ id: video.id })
+  })
+  // A whole playlist at once. Played right away, it goes before what's waiting.
+  r.post('/rooms/:id/list', (req, res) => {
+    const row = jointFor(db, 'room', idOf(req.params.id), req.user.id)
+    const p = parse(z.object({ videos: z.array(z.object({ url: videoUrl, title: songTitle.optional() })).min(1).max(MAX_QUEUE), later: z.boolean() }), req.body)
+    limit(String(req.user.id))
+    if (row.radio) throw new HttpError(400, 'Only watchrooms take these.')
+    const queue = queueOf(row), all = p.videos.map((v): RoomVideo => ({ id: randomBytes(8).toString('hex'), ...v })), now = p.later && stateOf(row).video ? null : all.shift()!
+    const added = all.slice(0, MAX_QUEUE - queue.length)
+    if (!now && !added.length) throw new HttpError(400, `The list holds up to ${MAX_QUEUE} videos.`)
+    saveQueue(row.id, p.later ? [...queue, ...added] : [...added, ...queue])
+    if (now) start(row, now, req.user.id)
+    changed(row.id)
+    res.status(201).json({ added: added.length + (now ? 1 : 0) })
+  })
+  r.delete('/rooms/:id/list', (req, res) => {
+    const row = jointFor(db, 'room', idOf(req.params.id), req.user.id)
+    limit(String(req.user.id))
+    if (row.radio) throw new HttpError(400, 'A radio keeps its playlist.')
+    saveQueue(row.id, [])
+    changed(row.id)
+    res.status(204).end()
   })
   // On to the next one, or to a certain one. When a video ends, every browser asks for this, and only the first counts.
   r.post('/rooms/:id/next', (req, res) => {

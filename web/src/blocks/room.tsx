@@ -7,7 +7,9 @@ import { Focus, Link2, ListPlus, MessagesSquare, Minimize2, Play, Settings2, Ski
 import type { Room, RoomVideo } from '../../../shared/types.ts'
 import { Manage, Name, Share, Start, type Kit } from '../components/Joint.tsx'
 import { Avatar, IconButton, Segmented, Toggle } from '../components/ui.tsx'
+import { errorText, api } from '../lib/api.ts'
 import { copyItem, offer, shareItem, windowItem } from '../lib/menu.ts'
+import { listIn, LONGEST, videosOf } from '../lib/playlist.ts'
 import { useSeeing } from '../lib/seeing.ts'
 import { useBoard } from '../state/board.ts'
 import { focusOn, leaveFocus } from '../state/groups.ts'
@@ -49,13 +51,13 @@ const WIDE = 760, TALL = 640, NARROW = 540
 function Inside({ room, blockId }: { room: Room; blockId: string }) {
   const { state, queue } = room, focused = useBoard(s => s.focus?.id === blockId), online = useUI(s => s.online), me = useSession(s => s.me)!
   const root = useRef<HTMLDivElement>(null), den = useRef<HTMLDivElement>(null), head = useRef<HTMLElement>(null), link = useRef<HTMLInputElement>(null), remote = useRef<Remote | null>(null)
-  const [share, setShare] = useState(false), [text, setText] = useState(''), [error, setError] = useState(''), [tuning, setTuning] = useState(false)
+  const [share, setShare] = useState(false), [text, setText] = useState(''), [error, setError] = useState(''), [tuning, setTuning] = useState(false), [reading, setReading] = useState(false)
   const [size, setSize] = useState({ wide: false, tall: false, ample: false }), [full, setFull] = useState(false), [fullChat, setFullChat] = useState(false), [apart, setApart] = useState<Window | null>(null)
   const [heard, setHeard] = useState<{ id: string; title: string } | null>(null)
-  const show = state.video && parseShow(state.video.url), prefs = usePrefs(), title = !state.video ? '' : (heard?.id === state.video.id && heard.title) || (show?.label ?? 'Video')
+  const show = state.video && parseShow(state.video.url), prefs = usePrefs(), title = !state.video ? '' : (heard?.id === state.video.id && heard.title) || (state.video.title ?? show?.label ?? 'Video')
   useEffect(() => enterRoom(room.id), [room.id])
   useEffect(() => openNotes(room.id), [room.id])
-  useWatched(state.video?.url, show?.label ?? 'Video', state.playing)
+  useWatched(state.video?.url, state.video?.title ?? show?.label ?? 'Video', state.playing)
   useEffect(() => {
     const ro = new ResizeObserver(([e]) => { const { width: w, height: h } = e.contentRect; setSize({ wide: w >= (h >= TALL ? WIDE : NARROW), tall: h >= TALL, ample: w >= WIDE }) })
     ro.observe(root.current!)
@@ -73,10 +75,28 @@ function Inside({ room, blockId }: { room: Room; blockId: string }) {
 
   async function add(raw: string, later: boolean) {
     if (!raw.trim()) return link.current?.focus()
+    if (reading) return
     const url = /^https?:/i.test(raw.trim()) ? raw.trim() : `https://${raw.trim()}`
     if (!parseShow(url)) return setError('That link can’t be played here. Try YouTube, Vimeo, Twitch, Kick, SoundCloud, Niconico, Bilibili, or a direct link to a video or audio file.')
     setText(''); setError('')
+    const list = listIn(url)
+    if (list) {
+      setReading(true)
+      const { videos, more } = await videosOf(list)
+      try {
+        if (videos.length) {
+          const { added } = await api<{ added: number }>('POST', `/rooms/${room.id}/list`, { videos, later })
+          return toast(`${added} video${added === 1 ? '' : 's'} added.${added < videos.length ? ' The list is full now.' : more ? ` YouTube only gives out the first ${LONGEST} of a playlist.` : ''}`)
+        }
+        if (!list.video) { setText(t => t || raw); return setError('YouTube doesn’t say what’s in this playlist. It works with public and unlisted ones, not with private ones and mixes.') }
+        toast('YouTube doesn’t say what’s in this playlist, so only the video was added.')
+      } catch (e) { setText(t => t || raw); return toast(errorText(e)) } finally { setReading(false) }
+    }
     if (!await roomCall('POST', `${room.id}/videos`, { url, later })) setText(t => t || raw)
+  }
+  async function clear() {
+    const old = queue.map(({ url, title }) => ({ url, title }))
+    if (await roomCall('DELETE', `${room.id}/list`)) toast('The list is empty.', { label: 'Undo', run: () => void roomCall('POST', `${room.id}/list`, { videos: old, later: true }) })
   }
   const next = (to?: string) => void roomCall('POST', `${room.id}/next`, { from: state.video?.id ?? null, to })
   const focus = () => (focused ? leaveFocus() : focusOn(blockId))
@@ -110,10 +130,10 @@ function Inside({ room, blockId }: { room: Room; blockId: string }) {
           <form className="link-bar" onSubmit={e => { e.preventDefault(); void add(text, false) }}>
             <label><Link2 size={17} /><input ref={link} value={text} maxLength={1000} onChange={e => { setText(e.target.value); setError('') }} placeholder="Paste a YouTube, Twitch or file link" aria-label="Video link" autoComplete="off" />
               {text && <IconButton label="Clear" onClick={() => { setText(''); setError(''); link.current!.focus() }}><X size={15} /></IconButton>}</label>
-            {state.video && <button type="button" className="btn later" aria-label="Play later" title="Play later" onClick={() => void add(text, true)}><ListPlus size={17} /></button>}
-            <button className="btn primary" title="Play now for everyone"><Play size={15} fill="currentColor" /><span>Play together</span></button>
+            {state.video && <button type="button" className="btn later" aria-label="Play later" title="Play later" disabled={reading} onClick={() => void add(text, true)}><ListPlus size={17} /></button>}
+            <button className="btn primary" title="Play now for everyone" disabled={reading}><Play size={15} fill="currentColor" /><span>Play together</span></button>
           </form>
-          {error ? <p className="error" role="alert">{error}</p> : <p className="hint"><span>One link, everyone’s screen.</span><span>YouTube, Twitch, Vimeo, SoundCloud, video and audio files</span></p>}
+          {reading ? <p className="reading" role="status">Getting the playlist from YouTube…</p> : error ? <p className="error" role="alert">{error}</p> : <p className="hint"><span>One link, everyone’s screen.</span><span>YouTube, Twitch, Vimeo, SoundCloud, video and audio files</span></p>}
           <Stage room={room} show={show} remote={remote} full={full} onFull={fullscreen} chat={chat || !!apart} onChat={() => setFullChat(!fullChat)} onAdd={url => void add(url, true)} onNext={queue.length ? () => next() : undefined} onAsk={() => link.current?.focus()}
             onTitle={t => { if (state.video) { titled(state.video.url, t); setHeard({ id: state.video.id, title: t }) } }} />
           {state.video && <div className="wr-now">
@@ -126,7 +146,7 @@ function Inside({ room, blockId }: { room: Room; blockId: string }) {
               {show?.site === 'YouTube' && <Toggle label="YouTube’s own buttons" hint="For subtitles and quality" on={prefs.own} onChange={own => prefer({ own })} />}
             </div>}
           </div>}
-          {queue.length > 0 && <div className="up-next"><small>Up next</small><ol className="next-up" aria-label="Up next">{queue.map(v => <Next key={v.id} video={v} onPlay={() => next(v.id)} onRemove={() => void roomCall('DELETE', `${room.id}/videos/${v.id}`)} />)}</ol></div>}
+          {queue.length > 0 && <div className="up-next"><header><small>Up next{queue.length > 1 && ` · ${queue.length}`}</small>{queue.length > 1 && <button type="button" onClick={() => void clear()}>Clear</button>}</header><ol className="next-up" aria-label="Up next">{queue.map(v => <Next key={v.id} video={v} onPlay={() => next(v.id)} onRemove={() => void roomCall('DELETE', `${room.id}/videos/${v.id}`)} />)}</ol></div>}
         </div>
         {chat && talk}
       </div>
@@ -138,7 +158,7 @@ function Inside({ room, blockId }: { room: Room; blockId: string }) {
 function Next({ video, onPlay, onRemove }: { video: RoomVideo; onPlay: () => void; onRemove: () => void }) {
   const v = parseShow(video.url)
   return (
-    <li><button type="button" title={`Play now for everyone: ${video.url}`} onClick={onPlay}>
+    <li><button type="button" title={`Play now for everyone: ${video.title ?? video.url}`} onClick={onPlay}>
       <span className="pic">{v?.cover ? <img src={v.cover} alt="" loading="lazy" draggable={false} /> : <Play size={16} />}</span>
       <span><b>{video.title ?? v?.label ?? 'Video'}</b><small>{video.url.replace(/^https?:\/\/(www\.)?/, '')}</small></span></button>
       <IconButton label="Remove from the list" onClick={onRemove}><X size={14} /></IconButton></li>

@@ -3,6 +3,7 @@ import { PIECE } from '../shared/media.ts'
 import type { AddressInfo } from 'node:net'
 import { after, before, test } from 'node:test'
 import { WebSocket } from 'ws'
+import { from, listIn } from '../web/src/lib/playlist.ts'
 import { createApp } from '../server/app.ts'
 
 const { server, db } = createApp({ dbPath: ':memory:', demo: true, trustProxy: true })
@@ -425,6 +426,34 @@ test('watchrooms: one clock for everyone, and only members steer', async () => {
   assert.equal((await a.call('DELETE', `${at}/members/${b.id}`)).status, 204)
   assert.deepEqual((await get()).here, [])
   ws.close(); outsider.close()
+})
+
+test('watchrooms: a whole playlist goes into the list', async () => {
+  const a = await signUp('queuer_a'), c = await signUp('queuer_c'), room = (await a.call('POST', '/rooms', { name: 'Lists' })).body, at = `/rooms/${room.id}`
+  const of = (n: number, name: string) => Array.from({ length: n }, (_, i) => ({ url: `https://www.youtube.com/watch?v=${name}${String(i).padStart(10, '0')}`, title: `${name}${i}` }))
+  const now = async () => { const r = (await a.call('GET', '/rooms')).body[0]; return [r.state.video?.title, r.queue.map((v: any) => v.title)] }
+  assert.equal((await c.call('POST', `${at}/list`, { videos: of(1, 'x'), later: true })).status, 404)
+  assert.equal((await a.call('POST', `${at}/list`, { videos: [{ url: 'javascript:alert(1)' }], later: true })).status, 400)
+  assert.equal((await a.call('POST', `${at}/list`, { videos: of(3, 'a'), later: true })).body.added, 3)
+  assert.deepEqual(await now(), ['a0', ['a1', 'a2']])
+  await a.call('POST', `${at}/list`, { videos: of(2, 'b'), later: true })
+  assert.deepEqual(await now(), ['a0', ['a1', 'a2', 'b0', 'b1']])
+  // Right away: before what was waiting.
+  await a.call('POST', `${at}/list`, { videos: of(2, 'c'), later: false })
+  assert.deepEqual(await now(), ['c0', ['c1', 'a1', 'a2', 'b0', 'b1']])
+  assert.equal((await a.call('POST', `${at}/list`, { videos: of(300, 'd'), later: true })).body.added, 295)
+  assert.equal((await a.call('POST', `${at}/list`, { videos: of(1, 'e'), later: true })).status, 400)
+  assert.equal((await c.call('DELETE', `${at}/list`)).status, 404)
+  await a.call('DELETE', `${at}/list`); assert.deepEqual(await now(), ['c0', []])
+})
+
+test('playlists: which links are one, and where it begins', () => {
+  const l = 'PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI', v = 'jNQXAC9IVRw'
+  for (const u of [`https://www.youtube.com/watch?v=${v}&list=${l}&index=4`, `https://youtu.be/${v}?list=${l}`, `https://music.youtube.com/watch?v=${v}&list=${l}`]) assert.deepEqual(listIn(u), { list: l, video: v })
+  assert.deepEqual(listIn(`https://m.youtube.com/playlist?list=${l}`), { list: l, video: null })
+  assert.equal(listIn(`https://www.youtube.com/channel/UC${'a'.repeat(22)}`)!.list, `UU${'a'.repeat(22)}`)
+  for (const u of [`https://youtu.be/${v}`, `https://vimeo.com/1?list=${l}`, 'nope']) assert.equal(listIn(u), null)
+  assert.deepEqual(from(['a', 'b', 'c'], 'b'), ['b', 'c', 'a']); assert.deepEqual(from(['a', 'b'], null), ['a', 'b']); assert.deepEqual(from(['a', 'b'], 'z'), ['z', 'a', 'b'])
 })
 
 test('chats: pings reach only who is meant, and favourites are your own', async () => {
