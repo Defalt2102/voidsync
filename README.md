@@ -24,10 +24,13 @@ npm start        # http://localhost:3000
 
 - **A blank, dotted canvas** to fill with blocks. Double-click where you want a block, or drag one out of the menu. Move blocks by their header, resize them at the edges, pan and zoom anywhere. Scroll to zoom, drag the background to move around. *Tidy up* packs everything neatly.
 - **The void.** Blocks come out of the black hole at the bottom. Drop one back in to remove it.
-- **Twenty-three blocks:** Danbooru, Gelbooru, Pixiv, X / Twitter, streams, stream calendar, release tracker, news, video player, watchroom, radio, chat, friend activity, collection, gallery, frame, random pick, drawing board, guess the character, checklist, countdown, note and clock. Admins also get a Discord bot connection, which posts a folder of their collection to a channel. Add any of them more than once, each with its own settings, name and colour.
+- **Thirty-one blocks:** Danbooru, Gelbooru, Pixiv, X / Twitter, streams, stream calendar, release tracker, news, video player, watchroom, radio, chat, friend activity, collection, gallery, frame, random pick, slideshow, moodboard palette, drawing board, guess the character, art duel, tier list, watchlist, season chart, birthdays, checklist, countdown, note, clock and suggestions. Admins also get a Discord bot connection, which posts a folder of their collection to a channel. Add any of them more than once, each with its own settings, name and colour.
 - **Groups:** mats that carry several blocks at once. Focus on one, and its blocks fill the screen.
 - **Follow** Danbooru and Gelbooru tags and artists, Pixiv artists, X accounts and YouTube channels.
 - **Chat** with friends in private or group chats, with replies, emoji reactions, deleting, who’s online, typing and unread counts. Share images, videos, artwork and GIFs, upload a profile picture, and link Discord to show your banner and find people you know. Explicit pictures are blurred until you choose to see them. Pin a chat to the screen to keep writing while a video is in fullscreen, and drag posts from X into a chat.
+- **Notes** with headings, lists, checkboxes, links and pictures. On shared boards, several people write at once.
+- **Tier lists and art duels** to play with the artworks you saved, alone or with friends.
+- **Suggestions** from the people using your server land in `suggestions.jsonl` in its data folder.
 - **Checklists** to share. Send one to a chat or give friends its code, and everyone ticks things off together.
 - **Shared boards** that friends arrange together live, with a **Shared-Chat** only its members see, and **templates** to start from or pass on with a code.
 - **Galleries** for any picture: drop files, artworks, pictures from chats or other websites, and arrange them. They’re only yours on your own boards, and everyone’s on a shared one. Keep them in rows, or place, resize and turn them freely.

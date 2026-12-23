@@ -1,0 +1,17 @@
+.suggesting { padding: 13px 14px 16px }
+.suggesting form { display: grid; gap: 10px }
+.suggesting textarea { resize: vertical; min-height: 96px }
+.suggesting form .btn { justify-content: center }
+.suggesting .thanks { text-align: center; color: var(--accent); font-weight: 600; font-size: 14px }
+.suggesting section { margin-top: 18px }
+.suggesting h3 { font-size: 14.5px; margin-bottom: 4px }
+.suggesting article { display: flex; align-items: flex-start; gap: 11px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px }
+.suggesting article > svg { flex: none; margin-top: 2px; color: var(--accent) }
+.suggesting article > div { flex: 1; min-width: 0 }
+.suggesting article p { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden }
+.suggesting article:is(:hover, :focus-within) p { -webkit-line-clamp: unset }
+.suggesting small { color: var(--dim); font-size: 12.5px }
+.suggesting em { flex: none; padding: 2px 9px; border-radius: 99px; background: var(--raised); color: var(--dim); font-size: 12px; font-style: normal; font-weight: 600 }
+.suggesting em.planned { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent) }
+.suggesting em.done { background: #35b67430; color: #35b674 }
+.suggesting article .icon-btn { width: 28px; height: 28px; margin: -3px -4px 0 -4px }

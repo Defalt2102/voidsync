@@ -182,7 +182,7 @@ export function openDb(path: string): DB {
       created INTEGER NOT NULL,
       PRIMARY KEY (album_id, key)
     );
-    ${['drawing', 'countdown', 'game', 'desk', 'gallery'].map(k => `CREATE TABLE IF NOT EXISTS ${k}s (
+    ${['drawing', 'countdown', 'game', 'desk', 'gallery', 'tier', 'duel'].map(k => `CREATE TABLE IF NOT EXISTS ${k}s (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL, code TEXT NOT NULL UNIQUE,
       owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -199,6 +199,25 @@ export function openDb(path: string): DB {
       id TEXT NOT NULL, data TEXT NOT NULL, pos REAL NOT NULL,
       by INTEGER REFERENCES users(id) ON DELETE SET NULL,
       PRIMARY KEY (gallery_id, id)
+    );
+    CREATE TABLE IF NOT EXISTS tier_items (
+      tier_id INTEGER NOT NULL REFERENCES tiers(id) ON DELETE CASCADE,
+      id TEXT NOT NULL, data TEXT NOT NULL, row TEXT, pos REAL NOT NULL,
+      by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      PRIMARY KEY (tier_id, id)
+    );
+    CREATE TABLE IF NOT EXISTS duel_pics (
+      duel_id INTEGER NOT NULL REFERENCES duels(id) ON DELETE CASCADE,
+      id TEXT NOT NULL, data TEXT NOT NULL,
+      by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      score REAL NOT NULL DEFAULT 1000, wins INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (duel_id, id)
+    );
+    CREATE TABLE IF NOT EXISTS watched (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      id INTEGER NOT NULL, title TEXT NOT NULL, cover TEXT NOT NULL, total INTEGER,
+      state TEXT NOT NULL, episode INTEGER NOT NULL, at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, id)
     );
     CREATE TABLE IF NOT EXISTS desk_blocks (
       desk_id INTEGER NOT NULL REFERENCES desks(id) ON DELETE CASCADE,
@@ -241,7 +260,7 @@ export function openDb(path: string): DB {
     const has = new Set((db.prepare(`PRAGMA table_info(${table})`).all() as any[]).map(c => c.name))
     for (const [name, type] of Object.entries(columns)) if (!has.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
   }
-  add('users', { look: 'TEXT', accent: 'INTEGER NOT NULL DEFAULT 300', admin: 'INTEGER NOT NULL DEFAULT 0', locked: 'INTEGER NOT NULL DEFAULT 0', must_change: 'INTEGER NOT NULL DEFAULT 0', receipts: 'INTEGER NOT NULL DEFAULT 1', mode: "TEXT NOT NULL DEFAULT 'on'", status: "TEXT NOT NULL DEFAULT ''", bio: "TEXT NOT NULL DEFAULT ''", watching: 'INTEGER NOT NULL DEFAULT 0', shares: "TEXT NOT NULL DEFAULT ''", explicit: 'INTEGER NOT NULL DEFAULT 0', seen_version: 'TEXT', avatar: 'TEXT', discord_id: 'TEXT', discord_name: 'TEXT', discord_banner: 'TEXT', discord_avatar: 'TEXT', discord_offered: 'INTEGER NOT NULL DEFAULT 0', discord_accent: 'INTEGER', discord_refresh: 'TEXT', discord_synced: 'INTEGER' })
+  add('users', { birthday: 'TEXT', progress: 'INTEGER NOT NULL DEFAULT 1', look: 'TEXT', accent: 'INTEGER NOT NULL DEFAULT 300', admin: 'INTEGER NOT NULL DEFAULT 0', locked: 'INTEGER NOT NULL DEFAULT 0', must_change: 'INTEGER NOT NULL DEFAULT 0', receipts: 'INTEGER NOT NULL DEFAULT 1', mode: "TEXT NOT NULL DEFAULT 'on'", status: "TEXT NOT NULL DEFAULT ''", bio: "TEXT NOT NULL DEFAULT ''", watching: 'INTEGER NOT NULL DEFAULT 0', shares: "TEXT NOT NULL DEFAULT ''", explicit: 'INTEGER NOT NULL DEFAULT 0', seen_version: 'TEXT', avatar: 'TEXT', discord_id: 'TEXT', discord_name: 'TEXT', discord_banner: 'TEXT', discord_avatar: 'TEXT', discord_offered: 'INTEGER NOT NULL DEFAULT 0', discord_accent: 'INTEGER', discord_refresh: 'TEXT', discord_synced: 'INTEGER' })
   add('messages', { attachment: 'TEXT', reply_to: 'INTEGER', mentions: 'TEXT', edited: 'INTEGER', pinned: 'INTEGER' })
   add('saves', { folder: 'INTEGER REFERENCES folders(id) ON DELETE SET NULL' })
   add('folders', { sfw: 'INTEGER NOT NULL DEFAULT 0' })
@@ -254,6 +273,8 @@ export function openDb(path: string): DB {
   add('conversations', { desk_id: 'INTEGER REFERENCES desks(id) ON DELETE CASCADE' })
   add('files', { gallery_id: 'INTEGER REFERENCES gallerys(id) ON DELETE CASCADE', room_id: 'INTEGER REFERENCES rooms(id) ON DELETE CASCADE' })
   add('games', { state: 'TEXT' })
+  add('tiers', { rows: 'TEXT' })
+  add('duels', { state: 'TEXT' })
   add('members', { favorite: 'INTEGER NOT NULL DEFAULT 0', muted: 'INTEGER NOT NULL DEFAULT 0' })
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_discord ON users(discord_id)')
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS conversations_desk ON conversations(desk_id)')

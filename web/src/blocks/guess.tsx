@@ -1,4 +1,4 @@
-/** Guess the character: one person hosts and knows who it is, everyone else guesses. No turns. */
+/** Guess the character: one person hosts and knows who it is, everyone else guesses, at once or in turns, alone or in teams (guess/Rules.tsx). */
 import { useEffect, useRef, useState } from 'react'
 import { Check, Crown, Dices, Drama, Eye, Hand, Lightbulb, PenLine, Search, Settings2, Trophy, X } from 'lucide-react'
 import { COLOURS, known, tell, TRAITS } from '../../../shared/looks.ts'
@@ -15,6 +15,7 @@ import { games } from '../state/joints.ts'
 import { useSession } from '../state/session.ts'
 import { called, useOnline } from '../state/social.ts'
 import { Filter, Overview, type Shown } from './guess/Overview.tsx'
+import { myTurn, Rules, sideOf, Teams, TEAMS, Turn, whoseTurn } from './guess/Rules.tsx'
 import { usePhone } from '../components/Phone.tsx'
 import type { BlockProps } from './registry.ts'
 import './guess.css'
@@ -85,7 +86,8 @@ function Table({ it, config, setConfig }: { it: Game } & Pick<BlockProps, 'confi
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' }) }, [it.guesses.length, it.round, it.open, picked])
   const wins = Object.entries(it.wins).filter(([id]) => who(+id)).sort((a, b) => b[1] - a[1])
   const answer = (g: Guess, a: Guess['answer']) => void games.call('PATCH', `${it.id}/guesses/${g.id}`, { answer: g.answer === a ? null : a })
-  async function guess() { const t = text.trim(); if (!t) return; setText(''); setPicked('all'); if (!await games.call('POST', `${it.id}/guesses`, { text: t })) setText(t) }
+  const may = myTurn(it, me.id)
+  async function guess() { const t = text.trim(); if (!t || !may) return; setText(''); setPicked('all'); if (!await games.call('POST', `${it.id}/guesses`, { text: t })) setText(t) }
   const hint = (hint: string, more?: object) => () => games.call('POST', `${it.id}/hint`, { hint, ...more }), h = it.hints
   const [own, setOwn] = useState<string | null>(null), next = who(it.next ?? 0), nextOn = useOnline(it.next ?? undefined), mayPass = !going && it.on && (hosting || it.next === me.id) && it.members.length > 1
   const waiting = it.guesses.some(g => g.ask && !g.done && g.by === me.id), name = (k: string) => TRAITS.find(t => t[0] === k)![1]
@@ -117,9 +119,9 @@ function Table({ it, config, setConfig }: { it: Game } & Pick<BlockProps, 'confi
         {it.secret ? <Face c={it.secret} />
           : <div className="face hidden">{h.picture ? <img src={h.picture.src} alt="" draggable={false} style={{ filter: `blur(${[0, 22, 12, 5][h.picture.step]}px)` }} /> : <b>?</b>}</div>}
         <div className="about">
-          {!it.on ? <><h3>Who will it be?</h3><p className="dim">Host a round to get a character only you can see. The others guess, in any order, as often as they like.</p></>
+          {!it.on ? <><h3>Who will it be?</h3><p className="dim">Host a round to get a character only you can see. The others ask questions and guess the name.</p></>
             : it.secret ? <><h3>{it.secret.name}</h3><p>{it.secret.series}<small>{[it.secret.kind, it.secret.gender, `liked by ${compact(it.secret.fans)}`].filter(Boolean).join(', ')}</small></p>
-              {it.open ? <p className="won">{it.winner && who(it.winner) ? <><Trophy size={15} />{it.winner === me.id ? 'You got it' : `${called(who(it.winner)!)} got it`}</> : 'Nobody got it this time.'}</p> : <><p className="dim">Only you see this.</p><Told t={it.secret.traits} /></>}</>
+              {it.open ? <p className="won">{it.winner && who(it.winner) ? <><Trophy size={15} />{it.winner === me.id ? 'You got it' : `${called(who(it.winner)!)} got it`}{it.teams && sideOf(it, it.winner) !== null && `, a point for ${TEAMS[sideOf(it, it.winner)!].toLowerCase()}`}</> : 'Nobody got it this time.'}</p> : <><p className="dim">Only you see this.</p><Told t={it.secret.traits} /></>}</>
             : <><h3>{host ? called(host) : 'Someone'} is hosting</h3><p className="dim">Ask questions or guess the name.</p></>}
           {!going && it.on && next && <p className="turn"><Crown size={15} />{next.id === me.id ? 'It’s your turn to host' : `${called(next)} hosts next`}</p>}
           {going && !it.secret && (h.series || h.gender || h.letters || h.traits || h.own) && <ul className="hints">{h.series && <li>From <b>{h.series}</b></li>}{h.gender && <li>Gender: <b>{h.gender}</b></li>}{h.letters && <li><code>{h.letters}</code></li>}{TRAITS.map(([k, l]) => h.traits?.[k] && <li key={k}>{l}: <b>{h.traits[k]}</b></li>)}{h.own?.map((t, i) => <li key={`o${i}`} className="own">{t}</li>)}</ul>}
@@ -133,6 +135,9 @@ function Table({ it, config, setConfig }: { it: Game } & Pick<BlockProps, 'confi
         </div>
       </div>
       {going && hosting && own !== null && <form className="own-hint" onSubmit={e => { e.preventDefault(); void tellOwn() }}><input value={own} autoFocus maxLength={200} placeholder="Write a hint for everyone" aria-label="Your hint" autoComplete="off" onChange={e => setOwn(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setOwn(null) } }} /><button className="btn primary" disabled={!own.trim()}>Give hint</button><IconButton label="Cancel" type="button" onClick={() => setOwn(null)}><X size={16} /></IconButton></form>}
+      {!going && <Rules it={it} />}
+      <Teams it={it} going={going} />
+      {going && <Turn it={it} />}
       {wins.length > 0 && <div className="wins"><Trophy size={14} />{wins.slice(0, 8).map(([id, n]) => <span key={id}>{called(who(+id)!)} <b>{n}</b></span>)}</div>}
       {it.on && phone && it.guesses.length > 0 && <Filter it={it} shown={only} onShow={setPicked} />}
       <div className="guesses" ref={list} aria-live="polite">
@@ -145,7 +150,7 @@ function Table({ it, config, setConfig }: { it: Game } & Pick<BlockProps, 'confi
         {going && !it.guesses.length && <p className="dim">{hosting ? (it.members.length > 1 ? 'Waiting for the first guess.' : 'Share the game, so there’s someone to guess.') : 'Is it a hero? Do they have blue hair? Go on.'}</p>}
       </div>
       {going && !hosting && <form onSubmit={e => { e.preventDefault(); void guess() }}><IconButton type="button" label={waiting ? 'The host hasn’t answered your request yet' : 'Ask the host for a hint'} disabled={waiting} onClick={e => openMenu(e.currentTarget, [{ label: 'Any hint', icon: Hand, run: ask('any') }],
-        [!h.series && { label: 'The series', run: ask('series') }, !h.gender && { label: 'The gender', run: ask('gender') }, !h.letters && { label: 'The first letters', run: ask('letters') }, (h.picture?.step ?? 0) < 3 && { label: h.picture ? 'A clearer picture' : 'A blurred picture', run: ask('picture') }, it.asks.length > 0 && { label: 'How they look', more: it.asks.map(k => ({ label: name(k), run: ask('looks', k) })) }])}><Hand size={18} /></IconButton><input value={text} maxLength={200} placeholder="Ask or guess" aria-label="Ask or guess" autoComplete="off" onChange={e => setText(e.target.value)} /><button className="btn primary" disabled={!text.trim()}>Send</button></form>}
+        [!h.series && { label: 'The series', run: ask('series') }, !h.gender && { label: 'The gender', run: ask('gender') }, !h.letters && { label: 'The first letters', run: ask('letters') }, (h.picture?.step ?? 0) < 3 && { label: h.picture ? 'A clearer picture' : 'A blurred picture', run: ask('picture') }, it.asks.length > 0 && { label: 'How they look', more: it.asks.map(k => ({ label: name(k), run: ask('looks', k) })) }])}><Hand size={18} /></IconButton><input value={text} maxLength={200} placeholder={may ? 'Ask or guess' : `Wait for ${whoseTurn(it)}`} aria-label="Ask or guess" autoComplete="off" onChange={e => setText(e.target.value)} /><button className="btn primary" disabled={!text.trim() || !may}>Send</button></form>}
     </div>
   )
 }

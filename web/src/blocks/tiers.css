@@ -1,0 +1,43 @@
+.tier-rows { flex: 1 1 60%; min-height: 0; overflow-y: auto; padding: 2px 10px 8px; display: flex; flex-direction: column; gap: 5px }
+.tier-rows > section { flex: 1 0 auto; display: flex; min-height: calc(var(--pic) + 10px); border-radius: 13px; background: color-mix(in srgb, var(--accent) 9%, var(--raised)); overflow: hidden; transition: background .2s, box-shadow .2s }
+.tiers .aimed { background: color-mix(in srgb, var(--accent) 24%, var(--raised)); box-shadow: inset 0 0 0 2px var(--accent) }
+.tiers .tier-name { flex: none; width: 64px; display: grid; place-items: center; padding: 4px 5px; border: 0; border-radius: 0; background: var(--accent); color: var(--accent-ink); font: 400 25px/1.1 var(--display); text-align: center; overflow-wrap: anywhere }
+.tiers .tier-name.long, .tiers input.tier-name { font-size: 13px }
+.tiers button.tier-name:hover { filter: brightness(1.08) }
+.tier-items { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-content: center; gap: 5px; padding: 5px }
+.tier-item { position: relative; height: var(--pic); width: calc(var(--pic) * var(--ratio)); border-radius: 9px; overflow: hidden; background: var(--raised); cursor: grab; touch-action: pan-y; transition: transform .3s var(--spring), opacity .2s; animation: tier-in .45s var(--spring) }
+.tier-item:hover { transform: translateY(-3px) scale(1.04); z-index: 1 }
+.tier-item.away { opacity: .25 }
+.tier-item img, .tier-ghost img, .tier-found img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; pointer-events: none }
+.tier-item img.veiled { filter: blur(14px) }
+.tier-item > svg { position: absolute; inset: 0; margin: auto; color: #fff }
+.tier-item small, .tier-ghost small { position: absolute; inset: auto 0 0; padding: 12px 3px 3px; background: linear-gradient(transparent, #000c); color: #fff; font-size: 9.5px; line-height: 1.15; opacity: 0; transition: opacity .2s; overflow: hidden; pointer-events: none }
+.tier-item:is(:hover, :focus-visible) small, .tier-ghost small { opacity: 1 }
+.tier-text { display: grid; place-items: center; height: 100%; padding: 4px; font-size: 10px; line-height: 1.15; overflow: hidden }
+@keyframes tier-in { from { scale: .5; opacity: 0 } }
+/* Where it would go. */
+.tier-item.marked { overflow: visible }
+.tier-item.marked::before { content: ''; position: absolute; left: -5px; top: 2px; bottom: 2px; width: 4px; border-radius: 9px; background: var(--ink) }
+.tier-items > .mark { width: 4px; height: calc(var(--pic) - 4px); margin: 2px 0; border-radius: 9px; background: var(--ink) }
+.tier-pool { flex: 0 1 auto; min-height: calc(var(--pic) + 48px); max-height: 38%; display: flex; flex-direction: column; border-top: 1px solid var(--line); padding: 6px 8px 8px; transition: background .2s }
+.tier-pool > header { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 5px; min-height: 28px; font-size: 13.5px }
+.tier-pool > header small { flex: 1; color: var(--dim) }
+.tier-pool > header .btn { padding: 3px 8px; font-size: 12.5px; color: var(--dim) }
+.tier-pool .tier-items { overflow-y: auto; align-content: flex-start }
+.tier-pool .dim { padding: 8px 6px; font-size: 14px }
+.tier-ghost { position: fixed; left: 0; top: 0; z-index: 100001; pointer-events: none; margin: -30px 0 0 -26px }
+.tier-ghost { aspect-ratio: var(--ratio); border-radius: 10px; overflow: hidden; box-shadow: 0 18px 40px -8px #000c, 0 0 0 2px var(--accent); rotate: -4deg; animation: tier-up .3s var(--spring) }
+@keyframes tier-up { from { scale: .85; rotate: 0deg } }
+.tier-add { flex: none; display: grid; gap: 8px; padding: 10px 12px 12px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--raised) 45%, transparent); animation: drop .3s var(--ease) }
+.tier-add .segmented { flex: 1 }
+.tier-add select { width: auto; max-width: 42%; flex: none }
+.tier-find { position: relative; flex: 1; min-width: 0 }
+.tier-find svg { position: absolute; left: 11px; top: 0; bottom: 0; margin: auto; color: var(--dim) }
+.tiers .tier-find input { width: 100%; padding-left: 33px }
+.tier-found { display: grid; grid-auto-flow: column; grid-auto-columns: 74px; gap: 8px; min-height: 112px; overflow-x: auto; padding: 3px 3px 6px }
+.tier-found button { position: relative; display: grid; grid-template-rows: 88px auto; gap: 3px; min-width: 0 }
+.tier-found img { border-radius: 10px; transition: opacity .2s }
+.tier-found button:hover img { opacity: .8 }
+.tier-found [aria-pressed=true] img { outline: 3px solid var(--accent); outline-offset: -1px }
+.tier-found small { font-size: 11px; line-height: 1.2; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.tier-found > .dim { grid-column: 1 / -1; align-self: center; width: max-content; font-size: 14px }

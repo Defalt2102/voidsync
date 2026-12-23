@@ -120,7 +120,7 @@ function passOn() {
   const p = press, el = p && document.elementFromPoint(p.x, p.y)
   press = null
   if (!p || !el?.closest('.pinned')) return
-  const click = () => { el.closest<HTMLElement>('textarea, input, button, a, [tabindex]')?.focus({ preventScroll: true }); el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: p.x, clientY: p.y, detail: 1 })) }
+  const click = () => { el.closest<HTMLElement>('textarea, [contenteditable=true], input, button, a, [tabindex]')?.focus({ preventScroll: true }); el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: p.x, clientY: p.y, detail: 1 })) }
   if (!p.down) return click()
   // Still held: it may become a drag of the chat.
   el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: p.id, pointerType: p.type, isPrimary: true, button: 0, buttons: 1, clientX: p.x, clientY: p.y }))

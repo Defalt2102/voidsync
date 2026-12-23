@@ -26,8 +26,26 @@ export function Sharing() {
   return (
     <section className="accounts"><h3>What friends see</h3>
       <Toggle label="Show which watchroom or radio I’m in" hint="Friends can join you there with one click." on={me.watching} onChange={watching => void updateMe({ watching })} />
+      <Toggle label="Show how far I am in shows" hint="On the watchlist, and only for shows a friend has on theirs too." on={me.progress} onChange={progress => void updateMe({ progress })} />
+      <OwnBirthday />
       <Shares />
     </section>
+  )
+}
+
+const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2024, i, 1).toLocaleDateString('en', { month: 'long' }))
+export const dayName = (day: string) => new Date(2024, +day.slice(0, 2) - 1, +day.slice(3)).toLocaleDateString('en', { month: 'long', day: 'numeric' })
+/** Yours, without a year. Also in the birthdays block. */
+export function OwnBirthday() {
+  const day = useSession(s => s.me?.birthday ?? null), [open, setOpen] = useState(false), [m, setM] = useState(day ? +day.slice(0, 2) : 1), [d, setD] = useState(day ? +day.slice(3) : 1), most = new Date(2024, m, 0).getDate()
+  const save = (birthday: string | null) => { setOpen(false); void updateMe({ birthday }) }
+  return (
+    <div className="field own-birthday"><span className="label">Your birthday</span>
+      {open ? <><div className="row"><select aria-label="Month" value={m} onChange={e => { setM(+e.target.value); setD(Math.min(d, new Date(2024, +e.target.value, 0).getDate())) }}>{MONTHS.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}</select>
+        <select aria-label="Day" value={d} onChange={e => setD(+e.target.value)}>{Array.from({ length: most }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></div>
+        <div className="row"><button type="button" className="btn primary" onClick={() => save(`${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`)}>Save</button><button type="button" className="btn" onClick={() => setOpen(false)}>Cancel</button></div></>
+        : <div className="row"><button type="button" className="btn" onClick={() => setOpen(true)}>{day ? dayName(day) : 'Enter it'}</button>{day && <button type="button" className="btn ghost" onClick={() => save(null)}>Remove</button>}</div>}
+      <small>{day ? 'Friends and people you share a chat or board with see the day.' : 'Friends and people you share a chat or board with then see it. No year needed.'}</small></div>
   )
 }
 

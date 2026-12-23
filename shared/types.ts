@@ -16,11 +16,11 @@ export interface User {
 }
 export type Mode = 'on' | 'away' | 'dnd'
 /** A profile, opened by clicking a name. */
-export interface Card extends User { bio: string; since: number }
+export interface Card extends User { bio: string; since: number; birthday: string | null }
 /** `discord` is the name on the linked Discord account. */
 /** The usual accent colour, as a hue. */
 export const ACCENT = 300
-export interface Me extends User { theme: Theme; /** The hue of the accent colour, from 0 to 359. */ accent: number; look: Look; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Was told once what linking Discord is good for. */ offered: boolean; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean; admin: boolean; /** Signed in with a temporary password. */ mustChange: boolean; bio: string; /** Lets friends see which watchroom you're in, and join it. */ watching: boolean; /** What friends see in their activity block. Empty unless chosen. */ shares: Share[] }
+export interface Me extends User { theme: Theme; /** The hue of the accent colour, from 0 to 359. */ accent: number; look: Look; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Was told once what linking Discord is good for. */ offered: boolean; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean; admin: boolean; /** Signed in with a temporary password. */ mustChange: boolean; bio: string; /** Lets friends see which watchroom you're in, and join it. */ watching: boolean; /** What friends see in their activity block. Empty unless chosen. */ shares: Share[]; /** Month and day, such as `04-21`. The year is nobody's business. */ birthday: string | null; /** Friends see how far you are in shows you both have on your watchlists. */ progress: boolean }
 /** Artworks saved, videos watched, checklist entries ticked off. */
 export type Share = 'saved' | 'watched' | 'finished'
 /** Something a friend did. `art` for saved, `url` for watched, `title` and `place` (the checklist) for finished. */
@@ -77,6 +77,7 @@ export interface Follow { source: FollowSource; value: string; label: string }
 export type BlockType =
   | 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist' | 'room'
   | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess' | 'releases' | 'gallery' | 'frame'
+  | 'tiers' | 'duel' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'season' | 'suggest'
   /** Only on shared boards: the one chat everyone there has. */
   | 'deskchat'
   /** Only for admins, and never on a shared board. */
@@ -105,6 +106,8 @@ export type Attachment =
   | { kind: 'drawing'; drawing: number; code: string; title: string }
   | { kind: 'countdown'; countdown: number; code: string; title: string }
   | { kind: 'game'; game: number; code: string; title: string }
+  | { kind: 'tier'; tier: number; code: string; title: string }
+  | { kind: 'duel'; duel: number; code: string; title: string }
   /** An invitation to a shared board. */
   | { kind: 'desk'; desk: number; code: string; title: string }
   /** Only from 1.39.0. */
@@ -114,7 +117,7 @@ export type Attachment =
   /** `title` is the question. Who voted for what is in the message's `votes`. */
   | { kind: 'poll'; title: string; options: string[]; multi: boolean }
 /** What the browser sends: an upload by its id, or a GIF or artwork as it is. */
-export type Outgoing = { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { desk: number } | { poll: { title: string; options: string[]; multi: boolean } }
+export type Outgoing = { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { tier: number } | { duel: number } | { desk: number } | { poll: { title: string; options: string[]; multi: boolean } }
 export interface Reaction { emoji: string; users: number[] }
 /** The message a reply answers, shortened. `kind` tells what was attached. */
 export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null }
@@ -189,7 +192,34 @@ export type Trait = 'hair' | 'eyes' | 'length' | 'style' | 'features' | 'clothes
 export type Traits = Partial<Record<Trait, string[]>> & { unsure: string[] }
 export interface Hints { /** What they look like, already told. */ traits?: Partial<Record<Trait, string>>; /** In the host's own words. */ own?: string[]; series?: string; gender?: string; letters?: string; picture?: { src: string; step: number } }
 /** `secret` is only there for the host, until it's `open`. */
-export interface Game extends Joint { round: number; host: number | null; on: boolean; open: boolean; secret: Character | null; winner: number | null; /** Whose turn it is to host. */ next: number | null; /** Looks one can ask about. */ asks: Trait[]; hints: Hints; guesses: Guess[]; wins: Record<number, number>; /** Characters this game has had. Only for the host. */ used: number[] }
+export interface Game extends Joint { round: number; host: number | null; on: boolean; open: boolean; secret: Character | null; winner: number | null; /** Whose turn it is to host. */ next: number | null; /** Looks one can ask about. */ asks: Trait[]; hints: Hints; guesses: Guess[]; wins: Record<number, number>; /** Characters this game has had. Only for the host. */ used: number[]
+  /** One after the other, instead of everyone at any time. */ turns: boolean; /** Whose turn it is. In teams, it's a whole `side`. */ turn: number | null; side: 0 | 1 | null; /** Since when, on the server's clock. */ turnAt: number
+  /** Who's on which team. Null while everyone plays for themselves. */ teams: [number[], number[]] | null; points: [number, number] }
+
+/** On a tier list: an artwork, or a character or show from AniList. `row` is null while it isn't sorted. */
+export interface TierItem { id: string; title: string; sub?: string; src: string; link: string; art?: Art; explicit?: boolean; by: number | null; row: string | null; pos: number }
+export interface TierRow { id: string; name: string; hue: number }
+export interface TierList extends Joint { rows: TierRow[]; items: TierItem[] }
+
+/** `score` starts at 1000. `seen` is how many duels it was in. */
+export interface DuelPic { id: string; art: Art; by: number | null; score: number; wins: number; seen: number }
+export interface DuelRules { /** Takes only pictures known to be SFW. */ sfw: boolean; /** How many duels a game has. 0 goes on until someone stops it. */ length: number; /** Seconds to decide. 0 waits for everyone. */ pace: number }
+/** What changes all the time. `votes` only show once everyone has voted. */
+export interface DuelNow {
+  phase: 'lobby' | 'vote' | 'shown' | 'done'; ready: number[]; playing: number[]; n: number; pair: [string, string] | null; /** So its pictures are there in time. */ next: [string, string] | null
+  voted: number[]; votes: Record<number, string>; /** When this round ends by itself, on the server's clock. */ until: number | null; now: number
+}
+export interface Duel extends Joint, DuelNow { rules: DuelRules; pics: DuelPic[]; /** How often two people chose the same: [same, all], by their ids as `3-7`. */ taste: Record<string, [number, number]> }
+
+export type WatchState = 'watching' | 'planned' | 'finished'
+/** A show on someone's watchlist. `episode` is the last one they've seen. */
+export interface Watched { id: number; title: string; cover: string; total: number | null; state: WatchState; episode: number; at: number }
+/** How far a friend is. Nothing else about it, so nothing is given away. */
+export interface FriendWatched { user: number; show: number; episode: number; state: WatchState }
+export interface Birthday { user: User; day: string }
+
+export type SuggestionState = 'new' | 'planned' | 'done' | 'declined'
+export interface Suggestion { id: string; at: number; by: number; name: string; kind: 'idea' | 'change' | 'bug'; /** The block it's about, if any. */ about: string; text: string; state: SuggestionState; version: string }
 
 /** One of a user's canvases. The first is always `main`. */
 export interface BoardInfo { id: string; name: string }
@@ -257,6 +287,17 @@ export type ServerEvent =
   | { t: 'countdown-gone'; id: number }
   | { t: 'game'; game: Game }
   | { t: 'game-gone'; id: number }
+  | { t: 'tier'; tier: TierList }
+  | { t: 'tier-items'; tier: number; items: TierItem[]; gone: string[] }
+  | { t: 'tier-gone'; id: number }
+  | { t: 'duel'; duel: Duel }
+  /** The game went on. `scores` are of pictures that were just compared: score, wins, seen. */
+  | { t: 'duel-now'; id: number; now: DuelNow; scores?: Record<string, [number, number, number]>; taste?: Duel['taste'] }
+  | { t: 'duel-gone'; id: number }
+  | { t: 'watched'; id: number; item: Watched | null }
+  | { t: 'friend-watched'; user: number; show: number; at: FriendWatched | null }
+  /** Someone sent a suggestion, or its state changed. */
+  | { t: 'suggestions' }
   | { t: 'desk'; desk: Desk }
   | { t: 'desk-gone'; id: number }
   | { t: 'desk-blocks'; desk: number; by?: number; patch: BoardPatch }

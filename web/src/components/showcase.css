@@ -1,0 +1,186 @@
+.showcase { margin: auto; padding: 0; width: min(920px, calc(100vw - 24px)); height: min(610px, calc(100dvh - 24px)); max-height: none; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: 28px; background: var(--surface); color: var(--ink); overflow: hidden; box-shadow: 0 30px 110px color-mix(in srgb, var(--accent) 34%, #0008) }
+.showcase[open] { display: grid; animation: sc-open .75s var(--spring) }
+.showcase::backdrop { background: color-mix(in srgb, var(--void) 78%, transparent); animation: fade .4s }
+@keyframes sc-open { from { opacity: 0; scale: .8; translate: 0 50px } }
+.showcase .shut { position: absolute; right: 12px; top: 12px; z-index: 5 }
+/* The first page: the names circle around the core. */
+.showcase .hello { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center; overflow: hidden }
+.showcase .hello h2 { font: 400 clamp(30px, 6vw, 46px)/1.1 var(--display); animation: sc-up .7s .25s var(--ease) backwards }
+.showcase .hello p { max-width: 430px; color: var(--dim); line-height: 1.5; animation: sc-up .7s .35s var(--ease) backwards }
+.showcase .hello .row { margin-top: 10px; animation: sc-up .7s .45s var(--ease) backwards }
+.showcase .orbit { position: relative; width: 100%; height: 280px; flex: none }
+.showcase .core { position: absolute; left: 50%; top: 50%; width: 92px; height: 92px; margin: -46px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #050309 57%, transparent 60%), conic-gradient(from 20deg, var(--accent), var(--ember), #ff7ab8, var(--accent)); box-shadow: 0 0 60px color-mix(in srgb, var(--accent) 60%, transparent); animation: sc-turn 7s linear infinite, sc-core .9s var(--spring) }
+.showcase .orbit span { --a: calc(var(--i) / var(--n) * 1turn); position: absolute; left: 0; top: 0; offset-path: ellipse(min(330px, 38vw) 108px at 50% 50%); offset-rotate: 0deg; offset-distance: calc(var(--i) / var(--n) * 100%); animation: sc-orbit 48s linear infinite }
+.showcase .orbit b { display: block; padding: 6px 13px; border-radius: 99px; background: var(--raised); border: 1px solid var(--line); font-size: 13.5px; font-weight: 600; white-space: nowrap; animation: sc-out .8s calc(.15s + var(--i) * .05s) var(--spring) backwards }
+@keyframes sc-orbit { to { offset-distance: calc(var(--i) / var(--n) * 100% + 100%) } }
+@keyframes sc-out { from { scale: 0; opacity: 0 } }
+@keyframes sc-core { from { scale: 0 } }
+@keyframes sc-turn { to { rotate: 1turn } }
+@keyframes sc-up { from { opacity: 0; translate: 0 18px } }
+/* The tour */
+.showcase .tour { display: grid; grid-template: minmax(0, 1fr) auto / 190px minmax(0, 1fr); min-height: 0; height: 100%; animation: fade .4s }
+.showcase nav { grid-row: 1 / 3; display: flex; flex-direction: column; gap: 1px; padding: 18px 10px; overflow-y: auto; border-right: 1px solid var(--line); background: color-mix(in srgb, var(--void) 45%, transparent) }
+.showcase nav h3 { padding: 4px 12px 6px; font-size: 12.5px; font-weight: 600; color: var(--dim) }
+.showcase nav button + h3 { margin-top: 14px }
+.showcase nav button { position: relative; padding: 8px 12px; border-radius: 11px; text-align: left; font-size: 14px; font-weight: 550; color: var(--dim); overflow: hidden; transition: background .2s, color .2s }
+.showcase nav button:hover { color: var(--ink); background: var(--raised) }
+.showcase nav [aria-current] { color: var(--ink); background: color-mix(in srgb, var(--accent) 22%, transparent) }
+.showcase nav button i { position: absolute; inset: auto 0 0; height: 2.5px; background: var(--accent); transform-origin: left; animation: sc-fill 7.5s linear both }
+.showcase nav button i.still { animation-play-state: paused; opacity: .4 }
+@keyframes sc-fill { from { scale: 0 1 } }
+.showcase .sc-page { display: flex; flex-direction: column; min-height: 0; overflow-y: auto }
+.showcase .sc-show { --far: 40px; position: relative; flex: 1 0 296px; display: grid; place-items: center; overflow: hidden; background: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--dim) 34%, transparent) 1.1px, transparent 0) 0 0 / 22px 22px, radial-gradient(110% 120% at 50% 0, color-mix(in srgb, var(--accent) 20%, transparent), transparent 70%), color-mix(in srgb, var(--void) 70%, var(--surface)) }
+.showcase .demo { width: 420px; height: 256px; animation: sc-demo .6s var(--spring) }
+@keyframes sc-demo { from { opacity: 0; translate: var(--far) 0; scale: .95 } }
+.showcase .sc-say { flex: none; padding: 16px 26px 8px }
+.showcase .sc-say > * { animation: sc-up .5s var(--ease) backwards }
+.showcase .sc-say > :nth-child(3) { animation-delay: .06s } .showcase .sc-say > :nth-child(4) { animation-delay: .12s }
+.showcase .sc-say small { color: var(--accent); font-weight: 650; font-size: 13px }
+.showcase .sc-say h2 { margin: 2px 0 5px; font: 400 25px/1.2 var(--display) }
+.showcase .sc-say p { line-height: 1.5 }
+.showcase .sc-say ul { display: grid; gap: 3px; margin-top: 7px; padding-left: 18px; list-style: disc; color: var(--dim); font-size: 14.5px; line-height: 1.45 }
+.showcase .sc-say li::marker { color: var(--accent) }
+.showcase footer { display: flex; align-items: center; gap: 8px; padding: 10px 20px 16px 26px }
+.showcase .count { flex: 1; text-align: right; color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums }
+/* Pieces of the small moving pictures */
+.demo i, .demo b, .demo small, .demo em { font-style: normal }
+.demo .pic { display: block; position: relative; border-radius: 11px; overflow: hidden; background: radial-gradient(circle at 45% 34%, #fff9, transparent 13%), radial-gradient(circle closest-side at 50% 42%, hsl(var(--h) 74% 66%) 0, hsl(var(--h) 66% 50%) 52%, hsl(var(--h) 62% 32%) 60%, transparent 61.5%), linear-gradient(175deg, hsl(var(--h) 55% 16%), hsl(calc(var(--h) + 30) 60% 34%) 74%, hsl(calc(var(--h) + 45) 45% 14%) 75%) }
+.demo .who { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: hsl(var(--h) 65% 55%); color: #fff; font-size: 11.5px; font-weight: 700 }
+/* Tier list */
+.d-tiers { position: relative; width: 380px; height: 100%; margin: auto }
+.d-tiers .tier-row { height: 60px; margin-bottom: 6px; border-radius: 13px; background: var(--raised); overflow: hidden }
+.d-tiers .tier-row b { display: grid; place-items: center; width: 60px; height: 100%; background: hsl(var(--h) 75% 66%); color: #1b1024; font-size: 21px }
+.d-tiers .fly { position: absolute; left: var(--x); top: calc(var(--y) - 2px); width: 48px; height: 48px; animation: sc-fly 1s var(--d) var(--ease) backwards }
+@keyframes sc-fly { from { translate: var(--fx) var(--fy) } 25% { translate: var(--fx) calc(var(--fy) - 14px); scale: 1.18; rotate: -5deg } 85% { scale: 1.12; rotate: 3deg; translate: 0 } }
+/* Art duel */
+.d-duel { position: relative; display: flex; align-items: center; justify-content: center; gap: 16px; height: 100% }
+.d-duel .pic { width: 156px; height: 196px; border-radius: 18px; overflow: visible }
+.d-duel .votes { position: absolute; left: 0; right: 0; bottom: -10px; display: flex; justify-content: center; gap: 4px }
+.d-duel .votes b { box-shadow: 0 0 0 3px var(--surface); animation: sc-out .5s calc(.9s + var(--k, 0s)) var(--spring) backwards }
+.d-duel .votes b:nth-child(2) { --k: .3s } .d-duel .votes b:nth-child(3) { --k: .75s } .d-duel .lose .votes b { --k: .5s }
+.d-duel .win { scale: 1.08; box-shadow: 0 0 0 4px var(--accent), 0 14px 50px color-mix(in srgb, var(--accent) 60%, transparent); animation: sc-win .6s 2.3s var(--spring) backwards }
+.d-duel .lose { opacity: .4; scale: .9; filter: saturate(.3); animation: sc-lose .6s 2.3s var(--ease) backwards }
+@keyframes sc-win { from { scale: 1; box-shadow: 0 0 0 0 transparent } }
+@keyframes sc-lose { from { opacity: 1; scale: 1; filter: none } }
+.d-duel .win > svg { position: absolute; left: 50%; top: -30px; margin-left: -13px; color: var(--ember); animation: sc-out .6s 2.5s var(--spring) backwards }
+.d-duel .vs { font: 400 24px/1 var(--display); color: var(--accent); animation: sc-out .6s .3s var(--spring) backwards }
+.d-duel p { position: absolute; bottom: -13px; font-size: 12px; color: var(--dim) }
+/* Slideshow */
+.d-slides { display: flex; gap: 18px; align-items: center; justify-content: center; height: 100% }
+.d-slides .screen { position: relative; width: 192px; height: 150px; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--line), var(--shadow) }
+.d-slides .pic { position: absolute; inset: 0; border-radius: 0; animation: sc-zoom 7s linear both }
+.d-slides .s2 { animation: sc-zoom 7s linear both, fade 1s 1.7s backwards } .d-slides .s3 { animation: sc-zoom 7s linear both, fade 1s 4s backwards }
+@keyframes sc-zoom { to { scale: 1.16 } }
+.d-slides small { position: absolute; left: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px; padding-right: 9px; border-radius: 99px; background: #0c0716b8; color: #fff; font-size: 12px; font-weight: 600 }
+.d-slides .screen > span { position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #0c0716b8; color: #fff }
+/* Palette: the colours reach the room around it */
+.is-palette::after { content: ''; position: absolute; inset: 0; background: radial-gradient(90% 120% at 50% 100%, #e0633f66, #7d2f3a44 60%, transparent); animation: fade 1.2s 2.2s backwards; pointer-events: none }
+.d-palette { position: relative; z-index: 1; display: grid; justify-items: center; align-content: center; gap: 16px; height: 100% }
+.d-palette .drop { width: 210px; height: 142px; border-radius: 17px; box-shadow: var(--shadow); animation: sc-drop .8s .3s var(--spring) backwards }
+@keyframes sc-drop { from { translate: 90px -120px; rotate: 14deg; scale: .7; opacity: 0 } }
+.d-palette > div { display: flex; gap: 7px }
+.d-palette span { display: grid; place-items: end center; width: 66px; height: 66px; padding-bottom: 5px; border-radius: 14px; background: var(--c); animation: sc-pop .6s var(--d) var(--spring) backwards }
+@keyframes sc-pop { from { translate: 0 -90px; scale: 0 } }
+.d-palette small { padding: 1px 5px; border-radius: 6px; background: #0007; color: #fff; font-size: 10.5px }
+/* Watchlist */
+.d-watch { display: grid; align-content: center; gap: 11px; height: 100% }
+.d-watch section { display: flex; gap: 13px; padding: 11px 13px; border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 1px var(--line) }
+.d-watch .pic { flex: none; width: 52px; height: 74px }
+.d-watch div { flex: 1; min-width: 0; display: grid; gap: 5px; font-size: 14px }
+.d-watch p { display: flex; align-items: center; gap: 9px }
+.d-watch p span { flex: 1; height: 7px; border-radius: 9px; background: var(--raised); overflow: hidden }
+.d-watch p i { display: block; width: var(--w); height: 100%; border-radius: 9px; background: hsl(var(--h) 70% 62%); animation: sc-bar 1.3s .5s var(--ease) backwards }
+@keyframes sc-bar { from { width: 0 } }
+.d-watch .who { width: 19px; height: 19px; font-size: 10px }
+.d-watch p small { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums }
+.d-watch q { display: flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 9px; quotes: none; background: var(--raised); color: var(--dim); font-size: 12.5px; animation: sc-up .6s 1.9s var(--ease) backwards }
+/* Birthdays */
+.d-birth { position: relative; display: grid; place-items: center; height: 100% }
+.d-birth .cal { display: grid; grid-template-columns: repeat(7, 34px); gap: 3px; padding: 13px 15px; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); font-size: 12.5px; color: var(--dim) }
+.d-birth .cal > b { grid-column: 1 / -1; padding: 0 6px 5px; color: var(--ink); font-size: 15px }
+.d-birth .cal span { display: grid; place-items: center; height: 29px; border-radius: 9px }
+.d-birth .day { background: var(--accent); color: var(--accent-ink); animation: sc-out .8s .7s var(--spring) backwards }
+.d-birth .note-in { position: absolute; right: -8px; top: -4px; display: flex; align-items: center; gap: 11px; padding: 11px 15px 11px 11px; border-radius: 16px; background: var(--raised); box-shadow: var(--shadow), 0 0 0 1px var(--line); animation: sc-in .7s 1.7s var(--spring) backwards }
+@keyframes sc-in { from { translate: 110% 0; opacity: 0 } }
+.d-birth .note-in span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: color-mix(in srgb, var(--ember) 26%, transparent); color: var(--ember) }
+.d-birth .note-in b { font-size: 13.5px } .d-birth .note-in small { display: block; color: var(--dim); font-size: 12px }
+.d-birth .conf { position: absolute; left: 53%; top: 62%; width: 7px; height: 11px; border-radius: 2px; background: hsl(var(--h) 85% 66%); opacity: 0; animation: sc-conf 1.7s .9s var(--ease) }
+@keyframes sc-conf { from { opacity: 1; scale: .3 } 60% { opacity: 1 } to { opacity: 0; translate: var(--x) var(--y); rotate: 300deg } }
+/* Season chart */
+.d-season { position: relative; width: 372px; margin: auto; height: 100% }
+.d-season header { display: flex; gap: 6px; margin-bottom: 10px; font-size: 13px; color: var(--dim) }
+.d-season header > * { padding: 5px 13px; border-radius: 99px } .d-season header b { background: var(--accent); color: var(--accent-ink) }
+.d-season > div { display: grid; grid-template-columns: repeat(6, 1fr); gap: 9px }
+.d-season .pic { height: 178px; grid-column: span 2; animation: sc-up .5s var(--d) var(--ease) backwards; overflow: visible }
+.d-season .pic:nth-child(n+4) { display: none }
+.d-season .pic small { position: absolute; left: 9px; right: 32%; bottom: 9px; height: 8px; border-radius: 9px; background: #fff9 }
+.d-season .add { position: absolute; right: 7px; top: 7px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #35b674; color: #fff; animation: sc-add .5s 2.1s var(--spring) backwards }
+@keyframes sc-add { from { background: #0c0716b8; scale: .7 } }
+.d-season .add svg { grid-area: 1 / 1 } .d-season .add svg:first-child { opacity: 0; animation: sc-gone .2s 2.1s backwards } .d-season .add svg:last-child { animation: sc-out .4s 2.1s var(--spring) backwards }
+@keyframes sc-gone { from { opacity: 1 } }
+.d-season .cursor { position: absolute; left: 236px; top: 74px; fill: var(--ink); color: var(--surface); animation: sc-cursor 1.3s .7s var(--ease) backwards }
+@keyframes sc-cursor { from { translate: 110px 130px } }
+/* Suggestions */
+.d-suggest { display: grid; align-content: center; gap: 20px; height: 100%; padding: 0 30px }
+.d-suggest .ask { display: flex; align-items: center; padding: 7px 7px 7px 17px; border-radius: 15px; background: var(--raised); border: 1.5px solid var(--accent) }
+.d-suggest .ask span { flex: 1; white-space: nowrap; overflow: hidden; color: transparent; animation: sc-type 1.9s steps(27) backwards }
+@keyframes sc-type { from { max-width: 0; color: var(--ink) } 85% { max-width: 230px; color: var(--ink) } to { max-width: 230px; color: var(--ink) } }
+.d-suggest .ask b { display: grid; place-items: center; width: 34px; height: 34px; margin-left: auto; border-radius: 11px; background: var(--accent); color: var(--accent-ink) }
+.d-suggest section { padding: 13px 17px; border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); animation: sc-sent .6s 2s var(--spring) backwards }
+@keyframes sc-sent { from { translate: 0 -66px; opacity: 0; scale: .95 } }
+.d-suggest small { display: grid; margin-top: 7px; justify-items: start }
+.d-suggest small i { grid-area: 1 / 1; padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 650; background: var(--raised) }
+.d-suggest .a { opacity: 0; animation: sc-gone .3s 3.4s backwards } .d-suggest .b { background: color-mix(in srgb, #35b674 28%, transparent); color: #35b674; animation: sc-out .5s 3.4s var(--spring) backwards }
+/* Reworks: the new one draws over the old one */
+.wipe { position: relative; height: 100%; width: 380px; margin: auto }
+.wipe > div { position: absolute; inset: 0; border-radius: 18px; overflow: hidden; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line) }
+.wipe .now { animation: sc-wipe 1.1s 1.5s var(--ease) backwards }
+@keyframes sc-wipe { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0) } }
+.wipe em { position: absolute; right: 11px; top: 11px; padding: 3px 11px; border-radius: 99px; font-size: 12px; font-weight: 650; background: var(--raised); color: var(--dim) }
+.wipe .now em { background: var(--accent); color: var(--accent-ink) }
+.wipe .edge { position: absolute; left: 100%; top: -7px; bottom: -7px; width: 3px; border-radius: 9px; background: var(--accent); box-shadow: 0 0 18px var(--accent); opacity: 0; animation: sc-edge 1.1s 1.5s var(--ease) }
+@keyframes sc-edge { from { left: 0; opacity: 1 } 90% { opacity: 1 } }
+.n-old { padding: 17px 19px; white-space: pre; line-height: 1.75; font-size: 14px; color: var(--dim) }
+.n-new { padding: 14px 19px; font-size: 14px; line-height: 1.8 }
+.n-new h5 { font: 400 20px/1.4 var(--display) }
+.n-new .t { display: flex; align-items: center; gap: 9px }
+.n-new .t i { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 5px; border: 2px solid var(--accent); color: transparent }
+.n-new .on i, .n-new .late i { background: var(--accent); color: var(--accent-ink) } .n-new .on, .n-new .late { color: var(--dim); text-decoration: line-through }
+.n-new .late, .n-new .late i { animation: sc-tick .3s 3.3s backwards }
+@keyframes sc-tick { from { background: none; color: inherit; text-decoration-color: transparent } }
+.n-new u { position: relative; width: 2px; height: 17px; margin-left: -6px; background: hsl(var(--h) 80% 62%); animation: sc-blink 1s 2.8s 4 }
+@keyframes sc-blink { 50% { opacity: .2 } }
+.n-new u small { position: absolute; left: 0; top: -15px; padding: 1px 6px; border-radius: 6px 6px 6px 0; background: hsl(var(--h) 80% 62%); color: #1b1024; font-size: 10.5px; line-height: 1.3; font-weight: 700 }
+.n-new a { color: var(--accent); text-decoration: underline }
+.n-new .pic { height: 66px; width: 150px; margin-top: 5px }
+.c-old { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 13px }
+.c-old .pic { height: 107px }
+.c-new { padding: 46px 15px 0 }
+.c-new > p { position: absolute; left: 13px; right: 80px; top: 10px; display: flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 11px; background: var(--raised); color: var(--dim); font-size: 13px }
+.c-new > p span { flex: 1; color: var(--ink) }
+.c-new > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px } .c-new .pic { height: 104px }
+.c-new ul { display: grid; gap: 6px; margin-top: 13px }
+.c-new li { display: grid; grid-template-columns: 96px 1fr; align-items: center; font-size: 13px; color: var(--dim) }
+.c-new li i { height: 10px; width: var(--w); border-radius: 0 4px 4px 0; background: var(--accent); animation: sc-bar .9s var(--d) var(--ease) backwards }
+.g-old { display: grid; place-content: center; justify-items: center; gap: 13px; color: var(--dim) }
+.g-old > b { font: 400 66px/1 var(--display); color: var(--accent) } .g-old > span { display: flex; gap: 5px }
+.wipe > div:has(.g-old) { display: grid }
+.g-new { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 46px 15px 15px }
+.g-new section { --side: var(--accent); padding: 10px 13px; border-radius: 14px; background: color-mix(in srgb, var(--side) 17%, transparent) } .g-new .two { --side: var(--ember) }
+.g-new .one { box-shadow: 0 0 0 2px var(--side) }
+.g-new header { display: flex; padding: 0; margin-bottom: 7px; font-size: 13.5px; font-weight: 600 } .g-new header b { margin-left: auto; font-size: 18px }
+.g-new section > span { display: flex; gap: 4px }
+.g-new > p { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 8px 13px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 24%, transparent); font-weight: 650; font-size: 14px }
+.g-new q { grid-column: 1 / -1; display: flex; quotes: none; padding: 4px 13px; font-size: 14px; animation: sc-up .5s 3.1s var(--ease) backwards } .g-new q b { margin-left: auto; color: #35b674; animation: sc-out .5s 3.9s var(--spring) backwards }
+@media (max-width: 760px) {
+  .showcase .tour { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) }
+  .showcase nav { grid-row: auto; flex-direction: row; gap: 5px; padding: 22px 60px 12px 20px; border: 0; background: none; overflow: visible }
+  .showcase nav h3, .showcase nav button span { display: none }
+  .showcase nav button { flex: 1; min-width: 6px; height: 6px; padding: 0; border-radius: 9px; background: var(--raised) }
+  .showcase nav button::after { content: ''; position: absolute; inset: -14px 0 }
+  .showcase nav .past { background: color-mix(in srgb, var(--accent) 55%, var(--raised)) } .showcase nav [aria-current] { background: color-mix(in srgb, var(--accent) 40%, var(--raised)) } .showcase nav button i { height: 100%; }
+  .showcase nav button:not(:has(i))[aria-current] { background: var(--accent) }
+  .showcase .orbit span { offset-path: ellipse(min(290px, 33vw) 118px at 50% 50%) } .showcase .orbit b { font-size: 12px; padding: 4px 9px }
+  .showcase .sc-say { padding: 15px 20px 6px } .showcase footer { padding: 8px 14px 14px 20px; flex-wrap: wrap; justify-content: flex-end } .showcase .count { display: none } .showcase footer > :first-child { margin-right: auto }
+}
+@media (max-width: 460px) { .showcase .demo { scale: .78 } .showcase .sc-show { flex-basis: 236px } .showcase .demo { margin: -24px -60px } }

@@ -2,6 +2,7 @@
 import { create } from 'zustand'
 import type { Room, RoomState } from '../../../shared/types.ts'
 import { api, errorText, get } from '../lib/api.ts'
+import { heardNow, serverNow } from '../lib/clock.ts'
 import { announceRooms, onLive, onReconnect } from '../lib/live.ts'
 import { addBlock, flyTo, seek } from './board.ts'
 import { useSession } from './session.ts'
@@ -9,10 +10,7 @@ import { toast } from './ui.ts'
 
 export const useRooms = create<{ rooms: Record<number, Room>; loaded: boolean }>(() => ({ rooms: {}, loaded: false }))
 
-/** How far the server's clock is ahead. Answers arrive late, never early, so the largest of the last few is closest. */
-const ahead: number[] = []
-const heard = (s: RoomState) => { ahead.push(s.now - Date.now()); if (ahead.length > 12) ahead.shift() }
-export const serverNow = () => Date.now() + (ahead.length ? Math.max(...ahead) : 0)
+const heard = (s: RoomState) => heardNow(s.now)
 /** Where the video should be right now, in seconds. */
 export const spot = (s: RoomState) => Math.max(0, s.pos + (s.playing ? ((serverNow() - s.at) / 1000) * s.rate : 0))
 

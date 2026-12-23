@@ -1,21 +1,27 @@
-/** Release notes, shown once after an update. Your account remembers the version, so other devices stay quiet. */
-import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, X } from 'lucide-react'
+/** Release notes, or for a big release a tour (Showcase.tsx), shown once after an update. Your account remembers the version, so other devices stay quiet. */
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { ChevronDown, Sparkles, X } from 'lucide-react'
+import { part } from '../lib/fresh.ts'
 import { newer, parseNotes, unseen, type Release } from '../lib/notes.ts'
 import { updateMe, useSession } from '../state/session.ts'
 import { useUI } from '../state/ui.ts'
 import { IconButton } from './ui.tsx'
 import './whats-new.css'
 
+/** The release that has a tour. Whoever comes from an older one sees it, once. */
+const TOUR = '1.54.0'
+const Showcase = lazy(() => part(() => import('./Showcase.tsx')))
+
 /** The changelog's bold and code marks. */
 const marked = (s: string) => s.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((p, i) => (p.startsWith('**') ? <b key={i}>{p.slice(2, -2)}</b> : p.startsWith('`') ? <code key={i}>{p.slice(1, -1)}</code> : p))
 
 /** Only the newest is unfolded. The others say in a line what they were about. */
-function Notes({ r, open }: { r: Release; open: boolean }) {
+function Notes({ r, open, onTour }: { r: Release; open: boolean; onTour: () => void }) {
   const about = r.parts.map(p => p.title).filter(Boolean).join(', ') || r.parts[0]?.points[0]?.text.replace(/[*`]/g, '')
   return (
     <details open={open}>
       <summary><h3>Version {r.version}</h3><span>{about}</span><ChevronDown size={16} /></summary>
+      {r.version === TOUR && <button type="button" className="btn tour-again" onClick={onTour}><Sparkles size={15} />Show me around</button>}
       {r.parts.map((p, i) => (
         <section key={i}>{p.title && <h4>{p.title}</h4>}
           <ul>{p.points.map(x => <li key={x.text}>{marked(x.text)}{x.more.length > 0 && <ul>{x.more.map(m => <li key={m}>{marked(m)}</li>)}</ul>}</li>)}</ul></section>))}
@@ -26,7 +32,8 @@ function Notes({ r, open }: { r: Release; open: boolean }) {
 export function WhatsNew() {
   const seen = useSession(s => s.me!.seen), asked = useUI(s => s.notes)
   const updated = !seen || newer(__VERSION__, seen)
-  const open = updated || asked
+  const due = !!seen && newer(TOUR, seen) && !newer(TOUR, __VERSION__), [toured, setToured] = useState(false), [again, setAgain] = useState(false), tour = (due && !toured && !asked) || again
+  const open = (updated || asked) && !tour
   const [list, setList] = useState<Release[]>([])
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -34,27 +41,28 @@ export function WhatsNew() {
     let here = true
     import('../../../CHANGELOG.md?raw').then(m => {
       if (!here) return
-      const all = parseNotes(m.default), news = updated ? unseen(all, __VERSION__, seen) : all
+      const all = parseNotes(m.default), news = asked || !updated ? all : unseen(all, __VERSION__, seen).filter(r => !toured || r.version !== TOUR)
       setList(news)
       // An update without notes counts as read.
       if (updated && !news.length) void updateMe({ seen: __VERSION__ })
       if (news.length && !dialog.current!.open) dialog.current!.showModal()
     }, () => {})
     return () => { here = false }
-  }, [open, updated, seen])
+  }, [open, updated, seen, asked, toured])
   function close() {
     useUI.setState({ notes: false })
     if (updated) void updateMe({ seen: __VERSION__ })
   }
-  return (
+  return (<>
+    {tour && <Suspense fallback={null}><Showcase onClose={() => { setToured(true); setAgain(false) }} onNotes={() => { setToured(true); setAgain(false); useUI.setState({ notes: true }) }} /></Suspense>}
     <dialog ref={dialog} className="whats-new" aria-labelledby="whats-new" onCancel={e => { e.preventDefault(); close() }} onClick={e => { if (e.target === e.currentTarget) close() }}>
       <div className="notes">
         <header><h2 id="whats-new">What’s new</h2><IconButton label="Close" onClick={close}><X size={20} /></IconButton></header>
         <div className="scroll">
-          {list.map((r, i) => <Notes key={r.version} r={r} open={!i} />)}
+          {list.map((r, i) => <Notes key={r.version} r={r} open={!i} onTour={() => { useUI.setState({ notes: false }); setAgain(true) }} />)}
         </div>
         <button className="btn primary" autoFocus onClick={close}>Got it</button>
       </div>
-    </dialog>
+    </dialog></>
   )
 }

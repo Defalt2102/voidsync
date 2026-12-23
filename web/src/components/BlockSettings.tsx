@@ -6,7 +6,7 @@ import { meta } from '../blocks/meta.ts'
 import { registry, type ViewType } from '../blocks/registry.ts'
 import { updateBlock, useBoard } from '../state/board.ts'
 import { useSession } from '../state/session.ts'
-import { accents } from './BlockFrame.tsx'
+import { accents, hueOf } from './BlockFrame.tsx'
 import { spring } from './ui.tsx'
 
 export function BlockSettings({ block, setConfig, onRemove }: { block: Block; setConfig: (c: Record<string, unknown>) => void; onRemove: () => void }) {
@@ -27,6 +27,7 @@ export function BlockSettings({ block, setConfig, onRemove }: { block: Block; se
               <button key={name} type="button" role="radio" aria-checked={block.accent === name} aria-label={name} title={name} style={{ '--hue': hue } as any}
                 onClick={() => updateBlock(block.id, { accent: name })}>{block.accent === name && <Check size={14} />}</button>
             ))}
+            {block.accent && !accents[block.accent] && <button type="button" role="radio" aria-checked aria-label="From a palette" title="From a palette" style={{ '--hue': hueOf(block.accent) } as any}><Check size={14} /></button>}
           </div></div>
       </div>
       <footer><button className="btn danger" onClick={() => { close(); onRemove() }}><Trash2 size={15} />Remove</button><button className="btn primary" onClick={close}>Done</button></footer>

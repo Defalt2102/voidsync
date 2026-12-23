@@ -8,7 +8,7 @@ import { offer } from '../lib/menu.ts'
 import { edgePan, flyTo, GRID, snap, toWorld, updateBlock, useBoard } from '../state/board.ts'
 import { focusOn, groupSize, leaveFocus, moveGroup, nameOf, removeGroup, resizeGroup, tidyGroup } from '../state/groups.ts'
 import { Ties } from './Arrows.tsx'
-import { accents, arrowItem, boardItem } from './BlockFrame.tsx'
+import { accents, arrowItem, boardItem, hueOf } from './BlockFrame.tsx'
 import './mat.css'
 
 export const Mat = memo(function Mat({ id }: { id: string }) {
@@ -89,7 +89,7 @@ export const Mat = memo(function Mat({ id }: { id: string }) {
 
   return (
     <section ref={el} className={`mat ${at ? 'focused' : ''} ${dim ? 'dimmed' : ''}`} data-mat={id} inert={dim} aria-label={`Group ${name}, ${count} ${count === 1 ? 'block' : 'blocks'}`}
-      style={{ transform: place(r.x, r.y), width: r.w, height: r.h, '--unit': 1 / scale, ...(mat.accent && { '--hue': accents[mat.accent] }) } as any}
+      style={{ transform: place(r.x, r.y), width: r.w, height: r.h, '--unit': 1 / scale, ...(mat.accent && { '--hue': hueOf(mat.accent) }) } as any}
       onContextMenu={e => offer(e, at ? [{ label: 'Leave focus', icon: Minimize2, run: leaveFocus }] : [
         { label: 'Focus on this group', icon: Focus, run: () => focusOn(id) }, { label: 'Zoom to this group', icon: Boxes, run: () => flyTo(mat) }, { label: 'Tidy this group', icon: LayoutGrid, run: () => tidyGroup(id) }, arrowItem(mat, e), boardItem(mat),
         { label: 'Rename', icon: Pencil, run: rename }, { label: 'Colour', icon: Palette, more: [{ label: 'Your accent colour', run: () => updateBlock(id, { accent: undefined }) }, ...Object.keys(accents).map(a => ({ label: a[0].toUpperCase() + a.slice(1), run: () => updateBlock(id, { accent: a }) }))] }],

@@ -67,6 +67,8 @@ export async function rated(list: Art[]): Promise<Art[]> {
   for (const a of out) if (a.explicit !== undefined && before.has(a.key) && before.get(a.key)!.explicit === undefined) { setSave(a.key, a); await api('PUT', '/saves', a) }
   return out
 }
+/** Those that are surely SFW. */
+export const onlyRated = async (list: Art[]) => (await rated(list)).filter(a => a.explicit === false)
 /** What may go into a folder for SFW only. Says what's left out, and why. */
 export async function onlySfw(list: Art[], name: string): Promise<Art[]> {
   const all = await rated(list), fine = all.filter(a => a.explicit === false), bad = all.filter(a => a.explicit).length, unknown = all.length - fine.length - bad
@@ -103,6 +105,17 @@ export async function putInFolder(given: Art | Art[], folder: number | null, und
   const name = folders.find(f => f.id === folder)?.name, n = keys.length
   toast(folder ? `${n > 1 ? `${n} artworks put` : 'Put'} in “${name ?? 'the new folder'}”.` : `${n > 1 ? `${n} artworks taken` : 'Taken'} out of the folder.`,
     { label: 'Undo', run: async () => { for (const back of new Set(old.map(at))) await putInFolder(old.filter(a => at(a) === back && useLibrary.getState().saved.has(a.key)), back, false) } })
+}
+/** Takes several out of the collection. Undo puts them back where they were. */
+export async function removeSaves(keys: string[], said: (n: number) => string) {
+  const before = new Map(useLibrary.getState().saves.map(a => [a.key, a])), arts = keys.filter(k => before.has(k))
+  if (!arts.length) return
+  const off = new Set(arts)
+  setSaves(useLibrary.getState().saves.filter(a => !off.has(a.key))); setPlaces(arts, null)
+  try {
+    const gone = await api<{ key: string; created: number; folder: number | null }[]>('POST', '/saves/remove', { keys: arts })
+    toast(said(gone.length), { label: 'Undo', run: () => void (async () => { for (let i = 0; i < gone.length; i += 100) await api('POST', '/saves/restore', gone.slice(i, i + 100).map(({ key, ...g }) => ({ art: before.get(key), ...g }))) })().then(loadLibrary).catch(e => toast(errorText(e))) })
+  } catch (e) { toast(errorText(e)); void loadLibrary().catch(() => {}) }
 }
 export const newFolder = (name: string) => api<Folder>('POST', '/folders', { name })
 /** A name nobody has to think about. */

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Drama, EyeOff, Film, FolderDown, FolderHeart, GalleryThumbnails, Hourglass, Images, ListChecks, Maximize2, PencilLine, Play, RadioTower, TvMinimalPlay, UsersRound, type LucideIcon } from 'lucide-react'
+import { Drama, EyeOff, Film, FolderDown, FolderHeart, GalleryThumbnails, Hourglass, Images, ListChecks, ListOrdered, Maximize2, PencilLine, Play, RadioTower, Swords, TvMinimalPlay, UsersRound, type LucideIcon } from 'lucide-react'
 import type { Art, Attachment as Shared, Joint } from '../../../../shared/types.ts'
 import { SaveButton } from '../../components/SaveButton.tsx'
 import { errorText } from '../../lib/api.ts'
@@ -7,7 +7,9 @@ import { joinRoom, needRooms, openRoom, useRooms } from '../../state/rooms.ts'
 import { joinAlbum, openAlbum, useAlbums } from '../../state/albums.ts'
 import { joinList, needLists, openList, useLists } from '../../state/lists.ts'
 import { desks } from '../../state/desks.ts'
+import { duels } from '../../state/duels.ts'
 import { countdowns, drawings, games } from '../../state/joints.ts'
+import { tiers } from '../../state/tiers.ts'
 import { showArtist } from '../../state/board.ts'
 import { useSession } from '../../state/session.ts'
 import { toast } from '../../state/ui.ts'
@@ -43,7 +45,7 @@ function Bare({ a }: { a: Shared }) {
   if (a.kind === 'list') return <ListInvite a={a} />
   if (a.kind === 'room') return <RoomInvite a={a} />
   if (a.kind === 'album') return <AlbumInvite a={a} />
-  if (a.kind === 'drawing' || a.kind === 'countdown' || a.kind === 'game' || a.kind === 'desk') return <JointInvite a={a} />
+  if (a.kind === 'drawing' || a.kind === 'countdown' || a.kind === 'game' || a.kind === 'tier' || a.kind === 'duel' || a.kind === 'desk') return <JointInvite a={a} />
   if (a.kind === 'gallery') return <div className="shared invite"><GalleryThumbnails size={22} /><span><b>{a.title}</b><small>Galleries are shared on shared boards now</small></span></div>
   // Drawn by the message, which has the votes.
   if (a.kind === 'poll') return null
@@ -84,8 +86,8 @@ function AlbumInvite({ a }: { a: Extract<Shared, { kind: 'album' }> }) {
   return <Invite icon={FolderHeart} name={album?.name ?? a.title} about={album ? `${album.count} artwork${album.count === 1 ? '' : 's'}` : 'Shared folder'}
     on={!!album} loaded={loaded} open={async () => openAlbum(album ? a.album : await joinAlbum(a.code))} />
 }
-type Joined = Extract<Shared, { kind: 'drawing' | 'countdown' | 'game' | 'desk' }>
-const JOINED = { drawing: { icon: PencilLine, about: 'Drawing board', store: drawings }, countdown: { icon: Hourglass, about: 'Countdown', store: countdowns }, game: { icon: Drama, about: 'Guess the character', store: games }, desk: { icon: UsersRound, about: 'Shared board', store: desks } }
+type Joined = Extract<Shared, { kind: 'drawing' | 'countdown' | 'game' | 'tier' | 'duel' | 'desk' }>
+const JOINED = { drawing: { icon: PencilLine, about: 'Drawing board', store: drawings }, countdown: { icon: Hourglass, about: 'Countdown', store: countdowns }, game: { icon: Drama, about: 'Guess the character', store: games }, tier: { icon: ListOrdered, about: 'Tier list', store: tiers }, duel: { icon: Swords, about: 'Art duel', store: duels }, desk: { icon: UsersRound, about: 'Shared board', store: desks } }
 function JointInvite({ a }: { a: Joined }) {
   const { icon, about } = JOINED[a.kind], store = JOINED[a.kind].store as typeof drawings, id = (a as any)[a.kind] as number
   const it: Joint | undefined = store.use(s => s.all[id]), loaded = store.use(s => s.loaded)
@@ -102,7 +104,7 @@ function Invite({ icon: Icon, name, about, on, loaded, open }: { icon: LucideIco
   )
 }
 
-function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' | 'album' | 'poll' | 'drawing' | 'countdown' | 'game' | 'desk' | 'gallery' }> }) {
+function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' | 'album' | 'poll' | 'drawing' | 'countdown' | 'game' | 'tier' | 'duel' | 'desk' | 'gallery' }> }) {
   const { src, failed, onError } = useRemoteImage(a.src)
   const [gone, setGone] = useState(false)
   if (failed && a.kind === 'art') return <p><a href={a.link} target="_blank" rel="noreferrer">{a.title || 'Open the artwork'}</a></p>

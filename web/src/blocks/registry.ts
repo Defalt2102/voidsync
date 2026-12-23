@@ -1,6 +1,6 @@
 /** Block type → icon and lazily loaded UI. To add a block: a file here, an entry here, an entry in meta.ts. */
 import { lazy, type ComponentType } from 'react'
-import { Activity, Bot, Boxes, CalendarDays, Clapperboard, Clock, Dices, Drama, Frame, GalleryThumbnails, Hourglass, Image, Images, Library, ListChecks, MessageSquareText, MessagesSquare, MonitorPlay, Newspaper, Palette, PencilLine, Radio, RadioTower, StickyNote, TvMinimalPlay, type LucideIcon } from 'lucide-react'
+import { Activity, Bookmark, Bot, Boxes, Cake, CalendarDays, CalendarRange, Clapperboard, Clock, Dices, Drama, Frame, GalleryThumbnails, Hourglass, Image, Images, Library, Lightbulb, ListChecks, ListOrdered, MessageSquareText, MessagesSquare, MonitorPlay, Newspaper, Palette, PencilLine, Pipette, Presentation, Radio, RadioTower, StickyNote, Swords, TvMinimalPlay, type LucideIcon } from 'lucide-react'
 import type { Block, BlockType } from '../../../shared/types.ts'
 import { part } from '../lib/fresh.ts'
 import { XLogo } from './XLogo.tsx'
@@ -41,5 +41,13 @@ export const registry: Record<ViewType, ReturnType<typeof load>> & { group: { ic
   pick: load(Dices, () => import('./pick.tsx')),
   activity: load(Activity, () => import('./activity.tsx')),
   bot: load(Bot, () => import('./bot.tsx')),
+  tiers: load(ListOrdered, () => import('./tiers.tsx')),
+  duel: load(Swords, () => import('./duel.tsx')),
+  slides: load(Presentation, () => import('./slides.tsx')),
+  palette: load(Pipette, () => import('./palette.tsx')),
+  watchlist: load(Bookmark, () => import('./watchlist.tsx')),
+  birthdays: load(Cake, () => import('./birthdays.tsx')),
+  season: load(CalendarRange, () => import('./season.tsx')),
+  suggest: load(Lightbulb, () => import('./suggest.tsx')),
   clock: load(Clock, () => import('./clock.tsx')),
 }

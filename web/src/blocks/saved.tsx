@@ -1,18 +1,22 @@
-/** The collection: saved artworks, sorted into folders. */
+/** The collection: saved artworks, sorted into folders. Searching, duplicates and statistics are in saved/. */
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
-import { Folder as Closed, FolderHeart, FolderMinus, FolderOpen, FolderPlus, Pencil, Shield, ShieldCheck, SquareCheck, SquareX, Trash2, UserRound, UsersRound, X } from 'lucide-react'
+import { Folder as Closed, FolderHeart, FolderMinus, FolderOpen, FolderPlus, Pencil, Search as SearchIcon, Shield, ShieldCheck, SquareCheck, SquareX, Trash2, UserRound, UsersRound, X } from 'lucide-react'
 import type { Album, Art, Folder } from '../../../shared/types.ts'
 import { Head, Manage, Share, Start, type Kit } from '../components/Joint.tsx'
 import { IconButton, Segmented, Toggle } from '../components/ui.tsx'
 import { api, errorText } from '../lib/api.ts'
 import { ART, artsBehind, PIC } from '../lib/drag.ts'
 import { folderItem, offer, openMenu } from '../lib/menu.ts'
+import { sift, type Pick } from '../lib/sift.ts'
 import { newFolder, putInFolder, setSfw, useLibrary } from '../state/library.ts'
 import { addAllToAlbum, createAlbum, deleteAlbum, joinAlbum, openArts, setAlbumSfw, takeFromAlbum, useAlbums } from '../state/albums.ts'
 import { useSession } from '../state/session.ts'
 import { toast } from '../state/ui.ts'
 import { ArtWall, sizes, type Picking } from './ArtWall.tsx'
 import type { BlockProps } from './registry.ts'
+import { Search, type Panel } from './saved/Search.tsx'
+import { Stats } from './saved/Stats.tsx'
+import { Twins } from './saved/Twins.tsx'
 import './feed.css'
 import './saved.css'
 
@@ -88,7 +92,9 @@ export function View({ config, setConfig }: BlockProps) {
   const place: Place = albums[albumOf(config.folder)] ? config.folder : folders.some(f => f.id === config.folder) || (config.folder === 'none' && folders.length) ? config.folder : 'all'
   const album = albums[albumOf(place)], inside = album && arts[album.id]
   useEffect(() => { if (album && !inside) void openArts(album.id) }, [album?.id])
-  const items = useMemo(() => (inside ? inside.map(x => x.art) : album ? [] : place === 'all' ? saves : saves.filter(a => (places[a.key] ?? 'none') === place)), [saves, places, place, inside])
+  const all = useMemo(() => (inside ? inside.map(x => x.art) : album ? [] : place === 'all' ? saves : saves.filter(a => (places[a.key] ?? 'none') === place)), [saves, places, place, inside])
+  const [q, setQ] = useState(''), [picks, setPicks] = useState<Pick[]>([]), [panel, setPanel] = useState<Panel>(null), searching = !!q.trim() || picks.length > 0
+  const items = useMemo(() => sift(all, picks, q), [all, picks, q]), look = (p: Pick[], text: string) => { setPicks(p); setQ(text); setPanel(null); setStarting(false); if (scroller.current) scroller.current.scrollTop = 0 }
   // Someone else's explicit picture is blurred for people who haven't turned those on.
   const others = useMemo(() => new Set(inside?.filter(x => x.by !== me.id && x.art.explicit !== false).map(x => x.art.key)), [inside, me.id])
   const counts = useMemo(() => { const n = new Map<number, number>(); for (const id of Object.values(places)) n.set(id, (n.get(id) ?? 0) + 1); return n }, [places])
@@ -116,10 +122,11 @@ export function View({ config, setConfig }: BlockProps) {
     if (e.key === 'Escape') setPicked(null); else if (e.key.toLowerCase() === 'a' && (e.ctrlKey || e.metaKey)) setPicked(new Set(items.map(a => a.key))); else return
     e.preventDefault(); e.stopPropagation()
   }
-  const open = (folder: Place) => { setPicked(null); last.current = ''; setStarting(false); setShare(false); setConfig({ folder }); if (scroller.current) scroller.current.scrollTop = 0 }
+  const open = (folder: Place) => { setPicked(null); last.current = ''; setStarting(false); setShare(false); if (panel === 'twins') setPanel(null); setConfig({ folder }); if (scroller.current) scroller.current.scrollTop = 0 }
   const tab = (to: Place, label: string, count: number, folder?: Folder, album?: Album) => <Tab key={to} to={to} folder={folder} album={album} label={label} count={count} on={place === to} onOpen={() => open(to)} onPut={arts => { put(arts, to); sorted() }} ready={sorting.on && place !== to && (to !== 'all' || !!album)} />
   return (
     <div className="collection" onDragStartCapture={sorting.start} onKeyDown={keys}>
+      {loaded && (saves.length > 0 || album) && <Search items={all} q={q} picks={picks} onLook={look} panel={panel} onPanel={p => { setPicked(null); setStarting(false); setPanel(p) }} />}
       {loaded && <div className="folders" role="group" aria-label="Folders">
         {tab('all', 'All', saves.length)}
         {folders.map(f => tab(f.id, f.name, counts.get(f.id) ?? 0, f))}
@@ -127,16 +134,18 @@ export function View({ config, setConfig }: BlockProps) {
         {Object.values(albums).map(a => tab(`a${a.id}`, a.name, a.count, undefined, a))}
         {adding ? <Name value="" onDone={name => { setAdding(null); if (name) run(newFolder(name).then(f => { if (!adding.length) return open(f.id); sorted(); return putInFolder(adding, f.id) })) }} />
           : <button className={`folder ${take.over ? 'over' : ''} ${sorting.on ? 'ready' : ''}`} {...take.on} onClick={() => setAdding([])}><FolderPlus size={15} /><span>New folder</span></button>}
-        <button className="folder" aria-expanded={starting} title="Collect together with others" onClick={() => setStarting(!starting)}><UsersRound size={15} /><span>Share a folder</span></button>
-        {items.length > 0 && !starting && <button className="folder" aria-pressed={!!picked} title="Select several, to sort them together" onClick={() => setPicked(picked ? null : new Set())}><SquareCheck size={15} /><span>Select</span></button>}
+        <button className="folder" aria-expanded={starting} title="Collect together with others" onClick={() => { setPanel(null); setStarting(!starting) }}><UsersRound size={15} /><span>Share a folder</span></button>
+        {items.length > 0 && !starting && !panel && <button className="folder" aria-pressed={!!picked} title="Select several, to sort them together" onClick={() => setPicked(picked ? null : new Set())}><SquareCheck size={15} /><span>Select</span></button>}
       </div>}
-      {starting ? <div className="scroll pad"><Start kit={kit} mine={albums} onPick={id => open(`a${id}`)} /></div> : <>
+      {starting ? <div className="scroll pad"><Start kit={kit} mine={albums} onPick={id => open(`a${id}`)} /></div>
+        : panel === 'twins' ? <Twins onDone={() => setPanel(null)} />
+        : panel === 'stats' ? <div className="scroll"><Stats items={items} own={!album} where={`${place === 'all' ? 'Your whole collection' : place === 'none' ? 'What’s in no folder' : `The folder “${album?.name ?? folders.find(f => f.id === place)?.name}”`}${searching ? ', as searched' : ''}`} onPick={p => look([...picks, p], '')} onFolder={place === 'all' ? id => { setPanel(null); open(id) } : undefined} /></div> : <>
       {album && <div className="joint shared-folder"><Head kit={kit} it={album} share={share} onShare={setShare} />{share && <Share kit={kit} it={album} />}</div>}
       <div className="shelf" {...drop.on}><div className="scroll feed" ref={scroller}>
         {items.length ? <ArtWall pick={pick} items={items} size={config.size} scroller={scroller} veil={album && !me.explicit ? a => others.has(a.key) : undefined}
           more={a => [album && { label: 'Take out of this folder', icon: FolderMinus, run: () => takeFromAlbum(album.id, a.key) },
-            { label: 'Select', icon: SquareCheck, run: () => pick.toggle(a, false) }, !!a.artistKey && byArtist(a).length > 1 && { label: `Select all ${byArtist(a).length} by ${a.artist}`, icon: UserRound, run: () => { setPicked(new Set([...(picked ?? []), ...byArtist(a).map(x => x.key)])) } }]} />
-          : (album ? inside : loaded) && <div className="state">{album ? <><p>This folder is empty.</p><p className="dim">Drag artworks onto it, or right-click one and pick “Put in a folder”. Everyone in it sees them at once.</p></> : !saves.length ? <><p>Your collection is empty.</p><p className="dim">Press the star on any artwork, or drag it here.</p></>
+            { label: 'Select', icon: SquareCheck, run: () => pick.toggle(a, false) }, !!a.artist && { label: `Search for ${a.artist}`, icon: SearchIcon, run: () => look([{ kind: 'artist', value: a.artist }], '') }, !!a.artistKey && byArtist(a).length > 1 && { label: `Select all ${byArtist(a).length} by ${a.artist}`, icon: UserRound, run: () => { setPicked(new Set([...(picked ?? []), ...byArtist(a).map(x => x.key)])) } }]} />
+          : (album ? inside : loaded) && <div className="state">{searching && all.length ? <><p>Nothing fits that.</p>{place !== 'all' && !album ? <button className="btn" onClick={() => open('all')}>Search the whole collection</button> : <p className="dim">Every word has to be in the artist, tags or title. A minus in front leaves something out.</p>}</> : album ? <><p>This folder is empty.</p><p className="dim">Drag artworks onto it, or right-click one and pick “Put in a folder”. Everyone in it sees them at once.</p></> : !saves.length ? <><p>Your collection is empty.</p><p className="dim">Press the star on any artwork, or drag it here.</p></>
             : place === 'none' ? <p>Everything is in a folder.</p> : <><p>This folder is empty.</p><p className="dim">Drag artworks onto its name, or right-click one and pick “Put in a folder”.</p></>}</div>}
       </div>{drop.over && <div className="drop-here">{place === 'all' || place === 'none' ? 'Drop to save here' : 'Drop to put it in this folder'}</div>}</div>
       {picked && <div className="picking" role="toolbar" aria-label="Selected artworks">

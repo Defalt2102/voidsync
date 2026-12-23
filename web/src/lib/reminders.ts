@@ -7,8 +7,10 @@ import { nextOf } from './countdown.ts'
 import { needShows, useShows } from './releases.ts'
 import { setReminders, useCompanion } from './companion.ts'
 import { everything, playVideo, useBoard } from '../state/board.ts'
+import { needBirthdays, useBirthdays } from '../state/birthdays.ts'
 import { countdowns } from '../state/joints.ts'
 import { useSession } from '../state/session.ts'
+import { called } from '../state/social.ts'
 import { useUI } from '../state/ui.ts'
 
 export interface Reminder { id: string; /** When to show it. */ at: number; title: string; text: string; url?: string }
@@ -25,12 +27,19 @@ const before = (min: number) => (min >= 1440 ? 'Tomorrow at this time' : min >= 
 
 function collect(blocks: Block[]): Reminder[] {
   const all = new Map<string, Reminder>(), { all: known } = countdowns.use.getState()
-  const add = (id: string, start: number, min: number, title: string, url?: string) => { const at = start - min * 60_000; if (at > Date.now()) all.set(id, { id, at, title: title.slice(0, 200), text: before(min), url }) }
+  const add = (id: string, start: number, min: number, title: string, url?: string, text = before(min)) => { const at = start - min * 60_000; if (at > Date.now()) all.set(id, { id, at, title: title.slice(0, 200), text, url }) }
   for (const b of blocks) {
     if (b.type === 'calendar') for (const [url, s] of Object.entries((b.config.remind ?? {}) as Record<string, { at: number; title: string }>)) add(url, s.at, Number(b.config.ahead ?? 10), s.title, url)
     if (b.type === 'releases' && b.config.remind) for (const s of (b.config.shows ?? []) as { id: number; title: string }[]) { const next = useShows.getState().shows[s.id]?.next; if (next) add(`episode-${s.id}-${next.episode}`, next.at, 0, `${s.title}, episode ${next.episode}`) }
     const c = b.type === 'countdown' && b.config.remind !== undefined && b.config.remind !== 'off' ? known[b.config.id] : null, when = c && nextOf(c)
     if (c && when) add(`countdown-${c.id}`, when, Number(b.config.remind), c.name)
+  }
+  const cakes = blocks.filter(b => b.type === 'birthdays').map(b => b.config.remind ?? 'day').filter(r => r !== 'off'), me = useSession.getState().me!.id
+  if (cakes.length) for (const { user, day } of useBirthdays.getState().list) if (user.id !== me) {
+    // In the morning, wherever this computer is.
+    const [m, d] = day.split('-').map(Number), when = nextOf({ at: new Date(2024, m - 1, d, 9).getTime(), yearly: true })!, name = called(user)
+    add(`birthday-${user.id}-${new Date(when).getFullYear()}`, when, 0, `It’s ${name}’s birthday today`, undefined, 'Time for a message!')
+    if (cakes.includes('both')) add(`birthday-${user.id}-${new Date(when).getFullYear()}-before`, when, 1440, `Tomorrow is ${name}’s birthday`, undefined, 'One day left to think of something.')
   }
   return [...all.values()].sort((a, b) => a.at - b.at).slice(0, 200)
 }
@@ -43,6 +52,7 @@ function soon() {
     const blocks = Object.values(everything()), due = blocks.some(b => b.type === 'countdown' && b.config.remind !== undefined)
     // An unfinished list would take reminders away.
     if (due && !countdowns.use.getState().loaded) return countdowns.need()
+    if (blocks.some(b => b.type === 'birthdays') && !useBirthdays.getState().loaded) return needBirthdays()
     const shows = blocks.filter(b => b.type === 'releases' && b.config.remind).flatMap(b => (b.config.shows ?? []).map((s: { id: number }) => s.id) as number[])
     if (shows.some(id => !useShows.getState().shows[id])) return needShows(shows)
     const list = collect(blocks), key = JSON.stringify(list)
@@ -52,6 +62,7 @@ function soon() {
 }
 useBoard.subscribe((s, p) => { if (s.blocks !== p.blocks || s.elsewhere !== p.elsewhere || s.loaded !== p.loaded) soon() })
 countdowns.use.subscribe(soon)
+useBirthdays.subscribe(soon)
 useShows.subscribe((s, p) => { if (s.shows !== p.shows) soon() })
 useCompanion.subscribe((s, p) => { if (s.version !== p.version || s.starts !== p.starts) { told = ''; soon() } if (s.open && s.open !== p.open) playVideo(s.open.url) })
 useSession.subscribe((s, p) => { if (!s.me && p.me) { told = ''; if (canRemind(useCompanion.getState().version)) void setReminders([]).catch(() => {}) } })

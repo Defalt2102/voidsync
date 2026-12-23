@@ -36,6 +36,9 @@ function Rest() {
   const steps = (label: string, key: 'round' | 'text', options: [number, string][]) => <div className="field"><span className="label">{label}</span><Segmented label={label} value={String(look[key])} options={options.map(([n, l]) => [String(n), l])} onChange={v => set({ [key]: +v })} /></div>
   return <>
     {!phone && <div className="field"><span className="label">Background</span><Segmented label="Background" value={look.back} options={[['dots', 'Dots'], ['grid', 'Grid'], ['stars', 'Stars'], ['plain', 'Plain']]} onChange={back => set({ back })} /></div>}
+    <div className="field"><span className="pair label">Colour of the background{look.tint && <button type="button" className="link" onClick={() => set({ tint: null })}>Usual violet</button>}</span>
+      <input className="hue" type="range" min={0} max={359} value={Math.round(look.tint?.[0] ?? 297)} aria-label="Colour of the background" onChange={e => set({ tint: [+e.target.value, look.tint?.[1] ?? 1] }, 350)} />
+      <small>The Palette block can take it from a picture.</small></div>
     {!phone && <label className="field"><span className="pair label">See-through blocks<output>{look.clear ? `${look.clear} %` : 'Off'}</output></span><input type="range" min={0} max={MAX_CLEAR} step={5} value={look.clear} aria-label="See-through blocks" onChange={e => set({ clear: +e.target.value }, 350)} /></label>}
     {steps('Corners', 'round', [[0.3, 'Sharp'], [1, 'Soft'], [1.5, 'Round']])}
     {steps('Text size', 'text', [[0.92, 'Small'], [1, 'Normal'], [1.12, 'Large'], [1.25, 'Larger']])}

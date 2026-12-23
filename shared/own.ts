@@ -2,21 +2,21 @@
 import type { Block } from './types.ts'
 
 /** Never leaves a person's browser on a shared board: which chat is open, reminders, and whether explicit pictures show. */
-export const OWN = ['pin', 'glass', 'open', 'folder', 'explicit', 'sensitive', 'remind', 'play', 'quiet']
+export const OWN = ['pin', 'glass', 'open', 'folder', 'explicit', 'sensitive', 'remind', 'play', 'quiet', 'tab', 'mine']
 /** Points at something of someone's, such as a checklist, or is how far they are. A template leaves it out. */
-const TIED = ['list', 'room', 'id', 'url', 'queue', 'artist', 'seen', 'ratio']
+const TIED = ['list', 'room', 'id', 'url', 'queue', 'artist', 'seen', 'ratio', 'show', 'run', 'by', 'rev', 'src', 'shades', 'art', 'frame', 'covered']
 
 const without = (config: Block['config'], keys: string[]) => Object.fromEntries(Object.entries(config).filter(([k]) => !keys.includes(k)))
 export const common = (b: Block): Block => ({ ...b, config: without(b.config, OWN) })
 /** Only the layout and what the blocks are set to. What's written in notes is left out unless asked for. */
 export const bare = (b: Block, notes = false): Block => {
   const { board: _, ...rest } = b, config = without(b.config, [...OWN, ...TIED, ...(notes ? [] : ['text'])])
-  return { ...rest, config: b.type === 'note' ? { text: '', ...config } : config }
+  return { ...rest, config: b.type === 'note' ? { text: '', ...config, ...(notes && { text: String(config.text ?? '').split('\n').filter(l => !/^!\[[^\]]*\]\(pic:/.test(l)).join('\n') }) } : config }
 }
 
 /** What a block shows that several people own together, as the kinds in server/users.ts. */
-export function jointOf(b: Pick<Block, 'type' | 'config'>): ['list' | 'room' | 'drawing' | 'countdown' | 'game' | 'gallery', number] | null {
-  const [kind, id] = ({ checklist: ['list', b.config.list], room: ['room', b.config.room], radio: ['room', b.config.room], draw: ['drawing', b.config.id], countdown: ['countdown', b.config.id], guess: ['game', b.config.id], gallery: ['gallery', b.config.id], frame: ['gallery', b.config.id] } as Record<string, any>)[b.type] ?? []
+export function jointOf(b: Pick<Block, 'type' | 'config'>): ['list' | 'room' | 'drawing' | 'countdown' | 'game' | 'gallery' | 'tier' | 'duel', number] | null {
+  const [kind, id] = ({ checklist: ['list', b.config.list], room: ['room', b.config.room], radio: ['room', b.config.room], draw: ['drawing', b.config.id], countdown: ['countdown', b.config.id], guess: ['game', b.config.id], gallery: ['gallery', b.config.id], frame: ['gallery', b.config.id], note: ['gallery', b.config.id], tiers: ['tier', b.config.id], duel: ['duel', b.config.id] } as Record<string, any>)[b.type] ?? []
   return Number.isInteger(id) && id > 0 ? [kind, id] : null
 }
 

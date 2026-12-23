@@ -9,6 +9,8 @@ import { auth } from './auth.ts'
 import { board } from './board.ts'
 import { countdowns } from './countdowns.ts'
 import { desks } from './desks.ts'
+import { duels } from './duels.ts'
+import { suggestions } from './suggestions.ts'
 import { templates } from './templates.ts'
 import { drawings } from './drawings.ts'
 import { galleries } from './galleries.ts'
@@ -29,6 +31,8 @@ import { activity } from './activity.ts'
 import { albums } from './albums.ts'
 import { people } from './people.ts'
 import { social } from './social.ts'
+import { tiers } from './tiers.ts'
+import { watchlist } from './watchlist.ts'
 import { samples } from './demo.ts'
 import { relay } from './relay.ts'
 import { feedRoutes, relaying } from './feeds.ts'
@@ -75,7 +79,8 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
 
   /** A new name, picture or banner shows up at once for everyone who knows this person. */
   const changed = (me: Me) => { hub.send([me.id], { t: 'me', me }); hub.send([me.id, ...contactIds(db, me.id)], { t: 'social' }) }
-  const uploads = files(db, o.dbPath === ':memory:' ? mkdtempSync(join(tmpdir(), 'voidsync-')) : resolve(dirname(o.dbPath), 'files'), changed)
+  const data = o.dbPath === ':memory:' ? mkdtempSync(join(tmpdir(), 'voidsync-')) : resolve(dirname(o.dbPath))
+  const uploads = files(db, o.dbPath === ':memory:' ? data : join(data, 'files'), changed)
   const boss = admin(db, hub)
   const { router, requireUser } = auth(db, {
     signOut: hash => hub.dropSession(hash),
@@ -87,7 +92,9 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   const api = express.Router()
   api.use(csrfGuard, express.json({ limit: '300kb' }), boss.gate, router)
   seeing(db, hub)
-  api.use(requireUser, boss.router, bots.router, board(db, hub), uploads.router, social(db, hub, uploads), gifs(db, hub), lists(db, hub), rooms(db, hub), roomChat(db, hub, uploads), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), activity(db, hub), people(db, hub), emoji.router, discord(db, hub, changed).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify), ...(relaying(feeds) ? [relay()] : []))
+  api.use(requireUser, boss.router, bots.router, board(db, hub), uploads.router, social(db, hub, uploads), gifs(db, hub), lists(db, hub), rooms(db, hub), roomChat(db, hub, uploads), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), tiers(db, hub), duels(db, hub), watchlist(db, hub), suggestions(db, hub, join(data, 'suggestions.jsonl')), activity(db, hub), people(db, hub), emoji.router, discord(db, hub, changed).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify), ...(relaying(feeds) ? [relay()] : []))
+  // For what happens for everyone at once, such as slideshows on shared boards.
+  api.get('/clock', (_req, res) => { res.json({ now: Date.now() }) })
   api.use(() => { throw new HttpError(404, 'There’s nothing at this address.') })
   app.use('/api', api)
 

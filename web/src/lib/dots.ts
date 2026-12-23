@@ -116,8 +116,9 @@ export function startDots(el: HTMLCanvasElement) {
     wake()
   }
   const theme = () => {
-    const css = getComputedStyle(document.documentElement)
-    color = css.getPropertyValue('--dot').trim(); accent = css.getPropertyValue('--dot-lit').trim(); ink = css.getPropertyValue('--ink').trim(); ember = css.getPropertyValue('--ember').trim()
+    // As the browser works them out, since a canvas doesn't do sums.
+    const css = getComputedStyle(el), real = (name: string) => { el.style.color = `var(${name})`; return css.color }
+    color = real('--dot'); accent = real('--dot-lit'); ink = real('--ink'); ember = real('--ember')
     wake()
   }
   const move = (e: PointerEvent) => {
@@ -129,7 +130,7 @@ export function startDots(el: HTMLCanvasElement) {
   }
   const away = () => { mouse.target = 0; wake() }
   const watch = new MutationObserver(theme)
-  watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'style'] })
+  watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-tint', 'style'] })
   addEventListener('resize', resize)
   addEventListener('pointermove', move, { passive: true })
   document.documentElement.addEventListener('pointerleave', away)

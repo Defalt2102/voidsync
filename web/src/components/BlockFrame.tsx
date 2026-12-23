@@ -23,6 +23,8 @@ import { Glass, glassOf } from './Glass.tsx'
 import { IconButton } from './ui.tsx'
 
 export const accents: Record<string, number> = { violet: 300, orchid: 335, rose: 12, ember: 60, teal: 185, azure: 250 }
+/** A block's own colour: one of these, or a hue of its own, as taken from a picture. */
+export const hueOf = (accent: string) => accents[accent] ?? (Number(accent) || 0)
 
 function groupItem(b: Block): Item | null {
   const { blocks, focus } = useBoard.getState()
@@ -195,7 +197,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
 
   return (
     <article ref={el} className={`block block-${block.type} ${block.type === 'deskchat' ? 'block-chat' : ''} ${away ? 'dimmed' : ''} ${pinned ? `pinned ${pinned.x + pinned.w > innerWidth - 392 ? 'on-right' : ''}` : ''}`} popover={pinned ? 'manual' : undefined} inert={away} data-block={id} aria-label={title}
-      style={{ transform: place(shown.x, shown.y), width: shown.w, height: shown.h, zIndex: spot ? block.z + 2 : block.z, order: Math.round(block.y / 200) * 1000 + Math.round(block.x / 24), ...(pinned && { '--clear': glassOf(block) / 100 }), ...(block.accent && { '--hue': accents[block.accent] }) } as any}
+      style={{ transform: place(shown.x, shown.y), width: shown.w, height: shown.h, zIndex: spot ? block.z + 2 : block.z, order: Math.round(block.y / 200) * 1000 + Math.round(block.x / 24), ...(pinned && { '--clear': glassOf(block) / 100 }), ...(block.accent && { '--hue': hueOf(block.accent) }) } as any}
       onPointerDownCapture={() => raise(id)}
       onContextMenu={e => offer(e, [
         !(pinned && inCinema()) && { label: 'Block settings', icon: Settings2, run: () => useBoard.setState({ settings: id }) }, pin, !spot && !pinned && { label: 'Zoom to this block', icon: Focus, run: () => flyTo(block) },

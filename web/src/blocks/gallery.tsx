@@ -7,8 +7,9 @@ import { IconButton, Segmented, spring } from '../components/ui.tsx'
 import { errorText } from '../lib/api.ts'
 import { dragPic } from '../lib/drag.ts'
 import { copyItem, offer, openOne, windowItem, type Section } from '../lib/menu.ts'
+import { lifted, useIntake } from '../lib/intake.ts'
 import { useOverlay } from '../lib/overlay.ts'
-import { maybePictures, sourcesIn, type Source } from '../lib/pictures.ts'
+import { maybePictures, type Source } from '../lib/pictures.ts'
 import { useRemoteImage } from '../lib/remoteImage.ts'
 import { canCopyPictures, copyPicture, savePicture } from '../lib/save.ts'
 import { deskId } from '../state/desks.ts'
@@ -27,29 +28,6 @@ const HEIGHTS = { s: 88, m: 140, l: 220 }
 const none: never[] = []
 const say = (p: Promise<unknown>, done?: string) => void p.then(() => done && toast(done), e => toast(errorText(e)))
 
-/** The one being moved within a gallery. Browsers don't tell while it's still in the air. */
-let held: { gallery: number; id: string } | null = null
-
-/** Takes pictures dropped anywhere on the block, and pasted while pointing at it. */
-function useIntake(take: (s: Source[], at?: { x: number; y: number }) => void, own?: number) {
-  const [over, setOver] = useState(false), el = useRef<HTMLDivElement>(null), latest = useRef(take)
-  latest.current = take
-  useEffect(() => {
-    const paste = (e: ClipboardEvent) => {
-      if (!e.clipboardData || !el.current?.matches(':hover, :focus-within') || (e.target as Element).closest?.('input, textarea, [contenteditable=true]')) return
-      const found = sourcesIn(e.clipboardData)
-      if (found.length) { e.preventDefault(); latest.current(found) }
-    }
-    addEventListener('paste', paste)
-    return () => removeEventListener('paste', paste)
-  }, [])
-  return { over, on: {
-    ref: el,
-    onDragOver: (e: DragEvent) => { if ((!held || held.gallery !== own) && maybePictures(e.dataTransfer.types)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true) } },
-    onDragLeave: (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) },
-    onDrop: (e: DragEvent) => { setOver(false); if ((held && held.gallery === own) || !maybePictures(e.dataTransfer.types)) return; e.preventDefault(); take(sourcesIn(e.dataTransfer), { x: e.clientX, y: e.clientY }) },
-  } }
-}
 function Pick({ onFiles, children, label, className }: { onFiles: (f: Source[]) => void; children: React.ReactNode; label?: string; className: string }) {
   const file = useRef<HTMLInputElement>(null)
   return <><button type="button" className={className} aria-label={label} title={label} onClick={() => file.current!.click()}>{children}</button>
@@ -105,7 +83,7 @@ function Wall({ it, size, free, onLayout }: { it: Gallery; size?: string; free: 
   const hidden = (p: Pic) => !!p.explicit && !me.explicit && p.by !== me.id && !bare.has(p.id)
   const items = [...it.pics.map(p => ({ pos: p.pos, id: p.id, pic: p as Pic | null, c: null as (typeof waiting)[number] | null })), ...waiting.filter(c => !it.pics.some(p => p.id === c.id)).map(c => ({ pos: c.pos, id: c.id, pic: null, c }))].sort((a, b) => a.pos - b.pos)
   function overTile(e: DragEvent, id: string) {
-    if (held ? held.gallery !== it.id : !maybePictures(e.dataTransfer.types)) return
+    if (lifted.now ? lifted.now.gallery !== it.id : !maybePictures(e.dataTransfer.types)) return
     e.preventDefault()
     const r = e.currentTarget.getBoundingClientRect(), after = e.clientX > r.x + r.width / 2
     if (mark?.id !== id || mark.after !== after) setMark({ id, after })
@@ -121,9 +99,9 @@ function Wall({ it, size, free, onLayout }: { it: Gallery; size?: string; free: 
     ]
   }
   return (
-    <div className={`gallery joint ${over ? 'over' : ''}`} {...on} onDragEnd={() => { held = null; setMark(null) }}
+    <div className={`gallery joint ${over ? 'over' : ''}`} {...on} onDragEnd={() => { lifted.now = null; setMark(null) }}
       onDragLeave={e => { on.onDragLeave(e); if (!e.currentTarget.contains(e.relatedTarget as Node)) setMark(null) }}
-      onDrop={e => { if (held?.gallery === it.id) { e.preventDefault(); const s = spot(); if (mark && mark.id !== held.id) movePic(it.id, held.id, s === held.id ? it.pics[it.pics.findIndex(p => p.id === s) + 1]?.id : s) } else on.onDrop(e); held = null; setMark(null) }}>
+      onDrop={e => { if (lifted.now?.gallery === it.id) { e.preventDefault(); const s = spot(); if (mark && mark.id !== lifted.now.id) movePic(it.id, lifted.now.id, s === lifted.now.id ? it.pics[it.pics.findIndex(p => p.id === s) + 1]?.id : s) } else on.onDrop(e); lifted.now = null; setMark(null) }}>
       <header><span className="count">{it.pics.length} {it.pics.length === 1 ? 'picture' : 'pictures'}</span>{it.pics.length > 0 && <>{free && <IconButton label="Fit everything" onClick={() => tools.current?.fit()}><Maximize size={16} /></IconButton>}
         <span className="layouts" role="group" aria-label="Layout"><IconButton label="In rows" aria-pressed={!free} onClick={() => free && change('rows')}><LayoutGrid size={15} /></IconButton><IconButton label="Free: move and resize pictures" aria-pressed={free} onClick={() => !free && change('free')}><Move size={15} /></IconButton></span></>}
         <Pick className="icon-btn" label="Add pictures" onFiles={f => add(f)}><ImagePlus size={17} /></Pick></header>
@@ -133,9 +111,9 @@ function Wall({ it, size, free, onLayout }: { it: Gallery; size?: string; free: 
           {items.map(({ id, pic: p, c }) => {
             const ratio = Math.min(3.2, Math.max(0.45, p ? p.w / p.h : c!.w / c!.h))
             return (
-              <motion.li key={id} layout="position" style={{ '--ratio': ratio } as any} className={`${mark?.id === id && held?.id !== id ? (mark.after ? 'after' : 'before') : ''} ${p && hidden(p) ? 'covered' : ''}`} transition={spring}
+              <motion.li key={id} layout="position" style={{ '--ratio': ratio } as any} className={`${mark?.id === id && lifted.now?.id !== id ? (mark.after ? 'after' : 'before') : ''} ${p && hidden(p) ? 'covered' : ''}`} transition={spring}
                 initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6, transition: { duration: 0.16 } }} onDragOver={(e: any) => overTile(e, id)}>
-                {p ? <div draggable={!hidden(p)} onDragStart={e => { held = { gallery: it.id, id }; dragPic(e, p); e.dataTransfer.effectAllowed = 'all' }} onContextMenu={e => offer(e, ...menu(p))}>
+                {p ? <div draggable={!hidden(p)} onDragStart={e => { lifted.now = { gallery: it.id, id }; dragPic(e, p); e.dataTransfer.effectAllowed = 'all' }} onContextMenu={e => offer(e, ...menu(p))}>
                   <Tile pic={p} it={it} hidden={hidden(p)} onOpen={() => (hidden(p) ? setBare(new Set([...bare, p.id])) : setOpen(p.id))} />
                   <IconButton className="take" label="Remove picture" onClick={() => removePic(it.id, p)}><X size={15} /></IconButton></div>
                   : <div className="coming">{c!.preview && <img src={c!.preview} alt="" />}<progress value={c!.part} aria-label="Adding a picture" /></div>}

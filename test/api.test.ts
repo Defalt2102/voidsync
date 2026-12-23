@@ -1052,11 +1052,11 @@ test('galleries: places in the free layout are shared, and moves are passed on l
   assert.equal((await a.call('POST', '/gallerys', { block: 'f2', from: g.id })).body.pics[0].at.x, 99)
 })
 test('the look is saved with the account, and nobody else hears about it', async () => {
-  const a = await signUp('looka'), look = { back: 'stars', clear: 30, round: 1.5, text: 1.12, calm: true }
-  assert.deepEqual((await a.call('GET', '/me')).body.look, { back: 'dots', clear: 0, round: 1, text: 1, calm: false })
+  const a = await signUp('looka'), look = { back: 'stars', clear: 30, round: 1.5, text: 1.12, calm: true, tint: [40, 1.2] }
+  assert.deepEqual((await a.call('GET', '/me')).body.look, { back: 'dots', clear: 0, round: 1, text: 1, calm: false, tint: null })
   assert.equal((await a.call('PATCH', '/me', { look })).status, 200); assert.deepEqual((await a.call('GET', '/me')).body.look, look)
   await a.call('PATCH', '/me', { bio: 'hi' }); assert.deepEqual((await a.call('GET', '/me')).body.look, look)
-  for (const bad of [{ clear: 100 }, { back: 'fire' }, { text: 9 }]) assert.equal((await a.call('PATCH', '/me', { look: { ...look, ...bad } })).status, 400)
+  for (const bad of [{ clear: 100 }, { back: 'fire' }, { text: 9 }, { tint: [40, 9] }]) assert.equal((await a.call('PATCH', '/me', { look: { ...look, ...bad } })).status, 400)
 })
 test('big files arrive in pieces, in any order', async () => {
   const [a, b] = await Promise.all(['piea', 'pieb'].map(n => signUp(n))), chat = await befriend(a, b)

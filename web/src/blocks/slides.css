@@ -1,0 +1,31 @@
+.slides { container-type: inline-size; position: absolute; inset: 0; overflow: hidden; background: #000; border-radius: 0 0 17px 17px; outline-offset: -3px }
+.slides .stack, .slides .slide { position: absolute; inset: 0 }
+.slides .slide { display: grid; place-items: center; opacity: 0; transition: opacity 1.8s ease-in-out }
+.slides .slide.in { opacity: 1 }
+.slides .slide > .dim { color: #ffffffa0; font-size: 14px }
+.slides img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
+.slides .haze { inset: -10%; width: 120%; height: 120%; object-fit: cover; filter: blur(34px) brightness(.55) }
+.slides.fill .main { object-fit: cover; object-position: 50% 30% }
+.slides.fill .haze { display: none }
+.slides .veiled { filter: blur(36px) }
+.slides .uncover { position: relative; display: flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 99px; background: #000a; color: #fff; font-size: 14px; font-weight: 600 }
+.slides.drift .main { animation: drift var(--every) linear both }
+.slides .still .main { animation-play-state: paused }
+.slides .s1 .main { --dx: 1.6%; --dy: -1.2% }
+.slides .s2 .main { --dx: -1.6%; --dy: 1.2% }
+.slides .s3 .main { --dx: 1.2%; --dy: 1.6% }
+@keyframes drift { from { transform: scale(1.01) } to { transform: scale(1.08) translate(var(--dx, -1.2%), var(--dy, -1.6%)) } }
+.slides.slide .slide { transition: opacity .9s, transform 1.1s var(--ease); transform: translateX(9%) }
+.slides.slide .slide.in { transform: none }
+.slides-bar { position: absolute; inset: auto 0 0; display: flex; align-items: flex-end; gap: 10px; padding: 46px 12px 11px 16px; background: linear-gradient(transparent, #000b); color: #fff; opacity: 0; transition: opacity .45s; pointer-events: none }
+.slides:is(:hover, :focus-within, :focus-visible) .slides-bar { opacity: 1; pointer-events: auto }
+.slides-bar .about { flex: 1; min-width: 0; display: grid; text-align: left; font-size: 14.5px; color: inherit }
+.slides-bar .about > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.slides-bar .about small { opacity: .8; font-size: 13px }
+.slides-bar .keys { flex: none; display: flex; gap: 3px; margin-left: auto }
+.slides-bar :is(.icon-btn, .save) { flex: none; width: 36px; height: 36px; border-radius: 50%; background: #0c0716a8; color: #fff }
+.slides-bar .icon-btn:hover { background: #0c0716 }
+@media (prefers-reduced-motion: reduce) { .slides .main { animation: none !important } }
+:root[data-calm] .slides .main { animation: none !important }
+:root[data-calm] .slides .slide { transition: opacity 1.8s !important; transform: none }
+@container (max-width: 260px) { .slides-bar .about { display: none } }

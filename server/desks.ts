@@ -1,6 +1,7 @@
 /** Shared boards ("desks", as `boards` are a person's own). Everyone on one sees and arranges the same blocks. Codes and members are in joint.ts. */
 import { z } from 'zod'
 import { jointOf, common, withChanges } from '../shared/own.ts'
+import { merge } from '../shared/merge.ts'
 import type { Block, Desk } from '../shared/types.ts'
 import { block, MAX_BLOCKS } from './board.ts'
 import { tx, type DB } from './db.ts'
@@ -94,6 +95,22 @@ export function desks(db: DB, hub: Hub) {
     } catch { /* the block says so */ }
     hub.send(on, { t: 'desk-blocks', desk: d.id, by: me, patch: { upsert, remove: patch.remove.filter(x => !upsert.some(b => b.id === x)) } })
     res.status(204).end()
+  })
+
+  // What someone wrote in a note, and what it was before. Whatever others wrote meanwhile stays.
+  r.put('/desks/:id/notes/:block', (req, res) => {
+    const me = req.user.id, d = jointFor(db, 'desk', idOf(req.params.id), me), text = z.string().max(40_000, 'This note is full.'), p = parse(z.object({ base: text, text }), req.body)
+    limit(String(me))
+    const row = db.prepare('SELECT data FROM desk_blocks WHERE desk_id = ? AND id = ?').get(d.id, req.params.block) as any, b = row && JSON.parse(row.data) as Block
+    if (b?.type !== 'note') throw new HttpError(404, 'Someone removed this note.')
+    const now = String(b.config.text ?? ''), next = merge(p.base, p.text, now), rev = (Number(b.config.rev) || 0) + 1
+    if (next === now) return void res.json({ text: now, rev: rev - 1 })
+    b.config = { ...b.config, text: next, rev }
+    const data = JSON.stringify(b)
+    if (data.length > MAX_SIZE || next.length > 40_000) throw new HttpError(400, 'This note is full.')
+    db.prepare('UPDATE desk_blocks SET data = ? WHERE desk_id = ? AND id = ?').run(data, d.id, b.id)
+    hub.send(people(d.id), { t: 'desk-blocks', desk: d.id, by: me, patch: { upsert: [b], remove: [] } })
+    res.json({ text: next, rev })
   })
 
   // Where someone points, and what they carry. Only for those looking at the same board.

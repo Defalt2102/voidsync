@@ -43,6 +43,29 @@ let popular: Promise<Show[]> | null = null
 /** What many people watch right now. */
 export const popularShows = () => (popular ??= (useSession.getState().features.demo ? Promise.resolve(samples()) : ask(`{${LIST},status:RELEASING,sort:TRENDING_DESC){${ABOUT}}}}`, {}).then(d => d.Page.media.map((m: any) => toShow(m)))).catch(e => { popular = null; throw e }))
 
+export interface Airing extends Show { format: string; genres: string[]; studio: string; score: number; fans: number; /** Started in an earlier season. */ going: boolean }
+export const SEASONS = ['WINTER', 'SPRING', 'SUMMER', 'FALL'] as const
+export interface Season { name: (typeof SEASONS)[number]; year: number }
+export const seasonAt = (t = Date.now(), off = 0): Season => { const d = new Date(t), n = d.getFullYear() * 4 + Math.floor(d.getMonth() / 3) + off; return { name: SEASONS[((n % 4) + 4) % 4], year: Math.floor(n / 4) } }
+const seasons = new Map<string, { at: number; list: Airing[] }>()
+/** Everything of a season, most watched first, in up to six steps. For the current one also what still runs from before. */
+export async function seasonShows(s: Season, onMore: (list: Airing[], done: boolean) => void, on: () => boolean) {
+  const key = `${s.name} ${s.year}`, known = seasons.get(key), now = seasonAt(), current = now.name === s.name && now.year === s.year
+  if (known && Date.now() - known.at < EVERY) return onMore(known.list, true)
+  if (useSession.getState().features.demo) return onMore(samples().map((x, i) => ({ ...x, format: i === 3 ? 'MOVIE' : 'TV', genres: [['Adventure', 'Sci-Fi'], ['Mystery'], ['Slice of Life'], ['Drama', 'Music'], ['Fantasy']][i], studio: ['Studio Halfmoon', 'Lantern Works', 'Pier Nine', 'Papercut', 'Mossgarden'][i], score: 88 - i * 5, fans: 90_000 - i * 14_000, going: i === 2 })), true)
+  const MORE = `${ABOUT} format genres averageScore popularity season seasonYear studios(isMain:true){nodes{name}}`, all = new Map<number, Airing>()
+  const take = (media: any[], going: boolean) => { for (const m of media) if (!all.has(m.id)) all.set(m.id, { ...toShow(m), format: m.format ?? '', genres: (m.genres ?? []).slice(0, 3).map(String), studio: String(m.studios?.nodes?.[0]?.name ?? ''), score: m.averageScore ?? 0, fans: m.popularity ?? 0, going }) }
+  for (let page = 1; page <= 6 && on(); page++) {
+    const d = await ask(`query($p:Int,$s:MediaSeason,$y:Int){Page(page:$p,perPage:50){pageInfo{hasNextPage}media(type:ANIME,isAdult:false,season:$s,seasonYear:$y,sort:POPULARITY_DESC){${MORE}}}${page === 1 && current ? `old:Page(perPage:50){media(type:ANIME,isAdult:false,status:RELEASING,sort:POPULARITY_DESC){${MORE}}}` : ''}}`, { p: page, s: s.name, y: s.year })
+    take(d.Page.media, false)
+    if (d.old) take(d.old.media.filter((m: any) => m.season !== s.name || m.seasonYear !== s.year), true)
+    const list = [...all.values()].sort((a, b) => b.fans - a.fans), done = !d.Page.pageInfo.hasNextPage || page === 6
+    if (done) seasons.set(key, { at: Date.now(), list })
+    onMore(list, done)
+    if (done) return
+  }
+}
+
 const wanted = new Map<symbol, number[]>(), asked = new Map<number, number>()
 let timer = 0, busy = false, again: number[] = []
 /** Loads those that aren't here yet. */

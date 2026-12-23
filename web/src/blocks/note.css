@@ -1,0 +1,50 @@
+.notepad { position: absolute; inset: 0; transition: background .2s }
+.notepad.over { background: color-mix(in srgb, var(--accent) 11%, transparent) }
+.notepad .page { height: 100%; overflow-y: auto; padding: 14px 18px 54px; line-height: 1.55; font-size: 15px; outline: 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; cursor: text; caret-color: var(--accent) }
+.notepad .page.nothing::before { content: attr(data-hint); position: absolute; right: 18px; left: 18px; color: var(--dim); pointer-events: none }
+.notepad .ln { position: relative; min-height: 1.55em; animation: none }
+.notepad .h1 { font: 400 25px/1.3 var(--display); margin: .35em 0 .2em; min-height: 1.3em }
+.notepad .h2 { font: 700 19.5px/1.35 inherit; font-family: inherit; font-weight: 700; font-size: 19.5px; margin: .5em 0 .15em }
+.notepad .h3 { font-weight: 700; font-size: 16px; margin: .4em 0 .1em }
+.notepad .ln:first-child { margin-top: 0 }
+.notepad :is(.ul, .ol, .todo) { --pad: calc(var(--in, 0) * 24px + 27px); padding: 1.5px 0 1.5px var(--pad) }
+.notepad :is(.ul, .ol, .todo)::before { position: absolute; left: calc(var(--pad) - 27px) }
+.notepad .ul::before { content: ''; width: 6px; height: 6px; margin: .62em 0 0 9px; border-radius: 50%; background: var(--accent) }
+.notepad .ul[style*='--in: 1']::before, .notepad .ul[style*='--in: 3']::before { background: none; box-shadow: inset 0 0 0 1.5px var(--accent) }
+.notepad .ol::before { content: attr(data-n); width: 22px; text-align: right; color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums }
+.notepad .todo::before { content: ''; width: 18px; height: 18px; margin-top: 2.5px; border-radius: 6px; border: 2px solid color-mix(in srgb, var(--accent) 60%, var(--line)); cursor: pointer; transition: background .2s, border-color .2s, scale .35s var(--spring) }
+.notepad .todo::after { content: ''; position: absolute; left: calc(var(--pad) - 20.5px); top: 7px; width: 5px; height: 9px; border: solid var(--accent-ink); border-width: 0 2px 2px 0; rotate: 42deg; scale: 0; transition: scale .3s var(--spring); pointer-events: none }
+.notepad .todo:active::before { scale: .85 }
+.notepad .todo.done::before { background: var(--accent); border-color: var(--accent) }
+.notepad .todo.done::after { scale: 1 }
+.notepad .todo.done { color: var(--dim); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--dim) 70%, transparent) }
+.notepad .quote { background: none; border-radius: 0; padding: 2px 0 2px 14px; border-left: 3px solid var(--accent); color: var(--dim); font-style: italic }
+.notepad .hr { padding: 11px 0; cursor: default }
+.notepad .hr hr { border: 0; border-top: 1px solid var(--line); margin: 0 }
+.notepad code { font: 500 .9em/1.4 ui-monospace, monospace; padding: 1px 5px; border-radius: 6px; background: var(--raised) }
+.notepad b { font-weight: 700 }
+.notepad .page a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer }
+.notepad .pic { width: fit-content; max-width: 100%; margin: 7px 0; border-radius: 13px; overflow: hidden; min-height: 60px; min-width: 120px; background: var(--raised); cursor: default }
+.notepad .pic img { display: block; max-width: 100%; max-height: 640px; width: 100%; object-fit: contain }
+.notepad .pic img:not([src]) { visibility: hidden; height: 60px }
+.notepad .pic.m { width: 60% }
+.notepad .pic.s { width: 32% }
+.notepad .pic.covered img { filter: blur(26px) }
+.notepad .pic[data-note]::after { content: attr(data-note); position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 6px; font-size: 13.5px; font-weight: 600 }
+.notepad .pic.covered { cursor: pointer }
+.notepad .pic.covered::after { color: #fff; text-shadow: 0 1px 6px #000 }
+.notepad .pic::selection, .notepad .hr::selection, .notepad .pic *::selection { background: transparent }
+.note-bar { position: absolute; left: 50%; bottom: 9px; translate: -50% 6px; max-width: calc(100% - 16px); display: flex; align-items: center; gap: 1px; padding: 4px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: opacity .2s, translate .35s var(--spring); overflow-x: auto; scrollbar-width: none }
+.notepad:is(:hover, :focus-within) .note-bar, .note-bar.open { opacity: 1; translate: -50%; pointer-events: auto }
+.note-bar .icon-btn { flex: none; width: 31px; height: 31px; border-radius: 10px }
+.note-bar [aria-pressed=true] { color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent) }
+.note-bar > i { flex: none; width: 1px; height: 18px; margin: 0 4px; background: var(--line) }
+.note-bar form { display: flex; gap: 6px; padding: 1px 2px }
+.note-bar input { width: 210px; min-width: 0; min-height: 33px; height: 33px; font-size: 14px }
+.note-bar form .btn { min-height: 33px; padding: 4px 13px; font-size: 14px }
+.block-note:has(.notepad) .block-body { container-type: size }
+@container (max-width: 380px) { .note-bar .less { display: none } }
+.note-keys { display: grid; gap: 7px; font-size: 14px }
+.note-keys > div { display: flex; gap: 12px }
+.note-keys dt { flex: none; min-width: 76px; font: 600 13px/1.5 ui-monospace, monospace; color: var(--accent) }
+.note-keys dd { color: var(--dim) }

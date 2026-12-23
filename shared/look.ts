@@ -5,12 +5,13 @@ export interface Look {
   /** How much of it shows through them, in percent. */ clear: number
   /** What the corners and the text are multiplied by. The build puts these into the CSS, see scales in vite.config.ts. */ round: number; text: number
   /** Fades instead of movement. */ calm: boolean
+  /** The colour in the background and the blocks, if not the usual violet: its hue, and how strong it is (1 is as strong as usual). */ tint: [number, number] | null
 }
-export const LOOK: Look = { back: 'dots', clear: 0, round: 1, text: 1, calm: false }
+export const LOOK: Look = { back: 'dots', clear: 0, round: 1, text: 1, calm: false, tint: null }
 export const MAX_CLEAR = 70
 /** From what was saved. Anything that's missing or makes no sense is as usual. */
 export function toLook(it: unknown): Look {
   const l = (it && typeof it === 'object' ? it : {}) as Partial<Look>, within = (n: unknown, min: number, max: number, or: number) => (typeof n === 'number' && n >= min && n <= max ? n : or)
-  return { back: BACKS.includes(l.back!) ? l.back! : LOOK.back, clear: within(l.clear, 0, MAX_CLEAR, LOOK.clear), round: within(l.round, 0.2, 2, LOOK.round), text: within(l.text, 0.8, 1.5, LOOK.text), calm: l.calm === true }
+  return { back: BACKS.includes(l.back!) ? l.back! : LOOK.back, clear: within(l.clear, 0, MAX_CLEAR, LOOK.clear), round: within(l.round, 0.2, 2, LOOK.round), text: within(l.text, 0.8, 1.5, LOOK.text), calm: l.calm === true, tint: Array.isArray(l.tint) && l.tint.length === 2 ? [within(l.tint[0], 0, 360, 297), within(l.tint[1], 0, 2, 1)] : null }
 }
 export const readLook = (json: string | null | undefined): Look => { try { return toLook(JSON.parse(json || '{}')) } catch { return LOOK } }

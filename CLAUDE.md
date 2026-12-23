@@ -19,6 +19,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Overlay for articles, posts, videos | `web/src/lib/inside.ts`, `web/src/components/Viewer.tsx`, `web/src/lib/article.ts` |
 | Files gone after an update of the server, when a page was open | `web/src/lib/fresh.ts` (wrap every lazy `import()` in `part`), `web/src/components/Boundary.tsx` |
 | What's new after an update | `web/src/components/WhatsNew.tsx`, `web/src/lib/notes.ts` (reads `CHANGELOG.md`) |
+| The tour of a big release (`TOUR` in `WhatsNew.tsx` says which) / its moving pictures | `web/src/components/Showcase.tsx` / `web/src/components/showcase/scenes.tsx`, `showcase.css` |
 | Guide for adding the companion, its download | `web/src/components/CompanionGuide.tsx`, `web/src/lib/pack.ts` |
 | Right-click menu | `web/src/lib/menu.ts` (`offer` actions from `onContextMenu`), `web/src/components/ContextMenu.tsx` |
 | What a drag carries into a chat | `web/src/lib/drag.ts`, `web/src/blocks/chat/Composer.tsx`, `Attachment.tsx` |
@@ -58,6 +59,9 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Collection and its folders (server / client) | `server/board.ts` / `web/src/state/library.ts`, `web/src/blocks/saved.tsx` |
 | SFW-only folders: keeping others out (`explicit` has to be false) / finding out a missing rating | `admit` in `server/board.ts`, `putInFolder`, `setSfw` in `library.ts` / `isExplicit` in `web/src/lib/details.ts`. Shared ones: `/sfw` in `server/albums.ts`, `setAlbumSfw` in `albums.ts` |
 | Choosing several artworks / carrying several in one drag | `Picking` in `web/src/blocks/ArtWall.tsx`, `saved.tsx` / `dragArt`, `artsIn` in `web/src/lib/drag.ts` |
+| The collection's search and counting / comparing pictures to find duplicates / how all that looks | `web/src/lib/sift.ts` / `web/src/lib/alike.ts` / `web/src/blocks/saved/` |
+| Picking from the collection or a folder, for blocks that play or draw from it | `web/src/lib/pool.tsx` |
+| Pictures dropped, pasted or picked into a block | `web/src/lib/intake.ts` |
 | Watchrooms (server / client) | `server/rooms.ts` / `web/src/state/rooms.ts`, `web/src/blocks/room.tsx` (layout), its parts in `blocks/room/`, all in `room.css` |
 | A watchroom's parts: picture and what lies on it / its player / own buttons, keys / light around it / which links / personal choices, kept in the browser | `Stage.tsx` / `Playing.tsx` / `Controls.tsx` / `Glow.tsx` / `links.ts` / `prefs.ts` |
 | YouTube playlists in a watchroom, taken apart into videos | `web/src/lib/playlist.ts`, `/list` in `server/rooms.ts` |
@@ -71,6 +75,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | A gallery's free layout: pictures, dragging, zoom / arithmetic / places, live moves | `web/src/blocks/gallery/Free.tsx` / `web/src/lib/pinboard.ts` / `placePics`, `useShifts` in `web/src/state/galleries.ts` |
 | Drawing board (server / client) | `server/drawings.ts` / `web/src/blocks/draw.tsx`, `web/src/lib/ink.ts` (strokes on a canvas) |
 | Guess the character (server / client) | `server/games.ts`, `shared/guess.ts` (is it the right name) / `web/src/blocks/guess.tsx`, `web/src/lib/anilist.ts` (characters, how niche) |
+| How it's played: turns, teams (server / client) | `pass`, `/rules`, `/team`, `/skip` in `server/games.ts` / `web/src/blocks/guess/Rules.tsx` |
 | Its looks: words and questions answered by themselves / counting Danbooru's tags / filter / answers beside the block, on phones as tabs | `shared/looks.ts` / `sources/looks.ts` / `web/src/lib/looks.ts` / `web/src/blocks/guess/Overview.tsx` |
 | Countdowns (server / client) | `server/countdowns.ts` / `web/src/blocks/countdown.tsx`, `web/src/lib/countdown.ts` |
 | Friend activity (server / client) | `server/activity.ts` (called through `hub.did`) / `web/src/state/activity.ts`, `web/src/components/Shares.tsx` |
@@ -80,6 +85,15 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Client state of drawing boards, countdowns, games | `web/src/state/joints.ts` |
 | Codes, members, sharing of what people own together, such as checklists (server / client) | `server/joint.ts` / `web/src/components/Joint.tsx` |
 | Who has something shared in view (server / client) | `server/seeing.ts` / `web/src/lib/seeing.ts` |
+| Notes: text and Markdown, editing as arithmetic / the page people write on / sending and merging on shared boards / the block, its pictures (a gallery of its own) | `web/src/lib/note.ts` (tested in `test/note.test.ts`) / `web/src/blocks/note/Editor.ts` / `blocks/note/sync.ts`, `shared/merge.ts`, `/notes` in `server/desks.ts` / `web/src/blocks/note.tsx` (root class `.notepad`) |
+| Tier lists (server / client) | `server/tiers.ts` / `web/src/state/tiers.ts`, `web/src/blocks/tiers.tsx` |
+| Art duels, lobby for five (server / client) | `server/duels.ts` / `web/src/state/duels.ts`, `web/src/blocks/duel.tsx` |
+| Slideshow, in step on shared boards (`run`, `show`, `by` in its config) | `web/src/blocks/slides.tsx`, `web/src/lib/clock.ts` (the server's clock) |
+| Moodboard palette: the block, Windows theme / finding colours | `web/src/blocks/palette.tsx` (root class `.shades`) / `web/src/lib/colour.ts` |
+| Watchlist (server / client) | `server/watchlist.ts` / `web/src/state/watchlist.ts`, `web/src/blocks/watchlist.tsx` |
+| Birthdays: entering, the block, reminders | `web/src/components/You.tsx`, `/birthdays` in `server/people.ts` / `web/src/state/birthdays.ts`, `web/src/blocks/birthdays.tsx` / `web/src/lib/reminders.ts` |
+| Season chart / putting shows into the release tracker | `web/src/blocks/season.tsx`, `web/src/lib/releases.ts` / `web/src/lib/tracker.ts` |
+| Suggestions: kept in `DATA_DIR/suggestions.jsonl` / the block / the admins' list, copy and download | `server/suggestions.ts` / `web/src/blocks/suggest.tsx`, `web/src/state/suggestions.ts` / `web/src/components/Admin.tsx` |
 | Checklists (server / client) | `server/lists.ts` / `web/src/state/lists.ts`, `web/src/blocks/checklist.tsx` |
 | Emoji picker, floating things | `web/src/components/EmojiPicker.tsx`, `web/src/lib/emoji.json` (names from emojibase, MIT), `web/src/lib/popover.ts` |
 | Message box, uploads, GIF picker | `web/src/blocks/chat/Composer.tsx`, `GifPicker.tsx`, `web/src/lib/upload.ts`, `klipy.ts` |
@@ -94,7 +108,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Profile cards, nicknames and notes, blocking (server / client) | `server/people.ts` / `web/src/components/ProfileCard.tsx`, `called` in `web/src/state/social.ts` |
 | Your own profile: first page, settings categories (`openProfile(section)` opens one) / status, sharing, password, blocked people | `web/src/components/Profile.tsx` / `web/src/components/You.tsx` |
 | Theme, accent colour (`--hue` on the page, saved with the account) | `web/src/components/Appearance.tsx`, `paintAccent` in `web/src/state/session.ts`, `web/public/theme.js` |
-| Background, see-through blocks, corners, text size, calmer animations | `shared/look.ts` (what there is), `Appearance.tsx`, `paintLook` in `session.ts`, `scripts/scales.ts` (multiplies the sizes in the CSS when building), `web/src/lib/calm.ts` (ask this before moving things from code) |
+| Background, see-through blocks, corners, text size, calmer animations | `shared/look.ts` (what there is), `Appearance.tsx`, `paintLook` in `session.ts`, `scripts/scales.ts` (multiplies the sizes in the CSS when building), `web/src/lib/calm.ts` (ask this before moving things from code). The background's colour (`tint`): `paintLook`, `[data-tint]` in `base.css`, `web/public/theme.js` |
 | "Watching now" | `hub.watching` in `server/rooms.ts`, `web/src/blocks/chat/Friends.tsx` |
 | Shared folders (server / client) | `server/albums.ts` / `web/src/state/albums.ts`, `web/src/blocks/saved.tsx` |
 | Admins: resets, locks, maintenance / becoming one / the panel / the screens others see | `server/admin.ts` / `server/link-admin.ts` / `web/src/components/Admin.tsx`, `web/src/state/admin.ts` / `web/src/components/Gates.tsx` |

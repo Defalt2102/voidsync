@@ -1,11 +1,13 @@
 /** The admin panel. Only admins get here, and the server checks every step again. */
 import { useEffect, useState } from 'react'
-import { Copy, KeyRound, Lock, LockOpen } from 'lucide-react'
-import type { AdminUser } from '../../../shared/types.ts'
+import { Copy, Download, KeyRound, Lock, LockOpen } from 'lucide-react'
+import type { AdminUser, SuggestionState } from '../../../shared/types.ts'
 import { errorText } from '../lib/api.ts'
 import { loadAdmin, lock, maintain, resetPassword, setSpotify, useAdmin } from '../state/admin.ts'
 import { spotifyRedirect } from '../state/spotify.ts'
+import { asText, KINDS, loadSuggestions, mark, STATES, takeBack, useSuggestions } from '../state/suggestions.ts'
 import { toast } from '../state/ui.ts'
+import { copyText, save } from '../lib/save.ts'
 import { Avatar } from './ui.tsx'
 import './admin.css'
 
@@ -49,6 +51,24 @@ function SpotifyApp({ client }: { client: string | null }) {
   )
 }
 
+/** From everyone's Suggestions block. The server keeps them in a file, see server/suggestions.ts. */
+function Suggestions() {
+  const all = useSuggestions(s => s.all), [only, setOnly] = useState<SuggestionState | 'all'>('new')
+  useEffect(() => { void run(loadSuggestions('all')) }, [])
+  if (!all) return null
+  const list = all.filter(s => only === 'all' || s.state === only)
+  return (
+    <section className="admin-part"><h3>Suggestions</h3>
+      <select aria-label="Which suggestions" value={only} onChange={e => setOnly(e.target.value as typeof only)}><option value="all">All ({all.length})</option>{(Object.keys(STATES) as SuggestionState[]).map(k => <option key={k} value={k}>{STATES[k]} ({all.filter(s => s.state === k).length})</option>)}</select>
+      {list.length > 0 && <div className="row"><button className="btn" onClick={() => void run(copyText(asText(list)).then(() => toast('Copied.')))}><Copy size={15} />Copy these</button><button className="btn" onClick={() => save(new Blob([asText(list)], { type: 'text/markdown' }), 'voidsync-suggestions.md')}><Download size={15} />Download</button></div>}
+      <ul className="people suggested">{list.map(s => <li key={s.id}><small>{[KINDS[s.kind], s.about, s.name, new Date(s.at).toLocaleDateString('en', { month: 'short', day: 'numeric' }), s.version].filter(Boolean).join(', ')}</small><p>{s.text}</p>
+        <div className="row"><select aria-label="State" value={s.state} onChange={e => void run(mark(s.id, e.target.value as SuggestionState))}>{Object.entries(STATES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select><button className="btn" onClick={() => void run(takeBack(s.id))}>Delete</button></div></li>)}</ul>
+      {!list.length && <p className="dim">{all.length ? 'None of these.' : 'Nobody suggested anything yet.'}</p>}
+      <p className="dim">They’re in <code>suggestions.jsonl</code> in the data folder of the server, one per line.</p>
+    </section>
+  )
+}
+
 function Person({ u }: { u: AdminUser }) {
   const [asking, setAsking] = useState<'reset' | 'lock' | null>(null), [password, setPassword] = useState('')
   const status = u.admin ? 'Admin' : u.locked ? 'Locked' : u.waiting ? 'Password was reset' : ''
@@ -81,6 +101,7 @@ export function Admin() {
   return (
     <>
       <Maintenance message={view.maintenance} />
+      <Suggestions />
       <SpotifyApp client={view.spotify} />
       <section className="admin-part"><h3>Accounts</h3>
         <input value={q} placeholder="Search names" aria-label="Search accounts" onChange={e => setQ(e.target.value)} />

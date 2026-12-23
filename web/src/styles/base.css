@@ -18,6 +18,9 @@
   --shadow: 0 1px 0 #fff inset, 0 18px 44px -16px #4b2a8a4d;
   color-scheme: light;
 }
+/* Another colour in the background, chosen in the profile or taken from a picture (--th its hue, --tc how strong). As light and dark as the usual one, so everything stays readable. */
+:root[data-tint] { --void: oklch(.145 calc(.0329 * var(--tc)) var(--th)); --surface: oklch(.195 calc(.0438 * var(--tc)) var(--th)); --raised: oklch(.243 calc(.0582 * var(--tc)) var(--th)); --line: oklch(.294 calc(.0682 * var(--tc)) var(--th)); --ink: oklch(.944 calc(.0248 * var(--tc)) var(--th)); --dim: oklch(.719 calc(.066 * var(--tc)) var(--th)); --dot: oklch(.364 calc(.0722 * var(--tc)) var(--th)) }
+:root[data-tint][data-theme=light] { --void: oklch(.961 calc(.0152 * var(--tc)) var(--th)); --surface: oklch(.988 calc(.0069 * var(--tc)) var(--th)); --raised: oklch(.946 calc(.0222 * var(--tc)) var(--th)); --line: oklch(.876 calc(.0425 * var(--tc)) var(--th)); --ink: oklch(.22 calc(.0677 * var(--tc)) var(--th)); --dim: oklch(.485 calc(.0683 * var(--tc)) var(--th)); --dot: oklch(.798 calc(.0591 * var(--tc)) var(--th)) }
 /* --round and --type multiply every corner and text size (added by the build, see scales in vite.config.ts), --airy is how see-through blocks are. */
 html { --hue: 300; --round: 1; --type: 1; --airy: 0% }
 /* Resolved per element, so a block that sets --hue recolours everything inside. */

@@ -54,11 +54,13 @@ const profile = z.object({
   hue: z.number().int().min(0).max(359).optional(),
   theme: z.enum(['dark', 'light']).optional(),
   accent: z.number().int().min(0).max(359).optional(),
-  look: z.object({ back: z.enum(BACKS), clear: z.number().min(0).max(MAX_CLEAR), round: z.number().min(0.2).max(2), text: z.number().min(0.8).max(1.5), calm: z.boolean() }).optional(),
+  look: z.object({ back: z.enum(BACKS), clear: z.number().min(0).max(MAX_CLEAR), round: z.number().min(0.2).max(2), text: z.number().min(0.8).max(1.5), calm: z.boolean(), tint: z.tuple([z.number().min(0).max(360), z.number().min(0).max(2)]).nullable().default(null) }).optional(),
   explicit: z.boolean().optional(),
   offered: z.boolean().optional(),
   mode: z.enum(['on', 'away', 'dnd']).optional(),
   status: z.string().trim().max(80, 'Keep your status under 80 characters.').optional(),
+  birthday: z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/).refine(d => +d.slice(3) <= [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][+d.slice(0, 2) - 1], 'That month doesn’t have this day.').nullable().optional(),
+  progress: z.boolean().optional(),
   bio: z.string().trim().max(300, 'Keep it under 300 characters.').optional(),
   watching: z.boolean().optional(),
   seen: z.string().regex(/^\d{1,4}\.\d{1,4}\.\d{1,4}$/).optional(),
@@ -156,7 +158,7 @@ export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me:
   router.patch('/me', requireUser, (req: Request, res: Response) => {
     const p = parse(profile, req.body)
     const m = { ...req.user, ...p }
-    db.prepare('UPDATE users SET display_name = ?, hue = ?, theme = ?, accent = ?, look = ?, seen_version = ?, explicit = ?, mode = ?, status = ?, bio = ?, watching = ?, discord_offered = ? WHERE id = ?').run(m.displayName, m.hue, m.theme, m.accent, JSON.stringify(m.look), m.seen, m.explicit ? 1 : 0, m.mode, m.status, m.bio, m.watching ? 1 : 0, m.offered ? 1 : 0, m.id)
+    db.prepare('UPDATE users SET display_name = ?, hue = ?, theme = ?, accent = ?, look = ?, seen_version = ?, explicit = ?, mode = ?, status = ?, bio = ?, watching = ?, discord_offered = ?, birthday = ?, progress = ? WHERE id = ?').run(m.displayName, m.hue, m.theme, m.accent, JSON.stringify(m.look), m.seen, m.explicit ? 1 : 0, m.mode, m.status, m.bio, m.watching ? 1 : 0, m.offered ? 1 : 0, m.birthday, m.progress ? 1 : 0, m.id)
     on.change(m, Object.keys(p).some(k => !['theme', 'accent', 'look', 'explicit', 'seen', 'offered'].includes(k)))
     res.json(m)
   })

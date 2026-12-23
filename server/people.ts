@@ -5,8 +5,8 @@ import type { DB } from './db.ts'
 import { HttpError, parse } from './http.ts'
 import type { Hub } from './hub.ts'
 import { idOf } from './joint.ts'
-import { contactIds, findUser, toUser } from './users.ts'
-import type { Card } from '../shared/types.ts'
+import { contactIds, findUser, toUser, watcherIds } from './users.ts'
+import type { Birthday, Card } from '../shared/types.ts'
 
 export function people(db: DB, hub: Hub) {
   const r = Router()
@@ -18,7 +18,12 @@ export function people(db: DB, hub: Hub) {
   }
   r.get('/users/:id/card', (req, res) => {
     const u = known(req.user.id, idOf(req.params.id))
-    res.json({ ...toUser(u), bio: u.bio, since: u.created } satisfies Card)
+    res.json({ ...toUser(u), bio: u.bio, since: u.created, birthday: watcherIds(db, req.user.id).includes(u.id) || u.id === req.user.id ? u.birthday : null } satisfies Card)
+  })
+  // Yours, and those of friends and people in your group chats.
+  r.get('/birthdays', (req, res) => {
+    const ids = [req.user.id, ...watcherIds(db, req.user.id)]
+    res.json((db.prepare(`SELECT * FROM users WHERE birthday IS NOT NULL AND locked = 0 AND id IN (${ids.map(() => '?').join()})`).all(...ids) as any[]).map((u): Birthday => ({ user: toUser(u), day: u.birthday })))
   })
   // Only for your own eyes. Both empty removes them.
   r.put('/users/:id/note', (req, res) => {

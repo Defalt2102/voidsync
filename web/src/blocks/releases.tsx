@@ -60,7 +60,8 @@ export function View({ config, setConfig }: BlockProps) {
   )
 }
 
-function Add({ have, onAdd, onDrop, onDone }: { have: Pick[]; onAdd: (s: Show) => void; onDrop: (id: number) => void; onDone?: () => void }) {
+/** Finds shows on AniList. In an element with the class `releases`, for its looks. */
+export function Add({ have, onAdd, onDrop, onDone }: { have: { id: number }[]; onAdd: (s: Show) => void; onDrop: (id: number) => void; onDone?: () => void }) {
   const [q, setQ] = useState(''), [list, setList] = useState<Show[] | null>(null), [error, setError] = useState('')
   useEffect(() => {
     let on = true

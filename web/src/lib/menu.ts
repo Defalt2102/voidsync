@@ -74,11 +74,12 @@ export function artItems(art: Art, open?: () => void): Section[] {
 }
 export const openOne = (art: Art) => () => openArt([art], 0)
 
-const editable = 'input:not([type=range]):not([type=file]), textarea, [contenteditable=true]'
+/** Pictures in a note lie in something that can be written in, but can't be written in themselves. */
+const editable = (at: Element) => !!at.closest?.('input:not([type=range]):not([type=file]), textarea') || at.closest?.('[contenteditable]')?.getAttribute('contenteditable') === 'true'
 /** Text boxes keep the browser's own menu, for spelling and pasting. So does Shift and right-click, anywhere. */
 window.addEventListener('contextmenu', e => {
   const at = e.target as Element
-  if (e.shiftKey || at.closest?.(editable) || !useSession.getState().me) return
+  if (e.shiftKey || editable(at) || !useSession.getState().me) return
   e.preventDefault()
   if (at.closest?.('.menu')) return
   const text = String(getSelection() ?? '').trim(), link = at.closest?.<HTMLAnchorElement>('a[href]')

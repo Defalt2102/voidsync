@@ -152,6 +152,15 @@ export const updateBlock = (id: string, p: Partial<Block>, now = false) => chang
 export const updateConfig = (id: string, config: Record<string, unknown>) =>
   updateBlock(id, { config: { ...useBoard.getState().blocks[id]?.config, ...config } })
 
+/** Also reaches blocks on other boards. */
+export function updateAnywhere(id: string, config: Record<string, unknown>) {
+  if (useBoard.getState().blocks[id]) return updateConfig(id, config)
+  const all = everything(), b = all[id]
+  if (!b) return
+  all[id] = { ...b, config: { ...b.config, ...config } }
+  dirty.add(id); spreadOut(all); schedule()
+}
+
 /** Blocks that can be added here. The Discord bot is for admins, on their own boards. A Shared-Chat is for shared ones. */
 export const offered = () => { const shared = !!deskId(useBoard.getState().board), admin = !!useSession.getState().me?.admin; return blockOrder.filter(t => (t === 'bot' ? admin && !shared : t !== 'deskchat' || shared)) }
 const topZ = () => Math.max(0, ...Object.values(useBoard.getState().blocks).map(b => b.z))

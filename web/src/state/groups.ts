@@ -147,7 +147,7 @@ addEventListener('resize', () => {
 // Heard first, before what's open closes itself with the same key.
 addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !useBoard.getState().focus || useUI.getState().panel || useUI.getState().voidOpen) return
-  if ((e.target as Element).closest?.('input, textarea') || document.querySelector('dialog[open], dialog:popover-open, .menu, .gifs')) return
+  if ((e.target as Element).closest?.('input, textarea, [contenteditable=true]') || document.querySelector('dialog[open], dialog:popover-open, .menu, .gifs')) return
   if (useBoard.getState().settings) return useBoard.setState({ settings: null })
   leaveFocus()
 }, true)

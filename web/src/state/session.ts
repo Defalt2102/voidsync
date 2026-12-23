@@ -22,6 +22,7 @@ export function paintLook(it: Look) {
   const look = toLook(it), { style, dataset } = document.documentElement
   for (const [k, v] of [['--round', look.round], ['--type', look.text], ['--airy', `${look.clear}%`]] as const) style.setProperty(k, String(v))
   if (look.calm) dataset.calm = ''; else delete dataset.calm
+  if (look.tint) { dataset.tint = ''; style.setProperty('--th', String(look.tint[0])); style.setProperty('--tc', String(look.tint[1])) } else delete dataset.tint
   try { localStorage.setItem('voidsync-look', JSON.stringify(look)) } catch { /* private mode */ }
   useSession.setState({ look })
 }

@@ -1,4 +1,5 @@
 /** Ctrl+K: jumps to any block, chat, friend or board, adds blocks, and does what the menus do. */
+import { words } from '../lib/note.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Heart, LayoutGrid, LayoutDashboard, LayoutTemplate, Maximize, Moon, Plus, Search, Sparkles, Sun, Undo2, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
 import { meta } from '../blocks/meta.ts'
@@ -8,6 +9,8 @@ import { errorText } from '../lib/api.ts'
 import { useOverlay } from '../lib/overlay.ts'
 import { addBlock, allBoards, boardOf, everything, fit, flyTo, isStacked, offered, showChat, switchBoard, tidy, useBoard } from '../state/board.ts'
 import { undo } from '../state/history.ts'
+import { duels } from '../state/duels.ts'
+import { tiers } from '../state/tiers.ts'
 import { countdowns, drawings, games } from '../state/joints.ts'
 import { useLists } from '../state/lists.ts'
 import { useRooms } from '../state/rooms.ts'
@@ -29,9 +32,9 @@ function detailOf(b: Block, me: number) {
   const c = b.config
   if (b.type === 'chat') { const chat = useSocial.getState().conversations.find(x => x.id === c.open); return chat && titleOf(chat, me) }
   if (b.type === 'checklist') return useLists.getState().lists[c.list]?.name
-  if (b.type === 'draw' || b.type === 'countdown' || b.type === 'guess') return ({ draw: drawings, countdown: countdowns, guess: games }[b.type].use.getState().all as Record<number, { name: string }>)[c.id]?.name
+  if (b.type === 'draw' || b.type === 'countdown' || b.type === 'guess' || b.type === 'tiers' || b.type === 'duel') return ({ draw: drawings, countdown: countdowns, guess: games, tiers, duel: duels }[b.type].use.getState().all as Record<number, { name: string }>)[c.id]?.name
   if (b.type === 'room' || b.type === 'radio') return useRooms.getState().rooms[c.room]?.name
-  if (b.type === 'note') return String(c.text ?? '').trim().slice(0, 60)
+  if (b.type === 'note') return words(String(c.text ?? '')).slice(0, 60)
   if (b.type === 'danbooru' || b.type === 'gelbooru' || b.type === 'pixiv') return c.artist?.name ?? (c.mode === 'tags' ? c.tags?.join(' ') : undefined)
 }
 function hits(): Hit[] {

@@ -8,7 +8,7 @@ import type { Hub } from './hub.ts'
 const coord = z.number().finite().min(-1e6).max(1e6)
 export const block = z.object({
   id: z.string().min(1).max(40),
-  type: z.enum(['danbooru', 'gelbooru', 'pixiv', 'twitter', 'news', 'streams', 'video', 'chat', 'deskchat', 'saved', 'note', 'clock', 'checklist', 'room', 'group', 'activity', 'draw', 'calendar', 'radio', 'countdown', 'pick', 'guess', 'releases', 'gallery', 'frame', 'bot']),
+  type: z.enum(['danbooru', 'gelbooru', 'pixiv', 'twitter', 'news', 'streams', 'video', 'chat', 'deskchat', 'saved', 'note', 'clock', 'checklist', 'room', 'group', 'activity', 'draw', 'calendar', 'radio', 'countdown', 'pick', 'guess', 'releases', 'gallery', 'frame', 'bot', 'tiers', 'duel', 'slides', 'palette', 'watchlist', 'birthdays', 'season', 'suggest']),
   x: coord, y: coord, w: z.number().min(100).max(20000), h: z.number().min(80).max(20000), z: z.number().int(),
   title: z.string().max(60).optional(),
   accent: z.string().max(20).optional(),
@@ -129,6 +129,32 @@ export function board(db: DB, hub: Hub) {
     // Saved before ratings were kept: now it's known.
     if (a.explicit !== undefined) db.prepare("UPDATE saves SET data = json_set(data, '$.explicit', json(?)) WHERE user_id = ? AND key = ? AND json_extract(data, '$.explicit') IS NULL").run(String(a.explicit), req.user.id, a.key)
     hub.send([req.user.id], { t: 'save', key: a.key, art: a })
+    res.status(204).end()
+  })
+  /** When each was saved, for the statistics. */
+  r.get('/saves/dates', (req, res) => {
+    const rows = db.prepare('SELECT key, created FROM saves WHERE user_id = ?').all(req.user.id) as any[]
+    res.json(Object.fromEntries(rows.map(x => [x.key, x.created])))
+  })
+  // Many at once. The answer says how to bring them back to where they were.
+  r.post('/saves/remove', (req, res) => {
+    const me = req.user.id, { keys } = parse(z.object({ keys: z.array(z.string().max(200)).min(1).max(2000) }), req.body)
+    const gone = db.prepare('DELETE FROM saves WHERE user_id = ? AND key IN (SELECT value FROM json_each(?)) RETURNING key, created, folder').all(me, JSON.stringify(keys)) as unknown as { key: string; created: number; folder: number | null }[]
+    for (const g of gone) { hub.undid(me, 'saved', g.key); hub.send([me], { t: 'save', key: g.key, art: null }) }
+    res.json(gone)
+  })
+  r.post('/saves/restore', (req, res) => {
+    const me = req.user.id, items = parse(z.array(z.object({ art, created: z.number().int().positive().max(Date.now() + 1000), folder: z.number().int().positive().nullable() })).min(1).max(2000), req.body)
+    const { n } = db.prepare('SELECT count(*) n FROM saves WHERE user_id = ?').get(me) as any
+    if (n + items.length > 2000) throw new HttpError(400, 'Your collection is full (2,000 artworks). Remove some first.')
+    const folders = new Map((db.prepare('SELECT id, sfw FROM folders WHERE user_id = ?').all(me) as any[]).map(f => [f.id, f.sfw]))
+    for (const { art: a, created, folder } of items) {
+      // The folder may be gone since then, or stricter.
+      const into = folder && folders.has(folder) && (!folders.get(folder) || a.explicit === false) ? folder : null
+      if (!db.prepare('INSERT OR IGNORE INTO saves (user_id, key, data, created, folder) VALUES (?, ?, ?, ?, ?)').run(me, a.key, JSON.stringify(a), created, into).changes) continue
+      hub.send([me], { t: 'save', key: a.key, art: a })
+      if (into) hub.send([me], { t: 'place', key: a.key, folder: into })
+    }
     res.status(204).end()
   })
   r.delete('/saves/:key', (req, res) => {

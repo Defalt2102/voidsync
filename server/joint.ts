@@ -15,7 +15,7 @@ export const newCode = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(
 export const idOf = (v: string) => parse(z.coerce.number().int().positive(), v)
 
 export type JointKind = (typeof JOINTS)[number]
-const NOUN: Record<JointKind, string> = { list: 'checklist', room: 'watchroom', album: 'shared folder', drawing: 'drawing board', countdown: 'countdown', game: 'guessing game', desk: 'shared board', gallery: 'gallery' }
+const NOUN: Record<JointKind, string> = { list: 'checklist', room: 'watchroom', album: 'shared folder', drawing: 'drawing board', countdown: 'countdown', game: 'guessing game', desk: 'shared board', gallery: 'gallery', tier: 'tier list', duel: 'art duel' }
 export interface JointRow { id: number; name: string; code: string; owner_id: number | null; [column: string]: any }
 
 /** The one with this id, if this person is on it. */
@@ -32,12 +32,14 @@ export function joint<T extends Joint>(db: DB, hub: Hub, kind: JointKind, o: {
   /** Something new was just made. */
   made?: (id: number, body: any) => void
   event: (whole: T) => ServerEvent; gone: (id: number) => ServerEvent
+  /** How many people fit. */
+  max?: number
   /** Someone came to it with a code or an invitation. */
   joined?: (id: number, userId: number) => void
   /** Someone isn't on it anymore. */
   left?: (id: number, userId: number) => void
 }) {
-  const r = Router(), noun = NOUN[kind], path = `/${kind}s`
+  const r = Router(), noun = NOUN[kind], path = `/${kind}s`, most = o.max ?? MAX_PEOPLE
   const limitCodes = rateLimiter(20, 10 * 60_000, 'That’s a lot of codes. Wait a few minutes and try again.')
   const people = (id: number) => jointPeople(db, kind, id)
   const full = (row: any, me = 0): T => o.full({
@@ -60,7 +62,7 @@ export function joint<T extends Joint>(db: DB, hub: Hub, kind: JointKind, o: {
     const on = people(id)
     if (on.includes(userId)) return full(db.prepare(`SELECT * FROM ${kind}s WHERE id = ?`).get(id), userId)
     room(userId)
-    if (on.length >= MAX_PEOPLE) throw new HttpError(400, `${noun[0].toUpperCase()}${noun.slice(1)}s hold up to ${MAX_PEOPLE} people.`)
+    if (on.length >= most) throw new HttpError(400, o.max ? `This ${noun} is full. There’s room for ${most} players.` : `${noun[0].toUpperCase()}${noun.slice(1)}s hold up to ${most} people.`)
     enter(id, userId)
     o.joined?.(id, userId)
     return changed(id)

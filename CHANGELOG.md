@@ -1,5 +1,54 @@
 # Release notes
 
+## 1.54.0
+
+### New blocks
+
+- **Tier list**: drag artworks, characters or shows into rows, alone or with others
+- **Art duel**: a lobby for up to five players, who vote on two artworks at a time
+  - Everyone puts in artworks from their collection. A ranking comes at the end
+- **Slideshow**: your collection, a folder or tags as a picture frame
+  - On a shared board, everyone sees the same picture at the same moment
+- **Moodboard palette**: the colours of any picture you drop in
+  - Apply them to VoidSync, or take them along as a Windows theme
+- **Watchlist**: your progress in shows next to your friends', without spoilers
+  - You only see how far they are. Your profile decides whether they see yours
+- **Birthdays**: enter yours in your profile, and be reminded of your friends'
+  - With the companion, also while VoidSync is closed
+- **Season chart**: what's airing, one click away from your release tracker
+- **Suggestions**: tell the people running this VoidSync what's missing
+
+---
+
+### Notes
+
+- **Headings, lists, checkboxes, links and pictures**, shown right where you write
+  - Start a line with `#`, `-` or `[]`, or use the bar at the bottom
+- **Write together on shared boards**, several people at once
+  - Undo only takes back what you wrote yourself
+
+---
+
+### Collection
+
+- **Search by artist, tag or title**
+- **Find duplicates**: compares the pictures themselves, also between sites
+  - Nothing goes before you press the button, and you can undo it
+- **Statistics** on your favourite artists and tags, for everything, a folder or a search
+
+---
+
+### Guess the character
+
+- **Free for all or turn based**: pick it between rounds
+- **Two teams** that collect points. Join one, or shuffle
+
+---
+
+### More
+
+- **A colour for the background**: under Appearance in your profile
+
 ## 1.53.0
 
 - **Hold a star to pick a folder**: a ring fills up, then your folders open next to the mouse

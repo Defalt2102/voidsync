@@ -102,13 +102,13 @@ export async function sendUp(gallery: number, got: Ready, onPart: (n: number) =>
 /** Where new pictures go in the free layout, and how tall they get. */
 export interface Spot { x: number; y: number; tall: number }
 /** Puts pictures at the end, or before the one with this id. With `spot`, they also get a place around it. */
-export async function addPictures(gallery: number, sources: Source[], before?: string, spot?: Spot) {
+export async function addPictures(gallery: number, sources: Source[], before?: string, spot?: Spot, ids?: string[]) {
   if (!sources.length) return toast('There’s no picture in what you dropped.')
   if (sources.length > 100) toast('That’s a lot of pictures. The first 100 are added.')
   const list = sources.slice(0, 100), pics = galleries.use.getState().all[gallery]?.pics ?? [], at = before ? pics.findIndex(p => p.id === before) : -1
   const last = Math.max(0, ...pics.map(p => p.pos), ...(useComing.getState()[gallery] ?? []).map(c => c.pos))
   const from = at < 0 ? last : pics[at - 1]?.pos ?? pics[at].pos - 1, step = at < 0 ? 1 : (pics[at].pos - from) / (list.length + 1)
-  const waiting = list.map((source, i) => ({ source, id: newPicId(), pos: from + step * (i + 1) })), max = useSession.getState().features.maxUpload, failed: string[] = []
+  const waiting = list.map((source, i) => ({ source, id: ids?.[i] ?? newPicId(), pos: from + step * (i + 1) })), max = useSession.getState().features.maxUpload, failed: string[] = []
   coming(gallery, all => [...all, ...waiting.map(w => ({ id: w.id, pos: w.pos, preview: '', w: 1, h: 1, part: 0 }))])
   const top = Math.max(0, ...pics.map(p => p.at?.z ?? 0)), placed = (i: number, w: number, h: number): Place | undefined => spot && { ...beside(spot, i, list.length, w / h), r: 0, z: top + 1 + i }
   await Promise.all(waiting.map(({ source, id, pos }, i) => inTurn(async () => {

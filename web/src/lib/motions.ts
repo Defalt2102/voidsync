@@ -1,6 +1,7 @@
 /** Blocks falling into the void, and changes the others make on a shared board, played as if they were made here. */
 import type { Block } from '../../../shared/types.ts'
 import { camera, isStacked, toWorld, useBoard, type Rect } from '../state/board.ts'
+import { useSession } from '../state/session.ts'
 import { desks } from '../state/desks.ts'
 import { calm } from './calm.ts'
 import { ripple } from './dots.ts'
@@ -60,7 +61,7 @@ export function playBack(desk: number, by: number | undefined, next: Block[], go
   if (fresh.length) useBoard.setState({ spawned: new Set([...spawned, ...fresh.map(b => b.id)]) })
   if (isStacked()) return
   for (const id of gone) { const node = nodeOf(id); if (node && blocks[id] && !node.matches('.pinned')) leave(node, blocks[id]) }
-  const hue = desks.use.getState().all[desk]?.members.find(m => m.id === by)?.hue, moved: Block[] = []
+  const hue = by === useSession.getState().me?.id ? undefined : desks.use.getState().all[desk]?.members.find(m => m.id === by)?.hue, moved: Block[] = []
   for (const b of next) {
     const was = blocks[b.id]
     if (!was) continue

@@ -5,4 +5,5 @@ try {
   const l = JSON.parse(localStorage.getItem('voidsync-look') || '{}'), r = document.documentElement
   for (const [k, v] of [['--round', l.round], ['--type', l.text], ['--airy', `${l.clear}%`]]) if (Number.isFinite(parseFloat(v))) r.style.setProperty(k, v)
   if (l.calm) r.dataset.calm = ''
+  if (Array.isArray(l.tint)) { r.dataset.tint = ''; r.style.setProperty('--th', +l.tint[0]); r.style.setProperty('--tc', +l.tint[1]) }
 } catch {}
