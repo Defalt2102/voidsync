@@ -4,9 +4,10 @@ import { AppWindow, X } from 'lucide-react'
 import { openWindow } from '../lib/inside.ts'
 import { useOverlay } from '../lib/overlay.ts'
 import { useRemoteImage } from '../lib/remoteImage.ts'
-import { useSession } from '../state/session.ts'
 import { useUI, type View } from '../state/ui.ts'
+import { postIn } from '../lib/posts.ts'
 import { IconButton } from './ui.tsx'
+import { XPost } from './XPost.tsx'
 import './viewer.css'
 
 import { part } from '../lib/fresh.ts'
@@ -16,10 +17,9 @@ function Picture({ src, title }: { src: string; title: string }) {
   return image.failed ? <p>This picture didn’t load.</p> : <img className="whole" src={image.src} alt={title} referrerPolicy="no-referrer" onError={image.onError} />
 }
 function Content({ view }: { view: View }) {
-  const theme = useSession(s => s.theme)
   if (view.kind === 'article') return <Suspense><Article key={view.url} view={view} /></Suspense>
   if (view.kind === 'image') return <Picture src={view.src} title={view.title} />
-  if (view.kind === 'tweet') return <iframe className="tweet-frame" title="Post on X" src={`https://platform.twitter.com/embed/Tweet.html?id=${view.id}&theme=${theme}&dnt=true`} />
+  if (view.kind === 'tweet') return <XPost key={view.id} post={postIn(view.url) ?? { id: view.id, handle: '', url: view.url }} className="tweet-frame" />
   return view.video.kind === 'file' ? <video className="whole" src={view.video.src} controls autoPlay />
     : <iframe className="video-frame" title={view.video.label} src={view.video.src} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
 }

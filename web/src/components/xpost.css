@@ -1,0 +1,7 @@
+.x-own { display: block; width: 100%; height: 520px; border: 0; color-scheme: normal }
+.x-held { min-height: 168px; padding: 18px 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; text-align: center; color: var(--text) }
+.x-held > svg { color: var(--accent) }
+.x-held small { font-size: 12.5px; color: var(--dim) }
+.x-held > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px }
+.sheet > .x-held { width: min(420px, 92vw); min-height: 240px; border-radius: 16px; background: var(--raised) }
+.x-embed { color-scheme: normal }

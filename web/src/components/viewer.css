@@ -7,7 +7,7 @@
 .viewer .tools { position: absolute; top: 14px; right: 14px; display: flex; gap: 6px; padding: 4px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line) }
 .viewer .whole { max-width: 94vw; max-height: 92dvh; border-radius: 14px; background: var(--raised) }
 .video-frame { width: min(1200px, 94vw); aspect-ratio: 16 / 9; max-height: 88dvh; border: 0; border-radius: 16px; background: #000 }
-.tweet-frame { width: min(560px, 94vw); height: min(820px, 90dvh); border: 0; border-radius: 16px }
+.tweet-frame { width: min(560px, 94vw); height: min(820px, 90dvh) !important; border: 0; border-radius: 16px }
 .reader { width: min(760px, 100vw); height: 100dvh; padding: 56px 40px 80px; background: var(--surface); border-inline: 1px solid var(--line); user-select: text; -webkit-user-select: text }
 .reader h1 { font: 400 30px/1.25 var(--display); margin: 8px 0 24px; text-wrap: balance; overflow-wrap: anywhere }
 .prose { font-size: 17px; line-height: 1.68; overflow-wrap: anywhere }

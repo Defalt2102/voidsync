@@ -18,13 +18,9 @@ export function searchUrl(watch: string[]) {
 }
 const pageOf = (w: string) => (w.startsWith('#') ? searchUrl([w]) : `${X}/${w}`)
 
-/** Without `watch`, this is your home timeline. */
-export function Live({ watch }: { watch: string[] | null }) {
-  const theme = useX(s => s.theme), starts = useCompanion(s => s.starts)
-  const [picked, pick] = useState('')
-  const frame = useRef<HTMLIFrameElement>(null)
-  const one = watch?.includes(picked) ? picked : ''
-  const src = !watch ? `${X}/home` : one ? pageOf(one) : watch.length === 1 ? pageOf(watch[0]) : searchUrl(watch)
+/** A page of X's, with your sign-in. Only once `useX` says you're in. */
+export function XFrame({ src, title, className }: { src: string; title: string; className?: string }) {
+  const theme = useX(s => s.theme), starts = useCompanion(s => s.starts), frame = useRef<HTMLIFrameElement>(null)
   useEffect(() => {
     const open = (e: MessageEvent) => {
       if (e.source !== frame.current?.contentWindow || e.origin !== X || typeof e.data?.url !== 'string') return
@@ -34,15 +30,23 @@ export function Live({ watch }: { watch: string[] | null }) {
     addEventListener('message', open)
     return () => { removeEventListener('message', open); stopCarrying() }
   }, [])
+  // The sandbox keeps X from taking over the whole tab.
+  return <iframe key={src + theme + starts} ref={frame} name="voidsync-x" title={title} className={className} src={src} loading="lazy" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; clipboard-write; web-share"
+    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" />
+}
+
+/** Without `watch`, this is your home timeline. */
+export function Live({ watch }: { watch: string[] | null }) {
+  const [picked, pick] = useState('')
+  const one = watch?.includes(picked) ? picked : ''
+  const src = !watch ? `${X}/home` : one ? pageOf(one) : watch.length === 1 ? pageOf(watch[0]) : searchUrl(watch)
   return (
     <div className="embeds">
       {watch && watch.length > 1 && <div className="tabs" role="tablist">
         <button role="tab" aria-selected={!one} onClick={() => pick('')}>All</button>
         {watch.map(w => <button key={w} role="tab" aria-selected={w === one} onClick={() => pick(w)}>{w.startsWith('#') ? w : `@${w}`}</button>)}
       </div>}
-      {/* The sandbox keeps X from taking over the whole tab. */}
-      <iframe key={src + theme + starts} ref={frame} name="voidsync-x" title="X" src={src} loading="lazy" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; clipboard-write; web-share"
-        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" />
+      <XFrame key={src} src={src} title="X" />
     </div>
   )
 }

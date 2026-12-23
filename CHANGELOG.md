@@ -1,5 +1,15 @@
 # Release notes
 
+## 1.42.1
+
+### Posts from X
+
+- **Age-restricted posts show in chats,** with your own X sign-in.
+  - This takes the VoidSync companion and being signed in to X. If something's missing, the post says what.
+  - They open by themselves if you turned on explicit pictures. Otherwise it's one click.
+- **Any post can be shown with your X account.** Click the person icon above it.
+- Posts opened in the overlay work the same way.
+
 ## 1.42.0
 
 ### New block: Frame

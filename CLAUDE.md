@@ -49,7 +49,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Who's online, and who may see it | `watcherIds` in `server/users.ts`, `server/hub.ts` / `useOnline` in `web/src/state/social.ts` |
 | Pinned chats: place, dragging, staying above fullscreen | `web/src/lib/pins.ts` (used by `BlockFrame.tsx`), `web/src/lib/overlay.ts` (dialogs beside them) |
 | Pinned chats over a player in fullscreen: look, see-through slider | `.cinema` in `web/src/styles/canvas.css`, `web/src/components/Glass.tsx` |
-| Posts from X in a chat | `web/src/lib/posts.ts` (finding links), `chat/PostCard.tsx`, `Composer.tsx` (dropping), `web/src/lib/carry.ts` (also carries pictures out of a gallery's free layout) with `extension/x-frame.js` (out of the real X: browsers block drags from other sites' frames) |
+| Posts from X in a chat | `web/src/lib/posts.ts` (finding links), `web/src/components/XPost.tsx` (X's embed, or its real page for what guests don't see; also in the viewer), `chat/PostCard.tsx`, `Composer.tsx` (dropping), `web/src/lib/carry.ts` (also carries pictures out of a gallery's free layout) with `extension/x-frame.js` (out of the real X: browsers block drags from other sites' frames) |
 | One message: replies, reactions, deleting | `web/src/blocks/chat/Message.tsx`, `Thread.tsx` (jumping to a reply), `server/social.ts` |
 | Editing, polls / search and shared media / pins, new-messages line / muting | `chat/Composer.tsx`, `chat/Poll.tsx` / `chat/Finder.tsx` / `chat/Thread.tsx` / `chat/mute.ts`, `loud` in `web/src/state/social.ts` |
 | Collection and its folders (server / client) | `server/board.ts` / `web/src/state/library.ts`, `web/src/blocks/saved.tsx` |
