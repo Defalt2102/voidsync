@@ -55,8 +55,10 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Editing, polls / search and shared media / pins, new-messages line / muting | `chat/Composer.tsx`, `chat/Poll.tsx` / `chat/Finder.tsx` / `chat/Thread.tsx` / `chat/mute.ts`, `loud` in `web/src/state/social.ts` |
 | Collection and its folders (server / client) | `server/board.ts` / `web/src/state/library.ts`, `web/src/blocks/saved.tsx` |
 | Choosing several artworks / carrying several in one drag | `Picking` in `web/src/blocks/ArtWall.tsx`, `saved.tsx` / `dragArt`, `artsIn` in `web/src/lib/drag.ts` |
-| Watchrooms (server / client) | `server/rooms.ts` / `web/src/state/rooms.ts`, `web/src/blocks/room.tsx` |
-| Keeping players in step / steering YouTube, Vimeo, Twitch, files | `web/src/lib/together.ts` / `web/src/lib/players.ts` |
+| Watchrooms (server / client) | `server/rooms.ts` / `web/src/state/rooms.ts`, `web/src/blocks/room.tsx` (layout), its parts in `blocks/room/`, all in `room.css` |
+| A watchroom's parts: picture and what lies on it / its player / own buttons, keys / light around it / which links / personal choices, kept in the browser | `Stage.tsx` / `Playing.tsx` / `Controls.tsx` / `Glow.tsx` / `links.ts` / `prefs.ts` |
+| A watchroom's chat, gone after a day (server / client) / its look and own window | `server/roomchat.ts` / `web/src/state/notes.ts` / `web/src/blocks/room/Talk.tsx`, `Composer.tsx` of the chat with `room` |
+| Keeping players in step (`steer` in `rooms.ts` is for our own buttons, `control` for what people do in the player) / steering YouTube, Vimeo, Twitch, files | `web/src/lib/together.ts` / `web/src/lib/players.ts` |
 | Radio: a room with `radio: true` and a playlist that stays / which links it takes | `server/rooms.ts`, `web/src/blocks/radio.tsx` / `web/src/lib/tracks.ts` |
 | Spotify: linking (stays in the browser), the client ID / its API and the player for linked accounts / its own player for everyone else | `web/src/state/spotify.ts`, `server/admin.ts`, `web/src/components/Admin.tsx` / `web/src/lib/spotify.ts` / `web/src/lib/players.ts` |
 | Jams in a radio (a card, as Spotify has no way to embed them) | `web/src/blocks/radio/Jam.tsx`, `shared/jam.ts`, `server/rooms.ts` |

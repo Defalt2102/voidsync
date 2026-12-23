@@ -13,7 +13,7 @@ const RECENT = 'voidsync-emoji', FIRST = ['❤️', '😂', '👍', '🔥', '�
 const recent = (): string[] => { try { return [...new Set([...JSON.parse(localStorage.getItem(RECENT) ?? '[]') as string[], ...FIRST])].slice(0, 16) } catch { return FIRST } }
 export function usedEmoji(e: string) { try { localStorage.setItem(RECENT, JSON.stringify([e, ...recent().filter(x => x !== e)].slice(0, 16))) } catch { /* private mode */ } }
 
-export const EmojiPicker = (p: { at: Spot; onPick: (emoji: string) => void; onClose: () => void }) => createPortal(<Picker {...p} />, layer())
+export const EmojiPicker = (p: { at: Spot; onPick: (emoji: string) => void; onClose: () => void }) => createPortal(<Picker {...p} />, layer(p.at.by))
 
 function Picker({ at, onPick, onClose }: { at: Spot; onPick: (emoji: string) => void; onClose: () => void }) {
   const [groups, setGroups] = useState(all)

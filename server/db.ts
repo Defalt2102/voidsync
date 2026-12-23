@@ -138,6 +138,13 @@ export function openDb(path: string): DB {
       PRIMARY KEY (room_id, user_id)
     );
     CREATE INDEX IF NOT EXISTS room_members_user ON room_members(user_id);
+    CREATE TABLE IF NOT EXISTS room_notes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      body TEXT NOT NULL, attachment TEXT, created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS room_notes_room ON room_notes(room_id, id);
     CREATE TABLE IF NOT EXISTS votes (
       message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -230,7 +237,7 @@ export function openDb(path: string): DB {
   add('countdowns', { at: 'INTEGER', yearly: 'INTEGER NOT NULL DEFAULT 0' })
   // Which block a gallery belongs to, on which shared board (none for people's own), and since when that block is gone.
   add('gallerys', { block: 'TEXT', desk_id: 'INTEGER REFERENCES desks(id) ON DELETE CASCADE', gone: 'INTEGER' })
-  add('files', { gallery_id: 'INTEGER REFERENCES gallerys(id) ON DELETE CASCADE' })
+  add('files', { gallery_id: 'INTEGER REFERENCES gallerys(id) ON DELETE CASCADE', room_id: 'INTEGER REFERENCES rooms(id) ON DELETE CASCADE' })
   add('games', { state: 'TEXT' })
   add('members', { favorite: 'INTEGER NOT NULL DEFAULT 0', muted: 'INTEGER NOT NULL DEFAULT 0' })
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_discord ON users(discord_id)')

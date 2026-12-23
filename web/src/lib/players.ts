@@ -62,12 +62,12 @@ export function siteOf(v: Playable): Site | null {
   return u.origin === ORIGIN.twitch && u.searchParams.has('video') ? 'twitch' : null
 }
 /** The frame's address, opened near the right spot so it needn't jump first. */
-export function frameSrc(v: Playable, playing: boolean, pos: number) {
+export function frameSrc(v: Playable, playing: boolean, pos: number, /** Without the site's own buttons, where it can do that. */ bare = false) {
   const u = new URL(v.src), site = siteOf(v), at = Math.floor(pos)
   if (site === 'soundcloud') { u.searchParams.set('auto_play', String(playing)); return u.href }
   if (site === 'spotify') return u.href
   u.searchParams.set('autoplay', /twitch|kick/.test(u.host) ? String(playing) : playing ? '1' : '0')
-  if (site === 'youtube') { u.searchParams.set('enablejsapi', '1'); u.searchParams.set('origin', location.origin); if (at > 2) u.searchParams.set('start', String(at)) }
+  if (site === 'youtube') { u.searchParams.set('enablejsapi', '1'); u.searchParams.set('origin', location.origin); if (at > 2) u.searchParams.set('start', String(at)); if (bare) { u.searchParams.set('controls', '0'); u.searchParams.set('iv_load_policy', '3'); u.searchParams.set('playsinline', '1') } }
   if (site === 'twitch' && at > 2) u.searchParams.set('time', `${at}s`)
   if (site === 'vimeo' && at > 2) u.hash = `t=${at}s`
   return u.href

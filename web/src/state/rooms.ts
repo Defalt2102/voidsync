@@ -37,6 +37,25 @@ export async function control(id: number, d: { playing: boolean; pos: number; ra
   try { newer(id, await api<RoomState>('POST', `/rooms/${id}/play`, { ...d, video: s.video.id, at })) } catch (e) { toast(errorText(e)); reload() }
 }
 
+/** Changes on their way to the server, by room. Only the answer to the last one counts, the ones before are old by then. */
+const asked = new Map<number, number>()
+/**
+ * The same with VoidSync's own buttons: the player follows at once. The half step in `rev` makes it do that,
+ * and the server's answer, a whole step, still counts as newer.
+ */
+export async function steer(id: number, d: { playing: boolean; pos: number; rate: number }) {
+  const s = useRooms.getState().rooms[id]?.state
+  if (!s?.video) return
+  const at = serverNow(), rev = (Math.floor(s.rev) + 1 + s.rev) / 2
+  asked.set(id, (asked.get(id) ?? 0) + 1)
+  patch(id, () => ({ state: { ...s, ...d, at, rev, by: useSession.getState().me!.id } }))
+  const answered = () => { const n = asked.get(id)! - 1; if (n) asked.set(id, n); else asked.delete(id); return !n }
+  try { const now = await api<RoomState>('POST', `/rooms/${id}/play`, { ...d, video: s.video.id, at }); if (answered()) newer(id, now) } catch (e) {
+    answered(); toast(errorText(e))
+    patch(id, r => (r.state.rev === rev ? { state: { ...s, rev: Math.floor(s.rev) } } : {})); reload()
+  }
+}
+
 /** Says that a block shows this room, until the returned function is called. */
 const shown: number[] = []
 const tell = () => announceRooms([...new Set(shown)])
@@ -72,7 +91,7 @@ onLive(e => {
   if (!useRooms.getState().loaded) return
   if (e.t === 'social') reload()
   if (e.t === 'room') keep(e.room)
-  if (e.t === 'room-state') newer(e.id, e.state)
+  if (e.t === 'room-state' && !(asked.get(e.id)! > 1 && e.state.by === useSession.getState().me?.id)) newer(e.id, e.state)
   if (e.t === 'room-here') patch(e.id, () => ({ here: e.here }))
   if (e.t === 'room-gone') useRooms.setState(s => { const { [e.id]: _, ...rooms } = s.rooms; return { rooms } })
 })

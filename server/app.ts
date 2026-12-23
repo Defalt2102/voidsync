@@ -22,6 +22,7 @@ import { csrfGuard, HttpError } from './http.ts'
 import { Hub } from './hub.ts'
 import { lists } from './lists.ts'
 import { seeing } from './seeing.ts'
+import { roomChat } from './roomchat.ts'
 import { rooms } from './rooms.ts'
 import { activity } from './activity.ts'
 import { albums } from './albums.ts'
@@ -84,7 +85,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   const api = express.Router()
   api.use(csrfGuard, express.json({ limit: '300kb' }), boss.gate, router)
   seeing(db, hub)
-  api.use(requireUser, boss.router, board(db, hub), uploads.router, social(db, hub, uploads), gifs(db, hub), lists(db, hub), rooms(db, hub), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), activity(db, hub), people(db, hub), emoji.router, discord(db, hub, changed).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify), ...(relaying(feeds) ? [relay()] : []))
+  api.use(requireUser, boss.router, board(db, hub), uploads.router, social(db, hub, uploads), gifs(db, hub), lists(db, hub), rooms(db, hub), roomChat(db, hub, uploads), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), activity(db, hub), people(db, hub), emoji.router, discord(db, hub, changed).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify), ...(relaying(feeds) ? [relay()] : []))
   api.use(() => { throw new HttpError(404, 'There’s nothing at this address.') })
   app.use('/api', api)
 

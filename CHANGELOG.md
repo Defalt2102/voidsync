@@ -1,5 +1,29 @@
 # Release notes
 
+## 1.45.0
+
+### Watchrooms, all new
+
+- **A new look**: the link goes on top, the picture in the middle, what's on below it, the chat beside it
+- **Room chat**: talk while you watch, with emotes, GIFs and pictures
+  - Messages disappear after a day
+  - It can move into its own small window, which stays above others in Chrome and Edge
+  - While it's hidden, new messages pass over the picture
+- **One bar for every player**: jump, play and pause for everyone, volume only for you
+  - It shows whether you're in sync, and Resync catches you up
+  - Keys work too: space, the arrows, M and F
+- **Ambient light**: the picture glows into the room around it, as strong as you like
+- **Fullscreen with chat**: the chat button in the bar brings it along
+- **More to play**: audio files and SoundCloud
+- **Speed for everyone, and YouTube's own buttons**: behind the settings button below the picture
+  - YouTube's buttons are for subtitles and quality
+
+---
+
+### Fixed
+
+- **Changing the speed** could be undone by someone who was perfectly in sync
+
 ## 1.44.0
 
 ### Arrows

@@ -17,13 +17,21 @@ export function follow(player: Player, hooks: Hooks) {
   let met = false, rev = -1, touched = 0, touchedFrom = 0, done = false, lead = 0
   let last: { pos: number; t: number } | null = null
   let calm = 0, pause = 4000, chase = 0
+  /** What was wanted a moment ago. */
+  let before: (Want & { t: number }) | null = null
   const slack = player.exact ? 0.5 : 1.5
 
   function settle(now: number) { settling = true; since = now; nextTry = now; wait = 1500; touched = touchedFrom = 0; last = null }
 
   function tick() {
     const r = player.read(), w = hooks.want(), now = performance.now()
-    if (w.rev !== rev) { rev = w.rev; done = false; settle(now) }
+    if (w.rev !== rev) {
+      // The server confirming what was done here, see `steer` in state/rooms.ts. The player is there or on its way already.
+      const same = !Number.isInteger(rev) && before && before.playing === w.playing && before.rate === w.rate && Math.abs(w.pos - before.pos - (w.playing ? ((now - before.t) / 1000) * w.rate : 0)) < 0.4
+      rev = w.rev; done = false
+      if (!same) settle(now)
+    }
+    before = { ...w, t: now }
     if (!r || r.live) return
     // The time it took to load isn't the browser refusing to play.
     if (!met) { met = true; settle(now) }
@@ -31,7 +39,9 @@ export function follow(player: Player, hooks: Hooks) {
     const off = w.pos - r.pos
 
     if (settling) {
-      const there = over ? r.ended || (!w.playing && Math.abs(off) < slack) : !r.ended && (r.playing === w.playing || (!w.playing && r.idle)) && (Math.abs(off) < slack || (!w.playing && r.idle))
+      // A new speed takes players a moment, and some can't do it.
+      const slow = r.rate !== w.rate && !player.nudged && now - since < 1500 && !over
+      const there = slow ? false : over ? r.ended || (!w.playing && Math.abs(off) < slack) : !r.ended && (r.playing === w.playing || (!w.playing && r.idle)) && (Math.abs(off) < slack || (!w.playing && r.idle))
       if (there) {
         // Learns how long this player takes to jump.
         if (chase && w.playing && !over) lead = Math.min(3, Math.max(0, lead + off * 0.7))
@@ -86,6 +96,11 @@ export function follow(player: Player, hooks: Hooks) {
   return {
     /** From a click, so the browser lets it play. */
     start: () => { settle(performance.now()); player.play(() => hooks.blocked(true)) },
+    /** Right to where the room is, even if it's only a little off. */
+    again: () => { player.seek(hooks.want().pos); settle(performance.now()) },
+    /** Something changed. Doesn't wait for the next look. */
+    now: tick,
+    settled: () => met && !settling,
     stop: () => { clearInterval(timer); player.destroy() },
   }
 }

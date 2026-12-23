@@ -351,6 +351,42 @@ test('checklists: joining by code, live changes, owner rights', async () => {
   assert.equal((await b.call('GET', '/lists')).body[0].items.length, 0)
 })
 
+test('watchroom chat: members only, live, with pictures that go too', async () => {
+  const a = await signUp('talk_a'), b = await signUp('talk_b'), c = await signUp('talk_c')
+  const room = (await a.call('POST', '/rooms', { name: 'Movie night' })).body, at = `/rooms/${room.id}`
+  await b.call('POST', '/rooms/join', { code: room.code })
+  const ws = new WebSocket(base.replace('http', 'ws') + '/ws', { headers: { cookie: b.cookie() } }), events: any[] = []
+  await new Promise(r => ws.once('open', r))
+  ws.on('message', d => events.push(JSON.parse(String(d))))
+  assert.equal((await c.call('POST', `${at}/notes`, { body: 'hi' })).status, 404)
+  assert.equal((await c.call('GET', `${at}/notes`)).status, 404)
+  assert.equal((await a.call('POST', `${at}/notes`, { body: '  ' })).status, 400)
+  const first = (await a.call('POST', `${at}/notes`, { body: 'Popcorn' })).body
+  await new Promise(r => setTimeout(r, 50))
+  const heard = events.find(e => e.t === 'room-note')
+  assert.deepEqual([heard.room, heard.note, heard.from.username], [room.id, first, 'talk_a'])
+
+  assert.equal((await raw(c, 'POST', `${at}/files?w=1&h=1`, PNG)).status, 404)
+  const { id: file } = await (await raw(b, 'POST', `${at}/files?w=1&h=1`, PNG)).json() as { id: string }
+  assert.equal((await a.call('POST', `${at}/notes`, { attachment: { file } })).status, 400)
+  const pic = (await b.call('POST', `${at}/notes`, { attachment: { file, explicit: true } })).body
+  assert.deepEqual(pic.attachment, { kind: 'image', src: `/api/files/${file}`, w: 1, h: 1, title: '', explicit: true })
+  assert.equal((await raw(a, 'GET', `/files/${file}`)).status, 200)
+  assert.equal((await raw(c, 'GET', `/files/${file}`)).status, 404)
+  // It isn't one of their earlier profile pictures.
+  assert.deepEqual((await b.call('GET', '/me/avatars')).body, [])
+
+  assert.equal((await b.call('DELETE', `${at}/notes/${first.id}`)).status, 403)
+  // The owner keeps the room tidy.
+  assert.equal((await a.call('DELETE', `${at}/notes/${pic.id}`)).status, 204)
+  assert.equal((await raw(b, 'GET', `/files/${file}`)).status, 404)
+  await b.call('POST', `${at}/notes`, { body: 'Bye' })
+  await b.call('DELETE', `${at}/members/${b.id}`)
+  const left = (await a.call('GET', `${at}/notes`)).body
+  assert.deepEqual([left.notes.map((n: any) => n.body), left.people.map((p: any) => p.username)], [['Popcorn', 'Bye'], ['talk_a', 'talk_b']])
+  ws.close()
+})
+
 test('watchrooms: one clock for everyone, and only members steer', async () => {
   const a = await signUp('room_a'), b = await signUp('room_b'), c = await signUp('room_c')
   const room = (await a.call('POST', '/rooms', { name: 'Movie night' })).body, at = `/rooms/${room.id}`

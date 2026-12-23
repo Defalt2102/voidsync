@@ -54,16 +54,20 @@ export function Manage<T extends Joint>({ kit, mine, id, onPick }: { kit: Kit<T>
   </>
 }
 
+/** Its name, which anyone on it can change. */
+export function Name<T extends Joint>({ kit, it }: { kit: Kit<T>; it: T }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  return <input className="name" value={draft ?? it.name} maxLength={60} aria-label={`Name of the ${kit.noun}`} onChange={e => setDraft(e.target.value)}
+    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+    onBlur={() => { if (draft?.trim() && draft.trim() !== it.name) void call('PATCH', `${kit.path}/${it.id}`, { name: draft }); setDraft(null) }} />
+}
 /** Its name, who has it in view right now (or `faces`, where that's not what matters), buttons, and Share. */
 export function Head<T extends Joint>({ kit, it, share, onShare, faces, children }: { kit: Kit<T>; it: T; share: boolean; onShare: (on: boolean) => void; faces?: { title: string; users: Joint['members'] }; children?: ReactNode }) {
-  const [draft, setDraft] = useState<string | null>(null)
   const el = useRef<HTMLElement>(null), seen = useSeeing(`${kit.path}:${it.id}`, el), now = it.members.filter(m => seen.includes(m.id))
   const { users, title } = faces ?? { users: now, title: `Here now: ${now.map(called).join(', ')}` }
   return (
     <header ref={el}>
-      <input className="name" value={draft ?? it.name} maxLength={60} aria-label={`Name of the ${kit.noun}`} onChange={e => setDraft(e.target.value)}
-        onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
-        onBlur={() => { if (draft?.trim() && draft.trim() !== it.name) void call('PATCH', `${kit.path}/${it.id}`, { name: draft }); setDraft(null) }} />
+      <Name kit={kit} it={it} />
       {it.members.length > 1 && users.length > 0 && <span className="faces" title={title}>{users.slice(0, 4).map(m => <Avatar key={m.id} user={m} size={24} />)}{users.length > 4 && <small>+{users.length - 4}</small>}</span>}
       {children}
       <button type="button" className={`btn ghost ${share ? 'on' : ''}`} aria-expanded={share} onClick={() => onShare(!share)}><UserPlus size={16} />Share</button>

@@ -84,8 +84,9 @@ async function rated(o?: Outgoing): Promise<Outgoing | undefined> {
 }
 /** An artwork the way others can see it. */
 export const shareable = async (art: Art) => ((await rated(portable({ art: await complete(art) }))) as { art: Art }).art
+export const attachable = async (o?: Outgoing) => rated(portable(o && 'art' in o ? { art: await complete(o.art) } : o))
 export async function sendMessage(id: number, body: string, given?: Outgoing, replyTo?: number) {
-  const attachment = await rated(portable(given && 'art' in given ? { art: await complete(given.art) } : given))
+  const attachment = await attachable(given)
   append(id, [await api<Message>('POST', `/conversations/${id}/messages`, { body, attachment, replyTo })])
 }
 export const editMessage = (m: Message, body: string) => api('PATCH', `/conversations/${m.conversationId}/messages/${m.id}`, { body })

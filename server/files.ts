@@ -84,10 +84,10 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   }
 
   /** Streams the request body to disk, so big videos never sit in memory. With `from`, takes one that came in pieces. */
-  async function save(req: Request, o: { conversation: number | null; gallery?: number; max: number; type: RegExp; w: number; h: number; wrong: string }) {
+  async function save(req: Request, o: { conversation: number | null; gallery?: number; room?: number; max: number; type: RegExp; w: number; h: number; wrong: string }) {
     ;(o.gallery ? limitPics : limit)(String(req.user.id))
-    const add = (id: string, type: string, size: number) => db.prepare('INSERT INTO files (id, user_id, conversation_id, gallery_id, type, size, w, h, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, req.user.id, o.conversation, o.gallery ?? null, type, size, o.w, o.h, Date.now())
+    const add = (id: string, type: string, size: number) => db.prepare('INSERT INTO files (id, user_id, conversation_id, gallery_id, room_id, type, size, w, h, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, req.user.id, o.conversation, o.gallery ?? null, o.room ?? null, type, size, o.w, o.h, Date.now())
     if (req.query.from) { const f = await whole(req, o); add(f.id, f.type, f.size); return f.id }
     if (Number(req.headers['content-length']) > o.max) throw tooBig(o.max)
     if (used(req.user.id) + (Number(req.headers['content-length']) || 0) > QUOTA) throw new HttpError(413, 'You’ve used up your 2 GB of uploads on this server.')
@@ -127,18 +127,24 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     res.status(201).json({ id: await save(req, { conversation: null, gallery: g.id, max: maxUpload(), type: /^(image|video)\//, w, h, wrong: 'That isn’t a picture or video VoidSync can keep.' }) })
   })
 
+  r.post('/rooms/:id/files', async (req, res) => {
+    const room = jointFor(db, 'room', idOf(req.params.id), req.user.id), side = z.coerce.number().int().min(1).max(20_000)
+    const { w, h } = parse(z.object({ w: side, h: side }), req.query)
+    res.status(201).json({ id: await save(req, { conversation: null, room: room.id, max: maxUpload(), type: /^(image|video)\//, w, h, wrong: 'Share a PNG, JPG, GIF, WebP or AVIF image, or a video such as MP4, MOV, WebM or MKV.' }) })
+  })
+
   r.get('/files/:id', (req, res) => {
     const id = parse(z.string().regex(/^[0-9a-f]{32}$/), req.params.id)
     const f = db.prepare('SELECT * FROM files WHERE id = ?').get(id) as any
     // Avatars are for everyone signed in, shared files only for people in that chat.
     // Earlier avatars only for the person they show.
-    const allowed = f && (f.gallery_id ? jointPeople(db, 'gallery', f.gallery_id).includes(req.user.id) : f.conversation_id ? memberIds(db, f.conversation_id).includes(req.user.id) : f.user_id === req.user.id || findUser(db, f.user_id).avatar === id)
+    const allowed = f && (f.gallery_id ? jointPeople(db, 'gallery', f.gallery_id).includes(req.user.id) : f.room_id ? jointPeople(db, 'room', f.room_id).includes(req.user.id) : f.conversation_id ? memberIds(db, f.conversation_id).includes(req.user.id) : f.user_id === req.user.id || findUser(db, f.user_id).avatar === id)
     if (!allowed) throw new HttpError(404, 'That file isn’t available.')
     res.set({ 'Content-Type': f.type, 'Cache-Control': 'private, max-age=31536000, immutable' })
     res.sendFile(id, { root: dir, cacheControl: false }, () => {})
   })
 
-  const past = (userId: number) => (db.prepare('SELECT f.id FROM files f JOIN users u ON u.id = f.user_id WHERE f.user_id = ? AND f.conversation_id IS NULL AND f.gallery_id IS NULL AND f.used = 1 AND f.id IS NOT u.avatar ORDER BY f.created DESC').all(userId) as any[]).map(f => f.id as string)
+  const past = (userId: number) => (db.prepare('SELECT f.id FROM files f JOIN users u ON u.id = f.user_id WHERE f.user_id = ? AND f.conversation_id IS NULL AND f.gallery_id IS NULL AND f.room_id IS NULL AND f.used = 1 AND f.id IS NOT u.avatar ORDER BY f.created DESC').all(userId) as any[]).map(f => f.id as string)
   function earlier(req: Request) {
     const id = String(req.params.id)
     if (!past(req.user.id).includes(id)) throw new HttpError(404, 'That picture is gone.')
@@ -185,11 +191,13 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   setInterval(tidy, DAY).unref()
 
   /** Turns an upload into a message attachment. Each upload can be sent once, by its owner, in its chat. */
-  function claim(id: string, userId: number, conversationId: number): Attachment {
-    const f = db.prepare('UPDATE files SET used = 1 WHERE id = ? AND user_id = ? AND conversation_id = ? AND used = 0 RETURNING *').get(id, userId, conversationId) as any
+  function claimIn(where: 'conversation_id' | 'room_id', id: string, userId: number, place: number): Attachment {
+    const f = db.prepare(`UPDATE files SET used = 1 WHERE id = ? AND user_id = ? AND ${where} = ? AND used = 0 RETURNING *`).get(id, userId, place) as any
     if (!f) throw new HttpError(400, 'That upload has expired. Add the file again.')
     return { kind: f.type.startsWith('video/') ? 'video' : 'image', src: `/api/files/${id}`, w: f.w, h: f.h, title: '' }
   }
+  const claim = (id: string, userId: number, conversation: number) => claimIn('conversation_id', id, userId, conversation)
+  const claimForRoom = (id: string, userId: number, room: number) => claimIn('room_id', id, userId, room)
   /** Deletes what was attached to a message. */
   const release = (src: string) => void drop(src.split('/').at(-1)!).catch(e => console.error('Deleting a file failed:', e))
   /** Keeps an upload in its gallery, and tells its type. Works again for a day after the picture was removed, for undoing that. */
@@ -210,5 +218,5 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     db.prepare('INSERT INTO files (id, user_id, gallery_id, type, size, w, h, used, created) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)').run(copy, userId, gallery, f.type, f.size, f.w, f.h, Date.now())
     return copy
   }
-  return { router: r, claim, release, keep, letGo, again }
+  return { router: r, claim, claimForRoom, release, keep, letGo, again }
 }

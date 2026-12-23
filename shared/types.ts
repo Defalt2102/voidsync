@@ -153,6 +153,8 @@ export interface RoomVideo { id: string; url: string; title?: string }
 export interface RoomState { video: RoomVideo | null; playing: boolean; pos: number; rate: number; at: number; rev: number; by: number | null; now: number }
 /** A radio keeps its whole playlist in `queue`, what's playing included. A watchroom only what's next. */
 export interface Room extends Joint { radio: boolean; queue: RoomVideo[]; state: RoomState; /** Who has it open right now. */ here: number[]; /** A Spotify Jam shared in a radio, instead of its playlist. */ jam: Jam | null }
+/** Something written in a watchroom. It stays for a day. */
+export interface RoomNote { id: number; userId: number; body: string; attachment: Attachment | null; createdAt: number }
 /** Runs in the Spotify app. `now` is what its host is playing, if they linked Spotify, as of `at` on the server's clock. */
 export interface Jam { url: string; by: number; now: (JamSong & { at: number }) | null }
 export interface JamSong { title: string; artist: string; cover: string | null; url: string; /** In seconds. */ pos: number; duration: number; playing: boolean }
@@ -210,6 +212,8 @@ export type ServerEvent =
   | { t: 'room-state'; id: number; state: RoomState }
   | { t: 'room-here'; id: number; here: number[] }
   | { t: 'room-gone'; id: number }
+  | { t: 'room-note'; room: number; note: RoomNote; from: User }
+  | { t: 'room-note-gone'; room: number; id: number }
   | { t: 'room-jam'; id: number; jam: Jam | null }
   | { t: 'album'; album: Album }
   | { t: 'album-art'; album: number; key: string; item: AlbumArt | null; count: number }

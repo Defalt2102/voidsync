@@ -17,7 +17,7 @@ import { Poll } from './Poll.tsx'
 import { PostCard } from './PostCard.tsx'
 
 /** Links, and the names of people who were pinged. */
-function linkify(s: string, pinged: User[], me: number): ReactNode[] {
+export function linkify(s: string, pinged: User[], me: number): ReactNode[] {
   const pattern = mentionPattern(pinged.map(u => u.username))
   const names = (part: string, k: number) => (pattern ? part.split(pattern).map((p, i) => {
     const u = i % 2 && pinged.find(u => u.username.toLowerCase() === p.toLowerCase())

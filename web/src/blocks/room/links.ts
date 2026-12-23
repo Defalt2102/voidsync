@@ -1,0 +1,18 @@
+/** What a watchroom can play: videos, SoundCloud and audio files. */
+import { parseTrack } from '../../lib/tracks.ts'
+import { parseVideo, type Playable } from '../../lib/video.ts'
+
+export interface Show extends Playable { site: string; /** Only something to hear. */ audio?: boolean; /** A still picture of it. */ cover?: string }
+const SITES: [RegExp, string][] = [[/youtube/, 'YouTube'], [/vimeo/, 'Vimeo'], [/twitch/, 'Twitch'], [/kick/, 'Kick'], [/bilibili/, 'Bilibili'], [/nicovideo/, 'Niconico']]
+export function parseShow(url: string): Show | null {
+  const v = parseVideo(url)
+  if (v) {
+    const id = v.src.match(/youtube-nocookie\.com\/embed\/([\w-]{11})\?/)?.[1]
+    return { ...v, site: v.kind === 'file' ? 'Video' : SITES.find(([is]) => is.test(new URL(v.src).host))?.[1] ?? 'Video', ...(id && { cover: `https://i.ytimg.com/vi/${id}/mqdefault.jpg` }) }
+  }
+  const t = parseTrack(url)
+  if (typeof t === 'string') return null
+  if (t.site === 'SoundCloud') return { kind: t.kind, src: t.src, label: t.label, site: t.site }
+  return t.site === 'Audio' && /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)$/i.test(new URL(t.src).pathname) ? { kind: 'file', src: t.src, label: t.label, site: 'Audio', audio: true } : null
+}
+export const clock = (s: number) => `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${String(Math.floor(s / 60) % 60).padStart(s >= 3600 ? 2 : 1, '0')}:${String(Math.floor(s) % 60).padStart(2, '0')}`

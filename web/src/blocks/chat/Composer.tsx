@@ -16,6 +16,7 @@ import { picture } from '../../lib/save.ts'
 import { filesIn, prepare, upload } from '../../lib/upload.ts'
 import { useSession } from '../../state/session.ts'
 import { editMessage, gist, sendMessage } from '../../state/social.ts'
+import { sendNote } from '../../state/notes.ts'
 import { toast } from '../../state/ui.ts'
 import { encode, findEmotes, typed } from '../../state/emotes.ts'
 import { matching, Mentions, typing, type Choice } from './Mentions.tsx'
@@ -31,8 +32,8 @@ interface Item { key: number; preview: string; video: boolean; part: number; exp
 let keys = 0
 const free = (i: Item) => { i.stop.abort(); if (i.preview.startsWith('blob:')) URL.revokeObjectURL(i.preview) }
 
-export function Composer({ chatId, people, focus, reply, replyName, editing, onReply, onEdit, onEditLast, onSent, ref }: {
-  chatId: number; people: User[]; focus: number; reply: Message | null; replyName: string | null; editing: Message | null; onEdit: (m: Message | null) => void; onEditLast: () => void; onReply: (m: Message | null) => void; onSent: () => void; ref: Ref<Handle>
+export function Composer({ chatId, people, focus, reply, replyName, editing, onReply, onEdit, onEditLast, onSent, room, ref }: {
+  chatId: number; /** It's a watchroom's chat, so `chatId` is that room: shorter, without polls, replies and pings. */ room?: boolean; people: User[]; focus: number; reply: Message | null; replyName: string | null; editing: Message | null; onEdit: (m: Message | null) => void; onEditLast: () => void; onReply: (m: Message | null) => void; onSent: () => void; ref: Ref<Handle>
 }) {
   const [emoji, setEmoji] = useState<Spot | null>(null)
   const [text, setText] = useState('')
@@ -42,6 +43,7 @@ export function Composer({ chatId, people, focus, reply, replyName, editing, onR
   const box = useRef<HTMLTextAreaElement>(null), file = useRef<HTMLInputElement>(null)
   const live = useRef(items)
   live.current = items
+  const most = room ? 500 : 2000, post = room ? sendNote : sendMessage
   const max = useSession(s => s.features.maxUpload)
   const focusBox = () => box.current?.focus({ preventScroll: true })
   useEffect(() => { if (focus) focusBox() }, [focus])
@@ -67,7 +69,7 @@ export function Composer({ chatId, people, focus, reply, replyName, editing, onR
         const key = ++keys, stop = new AbortController()
         setItems(all => [...all, { key, preview: r.preview, video: r.video, part: 0, explicit, stop }])
         try {
-          const { id } = await upload<{ id: string }>('POST', `/conversations/${chatId}/files?w=${r.w}&h=${r.h}`, r.blob, part => patch(key, { part }), stop.signal)
+          const { id } = await upload<{ id: string }>('POST', `/${room ? 'rooms' : 'conversations'}/${chatId}/files?w=${r.w}&h=${r.h}`, r.blob, part => patch(key, { part }), stop.signal)
           patch(key, { part: 1, out: { file: id } })
         } catch (e) { if (!stop.signal.aborted) { remove(key); throw e } }
       } catch (e) { toast(errorText(e)) }
@@ -86,28 +88,28 @@ export function Composer({ chatId, people, focus, reply, replyName, editing, onR
       if (pic) {
         const p = JSON.parse(pic) as Pic
         // One that only lives on another website goes as its link.
-        if (/^https:/.test(p.src)) return setText(t => (t ? `${t} ${p.src}` : p.src).slice(0, 2000))
+        if (/^https:/.test(p.src)) return setText(t => (t ? `${t} ${p.src}` : p.src).slice(0, most))
         return void picture(p.src).then(b => add([new File([b], p.title || 'picture', { type: b.type })], p.explicit), e => toast(errorText(e)))
       }
       // Dragging a post can bring a picture along. The post is worth more.
       const note = data.getData(NOTE), uri = data.getData('text/uri-list')
-      const post = postIn(note || uri || data.getData('text/plain'))
-      if (post) return setItems(all => (all.some(i => i.post?.id === post.id) ? all : [...all, { key: ++keys, preview: '', video: false, part: 1, stop: new AbortController(), post }].slice(0, 10)))
+      const x = postIn(note || uri || data.getData('text/plain'))
+      if (x && !room) return setItems(all => (all.some(i => i.post?.id === x.id) ? all : [...all, { key: ++keys, preview: '', video: false, part: 1, stop: new AbortController(), post: x }].slice(0, 10)))
       if (!note && data.files.length) return void add([...data.files])
       const link = note || uri || data.getData('text/plain')
-      if (link) setText(t => (t ? `${t} ${link}` : link).slice(0, 2000))
+      if (link) setText(t => (t ? `${t} ${link}` : link).slice(0, most))
     },
   }))
 
   /** Who or which emote could be meant at the cursor. */
   const [at, setAt] = useState<ReturnType<typeof typing>>(null), [active, setActive] = useState(0)
-  const names: Choice[] = !at ? [] : at.emote ? findEmotes(at.q, 6).map(emote => ({ emote })) : matching(people, at.q).map(user => ({ user }))
+  const names: Choice[] = !at ? [] : at.emote ? findEmotes(at.q, 6).map(emote => ({ emote })) : room ? [] : matching(people, at.q).map(user => ({ user }))
   const look = () => { const el = box.current!, t = el.selectionStart === el.selectionEnd ? typing(el.value, el.selectionStart) : null; if (t?.at !== at?.at || t?.q !== at?.q) { setAt(t); setActive(0) } }
   function mention(c: Choice) {
     const word = 'user' in c ? `@${c.user.username}` : `:${c.emote.code}:`
     const el = box.current!, start = at!.at, end = el.selectionStart, next = start + word.length + 1
     // At once, so the next key lands behind it.
-    flushSync(() => { setText(t => `${t.slice(0, start)}${word} ${t.slice(end).replace(/^ /, '')}`.slice(0, 2000)); setAt(null) })
+    flushSync(() => { setText(t => `${t.slice(0, start)}${word} ${t.slice(end).replace(/^ /, '')}`.slice(0, most)); setAt(null) })
     el.setSelectionRange(next, next)
   }
   const waiting = items.some(i => !i.out && !i.post)
@@ -124,27 +126,27 @@ export function Composer({ chatId, people, focus, reply, replyName, editing, onR
     let said = false
     try {
       // One message per file. The text goes with the first.
-      if (!all.length) await sendMessage(chatId, body, undefined, to?.id)
+      if (!all.length) await post(chatId, body, undefined, to?.id)
       for (const i of all) {
         if (i.post) {
           const { url } = i.post, fits = !said && !!body && body.length + url.length < 2000
-          if (!said && body && !fits) { await sendMessage(chatId, body, undefined, to?.id); said = true }
-          await sendMessage(chatId, fits ? `${body}\n${url}` : url, undefined, said ? undefined : to?.id); said = true; remove(i.key)
+          if (!said && body && !fits) { await post(chatId, body, undefined, to?.id); said = true }
+          await post(chatId, fits ? `${body}\n${url}` : url, undefined, said ? undefined : to?.id); said = true; remove(i.key)
           continue
         }
-        await sendMessage(chatId, said ? '' : body, i.out && 'file' in i.out ? { ...i.out, explicit: !!i.explicit } : i.out, said ? undefined : to?.id); said = true; remove(i.key) }
+        await post(chatId, said ? '' : body, i.out && 'file' in i.out ? { ...i.out, explicit: !!i.explicit } : i.out, said ? undefined : to?.id); said = true; remove(i.key) }
     } catch (e) { if (!said) { setText(t => t || typedText); onReply(to) } toast(errorText(e)) } finally { setSending(false) }
   }
   function sendGif(g: Gif, q: string) {
     const to = reply
     onReply(null); setGifs(false); focusBox(); onSent()
     const { id, title, src, thumb, w, h } = g
-    sendMessage(chatId, '', { gif: { id, title, src, thumb, w, h } }, to?.id).then(() => gifSent(g, q), e => { onReply(to); toast(errorText(e)) })
+    post(chatId, '', { gif: { id, title, src, thumb, w, h } }, to?.id).then(() => gifSent(g, q), e => { onReply(to); toast(errorText(e)) })
   }
   function insert(picked: string) {
     const e = typed(picked)
     const el = box.current!, at = el.selectionStart + e.length
-    flushSync(() => setText(t => (t.slice(0, el.selectionStart) + e + t.slice(el.selectionEnd)).slice(0, 2000)))
+    flushSync(() => setText(t => (t.slice(0, el.selectionStart) + e + t.slice(el.selectionEnd)).slice(0, most)))
     el.setSelectionRange(at, at)
   }
 
@@ -154,7 +156,7 @@ export function Composer({ chatId, people, focus, reply, replyName, editing, onR
       {poll && <PollForm onClose={() => { setPoll(false); focusBox() }} onSend={p => {
         setPoll(false); focusBox(); onSent()
         const to = reply
-        onReply(null); sendMessage(chatId, '', { poll: p }, to?.id).catch(e => { onReply(to); toast(errorText(e)) })
+        onReply(null); post(chatId, '', { poll: p }, to?.id).catch(e => { onReply(to); toast(errorText(e)) })
       }} />}
       {editing && <div className="replying"><Pencil size={15} /><span><b>Editing your message</b></span><IconButton label="Stop editing" onClick={() => { onEdit(null); focusBox() }}><X size={15} /></IconButton></div>}
       {reply && !editing && <div className="replying"><Reply size={15} /><span><b>Replying to {replyName}</b> {gist(reply)}</span><IconButton label="Don’t reply" onClick={() => { onReply(null); focusBox() }}><X size={15} /></IconButton></div>}
@@ -170,13 +172,14 @@ export function Composer({ chatId, people, focus, reply, replyName, editing, onR
           <button type="button" aria-label="Remove this file" onClick={() => remove(i.key)}><X size={13} /></button>
         </motion.li>))}</AnimatePresence></ul>}
       <form className="composer" onSubmit={e => { e.preventDefault(); void send() }}>
-        <IconButton label="Add something" disabled={!!editing} onClick={e => openMenu(e.currentTarget, [{ label: 'Image or video', icon: Image, run: () => file.current!.click() }, { label: 'Poll', icon: BarChart3, run: () => { setGifs(false); setPoll(true) } }])}><Plus size={19} /></IconButton>
+        {room ? <IconButton label="Add a picture or video" onClick={() => file.current!.click()}><Image size={18} /></IconButton>
+          : <IconButton label="Add something" disabled={!!editing} onClick={e => openMenu(e.currentTarget, [{ label: 'Image or video', icon: Image, run: () => file.current!.click() }, { label: 'Poll', icon: BarChart3, run: () => { setGifs(false); setPoll(true) } }])}><Plus size={19} /></IconButton>}
         <button disabled={!!editing} type="button" className={`gif-btn ${gifs ? 'on' : ''}`} aria-expanded={gifs} onClick={() => { setPoll(false); setGifs(!gifs) }}>GIF</button>
         <IconButton label="Add an emoji" aria-expanded={!!emoji} onMouseDown={e => { e.preventDefault(); focusBox() }} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setEmoji(emoji ? null : { x: r.x, y: r.y - 380, by: e.currentTarget }) }}><Smile size={18} /></IconButton>
         <input ref={file} type="file" hidden multiple accept="image/png,image/jpeg,image/gif,image/webp,image/avif,video/*,.mp4,.m4v,.mov,.webm,.mkv,.avi" onChange={e => { void add([...e.target.files!]); e.target.value = ''; focusBox() }} />
-        <textarea ref={box} rows={1} value={text} maxLength={2000} placeholder={editing ? 'Edit your message' : 'Message'} aria-label="Message" aria-controls={names.length ? 'mentions' : undefined} aria-activedescendant={names.length ? `mention-${active}` : undefined}
+        <textarea ref={box} rows={1} value={text} maxLength={most} placeholder={editing ? 'Edit your message' : room ? 'Message the room' : 'Message'} aria-label="Message" aria-controls={names.length ? 'mentions' : undefined} aria-activedescendant={names.length ? `mention-${active}` : undefined}
           onSelect={look} onBlur={() => setAt(null)}
-          onChange={e => { setText(e.target.value); look(); if (e.target.value) sendLive({ t: 'typing', conversationId: chatId }) }}
+          onChange={e => { setText(e.target.value); look(); if (e.target.value && !room) sendLive({ t: 'typing', conversationId: chatId }) }}
           onPaste={e => { const files = filesIn(e.clipboardData); if (files.length) { e.preventDefault(); void add(files) } }}
           onKeyDown={e => {
             if (names.length && !e.nativeEvent.isComposing) {
