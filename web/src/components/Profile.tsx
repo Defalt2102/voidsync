@@ -14,7 +14,7 @@ import { Avatar, bannerStyle, IconButton } from './ui.tsx'
 
 const categories: Record<Exclude<Section, 'all'>, { name: string; what: string; icon: LucideIcon; show: () => ReactNode }> = {
   connections: { name: 'Connections', what: 'Discord, Spotify, X, Pixiv and other accounts', icon: Link2, show: () => <Accounts /> },
-  notifications: { name: 'Notifications', what: 'Sound and notices when someone pings you', icon: Bell, show: () => <PingSettings /> },
+  notifications: { name: 'Notifications', what: 'Sound for messages, notices when someone pings you', icon: Bell, show: () => <PingSettings /> },
   privacy: { name: 'Privacy and content', what: 'What friends see, explicit pictures, blocked people', icon: Eye, show: () => <><Sharing /><Explicit /><Blocked /></> },
   account: { name: 'Account', what: 'Password and signing out', icon: KeyRound, show: () => <><Password /><button className="btn" onClick={() => { useUI.setState({ panel: null }); void signOut() }}><LogOut size={16} />Sign out</button></> },
 }

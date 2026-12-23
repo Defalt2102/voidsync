@@ -1,5 +1,11 @@
 # Release notes
 
+## 1.54.1
+
+- **New sound for messages**: every message in a private chat now makes one
+  - Group chats and Shared-Chats stay quiet, unless someone pings you
+  - Turn it off in your profile, under Notifications. Muted chats stay silent too
+
 ## 1.54.0
 
 ### New blocks

@@ -1,4 +1,4 @@
-/** Turning on what happens when someone pings you: in the profile, and as an offer in chats. */
+/** Turning on what happens when someone writes to you or pings you: in the profile, and as an offer in chats. */
 import { useState } from 'react'
 import { BellRing, X } from 'lucide-react'
 import { access, allow, chime, usePings } from '../state/pings.ts'
@@ -15,10 +15,10 @@ export function PingSettings() {
   }
   return (
     <section className="accounts">
-      <h3>Pings</h3>
-      <p className="dim">When someone writes @ and your username in a chat, you hear and see it, even with VoidSync in the background. It has to be open in a tab.</p>
+      <h3>Messages and pings</h3>
+      <p className="dim">You hear every message in private chats. In group chats, only pings: when someone writes @ and your username. VoidSync has to be open in a tab, but can be in the background.</p>
       <Toggle label="Play a sound" on={sound} onChange={sound => { usePings.setState({ sound }); if (sound) chime() }} />
-      <Toggle label="Show a notification on this computer" on={on} onChange={want => void popups(want)}
+      <Toggle label="Show a notification on this computer for pings" on={on} onChange={want => void popups(want)}
         hint={can === 'insecure' ? 'Browsers only allow this when VoidSync is opened with https.' : can === 'denied' ? 'Your browser blocks these for VoidSync. Allow notifications in the site settings, next to the address.' : undefined} />
       <button className="btn" onClick={() => {
         const heard = sound && chime()

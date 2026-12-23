@@ -15,7 +15,7 @@ export function Status() {
   return (
     <div className="field">
       <Segmented<Mode> label="Your status" value={me.mode} options={[['on', 'Online'], ['away', 'Away'], ['dnd', 'Busy']]} onChange={mode => void updateMe({ mode })} />
-      {me.mode === 'dnd' && <small>{modes.dnd}: pings make no sound and show no notification.</small>}
+      {me.mode === 'dnd' && <small>{modes.dnd}: messages and pings make no sound and show no notification.</small>}
       <input value={text} maxLength={80} placeholder="What are you up to?" aria-label="Status text" onChange={e => setText(e.target.value)} onBlur={save} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur() }} />
     </div>
   )

@@ -10,7 +10,7 @@ import { address } from '../lib/useFeed.ts'
 import { splitPosts } from '../lib/posts.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
 import { showChat, showDeskChat } from './board.ts'
-import { clearPing, ping } from './pings.ts'
+import { clearPing, knock, ping } from './pings.ts'
 import { useSession } from './session.ts'
 import { toast } from './ui.ts'
 
@@ -187,7 +187,10 @@ function received(m: Message, from: User) {
   setTyping(m.conversationId, m.userId, 0)
   const c = chatOf(m.conversationId), me = useSession.getState().me!.id
   if (isBlocked(from.id)) return
-  if (m.mentions.includes(me) && c?.muted !== 'all' && useSession.getState().me!.mode !== 'dnd') void ping(m, { ...from, displayName: called(from) }, c, reading(m.conversationId), () => (c?.desk ? showDeskChat(c.desk) : showChat(m.conversationId)))
+  const quiet = mine || c?.muted === 'all' || useSession.getState().me!.mode === 'dnd'
+  if (m.mentions.includes(me) && !quiet) void ping(m, { ...from, displayName: called(from) }, c, reading(m.conversationId), () => (c?.desk ? showDeskChat(c.desk) : showChat(m.conversationId)))
+  // Private chats make a sound with every message, the others only with pings. The first message of a new chat can be faster than the chat.
+  else if (!quiet) void (c ? Promise.resolve() : loadSocial()).then(() => { const now = chatOf(m.conversationId); if (now?.type === 'dm' && now.muted === 'no') void knock(m) }, () => {})
   if (!c) return refresh()
   patch(c.id, { last: m, unread: mine ? 0 : c.unread + 1, pings: mine ? 0 : c.pings + (m.mentions.includes(me) ? 1 : 0), ...(mine && { lastRead: m.id }) })
   if (!mine && reading(c.id)) void markRead(c.id)
