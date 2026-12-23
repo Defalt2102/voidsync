@@ -1,5 +1,14 @@
 # Release notes
 
+## 1.41.2
+
+### Guess the character
+
+- **Part of a series' name no longer ends the round.** "Naruto" isn't enough if the series is "Naruto: Shippuden".
+  - The character's full name always counts.
+  - Asking "is it from …?" never ends the round.
+  - The host can still give someone the win with the trophy.
+
 ## 1.41.1
 
 ### Videos in chats
