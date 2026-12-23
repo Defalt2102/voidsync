@@ -1,5 +1,13 @@
 # Release notes
 
+## 1.43.1
+
+### Frame
+
+- **Frames glow like a neon tube,** in your accent colour or the block's own.
+  - Their corners follow the rounding you picked under your appearance settings.
+- **Point at a frame** and a coloured bar appears with its name and settings.
+
 ## 1.43.0
 
 ### Collection
