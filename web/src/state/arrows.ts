@@ -2,7 +2,7 @@
 import { create } from 'zustand'
 import type { PointerEvent } from 'react'
 import type { Block } from '../../../shared/types.ts'
-import { arrowsFrom, keyOf, MAX_ARROWS, PLAIN, toArrow, type Arrow, type Link, type Style } from '../lib/arrows.ts'
+import { arrowsFrom, facing, keyOf, MAX_ARROWS, PLAIN, sideAt, toArrow, type Arrow, type Link, type Side, type Sides, type Style } from '../lib/arrows.ts'
 import { matAt } from '../lib/mats.ts'
 import { nodeOf } from '../lib/motions.ts'
 import { boardOf, edgePan, everything, newId, switchBoard, toWorld, updateConfig, useBoard } from './board.ts'
@@ -12,7 +12,7 @@ import { toast } from './ui.ts'
 /** The arrow whose settings are open, and where. */
 export const useArrows = create<{ open: { from: string; id: string; x: number; y: number } | null }>(() => ({ open: null }))
 /** The one being drawn. `to` is null over the empty canvas. */
-export const draft: { now: { from: string; to: string | null; at: { x: number; y: number } } | null } = { now: null }
+export const draft: { now: { from: string; to: string | null; sides: Sides; at: { x: number; y: number } } | null } = { now: null }
 /** Arrows seen while they were drawn here. They needn't draw themselves again. */
 export const drawn = new Set<string>()
 /** Set by the component that shows them. */
@@ -27,7 +27,7 @@ export function writeArrow(from: string, id: string, a: Arrow | null) {
   if (!b) return
   if (!useBoard.getState().blocks[from]) switchBoard(boardOf(b))
   updateConfig(from, { [keyOf(id)]: a ?? undefined })
-  if (a) { const { to: _, label: __, ...style } = a; last = style }
+  if (a) { const { to: _, label: __, out: ___, in: ____, ...style } = a; last = style }
 }
 /** Makes what became of an arrow since `before` something that can be undone. */
 export const keepStep = (from: string, id: string, before: Arrow | null) => recordStep(() => swap(from, id, before))
@@ -43,46 +43,55 @@ export function removeArrow(from: string, id: string) {
   writeArrow(from, id, null)
   keepStep(from, id, was)
 }
-export function connect(from: string, to: string, spot: { x: number; y: number }, seen = false) {
+/** Without `sides`, it gets those that face each other now, and keeps them. */
+export function connect(from: string, to: string, spot: { x: number; y: number }, sides?: Sides, seen = false) {
   const all = everything(), b = all[from]
   if (!b || !all[to]) return
   const now = arrowsFrom(b)
   // Those to blocks that are gone for good make room.
   for (const a of now) if (!all[a.to]) updateConfig(from, { [keyOf(a.id)]: undefined })
   if (now.filter(a => all[a.to]).length >= MAX_ARROWS) return void toast(`Up to ${MAX_ARROWS} arrows can start at one block.`)
-  const id = newId()
+  const id = newId(), [out, into] = facing(b, all[to])
   if (seen) drawn.add(id)
-  writeArrow(from, id, { ...last, to }); keepStep(from, id, null)
+  writeArrow(from, id, { ...last, to, out: sides?.out ?? out, in: sides?.in ?? into }); keepStep(from, id, null)
   useArrows.setState({ open: { from, id, ...spot } })
 }
 /** A group and what's on it are one already. */
 const apart = (a: Block, b: Block) => a.id !== b.id && a.group !== b.id && b.group !== a.id && !b.config.pin
 export const targetsOf = (b: Block) => { const far = (o: Block) => Math.hypot(o.x + o.w / 2 - b.x - b.w / 2, o.y + o.h / 2 - b.y - b.h / 2); return Object.values(useBoard.getState().blocks).filter(o => apart(b, o)).sort((x, y) => far(x) - far(y)) }
 function under(from: Block, p: { x: number; y: number }) {
-  const { blocks } = useBoard.getState(), reach = 12
-  const top = Object.values(blocks).filter(b => b.type !== 'group' && !b.config.pin && p.x > b.x - reach && p.x < b.x + b.w + reach && p.y > b.y - reach && p.y < b.y + b.h + reach).sort((a, b) => b.z - a.z)[0]
+  // Far enough to take in the dots outside of a block.
+  const { blocks } = useBoard.getState(), reach = 24, off = (b: Block) => Math.max(b.x - p.x, p.x - b.x - b.w, b.y - p.y, p.y - b.y - b.h, 0)
+  const top = Object.values(blocks).filter(b => b.type !== 'group' && !b.config.pin && apart(from, b) && off(b) < reach).sort((a, b) => off(a) - off(b) || b.z - a.z)[0]
+  // Its own block is in the way only where the pointer is really on it.
+  if (from.type !== 'group' && !off(from) && (!top || off(top) || top.z < from.z)) return null
   const it = top ?? matAt(blocks, p)
-  return it && apart(from, it) ? it.id : null
+  return it && apart(from, it) ? it : null
 }
 /** The link shown while drawing goes to the block under the pointer, or to the pointer. */
 export const DRAFT = 'draft'
-export const draftLink = (): Link | null => (draft.now ? { ...last, id: DRAFT, from: draft.now.from, to: draft.now.to ?? DRAFT } : null)
+export const draftLink = (): Link | null => (draft.now ? { ...last, ...draft.now.sides, id: DRAFT, from: draft.now.from, to: draft.now.to ?? DRAFT } : null)
 
-export function pullArrow(e: PointerEvent, from: string) {
+export function pullArrow(e: PointerEvent, from: string, out: Side) {
   if (e.button || useBoard.getState().focus) return
   e.preventDefault(); e.stopPropagation()
   const start = { x: e.clientX, y: e.clientY }, pointer = { ...start }
   let raf = 0, lit: HTMLElement | null = null
-  const light = (id: string | null) => { const node = id ? nodeOf(id) : null; if (node === lit) return; lit?.classList.remove('tied'); node?.classList.add('tied'); lit = node }
+  /** Shows which block it would go to, and which side of it. */
+  const light = (id: string | null, side?: Side) => {
+    const node = id ? nodeOf(id) : null
+    if (node !== lit) { lit?.removeAttribute('data-tied'); lit = node }
+    if (side) node?.setAttribute('data-tied', side)
+  }
   const tick = () => {
     raf = requestAnimationFrame(tick)
     const b = useBoard.getState().blocks[from]
     // Someone else may remove it meanwhile.
     if (!b) return end()
     edgePan(pointer)
-    const at = toWorld(pointer.x, pointer.y), to = under(b, at)
-    light(to)
-    draft.now = { from, to, at }
+    const at = toWorld(pointer.x, pointer.y), to = under(b, at), side = to ? sideAt(to, at) : undefined
+    light(to?.id ?? null, side)
+    draft.now = { from, to: to?.id ?? null, sides: { out, in: side }, at }
     redraw.run()
   }
   const move = (ev: globalThis.PointerEvent) => {
@@ -98,9 +107,9 @@ export function pullArrow(e: PointerEvent, from: string) {
     removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', cancel); removeEventListener('keydown', keys, true)
     document.body.classList.remove('moving', 'tying')
     light(null)
-    const to = ev && draft.now?.to
+    const to = ev && draft.now?.to, sides = draft.now?.sides
     draft.now = null
-    if (to) connect(from, to, pointer, true)
+    if (to) connect(from, to, pointer, sides, true)
     redraw.run()
   }
   const cancel = () => end()

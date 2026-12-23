@@ -20,9 +20,12 @@
 .tie.w { right: 100%; width: 24px; padding-right: 6px } .tie.n { bottom: 100%; height: 24px; padding-bottom: 6px }
 :is(.block, .mat):hover > .tie::after { opacity: 1; scale: 1 }
 :is(.block, .mat) > .tie:hover::after { scale: 1.45; background: var(--accent) }
-body.moving .tie, .focusing .tie, .block:has(.block-settings) > .tie { visibility: hidden }
+body.moving :not([data-tied]) > .tie, .focusing .tie, .block:has(.block-settings) > .tie { visibility: hidden }
 body.tying, body.tying * { cursor: crosshair !important }
-.block.tied .shell, .mat.tied { box-shadow: 0 0 0 3px var(--accent), 0 0 40px -6px var(--accent) }
+/* The side it would arrive at. */
+[data-tied] > .tie::after { opacity: 1; scale: 1 }
+[data-tied=n] > .tie.n::after, [data-tied=e] > .tie.e::after, [data-tied=s] > .tie.s::after, [data-tied=w] > .tie.w::after { scale: 1.6; background: var(--accent) }
+.block[data-tied] .shell, .mat[data-tied] { box-shadow: 0 0 0 3px var(--accent), 0 0 40px -6px var(--accent) }
 @media (hover: none) { .tie { display: none } }
 @media (max-width: 720px), (max-height: 480px) and (pointer: coarse) { .arrows, .tie { display: none } }
 

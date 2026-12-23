@@ -1,5 +1,15 @@
 # Release notes
 
+## 1.46.0
+
+### Arrows stay where you put them
+
+- **They start at the side you pull from**, and arrive at the side of the other block you let go at
+  - While you pull, the dot at that side lights up
+  - They keep both sides, also when you move the blocks
+- **Angled arrows go around** the two blocks instead of behind them
+- **Older arrows** still pick their sides by themselves. Draw them again to choose
+
 ## 1.45.0
 
 ### Watchrooms, all new

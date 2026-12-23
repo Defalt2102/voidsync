@@ -13,7 +13,7 @@ import { Segmented } from './ui.tsx'
 import './arrows.css'
 
 /** On the sides of a block or group. */
-export const Ties = ({ id }: { id: string }) => <>{(['n', 'e', 's', 'w'] as const).map(s => <i key={s} className={`tie ${s}`} title="Drag to another block to connect them" onPointerDown={e => pullArrow(e, id)} />)}</>
+export const Ties = ({ id }: { id: string }) => <>{(['n', 'e', 's', 'w'] as const).map(s => <i key={s} className={`tie ${s}`} title="Drag to another block to connect them" onPointerDown={e => pullArrow(e, id, s)} />)}</>
 
 const dashes = { solid: () => undefined, dashed: (w: number) => `${w * 3} ${w * 2.8}`, dotted: (w: number) => `0 ${w * 2.3}` }
 const inks = (a: Pick<Link, 'line' | 'width'>) => ({ strokeWidth: THICK[a.width], strokeDasharray: dashes[a.line](THICK[a.width]) })

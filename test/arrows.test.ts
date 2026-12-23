@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { changesOf, withChanges } from '../shared/own.ts'
 import type { Block } from '../shared/types.ts'
-import { arrowsOn, facing, PLAIN, retied, routes, toArrow, type Link } from '../web/src/lib/arrows.ts'
+import { arrowsOn, facing, PLAIN, retied, routes, sideAt, SIDES, toArrow, type Link } from '../web/src/lib/arrows.ts'
 
 const block = (id: string, config: Block['config'] = {}): Block => ({ id, type: 'note', x: 0, y: 0, w: 100, h: 100, z: 1, config })
 const link = (id: string, from: string, to: string, more: Partial<Link> = {}): Link => ({ ...PLAIN, id, from, to, ...more })
@@ -17,6 +17,25 @@ test('arrows are read with care, and only between blocks that are there', () => 
 test('they leave from the sides that face each other', () => {
   assert.deepEqual(facing(r(0, 0), r(300, 20)), ['e', 'w']); assert.deepEqual(facing(r(0, 0), r(-300, 20)), ['w', 'e'])
   assert.deepEqual(facing(r(0, 0), r(20, 300)), ['s', 'n']); assert.deepEqual(facing(r(0, 0), r(20, -300)), ['n', 's'])
+})
+test('chosen sides are kept, wherever the blocks are', () => {
+  assert.deepEqual(toArrow({ to: 'b', out: 'n', in: 'up' }), { ...PLAIN, to: 'b', out: 'n' })
+  const mid = { n: [50, 0], e: [100, 50], s: [50, 100], w: [0, 50] }, dir = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] }
+  for (const shape of ['curve', 'straight', 'angle'] as const) for (const out of SIDES) for (const into of SIDES) for (const b of [r(300, 20), r(-300, 0), r(0, 300), r(20, -300), r(200, 200)]) {
+    const [it] = routes([link('1', 'a', 'b', { shape, ends: 'none', out, in: into })], { a: r(0, 0), b }), all = it.d.match(/-?[\d.]+/g)!.map(Number), start = all.slice(0, 2), end = all.slice(-2)
+    assert.doesNotMatch(it.d, /NaN|Infinity/)
+    const near = (p: number[], q: number[]) => Math.hypot(p[0] - q[0], p[1] - q[1])
+    assert.ok(near(start, mid[out]) < 5, `${shape} ${out} ${start}`); assert.ok(near(end, [b.x + mid[into][0], b.y + mid[into][1]]) < 5, `${shape} ${into} ${end}`)
+    // Never through one of the two blocks.
+    if (shape !== 'angle') continue
+    const ps = [...it.d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(m => [+m[1], +m[2]])
+    for (let i = 1; i < ps.length; i++) for (const o of [r(0, 0), b]) assert.ok(!(Math.max(ps[i][0], ps[i - 1][0]) > o.x + 1 && Math.min(ps[i][0], ps[i - 1][0]) < o.x + 99 && Math.max(ps[i][1], ps[i - 1][1]) > o.y + 1 && Math.min(ps[i][1], ps[i - 1][1]) < o.y + 99), `${out} ${into} ${b.x},${b.y}: ${it.d}`)
+    assert.ok(ps[1][0] * dir[out][0] + ps[1][1] * dir[out][1] >= start[0] * dir[out][0] + start[1] * dir[out][1])
+  }
+})
+test('the side under the pointer', () => {
+  const b = { x: 0, y: 0, w: 400, h: 200 }
+  assert.deepEqual([{ x: 200, y: 20 }, { x: 390, y: 60 }, { x: 200, y: 190 }, { x: 10, y: 100 }, { x: 415, y: 3 }, { x: 200, y: -10 }].map(p => sideAt(b, p)), ['n', 'e', 's', 'w', 'e', 'n'])
 })
 test('several at one side share it, without crossing', () => {
   const [low, high] = routes([link('1', 'a', 'low'), link('2', 'a', 'high')], { a: r(0, 0), low: r(300, 200), high: r(300, -200) })
