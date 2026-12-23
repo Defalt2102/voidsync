@@ -1,5 +1,13 @@
 # Release notes
 
+## 1.42.2
+
+### Frame
+
+- **Frames have a small border** that lights up when you point at them, like other blocks.
+- **The see-through bar is gone.** Settings are in the right-click menu.
+  - Videos now move by dragging their picture, too.
+
 ## 1.42.1
 
 ### Posts from X

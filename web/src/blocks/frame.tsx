@@ -1,4 +1,4 @@
-/** One picture, GIF or video and nothing around it. Pictures dropped on the canvas become one. See state/frames.ts. */
+/** One picture, GIF or video in a plain border. Pictures dropped on the canvas become one. See state/frames.ts. */
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { EyeOff, FolderDown, ImagePlus, Images, Maximize2, Play, RefreshCw } from 'lucide-react'
 import type { Gallery, Pic } from '../../../shared/types.ts'

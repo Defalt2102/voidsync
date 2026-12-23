@@ -1,13 +1,12 @@
-/* Only what's in it shows. The bar appears over it when the pointer is there. */
-.block-frame .shell { background: none; border: 0; border-radius: 14px }
-.block-frame .block-body { overflow: hidden; border-radius: inherit }
-.block-frame .block-head { position: absolute; inset: 0 0 auto; z-index: 7; height: 40px; padding: 0 4px 0 13px; border: 0; border-radius: 14px 14px 0 0; background: linear-gradient(#0c0716b8, transparent); color: #fff; opacity: 0; transition: opacity .25s }
-.block-frame .block-head > svg, .block-frame:not(.titled) .block-head h2 { visibility: hidden }
-.block-frame .block-head > svg { display: none }
-.block-frame:hover .block-head, .block-frame .block-head:is(:focus-visible, :has(:focus-visible)) { opacity: 1 }
-.block-frame .shell:has(.block-settings) .block-head { opacity: 1; background: var(--surface); color: var(--ink) }
-.block-frame .block-settings { padding-top: 40px; min-width: 288px; border-radius: 14px }
-.frame { height: 100%; cursor: grab; touch-action: none }
+/* Only what's in it shows, in a border that can be told from the picture. It lies over the picture's edge, so the shape stays exact. The head is there for the keyboard, but not seen. */
+.block-frame .shell { border: 2px solid color-mix(in srgb, var(--ink) 20%, var(--surface)) }
+.block-frame:is(:hover, .dragging) .shell { border-color: color-mix(in srgb, var(--accent) 65%, var(--surface)) }
+.block-frame .block-body { margin: -2px }
+.block-frame .block-head { position: absolute; inset: 0 0 auto; z-index: 7; height: 0; padding: 0; border: 0; outline: 0 }
+.block-frame .block-head > * { display: none }
+.block-frame:has(.block-head:focus-visible) .shell { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) }
+.block-frame .block-settings { min-width: 288px; border-radius: 18px }
+.frame { height: 100%; overflow: hidden; border-radius: 18px; cursor: grab; touch-action: none }
 .block-frame.dragging .frame { cursor: grabbing }
 .frame .media, .frame .going-up { position: relative; height: 100%; display: grid; place-items: center; grid-template: minmax(0, 1fr) / minmax(0, 1fr) }
 .frame :is(.media, .going-up) > :is(img, video), .frame .art-video { width: 100%; height: 100%; object-fit: contain }
@@ -20,9 +19,10 @@
 .frame .cover { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; background: #0c071680; color: #fff; font-size: 13px; font-weight: 600 }
 .frame .play { position: absolute; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #0c0716b8; color: #fff; transition: scale .3s var(--spring) }
 .frame .play:hover { scale: 1.1 }
-.frame .first { width: 100%; height: 100%; display: grid; place-content: center; justify-items: center; gap: 5px; padding: 12px; border: 2px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 14px; background: var(--surface); color: var(--ink); font-size: 14px; text-align: center; transition: background .25s, border-color .25s }
+.frame .first { width: calc(100% - 16px); height: calc(100% - 16px); margin: 8px; display: grid; place-content: center; justify-items: center; gap: 5px; padding: 12px; border: 2px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 14px; background: var(--surface); color: var(--ink); font-size: 14px; text-align: center; transition: background .25s, border-color .25s }
 .frame .first svg { color: var(--accent) }
 .frame .first small { color: var(--dim) }
 .frame .first:is(:hover, .over) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)) }
-@media (hover: none) { .block-frame .block-head { opacity: 1 } }
+/* Without a right-click, the settings need a button. */
+@media (hover: none) { .block-frame .block-head > .icon-btn { display: grid; position: absolute; right: 6px; top: 6px; border-radius: 50%; background: #0c0716b8; color: #fff; opacity: .8 } }
 @media (max-width: 720px), (max-height: 480px) and (pointer: coarse) { .frame { touch-action: auto; cursor: auto } .block-frame .shell { box-shadow: none } }

@@ -71,7 +71,10 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
   const setConfig = useCallback((c: Record<string, unknown>) => updateConfig(id, c), [id])
 
   function grab(e: PointerEvent, edges: { x: number; y: number } | null) {
-    if (e.button || (spot && !pinned) || isStacked() || (e.target as Element).closest('button, video, input, a, .block-settings')) return
+    if (e.button || (spot && !pinned) || isStacked() || (e.target as Element).closest('button, input, a, .block-settings')) return
+    const film = (e.target as Element).closest('video'), box = film?.getBoundingClientRect()
+    // A video is moved by its picture. Its controls at the bottom stay usable.
+    if (film && box && (block.type !== 'frame' || e.clientY > box.bottom - Math.min(80, box.height * .4))) return
     e.preventDefault()
     const node = el.current!
     node.querySelector<HTMLElement>('.block-head')!.focus({ preventScroll: true })
@@ -133,6 +136,12 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
       const tab = landing?.dataset.board
       light()
       if (!started) return
+      if (film) {
+        // Letting go isn't a click on it, which would play it.
+        const quiet = (c: MouseEvent) => { c.preventDefault(); c.stopImmediatePropagation() }
+        addEventListener('click', quiet, { capture: true, once: true })
+        setTimeout(() => removeEventListener('click', quiet, true), 80)
+      }
       carrying(id, null)
       useUI.setState({ drag: null, shared: false })
       // Continue from where the shrunken block is seen.
@@ -178,7 +187,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
   }
 
   return (
-    <article ref={el} className={`block block-${block.type} ${block.title ? 'titled' : ''} ${away ? 'dimmed' : ''} ${pinned ? `pinned ${pinned.x + pinned.w > innerWidth - 392 ? 'on-right' : ''}` : ''}`} popover={pinned ? 'manual' : undefined} inert={away} data-block={id} aria-label={title}
+    <article ref={el} className={`block block-${block.type} ${away ? 'dimmed' : ''} ${pinned ? `pinned ${pinned.x + pinned.w > innerWidth - 392 ? 'on-right' : ''}` : ''}`} popover={pinned ? 'manual' : undefined} inert={away} data-block={id} aria-label={title}
       style={{ transform: place(shown.x, shown.y), width: shown.w, height: shown.h, zIndex: spot ? block.z + 2 : block.z, order: Math.round(block.y / 200) * 1000 + Math.round(block.x / 24), ...(pinned && { '--clear': glassOf(block) / 100 }), ...(block.accent && { '--hue': accents[block.accent] }) } as any}
       onPointerDownCapture={() => raise(id)}
       onContextMenu={e => offer(e, [
