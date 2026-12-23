@@ -30,7 +30,7 @@ export function art(source: Source, seed: string, page: number): Page<Art> {
     return {
       key: `${source}:${id}`, source, title: pick(r, SUBJECTS), artist: artist.replace(/_/g, ' '), artistKey: source === 'pixiv' ? String(1000 + ARTISTS.indexOf(artist)) : artist,
       tags: [artist, ...TAGS.filter(() => r() > 0.45)], thumb: src, full: src, w, h,
-      url: source === 'pixiv' ? 'https://www.pixiv.net/' : source === 'gelbooru' ? 'https://gelbooru.com/' : 'https://danbooru.donmai.us/', createdAt: new Date(n * TICK).toISOString(),
+      url: source === 'pixiv' ? 'https://www.pixiv.net/' : source === 'gelbooru' ? 'https://gelbooru.com/' : 'https://danbooru.donmai.us/', createdAt: new Date(n * TICK).toISOString(), explicit: false,
     }
   })
   return { items, next: page < 8 ? page + 1 : null, demo: true }

@@ -33,18 +33,18 @@
 .by-artist > header .btn { flex: none; padding: 5px 11px; font-size: 13px }
 .by-artist > div { position: relative; flex: 1; min-height: 0 }
 
-/* Danbooru and Gelbooru: the search in the header, and the chosen tags below it. */
-.booru { display: flex; flex-direction: column; height: 100% }
-.booru > div { position: relative; flex: 1; min-height: 0 }
-.booru > .chips { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 7px 10px; border-bottom: 1px solid var(--line) }
-.booru > .chips::-webkit-scrollbar { display: none }
-.booru > .chips li { flex: none; padding-block: 2px; white-space: nowrap; font-size: 13px }
-.block-head:has(.booru-search) h2 { flex: 0 1 auto; min-width: 0 }
-.booru-search { position: relative; flex: 1; min-width: 130px; cursor: auto }
-.booru-search > svg { position: absolute; z-index: 1; left: 10px; top: 50%; translate: 0 -50%; color: var(--dim); pointer-events: none }
-.booru-search input { height: 32px; padding: 0 10px 0 31px; border-radius: 99px; font-size: 13.5px }
-.booru-search .suggest .btn { display: none }
-.booru-search > small, .booru-search .hits { position: absolute; z-index: 8; top: calc(100% + 6px); right: 0; left: auto; width: max(100%, 230px); margin: 0 }
-.booru-search > small { display: none; padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); color: var(--dim); font-size: 12.5px; line-height: 1.4; pointer-events: none }
-.booru-search:has(input:focus:placeholder-shown) > small { display: block }
-.block-head:has(.booru-search.narrow) h2 { display: none }
+/* Danbooru, Gelbooru and Pixiv: the search in the header, and the chosen tags below it. */
+.tagged { display: flex; flex-direction: column; height: 100% }
+.tagged > div { position: relative; flex: 1; min-height: 0 }
+.tagged > .chips { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 7px 10px; border-bottom: 1px solid var(--line) }
+.tagged > .chips::-webkit-scrollbar { display: none }
+.tagged > .chips li { flex: none; padding-block: 2px; white-space: nowrap; font-size: 13px }
+.block-head:has(.tag-search) h2 { flex: 0 1 auto; min-width: 0 }
+.tag-search { position: relative; flex: 1; min-width: 130px; cursor: auto }
+.tag-search > svg { position: absolute; z-index: 1; left: 10px; top: 50%; translate: 0 -50%; color: var(--dim); pointer-events: none }
+.tag-search input { height: 32px; padding: 0 10px 0 31px; border-radius: 99px; font-size: 13.5px }
+.tag-search .suggest .btn { display: none }
+.tag-search > small, .tag-search .hits { position: absolute; z-index: 8; top: calc(100% + 6px); right: 0; left: auto; width: max(100%, 230px); margin: 0 }
+.tag-search > small { display: none; padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); color: var(--dim); font-size: 12.5px; line-height: 1.4; pointer-events: none }
+.tag-search:has(input:focus:placeholder-shown) > small { display: block }
+.block-head:has(.tag-search.narrow) h2 { display: none }

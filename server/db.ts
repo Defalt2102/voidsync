@@ -244,6 +244,7 @@ export function openDb(path: string): DB {
   add('users', { look: 'TEXT', accent: 'INTEGER NOT NULL DEFAULT 300', admin: 'INTEGER NOT NULL DEFAULT 0', locked: 'INTEGER NOT NULL DEFAULT 0', must_change: 'INTEGER NOT NULL DEFAULT 0', receipts: 'INTEGER NOT NULL DEFAULT 1', mode: "TEXT NOT NULL DEFAULT 'on'", status: "TEXT NOT NULL DEFAULT ''", bio: "TEXT NOT NULL DEFAULT ''", watching: 'INTEGER NOT NULL DEFAULT 0', shares: "TEXT NOT NULL DEFAULT ''", explicit: 'INTEGER NOT NULL DEFAULT 0', seen_version: 'TEXT', avatar: 'TEXT', discord_id: 'TEXT', discord_name: 'TEXT', discord_banner: 'TEXT', discord_avatar: 'TEXT', discord_offered: 'INTEGER NOT NULL DEFAULT 0', discord_accent: 'INTEGER', discord_refresh: 'TEXT', discord_synced: 'INTEGER' })
   add('messages', { attachment: 'TEXT', reply_to: 'INTEGER', mentions: 'TEXT', edited: 'INTEGER', pinned: 'INTEGER' })
   add('saves', { folder: 'INTEGER REFERENCES folders(id) ON DELETE SET NULL' })
+  add('folders', { sfw: 'INTEGER NOT NULL DEFAULT 0' })
   add('rooms', { radio: 'INTEGER NOT NULL DEFAULT 0', jam: 'TEXT' })
   add('countdowns', { at: 'INTEGER', yearly: 'INTEGER NOT NULL DEFAULT 0' })
   // Which block a gallery belongs to, on which shared board (none for people's own), and since when that block is gone.

@@ -126,6 +126,8 @@ export function board(db: DB, hub: Hub) {
     const { n } = db.prepare('SELECT count(*) n FROM saves WHERE user_id = ?').get(req.user.id) as any
     if (n >= 2000) throw new HttpError(400, 'Your collection is full (2,000 artworks). Remove some first.')
     if (db.prepare('INSERT OR IGNORE INTO saves (user_id, key, data, created) VALUES (?, ?, ?, ?)').run(req.user.id, a.key, JSON.stringify(a), Date.now()).changes) hub.did(req.user.id, 'saved', a.key, { art: a })
+    // Saved before ratings were kept: now it's known.
+    if (a.explicit !== undefined) db.prepare("UPDATE saves SET data = json_set(data, '$.explicit', json(?)) WHERE user_id = ? AND key = ? AND json_extract(data, '$.explicit') IS NULL").run(String(a.explicit), req.user.id, a.key)
     hub.send([req.user.id], { t: 'save', key: a.key, art: a })
     res.status(204).end()
   })
@@ -137,9 +139,16 @@ export function board(db: DB, hub: Hub) {
   })
 
   /* Folders of the collection */
-  const foldersOf = (me: number) => db.prepare('SELECT id, name FROM folders WHERE user_id = ? ORDER BY id').all(me) as unknown as Folder[]
+  const foldersOf = (me: number) => (db.prepare('SELECT id, name, sfw FROM folders WHERE user_id = ? ORDER BY id').all(me) as any[]).map(({ id, name, sfw }): Folder => ({ id, name, ...(sfw && { sfw: true }) }))
   const told = (me: number) => hub.send([me], { t: 'folders', folders: foldersOf(me) })
   const folderBody = z.object({ name: z.string().trim().min(1, 'Give the folder a name.').max(40, 'Keep the name under 40 characters.') })
+  /** Whether these may go into that folder. One for SFW takes only what's known to be. */
+  function admit(me: number, folder: number | null, keys: string[]) {
+    if (!folder) return
+    const f = foldersOf(me).find(f => f.id === folder)
+    if (!f) throw folderGone()
+    if (f.sfw && db.prepare("SELECT 1 FROM saves WHERE user_id = ? AND key IN (SELECT value FROM json_each(?)) AND json_extract(data, '$.explicit') IS NOT 0").get(me, JSON.stringify(keys))) throw new HttpError(400, `“${f.name}” only takes SFW artworks.`)
+  }
   const folderGone = () => new HttpError(404, 'That folder doesn’t exist anymore.')
   r.get('/folders', (req, res) => {
     const rows = db.prepare('SELECT key, folder FROM saves WHERE user_id = ? AND folder IS NOT NULL').all(req.user.id) as any[]
@@ -153,9 +162,15 @@ export function board(db: DB, hub: Hub) {
     res.status(201).json(f)
   })
   r.patch('/folders/:id', (req, res) => {
-    if (!db.prepare('UPDATE folders SET name = ? WHERE id = ? AND user_id = ?').run(parse(folderBody, req.body).name, Number(req.params.id), req.user.id).changes) throw folderGone()
-    told(req.user.id)
-    res.status(204).end()
+    const me = req.user.id, id = Number(req.params.id), p = parse(folderBody.extend({ sfw: z.boolean() }).partial(), req.body)
+    if (!foldersOf(me).some(f => f.id === id)) throw folderGone()
+    if (p.name !== undefined) db.prepare('UPDATE folders SET name = ? WHERE id = ?').run(p.name, id)
+    if (p.sfw !== undefined) db.prepare('UPDATE folders SET sfw = ? WHERE id = ?').run(p.sfw ? 1 : 0, id)
+    // What doesn't belong there anymore stays in the collection.
+    const out = p.sfw ? (db.prepare("UPDATE saves SET folder = NULL WHERE user_id = ? AND folder = ? AND json_extract(data, '$.explicit') IS NOT 0 RETURNING key").all(me, id) as any[]).map(x => x.key as string) : []
+    told(me)
+    if (out.length) hub.send([me], { t: 'places', keys: out, folder: null })
+    res.json({ out })
   })
   // What's inside stays in the collection.
   r.delete('/folders/:id', (req, res) => {
@@ -165,7 +180,7 @@ export function board(db: DB, hub: Hub) {
   })
   r.put('/saves/:key/folder', (req, res) => {
     const me = req.user.id, { folder } = parse(z.object({ folder: z.number().int().positive().nullable() }), req.body)
-    if (folder && !foldersOf(me).some(f => f.id === folder)) throw folderGone()
+    admit(me, folder, [String(req.params.key)])
     if (!db.prepare('UPDATE saves SET folder = ? WHERE user_id = ? AND key = ?').run(folder, me, req.params.key).changes) throw new HttpError(404, 'That artwork isn’t in your collection.')
     hub.send([me], { t: 'place', key: req.params.key, folder })
     res.status(204).end()
@@ -173,7 +188,7 @@ export function board(db: DB, hub: Hub) {
   // Many at once. What isn't in the collection anymore is passed over.
   r.put('/places', (req, res) => {
     const me = req.user.id, { keys, folder } = parse(z.object({ keys: z.array(z.string().max(200)).min(1).max(1000), folder: z.number().int().positive().nullable() }), req.body)
-    if (folder && !foldersOf(me).some(f => f.id === folder)) throw folderGone()
+    admit(me, folder, keys)
     const moved = db.prepare('UPDATE saves SET folder = ? WHERE user_id = ? AND key IN (SELECT value FROM json_each(?)) RETURNING key').all(folder, me, JSON.stringify(keys)) as unknown as { key: string }[]
     if (moved.length) hub.send([me], { t: 'places', keys: moved.map(m => m.key), folder })
     res.status(204).end()

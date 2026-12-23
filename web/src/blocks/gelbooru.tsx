@@ -48,4 +48,4 @@ export function View({ config, setConfig }: BlockProps) {
   return <BooruWall site="gelbooru" config={config} setConfig={setConfig}>{feed => <Wall feed={feed} size={config.size} />}</BooruWall>
 }
 export const Settings = ({ config, setConfig }: BlockProps) => <BooruSettings site="gelbooru" config={config} setConfig={setConfig} now="Today" />
-export const Head = ({ block, config, setConfig }: BlockProps) => <BooruSearch narrow={block.w < 340} site="gelbooru" config={config} setConfig={setConfig} hint="Put a space between tags to find posts with all of them. No account needed." />
+export const Head = (props: BlockProps) => <BooruSearch {...props} site="gelbooru" hint="Put a space between tags to find posts with all of them. No account needed." />

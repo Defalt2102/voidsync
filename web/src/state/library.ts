@@ -1,7 +1,7 @@
 /** What you follow and what you saved. Changes show at once and reach your other tabs live. */
 import { create } from 'zustand'
 import type { Art, Folder, Folders, Follow, FollowSource } from '../../../shared/types.ts'
-import { complete } from '../lib/details.ts'
+import { complete, isExplicit } from '../lib/details.ts'
 import { api, errorText, get } from '../lib/api.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
 import { useSession } from './session.ts'
@@ -22,6 +22,8 @@ function setFollow(f: Follow, on: boolean) {
 function setSaves(saves: Art[]) { useLibrary.setState({ saves, saved: new Set(saves.map(a => a.key)) }) }
 function setSave(key: string, art: Art | null) {
   const { saves, saved } = useLibrary.getState()
+  // One saved long ago, whose rating is known now.
+  if (art && art.explicit !== undefined && saves.some(a => a.key === key && a.explicit === undefined)) return useLibrary.setState({ saves: saves.map(a => (a.key === key ? { ...a, explicit: art.explicit } : a)) })
   if (saved.has(key) === !!art) return
   setSaves(art ? [art, ...saves] : saves.filter(a => a.key !== key))
   if (!art) setPlaces([key], null)
@@ -55,9 +57,39 @@ export async function toggleSave(art: Art) {
   setSave(art.key, on ? art : null)
   try { await (on ? api('PUT', '/saves', art) : api('DELETE', `/saves/${encodeURIComponent(art.key)}`)) } catch (e) { setSave(art.key, on ? null : art); toast(errorText(e)) }
 }
+/** How many ratings are looked up in one go. Each is a request to the site. */
+const MOST = 60
+/** Finds out what's missing about ratings, and keeps it for artworks that are in the collection. */
+async function rated(list: Art[]): Promise<Art[]> {
+  const out = [...list], open = list.flatMap((a, i) => (a.explicit === undefined ? [i] : [])).slice(0, MOST)
+  await Promise.all(Array.from({ length: 4 }, async () => { for (let i = open.shift(); i !== undefined; i = open.shift()) out[i] = { ...out[i], explicit: await isExplicit(out[i]) } }))
+  const before = new Map(useLibrary.getState().saves.map(a => [a.key, a]))
+  for (const a of out) if (a.explicit !== undefined && before.has(a.key) && before.get(a.key)!.explicit === undefined) { setSave(a.key, a); await api('PUT', '/saves', a) }
+  return out
+}
+/** Makes a folder take SFW artworks only, or anything again. What's in it and isn't SFW goes back among the unsorted. */
+export async function setSfw(folder: Folder, sfw: boolean) {
+  try {
+    const { saves, places } = useLibrary.getState(), inside = saves.filter(a => places[a.key] === folder.id)
+    if (sfw) await rated(inside)
+    const { out } = await api<{ out: string[] }>('PATCH', `/folders/${folder.id}`, { sfw })
+    if (!sfw) return
+    const gone = inside.filter(a => out.includes(a.key)), n = gone.length
+    toast(`“${folder.name}” only takes SFW artworks now.${n ? ` ${n} that ${n > 1 ? 'aren’t' : 'isn’t'}, or couldn’t be checked, went to Unsorted.` : ''}`, n ? { label: 'Undo', run: async () => { await setSfw(folder, false); await putInFolder(gone, folder.id, false) } } : undefined)
+  } catch (e) { toast(errorText(e)) }
+}
 /** Moves artworks into a folder, or out of any with null. What isn't in the collection yet is saved first. */
 export async function putInFolder(given: Art | Art[], folder: number | null, undo = true) {
-  const list = await Promise.all([given].flat().map(complete)), { saves, saved, places, folders } = useLibrary.getState(), at = (a: Art) => places[a.key] ?? null
+  let list = await Promise.all([given].flat().map(complete))
+  const strict = folder ? useLibrary.getState().folders.find(f => f.id === folder && f.sfw) : undefined
+  if (strict) {
+    const all = await rated(list).catch(e => { toast(errorText(e)); return null })
+    if (!all) return
+    list = all.filter(a => a.explicit === false)
+    const bad = all.filter(a => a.explicit).length, unknown = all.length - list.length - bad
+    if (bad || unknown) toast(`“${strict.name}” only takes SFW artworks. ${[bad && `${bad === 1 ? 'One is' : `${bad} are`} questionable or explicit`, unknown && `${unknown === 1 ? 'one' : unknown} couldn’t be checked`].filter(Boolean).join(', and ')}, so ${bad + unknown === 1 ? 'it was' : 'they were'} left out.`.replace('. one', '. One'))
+  }
+  const { saves, saved, places, folders } = useLibrary.getState(), at = (a: Art) => places[a.key] ?? null
   const fresh = list.filter(a => !saved.has(a.key)), old = list.filter(a => saved.has(a.key) && at(a) !== folder), keys = [...(folder ? fresh : []), ...old].map(a => a.key)
   if (!fresh.length && !old.length) return
   if (fresh.length) setSaves([...fresh, ...saves])

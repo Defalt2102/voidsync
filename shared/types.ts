@@ -69,7 +69,7 @@ export interface Page<T> { items: T[]; next: number | null; demo?: boolean; noti
 export interface TweetPage extends Page<Tweet> { mode: 'feed' | 'embed' }
 
 /** A folder of the collection. An artwork is in one at most. */
-export interface Folder { id: number; name: string }
+export interface Folder { id: number; name: string; /** Takes only artworks known not to be questionable, explicit or R-18. */ sfw?: true }
 export interface Folders { folders: Folder[]; /** Folder ids by artwork key. */ places: Record<string, number> }
 
 export interface Follow { source: FollowSource; value: string; label: string }

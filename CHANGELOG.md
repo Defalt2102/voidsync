@@ -1,5 +1,20 @@
 # Release notes
 
+## 1.50.0
+
+### Collection
+
+- **Folders that only take SFW**: right-click a folder and pick “Only allow SFW in it”, or use the switch in the block's settings
+  - Questionable, explicit and R-18 artworks are left out when you add them, and you're told how many
+  - Those already in the folder go to Unsorted, nothing is deleted
+  - Artworks saved long ago have no rating, so it's looked up. If that fails, they stay out
+
+---
+
+### Pixiv
+
+- **Search tags right in the block's header**, as in Danbooru and Gelbooru
+
 ## 1.49.0
 
 ### Shared-Chat, a new block for shared boards

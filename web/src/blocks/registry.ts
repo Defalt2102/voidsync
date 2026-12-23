@@ -19,7 +19,7 @@ export const registry: Record<ViewType, ReturnType<typeof load>> & { group: { ic
   group: { icon: Boxes },
   danbooru: load(Image, () => import('./danbooru.tsx'), true),
   gelbooru: load(Images, () => import('./gelbooru.tsx'), true),
-  pixiv: load(Palette, () => import('./pixiv.tsx')),
+  pixiv: load(Palette, () => import('./pixiv.tsx'), true),
   twitter: load(XLogo, () => import('./twitter.tsx')),
   streams: load(Radio, () => import('./streams.tsx')),
   news: load(Newspaper, () => import('./news.tsx')),

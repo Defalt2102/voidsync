@@ -1,13 +1,13 @@
 /** The collection: saved artworks, sorted into folders. */
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
-import { Folder as Closed, FolderHeart, FolderMinus, FolderOpen, FolderPlus, Pencil, SquareCheck, SquareX, Trash2, UserRound, UsersRound, X } from 'lucide-react'
+import { Folder as Closed, FolderHeart, FolderMinus, FolderOpen, FolderPlus, Pencil, Shield, ShieldCheck, SquareCheck, SquareX, Trash2, UserRound, UsersRound, X } from 'lucide-react'
 import type { Album, Art, Folder } from '../../../shared/types.ts'
 import { Head, Manage, Share, Start, type Kit } from '../components/Joint.tsx'
-import { IconButton, Segmented } from '../components/ui.tsx'
+import { IconButton, Segmented, Toggle } from '../components/ui.tsx'
 import { api, errorText } from '../lib/api.ts'
 import { ART, artsIn } from '../lib/drag.ts'
 import { folderItem, offer, openMenu } from '../lib/menu.ts'
-import { newFolder, putInFolder, useLibrary } from '../state/library.ts'
+import { newFolder, putInFolder, setSfw, useLibrary } from '../state/library.ts'
 import { addAllToAlbum, createAlbum, joinAlbum, openArts, takeFromAlbum, useAlbums } from '../state/albums.ts'
 import { useSession } from '../state/session.ts'
 import { toast } from '../state/ui.ts'
@@ -67,10 +67,11 @@ function Tab({ to, folder, label, count, on, onOpen, onPut, ready }: { onPut: (a
   const drop = useDrop(onPut), [naming, setNaming] = useState(false)
   if (folder && naming) return <Name value={folder.name} onDone={name => { setNaming(false); if (name && name !== folder.name) run(api('PATCH', `/folders/${folder.id}`, { name })) }} />
   return (
-    <button className={`folder ${drop.over ? 'over' : ''} ${ready ? 'ready' : ''}`} aria-pressed={on} title={folder ? `${label}. Double-click to rename` : label} {...drop.on} onClick={onOpen} onDoubleClick={() => setNaming(!!folder)}
+    <button className={`folder ${drop.over ? 'over' : ''} ${ready ? 'ready' : ''}`} aria-pressed={on} title={folder ? `${label}${folder.sfw ? ', SFW only' : ''}. Double-click to rename` : label} {...drop.on} onClick={onOpen} onDoubleClick={() => setNaming(!!folder)}
       onContextMenu={e => folder && offer(e, [{ label: 'Rename folder', icon: Pencil, run: () => setNaming(true) },
+        { label: folder.sfw ? 'Allow everything in it' : 'Only allow SFW in it', icon: folder.sfw ? Shield : ShieldCheck, run: () => setSfw(folder, !folder.sfw) },
         { label: 'Delete folder', icon: Trash2, more: [{ label: 'Delete, and keep its artworks', icon: Trash2, danger: true, run: () => run(api('DELETE', `/folders/${folder.id}`)) }] }])}>
-      {albumOf(to) > 0 && <FolderHeart size={15} />}{folder && (on ? <FolderOpen size={15} /> : <Closed size={15} />)}<span>{label}</span><small>{count}</small>
+      {albumOf(to) > 0 && <FolderHeart size={15} />}{folder && (folder.sfw ? <ShieldCheck size={15} aria-label="SFW only" /> : on ? <FolderOpen size={15} /> : <Closed size={15} />)}<span>{label}</span><small>{count}</small>
     </button>
   )
 }
@@ -143,7 +144,8 @@ export function View({ config, setConfig }: BlockProps) {
     </div>
   )
 }
-export const Settings = ({ config, setConfig }: BlockProps) => { const albums = useAlbums(s => s.albums), id = albumOf(config.folder ?? 'all'); return <>
+export const Settings = ({ config, setConfig }: BlockProps) => { const albums = useAlbums(s => s.albums), id = albumOf(config.folder ?? 'all'), folder = useLibrary(s => s.folders.find(f => f.id === config.folder)); return <>
   <div className="field"><span className="label">Image size</span><Segmented label="Image size" value={config.size} options={sizes} onChange={size => setConfig({ size })} /></div>
+  {folder && <Toggle label={`Only SFW in “${folder.name}”`} hint="Questionable, explicit and R-18 artworks can’t be put in this folder. Those in it now go to Unsorted." on={!!folder.sfw} onChange={on => void setSfw(folder, on)} />}
   {albums[id] && <Manage kit={kit} mine={albums} id={id} onPick={id => setConfig({ folder: `a${id}` })} />}
 </> }

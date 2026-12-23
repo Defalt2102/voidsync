@@ -2,6 +2,7 @@
 import { create } from 'zustand'
 import type { Art } from '../../../shared/types.ts'
 import { loadFeed } from './feeds.ts'
+import { address } from './useFeed.ts'
 
 const useFound = create<Record<string, Partial<Art>>>(() => ({}))
 const asking = new Map<string, Promise<unknown>>()
@@ -19,5 +20,15 @@ export function look(a: Art): Promise<unknown> {
 export async function complete(a: Art): Promise<Art> {
   await Promise.race([look(a), new Promise(r => setTimeout(r, 3000))])
   return found(a)
+}
+/**
+ * Whether it's questionable, explicit or R-18, asking its site if that isn't known, as with artworks saved long ago.
+ * Undefined if it can't be found out.
+ */
+export async function isExplicit(a: Art): Promise<boolean | undefined> {
+  const id = a.key.match(/:(\d+)$/)?.[1]
+  if (a.explicit !== undefined || !id || a.source === 'pixiv') return a.explicit
+  const from = a.source === 'gelbooru' ? `gelbooru?post=${id}` : address('danbooru', { q: [`id:${id}`], sensitive: true, explicit: true })
+  return loadFeed<Art>(from).then(p => p.items.find(x => x.key === a.key)?.explicit, () => undefined)
 }
 export const useDetailed = (items: Art[]) => { useFound(); return items.map(found) }
