@@ -1,3 +1,4 @@
+import { oneList } from './onelist.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -281,6 +282,7 @@ export function openDb(path: string): DB {
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS conversations_desk ON conversations(desk_id)')
   // Finding words in chats: capitals and accents don't matter, and emotes count as their names.
   db.function('holds', { deterministic: true }, (text: any, q: any) => (text && fold(inWords(String(text))).includes(String(q)) ? 1 : 0))
+  tx(db, () => oneList(db))
   return db
 }
 

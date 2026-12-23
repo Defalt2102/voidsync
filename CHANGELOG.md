@@ -1,5 +1,19 @@
 # Release notes
 
+## 1.57.0
+
+### One watchlist
+
+- **The release tracker is now part of the watchlist**, so there's one block and one list
+  - Your tracked shows moved to "Watching", with the episodes you ticked off
+  - A board that had both blocks now has one
+- **See what's out now and what's coming up**, with the day and time of the next episode
+- **"I'm caught up"** ticks off all episodes that are out, "+1" just the next one
+- **Reminders when an episode airs** are in the block's settings
+- **On shared boards, "Together"** holds the shows everyone there watches
+  - Progress is now each person's own, so nobody ticks off episodes for you
+- **Season chart**: a click puts a show under "Watching", the bookmark under "Planned"
+
 ## 1.56.0
 
 - **@everyone in group chats**: whoever created the group can ping all members at once

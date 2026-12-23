@@ -84,7 +84,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Countdowns (server / client) | `server/countdowns.ts` / `web/src/blocks/countdown.tsx`, `web/src/lib/countdown.ts` |
 | Friend activity (server / client) | `server/activity.ts` (called through `hub.did`) / `web/src/state/activity.ts`, `web/src/components/Shares.tsx` |
 | Reminders | `web/src/lib/reminders.ts` (collects them from the blocks), `extension/background.js` (shows them) |
-| Release tracker: the block / AniList | `web/src/blocks/releases.tsx` / `web/src/lib/releases.ts` |
+| When episodes air, from AniList / the watchlist's order by that | `web/src/lib/releases.ts` / `web/src/lib/airing.ts` |
 | Random pick / stream calendar | `web/src/blocks/pick.tsx`, `random` in `sources/danbooru.ts` / `web/src/blocks/calendar.tsx`, `week` in `sources/streams.ts` |
 | Client state of drawing boards, countdowns, games | `web/src/state/joints.ts` |
 | Codes, members, sharing of what people own together, such as checklists (server / client) | `server/joint.ts` / `web/src/components/Joint.tsx` |
@@ -94,9 +94,9 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Art duels, lobby for five (server / client) | `server/duels.ts` / `web/src/state/duels.ts`, `web/src/blocks/duel.tsx` |
 | Slideshow, in step on shared boards (`run`, `show`, `by` in its config) | `web/src/blocks/slides.tsx`, `web/src/lib/clock.ts` (the server's clock) |
 | Moodboard palette: the block, Windows theme / finding colours | `web/src/blocks/palette.tsx` (root class `.shades`) / `web/src/lib/colour.ts` |
-| Watchlist (server / client) | `server/watchlist.ts` / `web/src/state/watchlist.ts`, `web/src/blocks/watchlist.tsx` |
+| Watchlist (server / client) / adding shows / shows watched together on a shared board (`shows` in its config, progress stays each person's own) / turning old release trackers into it | `server/watchlist.ts` / `web/src/state/watchlist.ts`, `web/src/blocks/watchlist.tsx` / `watchlist/Add.tsx` / `watchlist.tsx` / `server/onelist.ts` |
 | Birthdays: entering, the block, reminders | `web/src/components/You.tsx`, `/birthdays` in `server/people.ts` / `web/src/state/birthdays.ts`, `web/src/blocks/birthdays.tsx` / `web/src/lib/reminders.ts` |
-| Season chart / putting shows into the release tracker | `web/src/blocks/season.tsx`, `web/src/lib/releases.ts` / `web/src/lib/tracker.ts` |
+| Season chart | `web/src/blocks/season.tsx`, `web/src/lib/releases.ts` |
 | Suggestions: kept in `DATA_DIR/suggestions.jsonl` / the block / the admins' list, copy and download | `server/suggestions.ts` / `web/src/blocks/suggest.tsx`, `web/src/state/suggestions.ts` / `web/src/components/Admin.tsx` |
 | Checklists (server / client) | `server/lists.ts` / `web/src/state/lists.ts`, `web/src/blocks/checklist.tsx` |
 | Emoji picker, floating things | `web/src/components/EmojiPicker.tsx`, `web/src/lib/emoji.json` (names from emojibase, MIT), `web/src/lib/popover.ts` |

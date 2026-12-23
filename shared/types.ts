@@ -77,7 +77,7 @@ export interface Follow { source: FollowSource; value: string; label: string }
 
 export type BlockType =
   | 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist' | 'room'
-  | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess' | 'releases' | 'gallery' | 'frame'
+  | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess' | 'gallery' | 'frame'
   | 'tiers' | 'duel' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'season' | 'suggest'
   /** Only on shared boards: the one chat everyone there has. */
   | 'deskchat'

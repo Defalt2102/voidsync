@@ -1,6 +1,6 @@
 /** Block type → icon and lazily loaded UI. To add a block: a file here, an entry here, an entry in meta.ts. */
 import { lazy, type ComponentType } from 'react'
-import { Activity, Bookmark, Bot, Boxes, Cake, CalendarDays, CalendarRange, Clapperboard, Clock, Dices, Drama, Frame, GalleryThumbnails, Hourglass, Image, Images, Library, Lightbulb, ListChecks, ListOrdered, MessageSquareText, MessagesSquare, MonitorPlay, Newspaper, Palette, PencilLine, Pipette, Presentation, Radio, RadioTower, StickyNote, Swords, TvMinimalPlay, type LucideIcon } from 'lucide-react'
+import { Activity, Bookmark, Bot, Boxes, Cake, CalendarDays, CalendarRange, Clock, Dices, Drama, Frame, GalleryThumbnails, Hourglass, Image, Images, Library, Lightbulb, ListChecks, ListOrdered, MessageSquareText, MessagesSquare, MonitorPlay, Newspaper, Palette, PencilLine, Pipette, Presentation, Radio, RadioTower, StickyNote, Swords, TvMinimalPlay, type LucideIcon } from 'lucide-react'
 import type { Block, BlockType } from '../../../shared/types.ts'
 import { part } from '../lib/fresh.ts'
 import { XLogo } from './XLogo.tsx'
@@ -37,7 +37,6 @@ export const registry: Record<ViewType, ReturnType<typeof load>> & { group: { ic
   frame: load(Frame, () => import('./frame.tsx'), true),
   countdown: load(Hourglass, () => import('./countdown.tsx')),
   calendar: load(CalendarDays, () => import('./calendar.tsx')),
-  releases: load(Clapperboard, () => import('./releases.tsx')),
   pick: load(Dices, () => import('./pick.tsx')),
   activity: load(Activity, () => import('./activity.tsx')),
   bot: load(Bot, () => import('./bot.tsx')),
