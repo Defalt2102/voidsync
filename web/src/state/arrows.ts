@@ -5,6 +5,7 @@ import type { Block } from '../../../shared/types.ts'
 import { arrowsFrom, facing, keyOf, MAX_ARROWS, PLAIN, sideAt, toArrow, type Arrow, type Link, type Side, type Sides, type Style } from '../lib/arrows.ts'
 import { matAt } from '../lib/mats.ts'
 import { nodeOf } from '../lib/motions.ts'
+import { folderOf } from './bots.ts'
 import { boardOf, edgePan, everything, newId, switchBoard, toWorld, updateConfig, useBoard } from './board.ts'
 import { recordStep, Step } from './history.ts'
 import { toast } from './ui.ts'
@@ -27,7 +28,7 @@ export function writeArrow(from: string, id: string, a: Arrow | null) {
   if (!b) return
   if (!useBoard.getState().blocks[from]) switchBoard(boardOf(b))
   updateConfig(from, { [keyOf(id)]: a ?? undefined })
-  if (a) { const { to: _, label: __, out: ___, in: ____, ...style } = a; last = style }
+  if (a) { const { to: _, label: __, out: ___, in: ____, folder: _____, ...style } = a; last = style }
 }
 /** Makes what became of an arrow since `before` something that can be undone. */
 export const keepStep = (from: string, id: string, before: Arrow | null) => recordStep(() => swap(from, id, before))
@@ -47,13 +48,16 @@ export function removeArrow(from: string, id: string) {
 export function connect(from: string, to: string, spot: { x: number; y: number }, sides?: Sides, seen = false) {
   const all = everything(), b = all[from]
   if (!b || !all[to]) return
+  // Pictures go from the collection to the bot, whichever way it was drawn.
+  if (b.type === 'bot' && all[to].type === 'saved') return connect(to, from, spot, sides && { out: sides.in, in: sides.out }, seen)
+  const folder = b.type === 'saved' && all[to].type === 'bot' ? folderOf(b) : undefined
   const now = arrowsFrom(b)
   // Those to blocks that are gone for good make room.
   for (const a of now) if (!all[a.to]) updateConfig(from, { [keyOf(a.id)]: undefined })
   if (now.filter(a => all[a.to]).length >= MAX_ARROWS) return void toast(`Up to ${MAX_ARROWS} arrows can start at one block.`)
   const id = newId(), [out, into] = facing(b, all[to])
   if (seen) drawn.add(id)
-  writeArrow(from, id, { ...last, to, out: sides?.out ?? out, in: sides?.in ?? into }); keepStep(from, id, null)
+  writeArrow(from, id, { ...last, to, out: sides?.out ?? out, in: sides?.in ?? into, ...(folder && { folder }) }); keepStep(from, id, null)
   useArrows.setState({ open: { from, id, ...spot } })
 }
 /** A group and what's on it are one already. */

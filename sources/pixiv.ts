@@ -30,7 +30,7 @@ export function images(url: string) {
 
 type PixivArt = Art & { ai: boolean; restricted: boolean; sensitive: boolean; never?: boolean }
 /** Never shown among sensitive or R-18 works, whatever the settings say. */
-const MINORS = /ロリ|ろり|ショタ|しょた|幼女|幼児|幼稚園|園児|児童|女児|男児|赤ちゃん|子供|子ども|こども|小学|中学|高校|女子高生|男子高生|未成年|低学年|ペド|萝莉|蘿莉|正太|로리|쇼타|^(js|jc|jk)\d?$|\b(loli|lolicon|shota|shotacon|child|children|kid|kids|toddler|baby|infant|minor|underage|(elementary|middle|high) ?school)\b/i
+export const MINORS = /ロリ|ろり|ショタ|しょた|幼女|幼児|幼稚園|園児|児童|女児|男児|赤ちゃん|子供|子ども|こども|小学|中学|高校|女子高生|男子高生|未成年|低学年|ペド|萝莉|蘿莉|正太|로리|쇼타|^(js|jc|jk)\d?$|\b(loli|lolicon|shota|shotacon|child|children|kid|kids|toddler|baby|infant|minor|underage|(elementary|middle|high) ?school)\b/i
 const tagsOf = (w: any): string[] => (w.tags ?? []).filter((t: unknown) => typeof t === 'string')
 
 /** `w` is an entry from the ajax endpoints. Ads and hidden works have no id or image. */

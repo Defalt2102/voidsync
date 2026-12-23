@@ -7,7 +7,7 @@ import { retied } from '../lib/arrows.ts'
 import { around, byPlace, looseIn, matAt, membersOf } from '../lib/mats.ts'
 import { playBack } from '../lib/motions.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
-import { meta } from '../blocks/meta.ts'
+import { blockOrder, meta } from '../blocks/meta.ts'
 import { arrived, deskId, desks, fetchDesks, pushDesk, reloadDesk, setDesks } from './desks.ts'
 import { record, undoLast, type Before } from './history.ts'
 import { useSession } from './session.ts'
@@ -152,6 +152,8 @@ export const updateBlock = (id: string, p: Partial<Block>, now = false) => chang
 export const updateConfig = (id: string, config: Record<string, unknown>) =>
   updateBlock(id, { config: { ...useBoard.getState().blocks[id]?.config, ...config } })
 
+/** Blocks that can be added here. The Discord bot is for admins, on their own boards. */
+export const offered = () => blockOrder.filter(t => t !== 'bot' || (!!useSession.getState().me?.admin && !deskId(useBoard.getState().board)))
 const topZ = () => Math.max(0, ...Object.values(useBoard.getState().blocks).map(b => b.z))
 export function raise(id: string) {
   // Nothing lies on top of each other there.
@@ -250,6 +252,7 @@ export function moveToBoard(id: string, to: string) {
   const { blocks, elsewhere } = useBoard.getState(), b = blocks[id]
   if (!b || boardOf(b) === to) return
   const there = Object.values(elsewhere).filter(o => boardOf(o) === to), on = b.type === 'group' ? membersOf(blocks, id) : []
+  if (deskId(to) && [b, ...on].some(m => m.type === 'bot')) return toast('A Discord bot connection stays on your own boards.')
   if (there.length + on.length + 1 > 60) return toast('A board holds up to 60 blocks.')
   let dx = 0
   while (there.some(o => hits({ ...b, x: b.x + dx }, o))) dx += GRID * 2

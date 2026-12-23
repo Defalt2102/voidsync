@@ -39,6 +39,7 @@ export function desks(db: DB, hub: Hub) {
     const me = req.user.id, d = jointFor(db, 'desk', idOf(req.params.id), me), values = z.record(z.string().max(40), z.unknown()), id = z.string().min(1).max(40)
     const patch = parse(z.object({ add: z.array(block).max(MAX_BLOCKS), change: z.array(z.object({ id, top: values, config: values })).max(MAX_BLOCKS), remove: z.array(id).max(MAX_BLOCKS) }), req.body)
     limit(String(me))
+    if (patch.add.some(b => b.type === 'bot')) throw new HttpError(400, 'A Discord bot connection can’t be on a shared board.')
     const find = db.prepare('SELECT data FROM desk_blocks WHERE desk_id = ? AND id = ?'), placed: Block[] = []
     const upsert = tx(db, () => {
       for (const x of patch.remove) db.prepare('DELETE FROM desk_blocks WHERE desk_id = ? AND id = ?').run(d.id, x)

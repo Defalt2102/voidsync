@@ -1,12 +1,12 @@
 /** Ctrl+K: jumps to any block, chat, friend or board, adds blocks, and does what the menus do. */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Heart, LayoutGrid, LayoutDashboard, LayoutTemplate, Maximize, Moon, Plus, Search, Sparkles, Sun, Undo2, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
-import { blockOrder, meta } from '../blocks/meta.ts'
+import { meta } from '../blocks/meta.ts'
 import { registry } from '../blocks/registry.ts'
 import type { Block } from '../../../shared/types.ts'
 import { errorText } from '../lib/api.ts'
 import { useOverlay } from '../lib/overlay.ts'
-import { addBlock, allBoards, boardOf, everything, fit, flyTo, isStacked, showChat, switchBoard, tidy, useBoard } from '../state/board.ts'
+import { addBlock, allBoards, boardOf, everything, fit, flyTo, isStacked, offered, showChat, switchBoard, tidy, useBoard } from '../state/board.ts'
 import { undo } from '../state/history.ts'
 import { countdowns, drawings, games } from '../state/joints.ts'
 import { useLists } from '../state/lists.ts'
@@ -44,7 +44,7 @@ function hits(): Hit[] {
     ...conversations.map((c): Hit => { const other = c.type === 'dm' && c.members.find(m => m.id !== me.id); return { id: `c${c.id}`, kind: 'Chats', label: titleOf(c, me.id), also: other ? other.username : '', ...(other ? { face: other } : { icon: UsersRound }), run: () => showChat(c.id) } }),
     ...friends.filter(f => !conversations.some(c => c.type === 'dm' && c.members.some(m => m.id === f.id))).map((f): Hit => ({ id: `f${f.id}`, kind: 'Friends', label: f.displayName, also: f.username, face: f, run: () => openDm(f.id).then(showChat, e => toast(errorText(e))) })),
     ...(boards.length > 1 ? boards.filter(b => b.id !== board).map((b): Hit => ({ id: `b${b.id}`, kind: 'Boards', label: b.name, icon: LayoutDashboard, run: () => switchBoard(b.id) })) : []),
-    ...blockOrder.filter(t => !isStacked() || (t !== 'group' && t !== 'chat')).map((t): Hit => ({ id: `n${t}`, kind: 'Add a block', label: meta[t].name, detail: meta[t].blurb, also: 'new add', icon: Plus, run: () => addBlock(t) })),
+    ...offered().filter(t => !isStacked() || (t !== 'group' && t !== 'chat')).map((t): Hit => ({ id: `n${t}`, kind: 'Add a block', label: meta[t].name, detail: meta[t].blurb, also: 'new add', icon: Plus, run: () => addBlock(t) })),
     ...([['Tidy up', LayoutGrid, tidy], ['Show everything', Maximize, fit], ['Undo', Undo2, undo], ['Templates', LayoutTemplate, ui({ templates: true })], [dark ? 'Use light mode' : 'Use dark mode', dark ? Sun : Moon, () => toggleTheme(new DOMRect(innerWidth / 2, 120))], ['Following', Heart, ui({ panel: 'follows' })], ['Your profile', UserRound, ui({ panel: 'profile' })], ['What’s new', Sparkles, ui({ notes: true })]] as const)
       .map(([label, icon, run]): Hit => ({ id: label, kind: 'Actions', label, icon, run })),
   ]

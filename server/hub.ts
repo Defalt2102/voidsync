@@ -35,6 +35,8 @@ export class Hub {
   /** Set by galleries.ts. The gallery of a block on a shared board, and who has those of a board. */
   gallery: (by: number, block: string, desk: number | null, from: number | null) => { id: number } = () => ({ id: 0 })
   deskPeople: (desk: number) => void = () => {}
+  /** Set by discordbot.ts. Hears every update that goes to people, whether they're here or not. */
+  heard: (ids: Iterable<number>, event: ServerEvent) => void = () => {}
   /** Set by admin.ts. False for people VoidSync is closed for. */
   welcome: (id: number) => boolean = () => true
   constructor(db: DB, watcher: Watcher) { this.db = db; this.watcher = watcher }
@@ -42,8 +44,9 @@ export class Hub {
   online(id: number) { return this.sockets.has(id) }
 
   send(ids: Iterable<number>, event: ServerEvent) {
-    const data = JSON.stringify(event)
-    for (const id of new Set(ids)) for (const ws of this.sockets.get(id)?.keys() ?? []) ws.send(data)
+    const data = JSON.stringify(event), to = new Set(ids)
+    this.heard(to, event)
+    for (const id of to) for (const ws of this.sockets.get(id)?.keys() ?? []) ws.send(data)
   }
 
   /** To everyone who's here. */

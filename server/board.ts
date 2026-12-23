@@ -8,7 +8,7 @@ import type { Hub } from './hub.ts'
 const coord = z.number().finite().min(-1e6).max(1e6)
 export const block = z.object({
   id: z.string().min(1).max(40),
-  type: z.enum(['danbooru', 'gelbooru', 'pixiv', 'twitter', 'news', 'streams', 'video', 'chat', 'saved', 'note', 'clock', 'checklist', 'room', 'group', 'activity', 'draw', 'calendar', 'radio', 'countdown', 'pick', 'guess', 'releases', 'gallery', 'frame']),
+  type: z.enum(['danbooru', 'gelbooru', 'pixiv', 'twitter', 'news', 'streams', 'video', 'chat', 'saved', 'note', 'clock', 'checklist', 'room', 'group', 'activity', 'draw', 'calendar', 'radio', 'countdown', 'pick', 'guess', 'releases', 'gallery', 'frame', 'bot']),
   x: coord, y: coord, w: z.number().min(100).max(20000), h: z.number().min(80).max(20000), z: z.number().int(),
   title: z.string().max(60).optional(),
   accent: z.string().max(20).optional(),
@@ -48,12 +48,13 @@ export function board(db: DB, hub: Hub) {
   const r = Router()
 
   r.get('/board', (req, res) => {
-    res.json((db.prepare('SELECT data FROM blocks WHERE user_id = ?').all(req.user.id) as any[]).map(b => JSON.parse(b.data)))
+    res.json((db.prepare('SELECT data FROM blocks WHERE user_id = ?').all(req.user.id) as any[]).map(b => JSON.parse(b.data)).filter(b => b.type !== 'bot' || req.user.admin))
   })
   // Per-block patches, so two devices editing different blocks never overwrite each other.
   r.patch('/board', (req, res) => {
     const patch = parse(z.object({ upsert: z.array(block).max(MAX_AT_ONCE), remove: z.array(z.string().max(40)).max(MAX_AT_ONCE) }), req.body)
     const me = req.user.id
+    if (!req.user.admin && patch.upsert.some(b => b.type === 'bot')) throw new HttpError(403, 'Only admins can use this block.')
     tx(db, () => {
       const del = db.prepare('DELETE FROM blocks WHERE user_id = ? AND id = ?')
       const put = db.prepare('INSERT INTO blocks VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET data = excluded.data')

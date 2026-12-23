@@ -1,5 +1,20 @@
 # Release notes
 
+## 1.48.0
+
+### Discord Bot Connection, a new block for admins
+
+- **Your bot posts your collection**: one picture at a time, to the channel you choose, as often as you like
+  - It needs a bot token, a channel ID and how often to post
+  - It keeps going while nobody has VoidSync open
+- **Connect it with an arrow**: open a folder in a collection block and drag from its edge onto the bot
+  - It stays with that folder, whatever you open later
+  - Removing the arrow stops it
+- **No repeats**: each picture is posted once, at random or oldest first
+  - After the last one it waits for new ones, or starts over if you want
+- **Pause, or post one now**, and see what was last and what's next
+- **Only on your own boards**: other people can't see it, and it can't go on shared ones
+
 ## 1.47.0
 
 ### Conveyor belts between blocks

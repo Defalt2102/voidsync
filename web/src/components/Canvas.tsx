@@ -1,7 +1,7 @@
 import { useEffect, useRef, type DragEvent, type MouseEvent } from 'react'
 import { LayoutGrid, LayoutTemplate, Maximize, Moon, Plus, Sparkles, Sun, UserRound, type LucideIcon } from 'lucide-react'
 import { motion } from 'motion/react'
-import { blockOrder, meta } from '../blocks/meta.ts'
+import { meta } from '../blocks/meta.ts'
 import { registry } from '../blocks/registry.ts'
 import { offer } from '../lib/menu.ts'
 import { startDots } from '../lib/dots.ts'
@@ -10,7 +10,7 @@ import { ghost } from '../lib/ghost.ts'
 import { maybePictures, sourcesIn } from '../lib/pictures.ts'
 import { wheelZoom } from '../lib/wheelZoom.ts'
 import { toggleTheme, useSession } from '../state/session.ts'
-import { addBlock, camera, fit, fly, isStacked, onCamera, setCamera, snap, tidy, toWorld, useBoard, zoomAt } from '../state/board.ts'
+import { addBlock, camera, fit, fly, isStacked, offered, onCamera, setCamera, snap, tidy, toWorld, useBoard, zoomAt } from '../state/board.ts'
 import { dropFrames, useAwaited } from '../state/frames.ts'
 import { drawGroup } from '../state/groups.ts'
 import { openProfile, useUI } from '../state/ui.ts'
@@ -25,7 +25,7 @@ function menu(e: MouseEvent) {
   if ((e.target as Element).closest('.block') || useBoard.getState().focus) return
   const at = toWorld(e.clientX, e.clientY), dark = useSession.getState().theme === 'dark', { clientX: x, clientY: y } = e
   offer(e,
-    [{ label: 'Add a block here', icon: Plus, more: blockOrder.filter(t => t !== 'group' || !isStacked()).map(t => ({ label: meta[t].name, icon: registry[t].icon as LucideIcon, run: () => addBlock(t, {}, at) })) }],
+    [{ label: 'Add a block here', icon: Plus, more: offered().filter(t => t !== 'group' || !isStacked()).map(t => ({ label: meta[t].name, icon: registry[t].icon as LucideIcon, run: () => addBlock(t, {}, at) })) }],
     [{ label: 'Tidy up', icon: LayoutGrid, run: tidy }, { label: 'Show everything', icon: Maximize, run: fit }, { label: 'Templates', icon: LayoutTemplate, run: () => useUI.setState({ templates: true }) }],
     [{ label: dark ? 'Use light mode' : 'Use dark mode', icon: dark ? Sun : Moon, run: () => toggleTheme(new DOMRect(x, y)) },
       { label: 'Your profile', icon: UserRound, run: () => openProfile() }, { label: 'What’s new', icon: Sparkles, run: () => useUI.setState({ notes: true }) }])

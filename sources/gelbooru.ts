@@ -11,7 +11,7 @@ const BASE = 'https://gelbooru.com'
 const LIMIT = 42
 const DAY = 86_400_000
 /** What Gelbooru says besides the tags Danbooru uses as well. */
-const YOUNG = new Set([...MINORS, 'lolicon', 'shotacon', 'young', 'preteen', 'underage'])
+export const YOUNG = new Set([...MINORS, 'lolicon', 'shotacon', 'young', 'preteen', 'underage'])
 const RATINGS = ['general', 'sensitive', 'questionable', 'explicit']
 const pretty = (tag: string) => tag.replace(/_/g, ' ')
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'' }

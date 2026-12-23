@@ -1,0 +1,39 @@
+.discord-bot .bot-setup, .discord-bot .bot-body { display: grid; gap: 14px; padding: 14px 16px 16px }
+.discord-bot .bot-setup > p { color: var(--dim); font-size: 14px }
+.bot-form { display: grid; gap: 14px }
+.bot-form .field input { width: 100% }
+.bot-form .as-link { color: var(--accent); font-size: inherit }
+.bot-form .row { flex-wrap: wrap }
+.often input { flex: 1 1 60px; min-width: 60px }
+.often .segmented { flex: none }
+.discord-bot header { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 10px }
+.discord-bot header b { font-size: 16.5px; font-variant-numeric: tabular-nums }
+.discord-bot header small { grid-column: 2; color: var(--dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.discord-bot header small svg { display: inline; vertical-align: -2px }
+.discord-bot .lamp { width: 10px; height: 10px; border-radius: 50%; background: var(--dim) }
+.discord-bot .lamp.on { background: var(--accent); box-shadow: 0 0 10px var(--accent) }
+.discord-bot .lamp.bad { background: var(--bad) }
+.discord-bot .bot-error { display: flex; gap: 9px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--bad) 13%, var(--surface)); font-size: 13.5px }
+.discord-bot .bot-error svg { flex: none; margin-top: 2px; color: var(--bad) }
+.discord-bot .bot-hint { display: grid; justify-items: center; gap: 10px; padding: 16px; border: 1.5px dashed var(--line); border-radius: 14px; text-align: center; font-size: 13.5px; color: var(--dim); text-wrap: balance }
+.discord-bot .bot-hint b { color: var(--ink) }
+.discord-bot .bot-hint > span { display: flex; align-items: center; color: var(--accent) }
+.discord-bot .bot-hint i { width: 34px; margin-left: 8px; border-top: 2.5px dotted var(--accent) }
+.discord-bot .bot-links { display: grid; gap: 8px }
+.discord-bot .bot-links li { display: flex; align-items: center; gap: 10px; color: var(--dim) }
+.discord-bot .bot-links svg { flex: none; color: var(--accent) }
+.discord-bot .bot-links select { flex: 1; min-width: 0; color: var(--ink) }
+.discord-bot .bot-count { display: grid; gap: 6px }
+.discord-bot .bot-count > div { height: 6px; border-radius: 3px; background: var(--raised); overflow: hidden }
+.discord-bot .bot-count i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width .6s var(--ease) }
+.discord-bot .bot-count small { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; color: var(--dim); font-size: 12.5px }
+.discord-bot .bot-do { display: flex; flex-wrap: wrap; gap: 8px }
+.discord-bot .bot-do .btn { flex: 1 1 auto }
+.discord-bot .bot-last { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border-radius: 13px; background: var(--raised); text-align: left; transition: background .2s }
+.discord-bot .bot-last:hover { background: color-mix(in srgb, var(--accent) 14%, var(--raised)) }
+.discord-bot .bot-last .pic { flex: none; width: 58px; height: 58px; border-radius: 9px; overflow: hidden; background: var(--line) }
+.discord-bot .bot-last img { width: 100%; height: 100%; object-fit: cover }
+.discord-bot .bot-last .what { min-width: 0; display: grid }
+.discord-bot .bot-last .what > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.discord-bot .bot-last b { font-weight: 550; font-size: 14px }
+.discord-bot .bot-last small { color: var(--dim); font-size: 12.5px }

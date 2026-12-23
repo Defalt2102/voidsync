@@ -223,6 +223,17 @@ export function openDb(path: string): DB {
       kind TEXT NOT NULL, key TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS activity_user ON activity(user_id, kind, key);
+    CREATE TABLE IF NOT EXISTS discord_bots (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, block TEXT NOT NULL,
+      token TEXT, app TEXT, bot TEXT, channel TEXT, channel_name TEXT, guild TEXT,
+      every INTEGER NOT NULL DEFAULT 60, sort TEXT NOT NULL DEFAULT 'random', again INTEGER NOT NULL DEFAULT 0, running INTEGER NOT NULL DEFAULT 0,
+      last INTEGER, next INTEGER, trying TEXT, sent INTEGER NOT NULL DEFAULT 0, post TEXT, error TEXT, gone INTEGER,
+      PRIMARY KEY (user_id, block)
+    );
+    CREATE TABLE IF NOT EXISTS discord_posts (
+      user_id INTEGER NOT NULL, block TEXT NOT NULL, key TEXT NOT NULL,
+      PRIMARY KEY (user_id, block, key), FOREIGN KEY (user_id, block) REFERENCES discord_bots(user_id, block) ON DELETE CASCADE
+    );
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `)
   // Columns added after 1.0. Older databases get them on the next start.

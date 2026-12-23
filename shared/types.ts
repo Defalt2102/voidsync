@@ -1,3 +1,4 @@
+import type { FolderRef } from './bots.ts'
 import type { EmoteServer } from './emotes.ts'
 import type { Look } from './look.ts'
 export type Source = 'danbooru' | 'gelbooru' | 'pixiv'
@@ -76,6 +77,8 @@ export interface Follow { source: FollowSource; value: string; label: string }
 export type BlockType =
   | 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist' | 'room'
   | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess' | 'releases' | 'gallery' | 'frame'
+  /** Only for admins, and never on a shared board. */
+  | 'bot'
   /** A mat other blocks lie on. It's stored like a block, so it syncs like one. */
   | 'group'
 export interface Block {
@@ -196,7 +199,20 @@ export interface BoardPatch { upsert: Block[]; remove: string[] }
 export type FeedKind = 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams'
 
 /** Pushed from server to browser. */
+/** What a Discord Bot Connection block does. Its token never leaves the server. `every` is in minutes. */
+export interface Bot {
+  block: string; /** The bot's name, once its token was checked. */ bot: string | null; /** Has a token of its own, instead of using the one emotes come from. */ ownToken: boolean
+  channel: string | null; channelName: string | null; server: string | null; invite: string | null
+  every: number; order: 'random' | 'oldest'; /** Starts over once everything was posted. */ again: boolean
+  running: boolean; busy: boolean; last: number | null; /** Null while there's nothing to post. */ next: number | null; error: string | null; post: { art: Art; at: number } | null
+  /** Connected collections. `name` is null for a folder that's gone. */
+  links: { from: string; arrow: string; folder: FolderRef | null; name: string | null; count: number }[]
+  total: number; left: number
+}
+
 export type ServerEvent =
+  /** Only to the admin whose they are. */
+  | { t: 'bots'; bots: Bot[] }
   | { t: 'message'; message: Message; from: User }
   /** Edited, pinned or voted on. */
   | { t: 'message-changed'; message: Message }

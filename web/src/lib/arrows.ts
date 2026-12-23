@@ -1,4 +1,5 @@
 /** Arrows between blocks. Each is a setting of the block it starts at, under its own key, so it's saved, shared and merged like everything else about a block. Only arithmetic, so it's easy to test. */
+import { toFolder, type FolderRef } from '../../../shared/bots.ts'
 import type { Block } from '../../../shared/types.ts'
 
 interface Point { x: number; y: number }
@@ -9,7 +10,7 @@ export const SIDES = ['n', 'e', 's', 'w'] as const
 export type Side = (typeof SIDES)[number]
 /** Which side it leaves from and which it arrives at. Those from before 1.46 don't say, they take the sides that face each other. */
 export interface Sides { out?: Side; in?: Side }
-export interface Arrow extends Style, Sides { to: string; label?: string }
+export interface Arrow extends Style, Sides { to: string; label?: string; /** From a collection to a Discord bot: the folder it posts from. */ folder?: FolderRef }
 export interface Link extends Arrow { id: string; from: string }
 
 const KEY = 'arrow:'
@@ -21,8 +22,9 @@ const one = <T extends string>(list: readonly T[], v: unknown, or: T) => (list.i
 export function toArrow(v: any): Arrow | null {
   if (!v || typeof v !== 'object' || typeof v.to !== 'string') return null
   const side = (s: unknown) => SIDES.find(x => x === s)
+  const folder = toFolder(v.folder)
   return {
-    to: v.to, ...(side(v.out) && { out: side(v.out) }), ...(side(v.in) && { in: side(v.in) }), shape: one(SHAPES, v.shape, PLAIN.shape), line: one(LINES, v.line, PLAIN.line), ends: one(ENDS, v.ends, PLAIN.ends), tip: one(TIPS, v.tip, PLAIN.tip), width: one(WIDTHS, v.width, PLAIN.width),
+    to: v.to, ...(folder && { folder }), ...(side(v.out) && { out: side(v.out) }), ...(side(v.in) && { in: side(v.in) }), shape: one(SHAPES, v.shape, PLAIN.shape), line: one(LINES, v.line, PLAIN.line), ends: one(ENDS, v.ends, PLAIN.ends), tip: one(TIPS, v.tip, PLAIN.tip), width: one(WIDTHS, v.width, PLAIN.width),
     ...(typeof v.label === 'string' && v.label && { label: v.label.slice(0, MAX_LABEL) }), ...(typeof v.color === 'string' && { color: v.color }),
   }
 }

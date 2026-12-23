@@ -19,7 +19,8 @@ export function templates(db: DB, hub: Hub) {
     const p = parse(z.object({ name: z.string().trim().min(1, 'Give the template a name.').max(30, 'Keep the name under 30 characters.'), blocks: z.array(block).min(1, 'This board is empty. Add some blocks first.').max(MAX_BLOCKS), notes: z.boolean() }), req.body)
     if ((db.prepare('SELECT count(*) n FROM templates WHERE user_id = ?').get(me) as any).n >= MAX_MINE) throw new HttpError(400, `You have ${MAX_MINE} templates. Delete one first.`)
     // Nothing personal gets in, whatever the browser sent.
-    const data = JSON.stringify(p.blocks.map(b => bare(b as Block, p.notes)))
+    if (!p.blocks.some(b => b.type !== 'bot')) throw new HttpError(400, 'This board is empty. Add some blocks first.')
+    const data = JSON.stringify(p.blocks.filter(b => b.type !== 'bot').map(b => bare(b as Block, p.notes)))
     const made = db.prepare('INSERT INTO templates (user_id, name, code, data, created) VALUES (?, ?, ?, ?, ?) RETURNING *').get(me, p.name, newCode(), data, Date.now())
     hub.send([me], { t: 'templates' })
     res.status(201).json(toTemplate(made))
