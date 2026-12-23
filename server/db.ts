@@ -245,6 +245,7 @@ export function openDb(path: string): DB {
   add('messages', { attachment: 'TEXT', reply_to: 'INTEGER', mentions: 'TEXT', edited: 'INTEGER', pinned: 'INTEGER' })
   add('saves', { folder: 'INTEGER REFERENCES folders(id) ON DELETE SET NULL' })
   add('folders', { sfw: 'INTEGER NOT NULL DEFAULT 0' })
+  add('albums', { sfw: 'INTEGER NOT NULL DEFAULT 0' })
   add('rooms', { radio: 'INTEGER NOT NULL DEFAULT 0', jam: 'TEXT' })
   add('countdowns', { at: 'INTEGER', yearly: 'INTEGER NOT NULL DEFAULT 0' })
   // Which block a gallery belongs to, on which shared board (none for people's own), and since when that block is gone.

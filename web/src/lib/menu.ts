@@ -52,7 +52,7 @@ export function folderItem(arts: Art[], then?: () => void): Item {
   const { folders, places } = useLibrary.getState(), all = [...new Set(arts.map(a => places[a.key]))], now = all.length === 1 ? all[0] : undefined, shared = Object.values(useAlbums.getState().albums)
   const more: Item[] = [
     ...folders.filter(f => f.id !== now).map((f): Item => ({ label: f.name, icon: f.sfw ? ShieldCheck : Folder, run: () => putInFolder(arts, f.id) })),
-    ...shared.map((a): Item => ({ label: a.name, icon: FolderHeart, run: arts.length > 1 ? () => addAllToAlbum(a.id, arts) : doing(() => addAllToAlbum(a.id, arts), `Added to “${a.name}”.`) })),
+    ...shared.map((a): Item => ({ label: a.name, icon: a.sfw ? ShieldCheck : FolderHeart, run: arts.length > 1 || a.sfw ? () => addAllToAlbum(a.id, arts) : doing(() => addAllToAlbum(a.id, arts), `Added to “${a.name}”.`) })),
     { label: 'New folder', icon: FolderPlus, run: doing(async () => { const f = await newFolder(freeName()); await putInFolder(arts, f.id, false); toast(`Put in “${f.name}”. Double-click its name in your collection to rename it.`) }) },
     ...(all.some(f => f) ? [{ label: 'Take out of the folder', icon: FolderMinus, run: () => putInFolder(arts, null) }] : [])]
   return { label: arts.length > 1 ? `Put ${arts.length} in a folder` : now ? 'Move to another folder' : 'Put in a folder', icon: Folder, more: then ? more.map(i => ({ ...i, run: () => { then(); return i.run!() } })) : more }

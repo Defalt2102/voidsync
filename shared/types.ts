@@ -148,7 +148,7 @@ export interface ListItem { id: string; text: string; done: boolean; by: number 
 export interface Checklist extends Joint { items: ListItem[] }
 
 /** A shared folder. What's in it loads separately. */
-export interface Album extends Joint { count: number }
+export interface Album extends Joint { count: number; /** As with own folders. Its owner decides. */ sfw?: true }
 export interface AlbumArt { art: Art; /** Who added it. */ by: number | null }
 
 /** `title` is what its player calls it, on radios. */
@@ -238,6 +238,8 @@ export type ServerEvent =
   | { t: 'album'; album: Album }
   | { t: 'album-art'; album: number; key: string; item: AlbumArt | null; count: number }
   | { t: 'album-gone'; id: number }
+  /** Taken out together, as the folder only takes SFW now. */
+  | { t: 'album-out'; album: number; keys: string[]; count: number }
   | { t: 'drawing'; drawing: Drawing }
   /** A finished stroke, or one taken back. Without an id, all are gone. */
   | { t: 'stroke'; drawing: number; id: string | null; stroke: Stroke | null }

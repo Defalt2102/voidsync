@@ -40,3 +40,28 @@ test('a folder for SFW only takes what is known to be', async () => {
   await call('PATCH', `/folders/${f.id}`, { sfw: false })
   assert.equal(await put(['danbooru:2']), 204)
 })
+
+test('shared folders: SFW only and deleting are up to the owner', async () => {
+  const as = async (username: string) => { cookie = ''; await call('POST', '/auth/register', { username, password: 'correct horse' }); return cookie }
+  const own = await as('albumist'), other = await as('contributor')
+  cookie = own
+  const a = (await call('POST', '/albums', { name: 'Ours' })).body, at = `/albums/${a.id}`, keys = async () => (await call('GET', `${at}/arts`)).body.map((x: any) => x.art.key).toSorted()
+  const real = (n: number, explicit?: boolean) => art(n, explicit)
+  await call('PUT', `${at}/arts/many`, { arts: [real(1, false), real(2, true), real(3)] })
+  cookie = other; await call('POST', '/albums/join', { code: a.code })
+  assert.deepEqual([(await call('PUT', `${at}/sfw`, { on: true })).status, (await call('DELETE', at)).status], [403, 403])
+  cookie = own
+  // One whose rating becomes known in time stays.
+  await call('PUT', `${at}/arts`, real(3, false))
+  assert.deepEqual((await call('PUT', `${at}/sfw`, { on: true })).body.out, ['danbooru:2'])
+  cookie = other
+  assert.equal((await call('GET', '/albums')).body[0].sfw, true)
+  assert.deepEqual([(await call('PUT', `${at}/arts`, real(4, true))).status, (await call('PUT', `${at}/arts`, real(4))).status, (await call('PUT', `${at}/arts`, real(4, false))).status], [400, 400, 204])
+  assert.equal((await call('PUT', `${at}/arts/many`, { arts: [real(5, true), real(6, false), real(7)] })).body.refused, 2)
+  assert.deepEqual(await keys(), ['danbooru:1', 'danbooru:3', 'danbooru:4', 'danbooru:6'])
+  cookie = own
+  assert.equal((await call('DELETE', at)).status, 204)
+  cookie = other
+  assert.deepEqual((await call('GET', '/albums')).body, [])
+  assert.equal((await call('GET', `${at}/arts`)).status, 404)
+})

@@ -55,7 +55,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | One message: replies, reactions, deleting | `web/src/blocks/chat/Message.tsx`, `Thread.tsx` (jumping to a reply), `server/social.ts` |
 | Editing, polls / search and shared media / pins, new-messages line / muting | `chat/Composer.tsx`, `chat/Poll.tsx` / `chat/Finder.tsx` / `chat/Thread.tsx` / `chat/mute.ts`, `loud` in `web/src/state/social.ts` |
 | Collection and its folders (server / client) | `server/board.ts` / `web/src/state/library.ts`, `web/src/blocks/saved.tsx` |
-| SFW-only folders: keeping others out (`explicit` has to be false) / finding out a missing rating | `admit` in `server/board.ts`, `putInFolder`, `setSfw` in `library.ts` / `isExplicit` in `web/src/lib/details.ts` |
+| SFW-only folders: keeping others out (`explicit` has to be false) / finding out a missing rating | `admit` in `server/board.ts`, `putInFolder`, `setSfw` in `library.ts` / `isExplicit` in `web/src/lib/details.ts`. Shared ones: `/sfw` in `server/albums.ts`, `setAlbumSfw` in `albums.ts` |
 | Choosing several artworks / carrying several in one drag | `Picking` in `web/src/blocks/ArtWall.tsx`, `saved.tsx` / `dragArt`, `artsIn` in `web/src/lib/drag.ts` |
 | Watchrooms (server / client) | `server/rooms.ts` / `web/src/state/rooms.ts`, `web/src/blocks/room.tsx` (layout), its parts in `blocks/room/`, all in `room.css` |
 | A watchroom's parts: picture and what lies on it / its player / own buttons, keys / light around it / which links / personal choices, kept in the browser | `Stage.tsx` / `Playing.tsx` / `Controls.tsx` / `Glow.tsx` / `links.ts` / `prefs.ts` |

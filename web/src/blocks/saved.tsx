@@ -8,7 +8,7 @@ import { api, errorText } from '../lib/api.ts'
 import { ART, artsIn } from '../lib/drag.ts'
 import { folderItem, offer, openMenu } from '../lib/menu.ts'
 import { newFolder, putInFolder, setSfw, useLibrary } from '../state/library.ts'
-import { addAllToAlbum, createAlbum, joinAlbum, openArts, takeFromAlbum, useAlbums } from '../state/albums.ts'
+import { addAllToAlbum, createAlbum, deleteAlbum, joinAlbum, openArts, setAlbumSfw, takeFromAlbum, useAlbums } from '../state/albums.ts'
 import { useSession } from '../state/session.ts'
 import { toast } from '../state/ui.ts'
 import { ArtWall, sizes, type Picking } from './ArtWall.tsx'
@@ -19,7 +19,8 @@ import './saved.css'
 /** What a block shows: a folder's id, a shared one's with an a before it, everything, or what's in no folder. */
 type Place = number | 'all' | 'none' | `a${number}`
 const albumOf = (p: Place) => (typeof p === 'string' && p[0] === 'a' && p !== 'all' ? +p.slice(1) : 0)
-const kit: Kit<Album> = { noun: 'shared folder', path: 'albums', example: 'Wallpapers, references…', icon: FolderHeart, detail: a => `${a.count}`, create: createAlbum, join: joinAlbum, outgoing: album => ({ album }) }
+const kit: Kit<Album> = { noun: 'shared folder', path: 'albums', example: 'Wallpapers, references…', icon: FolderHeart, detail: a => `${a.count}`, create: createAlbum, join: joinAlbum, outgoing: album => ({ album }),
+  closable: { button: 'Delete for everyone', yes: 'Delete it for everyone', what: 'What people saved in their own collections stays.' } }
 const run = (p: Promise<unknown>) => void p.catch(e => toast(errorText(e)))
 
 function put(arts: Art[], to: Place) {
@@ -63,15 +64,16 @@ function Name({ value, onDone }: { value: string; onDone: (name: string) => void
   return <input autoFocus defaultValue={value} maxLength={40} aria-label="Folder name" placeholder="Folder name" onFocus={e => e.target.select()} onBlur={e => end(e.target.value)}
     onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) end(e.currentTarget.value); if (e.key === 'Escape') { e.stopPropagation(); end('') } }} />
 }
-function Tab({ to, folder, label, count, on, onOpen, onPut, ready }: { onPut: (arts: Art[]) => void; /** Something that could go here is being dragged. */ ready: boolean; to: Place; folder?: Folder; label: string; count: number; on: boolean; onOpen: () => void }) {
-  const drop = useDrop(onPut), [naming, setNaming] = useState(false)
+function Tab({ to, album, folder, label, count, on, onOpen, onPut, ready }: { onPut: (arts: Art[]) => void; /** Something that could go here is being dragged. */ ready: boolean; to: Place; /** A shared one. */ album?: Album; folder?: Folder; label: string; count: number; on: boolean; onOpen: () => void }) {
+  const drop = useDrop(onPut), me = useSession(s => s.me!.id), sfw = folder?.sfw ?? album?.sfw, [naming, setNaming] = useState(false)
   if (folder && naming) return <Name value={folder.name} onDone={name => { setNaming(false); if (name && name !== folder.name) run(api('PATCH', `/folders/${folder.id}`, { name })) }} />
   return (
-    <button className={`folder ${drop.over ? 'over' : ''} ${ready ? 'ready' : ''}`} aria-pressed={on} title={folder ? `${label}${folder.sfw ? ', SFW only' : ''}. Double-click to rename` : label} {...drop.on} onClick={onOpen} onDoubleClick={() => setNaming(!!folder)}
-      onContextMenu={e => folder && offer(e, [{ label: 'Rename folder', icon: Pencil, run: () => setNaming(true) },
+    <button className={`folder ${drop.over ? 'over' : ''} ${ready ? 'ready' : ''}`} aria-pressed={on} title={`${label}${sfw ? ', SFW only' : ''}${folder ? '. Double-click to rename' : ''}`} {...drop.on} onClick={onOpen} onDoubleClick={() => setNaming(!!folder)}
+      onContextMenu={e => album ? album.ownerId === me && offer(e, [{ label: album.sfw ? 'Allow everything in it' : 'Only allow SFW in it', icon: album.sfw ? Shield : ShieldCheck, ...(album.sfw ? { run: () => setAlbumSfw(album.id, false) } : { more: [{ label: 'Turn on, and take out the rest for everyone', icon: ShieldCheck, run: () => setAlbumSfw(album.id, true) }] }) },
+        { label: 'Delete shared folder', icon: Trash2, more: [{ label: album.members.length > 1 ? `Delete for all ${album.members.length} people` : 'Delete for good', icon: Trash2, danger: true, run: () => run(deleteAlbum(album.id)) }] }]) : folder && offer(e, [{ label: 'Rename folder', icon: Pencil, run: () => setNaming(true) },
         { label: folder.sfw ? 'Allow everything in it' : 'Only allow SFW in it', icon: folder.sfw ? Shield : ShieldCheck, run: () => setSfw(folder, !folder.sfw) },
         { label: 'Delete folder', icon: Trash2, more: [{ label: 'Delete, and keep its artworks', icon: Trash2, danger: true, run: () => run(api('DELETE', `/folders/${folder.id}`)) }] }])}>
-      {albumOf(to) > 0 && <FolderHeart size={15} />}{folder && (folder.sfw ? <ShieldCheck size={15} aria-label="SFW only" /> : on ? <FolderOpen size={15} /> : <Closed size={15} />)}<span>{label}</span><small>{count}</small>
+      {album && <FolderHeart size={15} />}{album?.sfw && <ShieldCheck size={15} aria-label="SFW only" />}{folder && (folder.sfw ? <ShieldCheck size={15} aria-label="SFW only" /> : on ? <FolderOpen size={15} /> : <Closed size={15} />)}<span>{label}</span><small>{count}</small>
     </button>
   )
 }
@@ -114,14 +116,14 @@ export function View({ config, setConfig }: BlockProps) {
     e.preventDefault(); e.stopPropagation()
   }
   const open = (folder: Place) => { setPicked(null); last.current = ''; setStarting(false); setShare(false); setConfig({ folder }); if (scroller.current) scroller.current.scrollTop = 0 }
-  const tab = (to: Place, label: string, count: number, folder?: Folder) => <Tab key={to} to={to} folder={folder} label={label} count={count} on={place === to} onOpen={() => open(to)} onPut={arts => { put(arts, to); sorted() }} ready={sorting.on && place !== to && (to !== 'all' || !!album)} />
+  const tab = (to: Place, label: string, count: number, folder?: Folder, album?: Album) => <Tab key={to} to={to} folder={folder} album={album} label={label} count={count} on={place === to} onOpen={() => open(to)} onPut={arts => { put(arts, to); sorted() }} ready={sorting.on && place !== to && (to !== 'all' || !!album)} />
   return (
     <div className="collection" onDragStartCapture={sorting.start} onKeyDown={keys}>
       {loaded && <div className="folders" role="group" aria-label="Folders">
         {tab('all', 'All', saves.length)}
         {folders.map(f => tab(f.id, f.name, counts.get(f.id) ?? 0, f))}
         {folders.length > 0 && tab('none', 'Unsorted', saves.length - Object.keys(places).length)}
-        {Object.values(albums).map(a => tab(`a${a.id}`, a.name, a.count))}
+        {Object.values(albums).map(a => tab(`a${a.id}`, a.name, a.count, undefined, a))}
         {adding ? <Name value="" onDone={name => { setAdding(null); if (name) run(newFolder(name).then(f => { if (!adding.length) return open(f.id); sorted(); return putInFolder(adding, f.id) })) }} />
           : <button className={`folder ${take.over ? 'over' : ''} ${sorting.on ? 'ready' : ''}`} {...take.on} onClick={() => setAdding([])}><FolderPlus size={15} /><span>New folder</span></button>}
         <button className="folder" aria-expanded={starting} title="Collect together with others" onClick={() => setStarting(!starting)}><UsersRound size={15} /><span>Share a folder</span></button>
@@ -144,8 +146,10 @@ export function View({ config, setConfig }: BlockProps) {
     </div>
   )
 }
-export const Settings = ({ config, setConfig }: BlockProps) => { const albums = useAlbums(s => s.albums), id = albumOf(config.folder ?? 'all'), folder = useLibrary(s => s.folders.find(f => f.id === config.folder)); return <>
+export const Settings = ({ config, setConfig }: BlockProps) => { const albums = useAlbums(s => s.albums), me = useSession(s => s.me!.id), id = albumOf(config.folder ?? 'all'), folder = useLibrary(s => s.folders.find(f => f.id === config.folder)); return <>
   <div className="field"><span className="label">Image size</span><Segmented label="Image size" value={config.size} options={sizes} onChange={size => setConfig({ size })} /></div>
   {folder && <Toggle label={`Only SFW in “${folder.name}”`} hint="Questionable, explicit and R-18 artworks can’t be put in this folder. Those in it now go to Unsorted." on={!!folder.sfw} onChange={on => void setSfw(folder, on)} />}
+  {albums[id] && (albums[id].ownerId === me ? <Toggle label={`Only SFW in “${albums[id].name}”`} hint="Questionable, explicit and R-18 artworks can’t be put in this folder. Those in it now are taken out for everyone." on={!!albums[id].sfw} onChange={on => void setAlbumSfw(id, on)} />
+    : albums[id].sfw && <div className="field"><small>“{albums[id].name}” only takes SFW artworks. Its owner can change that.</small></div>)}
   {albums[id] && <Manage kit={kit} mine={albums} id={id} onPick={id => setConfig({ folder: `a${id}` })} />}
 </> }

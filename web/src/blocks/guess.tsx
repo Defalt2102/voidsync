@@ -19,7 +19,7 @@ import { usePhone } from '../components/Phone.tsx'
 import type { BlockProps } from './registry.ts'
 import './guess.css'
 
-const kit: Kit<Game> = { noun: 'guessing game', path: 'games', example: 'Who’s that?', icon: Drama, detail: g => (g.round ? `Round ${g.round}` : ''), create: games.create, join: games.join, outgoing: game => ({ game }), closable: true }
+const kit: Kit<Game> = { noun: 'guessing game', path: 'games', example: 'Who’s that?', icon: Drama, detail: g => (g.round ? `Round ${g.round}` : ''), create: games.create, join: games.join, outgoing: game => ({ game }), closable: { button: 'Close for everyone', yes: 'Close it for everyone', what: 'Its points go with it.' } }
 const wishOf = (c: Record<string, any>): Wish => ({ levels: c.levels ?? ['famous', 'known'], gender: c.gender ?? 'any', from: c.from ?? 'any', look: { ...NOTHING, ...c.look } })
 
 export function View({ config, setConfig }: BlockProps) {

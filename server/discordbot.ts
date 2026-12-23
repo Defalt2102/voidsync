@@ -281,7 +281,7 @@ export function discordBots(db: DB, hub: Hub, o: { /** The bot emotes come from.
   })
 
   // What's saved, sorted or connected changes what's left.
-  const matters = new Set(['board', 'boards', 'save', 'folders', 'place', 'places', 'album', 'album-gone', 'album-art']), waiting = new Set<number>()
+  const matters = new Set(['board', 'boards', 'save', 'folders', 'place', 'places', 'album', 'album-gone', 'album-art', 'album-out']), waiting = new Set<number>()
   let soon: NodeJS.Timeout | undefined
   hub.heard = (ids, e) => {
     if (!matters.has(e.t)) return

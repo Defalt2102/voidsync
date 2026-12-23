@@ -1,5 +1,15 @@
 # Release notes
 
+## 1.51.0
+
+### Shared folders
+
+- **They can be SFW only too**: right-click yours and pick “Only allow SFW in it”, or use the switch in the block's settings
+  - It counts for everyone in the folder, and only its owner can change it
+  - Artworks in it that aren't SFW are taken out for everyone. You can undo that right after
+- **Delete a shared folder for everyone**, if it's yours: right-click it, or use the block's settings
+  - What people saved in their own collections stays
+
 ## 1.50.0
 
 ### Collection

@@ -60,12 +60,18 @@ export async function toggleSave(art: Art) {
 /** How many ratings are looked up in one go. Each is a request to the site. */
 const MOST = 60
 /** Finds out what's missing about ratings, and keeps it for artworks that are in the collection. */
-async function rated(list: Art[]): Promise<Art[]> {
+export async function rated(list: Art[]): Promise<Art[]> {
   const out = [...list], open = list.flatMap((a, i) => (a.explicit === undefined ? [i] : [])).slice(0, MOST)
   await Promise.all(Array.from({ length: 4 }, async () => { for (let i = open.shift(); i !== undefined; i = open.shift()) out[i] = { ...out[i], explicit: await isExplicit(out[i]) } }))
   const before = new Map(useLibrary.getState().saves.map(a => [a.key, a]))
   for (const a of out) if (a.explicit !== undefined && before.has(a.key) && before.get(a.key)!.explicit === undefined) { setSave(a.key, a); await api('PUT', '/saves', a) }
   return out
+}
+/** What may go into a folder for SFW only. Says what's left out, and why. */
+export async function onlySfw(list: Art[], name: string): Promise<Art[]> {
+  const all = await rated(list), fine = all.filter(a => a.explicit === false), bad = all.filter(a => a.explicit).length, unknown = all.length - fine.length - bad
+  if (bad || unknown) toast(`“${name}” only takes SFW artworks. ${[bad && `${bad === 1 ? 'One is' : `${bad} are`} questionable or explicit`, unknown && `${unknown === 1 ? 'one' : unknown} couldn’t be checked`].filter(Boolean).join(', and ')}, so ${bad + unknown === 1 ? 'it was' : 'they were'} left out.`.replace('. one', '. One'))
+  return fine
 }
 /** Makes a folder take SFW artworks only, or anything again. What's in it and isn't SFW goes back among the unsorted. */
 export async function setSfw(folder: Folder, sfw: boolean) {
@@ -82,13 +88,7 @@ export async function setSfw(folder: Folder, sfw: boolean) {
 export async function putInFolder(given: Art | Art[], folder: number | null, undo = true) {
   let list = await Promise.all([given].flat().map(complete))
   const strict = folder ? useLibrary.getState().folders.find(f => f.id === folder && f.sfw) : undefined
-  if (strict) {
-    const all = await rated(list).catch(e => { toast(errorText(e)); return null })
-    if (!all) return
-    list = all.filter(a => a.explicit === false)
-    const bad = all.filter(a => a.explicit).length, unknown = all.length - list.length - bad
-    if (bad || unknown) toast(`“${strict.name}” only takes SFW artworks. ${[bad && `${bad === 1 ? 'One is' : `${bad} are`} questionable or explicit`, unknown && `${unknown === 1 ? 'one' : unknown} couldn’t be checked`].filter(Boolean).join(', and ')}, so ${bad + unknown === 1 ? 'it was' : 'they were'} left out.`.replace('. one', '. One'))
-  }
+  if (strict) try { list = await onlySfw(list, strict.name) } catch (e) { return toast(errorText(e)) }
   const { saves, saved, places, folders } = useLibrary.getState(), at = (a: Art) => places[a.key] ?? null
   const fresh = list.filter(a => !saved.has(a.key)), old = list.filter(a => saved.has(a.key) && at(a) !== folder), keys = [...(folder ? fresh : []), ...old].map(a => a.key)
   if (!fresh.length && !old.length) return
