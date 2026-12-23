@@ -3,7 +3,7 @@ import type { Block } from '../../../shared/types.ts'
 
 interface Point { x: number; y: number }
 interface Rect extends Point { w: number; h: number }
-export const SHAPES = ['curve', 'straight', 'angle'] as const, LINES = ['solid', 'dashed', 'dotted'] as const, ENDS = ['end', 'both', 'start', 'none'] as const, TIPS = ['arrow', 'dot'] as const, WIDTHS = ['thin', 'medium', 'thick'] as const
+export const SHAPES = ['curve', 'straight', 'angle'] as const, LINES = ['solid', 'dashed', 'dotted', /** A conveyor belt. */ 'belt'] as const, ENDS = ['end', 'both', 'start', 'none'] as const, TIPS = ['arrow', 'dot'] as const, WIDTHS = ['thin', 'medium', 'thick'] as const
 export interface Style { shape: (typeof SHAPES)[number]; line: (typeof LINES)[number]; /** Which ends have a tip. */ ends: (typeof ENDS)[number]; tip: (typeof TIPS)[number]; width: (typeof WIDTHS)[number]; /** One of `accents`. Without it, everyone's own accent colour. */ color?: string }
 export const SIDES = ['n', 'e', 's', 'w'] as const
 export type Side = (typeof SIDES)[number]
@@ -36,7 +36,7 @@ export const retied = (config: Block['config'], ids?: Map<string, string>): Bloc
 /* ---------- Where they go ---------- */
 
 const out: Record<Side, Point> = { n: { x: 0, y: -1 }, e: { x: 1, y: 0 }, s: { x: 0, y: 1 }, w: { x: -1, y: 0 } }
-export const THICK = { thin: 2, medium: 3, thick: 5 }
+export const THICK = { thin: 2, medium: 3, thick: 5 }, BELT = { thin: 16, medium: 24, thick: 34 }
 /** Room between a block and the tip, and between arrows side by side. */
 const AIR = 4, APART = 38
 /** The sides that face each other. */
@@ -84,8 +84,12 @@ function route(l: Link, [from, to]: [Point, Point], faces: [Side, Side], rects: 
     // A straight one that would leave through its own block steps out of it first.
     return l.shape === 'straight' && (line.x * out[f].x + line.y * out[f].y) * s > .25 ? { x: line.x * s, y: line.y * s } : out[f]
   })
-  const tips: string[] = []
+  const tips: string[] = [], belt = l.line === 'belt', round = belt ? BELT[l.width] : 14
+  /** How far it goes straight out of a side before it turns. */
+  const step = belt ? round * 1.4 : 22
   const [a, b] = [from, to].map((p, i) => {
+    // A belt has no tips and runs in under the edge, further if it does so at an angle.
+    if (belt) return go(p, away[i], l.shape === 'straight' ? -round / 3 : -2)
     const start = go(p, away[i], AIR), tipped = l.ends === 'both' || l.ends === (i ? 'end' : 'start')
     if (!tipped) return start
     const base = go(start, away[i], long), across = { x: -away[i].y, y: away[i].x }, r = long / 2, c = go(start, away[i], r)
@@ -95,8 +99,8 @@ function route(l: Link, [from, to]: [Point, Point], faces: [Side, Side], rects: 
   })
   const half = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
   if (l.shape === 'straight') {
-    const turns = [a, ...(away[0] === out[faces[0]] ? [go(a, away[0], STEP)] : []), ...(away[1] === out[faces[1]] ? [go(b, away[1], STEP)] : []), b]
-    return { id: l.id, tips, ...bent(turns) }
+    const turns = [a, ...(away[0] === out[faces[0]] ? [go(a, away[0], step)] : []), ...(away[1] === out[faces[1]] ? [go(b, away[1], step)] : []), b]
+    return { id: l.id, tips, ...bent(turns, round) }
   }
   if (l.shape === 'curve') {
     // Enough of a bow to be seen where it leaves away from where it's going.
@@ -107,30 +111,28 @@ function route(l: Link, [from, to]: [Point, Point], faces: [Side, Side], rects: 
   const flat = !!away[0].x, ahead = (b.x - a.x) * away[0].x + (b.y - a.y) * away[0].y
   // Sides that face each other: across in the middle. Even in a tight spot, as long as they were left to face each other.
   const facing = away[0].x === -away[1].x && away[0].y === -away[1].y && (ahead >= 0 || !(l.out || l.in))
-  return { id: l.id, tips, ...bent(facing ? [a, ...(flat ? [{ x: half.x, y: a.y }, { x: half.x, y: b.y }] : [{ x: a.x, y: half.y }, { x: b.x, y: half.y }]), b] : around(a, b, away, rects)) }
+  return { id: l.id, tips, ...bent(facing ? [a, ...(flat ? [{ x: half.x, y: a.y }, { x: half.x, y: b.y }] : [{ x: a.x, y: half.y }, { x: b.x, y: half.y }]), b] : around(a, b, away, rects, step), round) }
 }
 
-/** How far it goes straight out of a side before it turns. */
-const STEP = 22
 const len = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y)
 /** A line with rounded turns, and its middle. */
-function bent(all: Point[]): { d: string; mid: Point } {
+function bent(all: Point[], round: number): { d: string; mid: Point } {
   const ps = all.filter((p, i) => !i || len(p, all[i - 1]) > .05), last = ps[ps.length - 1]
   let d = `M${at(ps[0])}`, left = ps.reduce((sum, p, i) => sum + (i ? len(ps[i - 1], p) : 0), 0) / 2, mid = last
   for (let i = 1; i < ps.length; i++) {
     const p = ps[i], from = ps[i - 1], l = len(from, p), next = ps[i + 1]
     if (left >= 0) { if (left <= l) mid = { x: from.x + (p.x - from.x) * left / l, y: from.y + (p.y - from.y) * left / l }; left -= l }
     if (!next) break
-    const r = Math.min(14, l / 2, len(p, next) / 2), near = (t: Point) => go(p, { x: (t.x - p.x) / len(p, t), y: (t.y - p.y) / len(p, t) }, r)
+    const r = Math.min(round, l / 2, len(p, next) / 2), near = (t: Point) => go(p, { x: (t.x - p.x) / len(p, t), y: (t.y - p.y) / len(p, t) }, r)
     d += `L${at(near(from))}Q${at(p)} ${at(near(next))}`
   }
   return { d: `${d}L${at(last)}`, mid }
 }
 /** The shortest way with few turns around both blocks, along lines that leave them some room. */
-function around(a: Point, b: Point, away: Point[], rects: [Rect, Rect]): Point[] {
-  const A = go(a, away[0], STEP), B = go(b, away[1], STEP), room = STEP - 1
+function around(a: Point, b: Point, away: Point[], rects: [Rect, Rect], step: number): Point[] {
+  const A = go(a, away[0], step), B = go(b, away[1], step), room = step - 1
   const uniq = (v: number[]) => [...new Set(v)].sort((p, q) => p - q)
-  const xs = uniq([A.x, B.x, (A.x + B.x) / 2, ...rects.flatMap(r => [r.x - STEP, r.x + r.w + STEP])]), ys = uniq([A.y, B.y, (A.y + B.y) / 2, ...rects.flatMap(r => [r.y - STEP, r.y + r.h + STEP])])
+  const xs = uniq([A.x, B.x, (A.x + B.x) / 2, ...rects.flatMap(r => [r.x - step, r.x + r.w + step])]), ys = uniq([A.y, B.y, (A.y + B.y) / 2, ...rects.flatMap(r => [r.y - step, r.y + r.h + step])])
   const hit = (p: Point, q: Point) => rects.some(r => Math.max(p.x, q.x) > r.x - room && Math.min(p.x, q.x) < r.x + r.w + room && Math.max(p.y, q.y) > r.y - room && Math.min(p.y, q.y) < r.y + r.h + room)
   interface Stop { i: number; j: number; d: number; cost: number; from: Stop | null }
   const moves = [[0, -1], [1, 0], [0, 1], [-1, 0]], way = (p: Point) => moves.findIndex(([x, y]) => x === Math.sign(p.x) && y === Math.sign(p.y))

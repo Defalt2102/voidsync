@@ -1,5 +1,13 @@
 # Release notes
 
+## 1.47.0
+
+### Conveyor belts between blocks
+
+- **A new skin for arrows**: click an arrow and choose "Conveyor belt"
+  - It runs forwards, backwards, or stands still
+  - Yellow like a basic belt, or any other colour, in three widths
+
 ## 1.46.0
 
 ### Arrows stay where you put them

@@ -33,6 +33,10 @@ test('chosen sides are kept, wherever the blocks are', () => {
     assert.ok(ps[1][0] * dir[out][0] + ps[1][1] * dir[out][1] >= start[0] * dir[out][0] + start[1] * dir[out][1])
   }
 })
+test('belts have no tips and reach under the edges', () => {
+  const [it] = routes([link('1', 'a', 'b', { line: 'belt', ends: 'both', shape: 'angle' })], { a: r(0, 0), b: r(300, 0) })
+  assert.deepEqual(it.tips, []); assert.match(it.d, /^M98 50L.*L302 50$/)
+})
 test('the side under the pointer', () => {
   const b = { x: 0, y: 0, w: 400, h: 200 }
   assert.deepEqual([{ x: 200, y: 20 }, { x: 390, y: 60 }, { x: 200, y: 190 }, { x: 10, y: 100 }, { x: 415, y: 3 }, { x: 200, y: -10 }].map(p => sideAt(b, p)), ['n', 'e', 's', 'w', 'e', 'n'])

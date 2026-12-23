@@ -10,6 +10,25 @@
 .arrows button { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); width: max-content; max-width: 220px; padding: 4px 11px; border: 1.5px solid var(--accent); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600; line-height: 1.3; text-align: center; overflow-wrap: anywhere; transition: background .2s }
 .arrows button:hover { background: color-mix(in srgb, var(--accent) 16%, var(--surface)) }
 
+/* The colours of a belt are its own, in light mode too. */
+.arrow.belt, .tie-settings .belt { --belt: #e6b422 }
+.arrow.tinted { --belt: oklch(.76 .16 var(--hue)) }
+.arrows .belt :is(.line, .tips) { stroke: none; fill: none }
+.arrows .run path { stroke-linecap: butt }
+.arrows .run .edge { stroke: #171614 }
+.arrows .run .rail { stroke: #8f8b80 }
+.arrows .run .bolts { stroke: #55524b; stroke-dashoffset: 0 }
+.arrows .run .plate { stroke: #45433e }
+.arrows .run .seam { stroke: #35332f }
+.arrows .run .mark { stroke: var(--belt) }
+/* One animation for all strokes of a belt, in steps of a pixel. The dashes take it from there. */
+.arrows .run { animation: belt 1s steps(24) infinite }
+.arrows .run.back { animation-direction: reverse }
+.arrows .run.still { animation: none }
+@keyframes belt { to { stroke-dashoffset: var(--gap) } }
+.arrows button.belt { border-color: var(--belt) }
+.tie-settings .belt .site { background: var(--belt) }
+
 /* Outside of the edge, so scrollbars and the handles for resizing stay usable. */
 .tie { position: absolute; z-index: 8; width: 30px; height: 30px; display: grid; place-items: center; cursor: crosshair; touch-action: none }
 .tie::after { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2.5px solid var(--accent); opacity: 0; scale: .3; transition: opacity .2s, scale .35s var(--spring), background .2s }
