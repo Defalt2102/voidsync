@@ -1,5 +1,11 @@
 # Release notes
 
+## 1.53.0
+
+- **Hold a star to pick a folder**: a ring fills up, then your folders open next to the mouse
+  - Works on every star, also with a finger, and for shared folders
+  - A short click still saves or removes, as before
+
 ## 1.52.0
 
 - **Frames have the star**, next to their settings, to keep the artwork in your collection

@@ -26,6 +26,8 @@ export const useMenu = create<{ open: { x: number; y: number; sections: Item[][]
 const offers = new WeakMap<Event, Section[]>()
 export function offer(e: SyntheticEvent, ...sections: Section[]) { offers.set(e.nativeEvent, [...(offers.get(e.nativeEvent) ?? []), ...sections]) }
 
+/** The same menu, at a point. */
+export const openMenuAt = (x: number, y: number, items: Item[]) => useMenu.setState({ open: { x, y, sections: [items] } })
 /** The same menu, opened by a button. */
 export function openMenu(by: Element, ...sections: Section[]) {
   const r = by.getBoundingClientRect(), clean = sections.map(s => s.filter(i => !!i)).filter(s => s.length)

@@ -51,6 +51,14 @@ button.tag:active { transform: scale(.9) }
 .save.btn .star { height: auto }
 .save.on svg { animation: star .5s var(--spring); color: var(--ember) }
 @keyframes star { from { scale: .2; rotate: -70deg } }
+/* Fills up while the star is held. A plain click is over before it shows. */
+.save { -webkit-touch-callout: none }
+.save .star .hold { position: absolute; left: 50%; top: 50%; width: 32px; height: 32px; margin: -16px; rotate: -90deg; overflow: visible; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; pointer-events: none; animation: hold-in .12s .1s backwards }
+.hold circle { stroke-dasharray: 1; animation: hold .5s linear }
+/* It says how long is left, so it also runs with calmer animations. */
+[data-calm] .hold circle { animation-duration: .5s !important }
+@keyframes hold-in { from { opacity: 0 } }
+@keyframes hold { from { stroke-dashoffset: 1 } }
 .burst { position: absolute; left: 50%; top: 50% }
 .burst i { position: absolute; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #ffb56b; transform: rotate(var(--a)) translateX(0); animation: burst .6s var(--ease) forwards }
 .burst i:nth-child(2n) { background: #b57bff }
