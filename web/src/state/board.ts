@@ -337,10 +337,13 @@ export function playVideo(url: string) {
   flyTo(player)
 }
 /** Shows an artist's works in a block of the site they're from. Its own settings stay, for when the person goes back. */
-export function showArtist({ source, artistKey, artist }: Art) {
+export const showArtist = ({ source, artistKey, artist }: Art) => showWorks(source, { key: artistKey, name: source === 'pixiv' ? artist : artistKey.replace(/_/g, ' ') })
+/** The same for everything with a tag. */
+export const showTag = (source: Art['source'], tag: string) => showWorks(source, { key: tag, name: source === 'pixiv' ? tag : tag.replace(/_/g, ' '), tag: true })
+/** In the block used last, unless one shows it already. */
+function showWorks(source: Art['source'], by: { key: string; name: string; tag?: true }) {
   const all = Object.values(useBoard.getState().blocks).filter(b => b.type === source).sort((a, b) => b.z - a.z)
-  const by = { key: artistKey, name: source === 'pixiv' ? artist : artistKey.replace(/_/g, ' ') }
-  const block = all.find(b => b.config.artist?.key === artistKey) ?? all[0]
+  const block = all.find(b => b.config.artist?.key === by.key && !b.config.artist.tag === !by.tag) ?? all[0]
   if (!block) return void addBlock(source, { artist: by })
   updateConfig(block.id, { artist: by })
   flyTo(block)

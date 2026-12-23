@@ -1,5 +1,13 @@
 # Release notes
 
+## 1.43.2
+
+### Artworks
+
+- **Click a tag beside an opened picture** to search for it in your Danbooru, Gelbooru or Pixiv block.
+  - The arrow at the top of the block brings back what it showed before.
+  - To follow a tag, press "Follow" there, or right-click the tag.
+
 ## 1.43.1
 
 ### Frame

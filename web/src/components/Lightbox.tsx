@@ -2,21 +2,23 @@ import { useEffect, useRef, useState, type Ref } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ChevronLeft, ChevronRight, ExternalLink, Images, X } from 'lucide-react'
 import type { Art } from '../../../shared/types.ts'
-import { artItems, offer } from '../lib/menu.ts'
+import { artItems, followItem, offer } from '../lib/menu.ts'
 import { look, useDetailed } from '../lib/details.ts'
 import { useOverlay } from '../lib/overlay.ts'
 import { imageUrl, useRemoteImage } from '../lib/remoteImage.ts'
-import { showArtist } from '../state/board.ts'
+import { showArtist, showTag } from '../state/board.ts'
 import { toggleFollow, useFollowing } from '../state/library.ts'
 import { useUI } from '../state/ui.ts'
 import { ArtVideo } from './ArtVideo.tsx'
 import { SaveButton } from './SaveButton.tsx'
 import { IconButton, spring } from './ui.tsx'
 
-function FollowTag({ tag, source }: { tag: string; source: 'danbooru' | 'gelbooru' }) {
-  const on = useFollowing(source, tag)
-  const label = tag.replace(/_/g, ' ')
-  return <button className={`tag ${on ? 'on' : ''}`} aria-pressed={on} title={on ? `Unfollow ${label}` : `Follow ${label}`} onClick={() => void toggleFollow({ source, value: tag, label })}>{label}</button>
+const SITES = { pixiv: 'Pixiv', danbooru: 'Danbooru', gelbooru: 'Gelbooru' }
+/** Searches for it in the block of the site it's from. Followed ones are marked, and following is in the right-click menu. */
+function Tag({ tag, source }: { tag: string; source: Art['source'] }) {
+  const on = useFollowing(source, tag) && source !== 'pixiv', label = source === 'pixiv' ? tag : tag.replace(/_/g, ' ')
+  return <button className={`tag ${on ? 'on' : ''}`} title={`Search ${SITES[source]} for ${label}${on ? '. You follow it' : ''}`} onClick={() => { useUI.setState({ lightbox: null }); showTag(source, tag) }}
+    onContextMenu={e => { if (source !== 'pixiv') offer(e, [followItem(source, tag, label)]) }}>{label}</button>
 }
 function Details({ art }: { art: Art }) {
   const on = useFollowing(art.source, art.artistKey)
@@ -25,11 +27,11 @@ function Details({ art }: { art: Art }) {
       <h2>{art.title}</h2>
       <div className="row">{art.artist && <span>by {art.artist}</span>}
         {art.artistKey && <button className={`btn ${on ? '' : 'primary'}`} aria-pressed={on} onClick={() => void toggleFollow({ source: art.source, value: art.artistKey, label: art.artist })}>{on ? 'Following' : 'Follow artist'}</button>}</div>
-      <div className="row"><SaveButton art={art} labelled /><a className="btn" href={art.url} target="_blank" rel="noreferrer"><ExternalLink size={16} />Open on {{ pixiv: 'Pixiv', danbooru: 'Danbooru', gelbooru: 'Gelbooru' }[art.source]}</a>
+      <div className="row"><SaveButton art={art} labelled /><a className="btn" href={art.url} target="_blank" rel="noreferrer"><ExternalLink size={16} />Open on {SITES[art.source]}</a>
         {art.artistKey && <button className="btn works" title={`More by ${art.artist}`} onClick={() => { useUI.setState({ lightbox: null }); showArtist(art) }}><Images size={16} />Check artist’s other works</button>}</div>
       {art.tags.length > 0 && <>
-        <p className="dim">{art.source !== 'pixiv' ? 'Tags. Click one to follow it.' : 'Tags'}</p>
-        <div className="tags">{art.tags.map(t => (art.source !== 'pixiv' ? <FollowTag key={t} tag={t} source={art.source} /> : <span key={t} className="tag">{t}</span>))}</div>
+        <p className="dim">Tags. Click one to search for it.</p>
+        <div className="tags">{art.tags.map(t => <Tag key={t} tag={t} source={art.source} />)}</div>
       </>}
     </div>
   )

@@ -22,7 +22,7 @@ export function BooruWall({ site, config, setConfig, children }: Pick<BlockProps
   const tags = artist ? [artist.key] : following ? follows.split(',').filter(Boolean).slice(-MAX) : config.tags
   const feed = useFeed<Art>(!artist && following && (!loaded || !tags.length) ? null : address(site, { trend, q: trend ? [] : tags, hide: config.hide, sensitive: config.sensitive, explicit: config.explicit }), keyOf, false, !!trend)
   return (
-    <ByArtist source={site} artist={artist} onBack={() => setConfig({ artist: null })}><FeedShell feed={feed} tall empty={artist ? <NothingBy name={artist.name} /> : following && !tags.length
+    <ByArtist source={site} artist={artist} onBack={() => setConfig({ artist: null })}><FeedShell feed={feed} tall empty={artist ? <NothingBy {...artist} /> : following && !tags.length
       ? <><p>You don’t follow any tags yet.</p><button className="btn primary" onClick={() => useUI.setState({ panel: 'follows' })}>Follow artists and tags</button></>
       : trend ? <p>Nothing here with these settings. Remove a hidden tag, or include more ratings.</p>
       : <p>Nothing matches. Remove a hidden tag or try another one in the block settings.</p>}>

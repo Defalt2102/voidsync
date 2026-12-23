@@ -14,12 +14,12 @@ const MAX = 25
 const keyOf = (a: Art) => a.key
 export function View({ config, setConfig }: BlockProps) {
   const follows = useFollowValues('pixiv'), loaded = useLibrary(s => s.loaded)
-  const { artist } = config, mode = artist ? 'artists' : config.mode
+  const { artist } = config, mode = artist ? (artist.tag ? 'tags' : 'artists') : config.mode
   const q = artist ? [artist.key] : mode === 'artists' ? follows.split(',').filter(Boolean).slice(-MAX) : mode === 'tags' ? config.tags : []
   const idle = !artist && mode !== 'ranking' && (!q.length || (mode === 'artists' && !loaded))
   const feed = useFeed<Art>(idle ? null : address('pixiv', { mode, ranking: mode === 'ranking' ? config.ranking : undefined, q, sensitive: config.sensitive, explicit: config.explicit, ai: config.ai }), keyOf)
   return (
-    <ByArtist source="pixiv" artist={artist} onBack={() => setConfig({ artist: null })}><FeedShell feed={feed} tall empty={artist ? <NothingBy name={artist.name} /> : !idle ? <p>Nothing matches right now.</p> : mode === 'artists'
+    <ByArtist source="pixiv" artist={artist} onBack={() => setConfig({ artist: null })}><FeedShell feed={feed} tall empty={artist ? <NothingBy {...artist} /> : !idle ? <p>Nothing matches right now.</p> : mode === 'artists'
       ? <><p>You don’t follow any Pixiv artists yet.</p><button className="btn primary" onClick={() => useUI.setState({ panel: 'follows' })}>Follow artists</button></>
       : <p>Add a tag in the block settings to start watching it.</p>}>
       <ArtWall items={feed.items} size={config.size} scroller={feed.scroller} onEnd={feed.more} />
