@@ -20,12 +20,13 @@
   "build": {
     "appId": "voidsync.desktop",
     "productName": "VoidSync",
+    "publish": null,
     "artifactName": "VoidSync-Setup-${version}.${ext}",
     "directories": { "output": "out", "buildResources": "art" },
     "files": ["src/**", "pages/**", "built/**", "art/*.png", "package.json"],
     "electronLanguages": ["en-US", "en-GB", "de"],
     "win": { "target": ["nsis"], "icon": "art/icon.png" },
-    "nsis": { "oneClick": true, "perMachine": false, "deleteAppDataOnUninstall": false, "shortcutName": "VoidSync" },
+    "nsis": { "oneClick": true, "perMachine": false, "deleteAppDataOnUninstall": false, "shortcutName": "VoidSync", "differentialPackage": false },
     "electronFuses": {
       "runAsNode": false,
       "enableCookieEncryption": true,
