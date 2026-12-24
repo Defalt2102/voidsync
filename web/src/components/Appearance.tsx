@@ -1,8 +1,13 @@
 /** How VoidSync looks for you: dark or light, the accent colour of everything that hasn't one of its own, and the rest of shared/look.ts. */
-import { useRef, useState } from 'react'
-import { Check, Moon, Sun } from 'lucide-react'
-import { LOOK, MAX_CLEAR, type Look } from '../../../shared/look.ts'
+import { useRef, useState, type DragEvent } from 'react'
+import { Check, ImagePlus, Moon, Sun } from 'lucide-react'
+import { LOOK, MAX_BLUR, MAX_CLEAR, MAX_DIM, PIC, type Look } from '../../../shared/look.ts'
 import { ACCENT } from '../../../shared/types.ts'
+import { wearPicture } from '../lib/background.ts'
+import { errorText } from '../lib/api.ts'
+import { maybePictures, sourcesIn, fetchSource } from '../lib/pictures.ts'
+import { FolderSelect } from '../lib/pool.tsx'
+import { toast } from '../state/ui.ts'
 import { paintAccent, paintLook, toggleTheme, updateMe, useSession } from '../state/session.ts'
 import { accents } from './BlockFrame.tsx'
 import { usePhone } from './Phone.tsx'
@@ -32,14 +37,40 @@ export function Appearance() {
   )
 }
 
+/** A picture, or a folder whose pictures take turns, and how much it steps back behind the blocks. */
+function OwnPicture({ look, set }: { look: Look; set: (p: Partial<Look>, wait?: number) => void }) {
+  const pic = look.pic ?? PIC, file = useRef<HTMLInputElement>(null), [busy, setBusy] = useState(false), [over, setOver] = useState(false)
+  const put = (p: Partial<typeof pic>, wait = 0) => set({ pic: { ...pic, ...p } }, wait)
+  const take = (job: Promise<Blob>) => { setBusy(true); job.then(b => wearPicture(b)).catch(e => toast(errorText(e))).finally(() => setBusy(false)) }
+  const drop = (e: DragEvent) => {
+    if (!maybePictures(e.dataTransfer.types)) return
+    e.preventDefault(); setOver(false)
+    const [s] = sourcesIn(e.dataTransfer)
+    if (s) take(fetchSource(s).then(r => { if ('blob' in r) return r.blob; throw new Error('That website doesn’t hand out its picture. Save it first, then choose it here.') }))
+  }
+  return (
+    <div className={`own-back ${over ? 'over' : ''}`} onDragOver={e => { if (maybePictures(e.dataTransfer.types)) { e.preventDefault(); setOver(true) } }} onDragLeave={() => setOver(false)} onDrop={drop}>
+      <input ref={file} type="file" hidden accept="image/*" onChange={e => { const [f] = e.target.files!; e.target.value = ''; if (f) take(Promise.resolve(f)) }} />
+      <Segmented label="What to show" value={pic.folder ? 'folder' : 'file'} options={[['file', 'One picture'], ['folder', 'From my collection']]} onChange={v => put(v === 'folder' ? { folder: 'all', file: null } : { folder: null })} />
+      {pic.folder ? <div className="row"><FolderSelect value={pic.folder} onChange={folder => put({ folder })} /><select aria-label="How often it changes" value={pic.every} onChange={e => put({ every: +e.target.value })}>{[[1, 'Every minute'], [10, 'Every 10 minutes'], [30, 'Every half hour'], [60, 'Every hour'], [1440, 'Every day']].map(([n, l]) => <option key={n} value={n}>{l}</option>)}</select></div>
+        : <button type="button" className="pick" disabled={busy} onClick={() => file.current!.click()} style={pic.file ? { backgroundImage: `url(/api/files/${pic.file})` } : undefined}><span><ImagePlus size={16} />{busy ? 'Getting it ready…' : pic.file ? 'Choose another' : 'Choose a picture, or drop one here'}</span></button>}
+      <label className="field"><span className="pair label">Blur<output>{pic.blur ? `${pic.blur} px` : 'Off'}</output></span><input type="range" min={0} max={MAX_BLUR} step={1} value={pic.blur} aria-label="Blur" onChange={e => put({ blur: +e.target.value }, 350)} /></label>
+      <label className="field"><span className="pair label">Dim<output>{pic.dim ? `${pic.dim} %` : 'Off'}</output></span><input type="range" min={0} max={MAX_DIM} step={5} value={pic.dim} aria-label="Dim" onChange={e => put({ dim: +e.target.value }, 350)} /></label>
+      <small>You can also right-click any artwork and pick “Use as background”.</small>
+    </div>
+  )
+}
+
 function Rest() {
-  const look = useSession(s => s.look), phone = usePhone(), later = useRef(0), [before, setBefore] = useState<Look | null>(null), usual = JSON.stringify(look) === JSON.stringify(LOOK)
+  const look = useSession(s => s.look), phone = usePhone(), later = useRef(0), [before, setBefore] = useState<Look | null>(null), usual = JSON.stringify({ ...look, pic: null }) === JSON.stringify(LOOK)
   const set = (p: Partial<Look>, wait = 0) => { const next = { ...look, ...p }; setBefore(null); paintLook(next); clearTimeout(later.current); later.current = window.setTimeout(() => void updateMe({ look: next }), wait) }
   /** One step of three or four. Values in between, from another version, light up none. */
   const steps = (label: string, key: 'round' | 'text', options: [number, string][]) => <div className="field"><span className="label">{label}</span><Segmented label={label} value={String(look[key])} options={options.map(([n, l]) => [String(n), l])} onChange={v => set({ [key]: +v })} /></div>
   return <>
     {!phone && <div className="field"><span className="label">Background</span><Segmented label="Background" value={look.back} options={[['dots', 'Dots'], ['grid', 'Grid'], ['stars', 'Stars'], ['plain', 'Plain']]} onChange={back => set({ back })} />
-      <Segmented label="More backgrounds" value={look.back} options={[['nebula', 'Nebula'], ['aurora', 'Aurora'], ['retro', 'Retro'], ['paper', 'Paper']]} onChange={back => set({ back })} /></div>}
+      <Segmented label="More backgrounds" value={look.back} options={[['nebula', 'Nebula'], ['aurora', 'Aurora'], ['retro', 'Retro'], ['paper', 'Paper']]} onChange={back => set({ back })} />
+      <Segmented label="Your own background" value={look.back} options={[['picture', <><ImagePlus size={15} />Your own picture</>]]} onChange={back => set({ back, pic: look.pic ?? PIC })} />
+      {look.back === 'picture' && <OwnPicture look={look} set={set} />}</div>}
     {!phone && <div className="field"><span className="label">Style of the blocks</span><Skins all value={look.skin} onChange={skin => set({ skin: skin ?? 'plain' })} /><small>Any block can have its own, in its settings.</small></div>}
     <div className="field"><span className="pair label">Colour of the background{look.tint && <button type="button" className="link" onClick={() => set({ tint: null })}>Usual violet</button>}</span>
       <input className="hue" type="range" min={0} max={359} value={Math.round(look.tint?.[0] ?? 297)} aria-label="Colour of the background" onChange={e => set({ tint: [+e.target.value, look.tint?.[1] ?? 1] }, 350)} />
@@ -48,6 +79,6 @@ function Rest() {
     {steps('Corners', 'round', [[0.3, 'Sharp'], [1, 'Soft'], [1.5, 'Round']])}
     {steps('Text size', 'text', [[0.92, 'Small'], [1, 'Normal'], [1.12, 'Large'], [1.25, 'Larger']])}
     <Toggle label="Calmer animations" hint="Things fade in and out instead of flying and bouncing." on={look.calm} onChange={calm => set({ calm })} />
-    {before ? <button type="button" className="btn" onClick={() => set(before)}>Undo</button> : !usual && <button type="button" className="btn" onClick={() => { set(LOOK); setBefore(look) }}>Back to the usual look</button>}
+    {before ? <button type="button" className="btn" onClick={() => set(before)}>Undo</button> : !usual && <button type="button" className="btn" onClick={() => { set({ ...LOOK, pic: look.pic }); setBefore(look) }}>Back to the usual look</button>}
   </>
 }

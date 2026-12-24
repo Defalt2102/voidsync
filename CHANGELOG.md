@@ -1,5 +1,40 @@
 # Release notes
 
+## 1.62.0
+
+### Chat
+- **Your own stickers**: turn any picture into one and keep them in packs
+  - Under “Stickers” next to the GIFs, or right-click a picture in a chat
+  - Click a sticker someone sent to keep its whole pack
+- **Give a tour of a shared board**: whoever follows sees what you see
+  - Press the plus in any chat. Your friends get a card to join in
+  - Moving the board yourself lets go of the guide
+  - Works on computers, as phones show boards differently
+
+---
+
+### Your look
+- **Your own background**: any picture, or a folder whose pictures take turns
+  - With sliders for blur and dim, in your profile under “Background”
+  - Right-click any artwork and pick “Use as background”
+- **Save your look as a theme** and share it with a code
+  - Try on your friends’ themes before you keep them
+
+---
+
+### Canvas
+- **Blocks click into place**: lines show when they line up with others
+  - Hold Alt to move freely, or right-click the canvas to turn it off
+- **Lock blocks and groups**, so nothing moves or removes them by accident
+
+---
+
+### Blocks
+- **Character sheets**: portrait, facts, colours, story and reference pictures
+  - On a shared board, everyone can write on them
+- **Live streams on shared boards**: a “Stream” block an admin placed shows their screen
+  - It goes straight from browser to browser. Very strict networks can block that
+
 ## 1.61.0
 
 ### Updates

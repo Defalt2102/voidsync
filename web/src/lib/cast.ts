@@ -14,12 +14,12 @@ const KBPS = 160
 export const canCast = () => 'CaptureController' in window && !!navigator.mediaDevices?.getDisplayMedia && 'RTCPeerConnection' in window
 export const useCast = create<{ mine: { room: number; peer: string } | null }>(() => ({ mine: null }))
 
-type Signal = { join?: true; sdp?: RTCSessionDescriptionInit; ice?: RTCIceCandidateInit | null; end?: true }
+export type Signal = { join?: true; sdp?: RTCSessionDescriptionInit; ice?: RTCIceCandidateInit | null; end?: true }
 const id = () => crypto.randomUUID()
 /** Music in stereo. Browsers send speech in mono unless asked. */
-const stereo = (d: RTCSessionDescriptionInit): RTCSessionDescriptionInit => { const n = d.sdp?.match(/a=rtpmap:(\d+) opus\//i)?.[1]; return n ? { type: d.type, sdp: d.sdp!.replace(new RegExp(`(a=fmtp:${n} [^\\r\\n]*)`), `$1;stereo=1;sprop-stereo=1;maxaveragebitrate=${KBPS * 1000}`) } : d }
+export const stereo = (d: RTCSessionDescriptionInit): RTCSessionDescriptionInit => { const n = d.sdp?.match(/a=rtpmap:(\d+) opus\//i)?.[1]; return n ? { type: d.type, sdp: d.sdp!.replace(new RegExp(`(a=fmtp:${n} [^\\r\\n]*)`), `$1;stereo=1;sprop-stereo=1;maxaveragebitrate=${KBPS * 1000}`) } : d }
 /** Ways to get through often arrive before what they belong to. */
-function line(send: (s: Signal) => void) {
+export function line(send: (s: Signal) => void) {
   const pc = new RTCPeerConnection({ iceServers: ICE }), early: (RTCIceCandidateInit | null)[] = []
   pc.onicecandidate = e => { if (e.candidate) send({ ice: e.candidate.toJSON() }) }
   return {
@@ -80,9 +80,8 @@ onLive(e => {
 })
 
 export type Hearing = 'connecting' | 'on' | 'failed'
-/** Listens to someone's tab, until the returned function is called. */
-export function hearCast(room: number, cast: Cast, got: (s: MediaStream) => void, told: (h: Hearing) => void) {
-  const me = id(), send = (data: Signal) => sendLive({ t: 'signal', room, to: cast.by, peer: cast.peer, from: me, data })
+/** The side that listens or watches. Asks to join, answers what's offered, and tries again when the connection breaks. */
+export function receive(send: (s: Signal) => void, got: (s: MediaStream) => void, told: (h: Hearing) => void) {
   let l: ReturnType<typeof line> | null = null, over = false, tries = 0, timer = 0
   function join() {
     l?.pc.close()
@@ -97,11 +96,20 @@ export function hearCast(room: number, cast: Cast, got: (s: MediaStream) => void
     clearTimeout(timer); timer = window.setTimeout(again, 12_000)
   }
   const again = () => { if (over) return; if (++tries > 2) { clearTimeout(timer); return told('failed') } join() }
-  heard.set(me, m => void (async () => {
-    if (!l || over) return
-    if (m.sdp) { await l.remote(m.sdp); const a = stereo(await l.pc.createAnswer()); await l.pc.setLocalDescription(a); send({ sdp: a }) }
-    if ('ice' in m) await l.ice(m.ice ?? null)
-  })().catch(() => {}))
   join()
-  return () => { over = true; clearTimeout(timer); heard.delete(me); send({ end: true }); l?.pc.close() }
+  return {
+    join: () => { if (!over) { tries = 0; join() } },
+    hear: (m: Signal) => void (async () => {
+      if (!l || over) return
+      if (m.sdp) { await l.remote(m.sdp); const a = stereo(await l.pc.createAnswer()); await l.pc.setLocalDescription(a); send({ sdp: a }) }
+      if ('ice' in m) await l.ice(m.ice ?? null)
+    })().catch(() => {}),
+    stop: () => { over = true; clearTimeout(timer); send({ end: true }); l?.pc.close() },
+  }
+}
+/** Listens to someone's tab, until the returned function is called. */
+export function hearCast(room: number, cast: Cast, got: (s: MediaStream) => void, told: (h: Hearing) => void) {
+  const me = id(), r = receive(data => sendLive({ t: 'signal', room, to: cast.by, peer: cast.peer, from: me, data }), got, told)
+  heard.set(me, r.hear)
+  return () => { heard.delete(me); r.stop() }
 }

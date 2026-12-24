@@ -34,7 +34,11 @@ import { activity } from './activity.ts'
 import { albums } from './albums.ts'
 import { people } from './people.ts'
 import { social } from './social.ts'
+import { stickers } from './stickers.ts'
+import { streams } from './stream.ts'
+import { themes } from './themes.ts'
 import { tiers } from './tiers.ts'
+import { tours } from './tours.ts'
 import { watchlist } from './watchlist.ts'
 import { samples } from './demo.ts'
 import { relay } from './relay.ts'
@@ -100,11 +104,12 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   const emoji = emotes(hub, process.env.DISCORD_BOT_TOKEN, o.discordGateway)
   const bots = discordBots(db, hub, { token: process.env.DISCORD_BOT_TOKEN, demo: o.demo, api: o.discordApi })
   const pushes = push(db, { service: o.pushService }), bell = notices(db, hub, pushes)
+  const guides = tours(db, hub)
   const fresh = release(db, hub, o.release ?? join(import.meta.dirname, '../dist/release.json'))
   const api = express.Router()
   api.use(csrfGuard, express.json({ limit: '300kb' }), boss.gate, router)
   seeing(db, hub)
-  api.use(requireUser, boss.router, fresh.router, bots.router, pushes.router, bell.router, board(db, hub), uploads.router, social(db, hub, uploads, boss.discordFriends), gifs(db, hub), lists(db, hub), rooms(db, hub, uploads), finder.router, roomChat(db, hub, uploads), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), tiers(db, hub), duels(db, hub), watchlist(db, hub), suggestions(db, hub, join(data, 'suggestions.jsonl')), activity(db, hub), people(db, hub), emoji.router, discord(db, hub, changed, boss.discordFriends).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify, () => !!boss.youtube(), boss.discordFriends), ...(relaying(feeds) ? [relay()] : []))
+  api.use(requireUser, boss.router, fresh.router, bots.router, pushes.router, bell.router, board(db, hub), uploads.router, social(db, hub, uploads, boss.discordFriends), gifs(db, hub), lists(db, hub), rooms(db, hub, uploads), finder.router, roomChat(db, hub, uploads), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), themes(db, hub), stickers(db, hub, uploads), guides.router, streams(db, hub), tiers(db, hub), duels(db, hub), watchlist(db, hub), suggestions(db, hub, join(data, 'suggestions.jsonl')), activity(db, hub), people(db, hub), emoji.router, discord(db, hub, changed, boss.discordFriends).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify, () => !!boss.youtube(), boss.discordFriends), ...(relaying(feeds) ? [relay()] : []))
   // For what happens for everyone at once, such as slideshows on shared boards.
   api.get('/clock', (_req, res) => { res.json({ now: Date.now() }) })
   api.use(() => { throw new HttpError(404, 'There’s nothing at this address.') })
@@ -128,6 +133,6 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
 
   const server = createServer(app)
   hub.attach(server)
-  server.on('close', () => { emoji.stop(); bots.stop(); boss.stop(); bell.stop(); fresh.stop() })
+  server.on('close', () => { emoji.stop(); bots.stop(); boss.stop(); bell.stop(); fresh.stop(); guides.stop() })
   return { server, db, bell }
 }

@@ -1,0 +1,21 @@
+.sticker-packs { display: grid; gap: 14px }
+.sticker-packs > section { padding: 4px; border-radius: 12px }
+.sticker-packs > section.over { background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 0 0 0 1.5px var(--accent) }
+.sticker-packs header { display: flex; align-items: center; gap: 8px; padding: 0 0 5px 4px; font-size: 13px }
+.sticker-packs header b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.sticker-packs header .icon-btn { margin-left: auto; width: 28px; height: 28px }
+.sticker-packs header input { flex: 1; min-width: 0 }
+.sticker-packs form input { flex: 1; min-width: 0 }
+.sticker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px }
+.sticker-grid > * { display: grid; place-items: center; aspect-ratio: 1; padding: 5px; border-radius: 11px; transition: background .2s, transform .35s var(--spring) }
+.sticker-grid > button:hover { background: var(--raised); transform: scale(1.06) }
+.sticker-grid img { width: 100%; height: 100%; min-height: 0; object-fit: contain }
+.sticker-grid .add { border: 1.5px dashed var(--line); color: var(--dim) }
+.sticker-grid .add progress { width: 40px }
+.sticker { display: block; margin: 3px 0; transition: transform .35s var(--spring) }
+.sticker:hover { transform: scale(1.04) rotate(-1deg) }
+.sticker img { width: 100%; height: 100%; object-fit: contain }
+.pack-peek header { display: flex; align-items: start; justify-content: space-between; gap: 10px }
+.pack-peek header span { display: grid }
+.pack-peek .sticker-grid { max-height: 260px; overflow-y: auto; grid-template-columns: repeat(4, 1fr) }
+.pack-peek { width: min(300px, calc(100vw - 20px)); padding: 15px }

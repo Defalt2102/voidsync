@@ -35,6 +35,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Pixiv sign-in: noticing it, sensitive and R-18 works | `web/src/state/pixiv.ts`, `web/src/blocks/pixiv.tsx`, `sources/pixiv.ts` |
 | Keys for other accounts | `web/src/state/keys.ts`, `web/src/components/Accounts.tsx` |
 | Dragging, resizing, spawn and void animations | `web/src/components/BlockFrame.tsx` |
+| Lines while dragging and what blocks click to / locked blocks (`lock` in a block's config: check it before moving or removing anything) | `web/src/lib/guides.ts` (tested in `test/guides.test.ts`), `neighbours` in `BlockFrame.tsx` / `lockItem`, `heldBack` in `BlockFrame.tsx`, `Mat.tsx`, `tidy` in `board.ts` |
 | Arrows between blocks: what they are, where they go (arithmetic) / drawing, undo / lines, conveyor belts, dots, settings | `web/src/lib/arrows.ts` (kept in the config of the block they start at, as `arrow:<id>`, with their sides `out` and `in`) / `web/src/state/arrows.ts` / `web/src/components/Arrows.tsx` |
 | Groups: joining, moving, focus | `web/src/state/groups.ts`, `web/src/components/Mat.tsx`, `web/src/lib/mats.ts` (arithmetic) |
 | Camera, tidy, board sync | `web/src/state/board.ts` |
@@ -85,6 +86,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Radio: stations by genre / searching songs, playlists by link / reading them out of other sites' pages, which video fits a song (tested in `test/songs.test.ts`) / which links it takes | `web/src/lib/stations.ts` / `songs.ts` / `songpages.ts` / `tracks.ts` |
 | Song search: through the companion (older ones too) / with the owner's YouTube key, for everyone without one | `searchSongs` in `web/src/lib/songs.ts`, `found` in `extension/background.js` / `server/songs.ts`, `SongSearch` in `web/src/components/Admin.tsx` |
 | The sound of a browser tab, straight from browser to browser | `web/src/lib/cast.ts`, `signal` in `server/radio.ts` |
+| Streams (`stream`, only admins place it and go live, everyone on a shared board may watch): who's live, introducing browsers / capturing, sending, watching / the block / the strip on every board | `server/stream.ts` / `web/src/state/streams.ts` (uses `line` and `receive` in `lib/cast.ts`) / `web/src/blocks/stream.tsx` / `web/src/components/LiveStrip.tsx` |
 | Spotify: linking (stays in the browser), the client ID / its API and the player for linked accounts / its own player for everyone else | `web/src/state/spotify.ts`, `server/admin.ts`, `web/src/components/Admin.tsx` / `web/src/lib/spotify.ts` / `web/src/lib/players.ts` |
 | Jams in a radio (a card, as Spotify has no way to embed them) | `web/src/blocks/radio/Jam.tsx`, `shared/jam.ts`, `server/rooms.ts` |
 | Galleries: one per block and board, copied when a block is copied or leaves a shared board, `bind` (server, addresses under `/gallerys` / client) / what can be dropped, and how it's copied | `server/galleries.ts`, `keep` in `server/files.ts` / `web/src/state/galleries.ts`, `web/src/blocks/gallery.tsx` / `web/src/lib/pictures.ts` |
@@ -107,6 +109,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Art duels, lobby for five (server / client) | `server/duels.ts` / `web/src/state/duels.ts`, `web/src/blocks/duel.tsx` |
 | Slideshow, in step on shared boards (`run`, `show`, `by` in its config) | `web/src/blocks/slides.tsx`, `web/src/lib/clock.ts` (the server's clock) |
 | Moodboard palette: the block, Windows theme / finding colours | `web/src/blocks/palette.tsx` (root class `.shades`) / `web/src/lib/colour.ts` |
+| Character sheets: each field is a config key of its own, pictures lie in a gallery like a note's | `web/src/blocks/character.tsx` |
 | Watchlist (server / client) / adding shows / shows watched together on a shared board (`shows` in its config, progress stays each person's own) / turning old release trackers into it | `server/watchlist.ts` / `web/src/state/watchlist.ts`, `web/src/blocks/watchlist.tsx` / `watchlist/Add.tsx` / `watchlist.tsx` / `server/onelist.ts` |
 | Birthdays: entering, the block, reminders | `web/src/components/You.tsx`, `/birthdays` in `server/people.ts` / `web/src/state/birthdays.ts`, `web/src/blocks/birthdays.tsx` / `web/src/lib/reminders.ts` |
 | Season chart | `web/src/blocks/season.tsx`, `web/src/lib/releases.ts` |
@@ -114,6 +117,8 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Checklists (server / client) | `server/lists.ts` / `web/src/state/lists.ts`, `web/src/blocks/checklist.tsx` |
 | Emoji picker, floating things | `web/src/components/EmojiPicker.tsx`, `web/src/lib/emoji.json` (names from emojibase, MIT), `web/src/lib/popover.ts` |
 | Message box, uploads, GIF picker | `web/src/blocks/chat/Composer.tsx`, `GifPicker.tsx`, `web/src/lib/upload.ts`, `klipy.ts` |
+| Stickers and packs (server / client) | `server/stickers.ts` / `web/src/state/stickers.ts`, `web/src/blocks/chat/Stickers.tsx` |
+| Tours of shared boards: started from the plus in a chat, followers see what the guide sees (server / client) | `server/tours.ts` / `web/src/state/tours.ts`, `web/src/components/TourStrip.tsx`, `TourInvite` in `chat/Attachment.tsx` |
 | Which links the streams block takes / live checks | `web/src/lib/channels.ts` / `sources/streams.ts` |
 | Profile picture: cropping, earlier ones | `web/src/components/AvatarCrop.tsx`, `ProfilePicture.tsx`, `web/src/lib/crop.ts` |
 | Stored files, avatars / favourite GIFs / sending big files in pieces (`PIECE`, proxies refuse more than 1 MB) | `server/files.ts` / `server/gifs.ts` / `/uploads` in `server/files.ts`, `inPieces` in `web/src/lib/upload.ts` |
@@ -125,6 +130,8 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Profile cards, nicknames and notes, blocking (server / client) | `server/people.ts` / `web/src/components/ProfileCard.tsx`, `called` in `web/src/state/social.ts` |
 | Your own profile: first page, settings categories (`openProfile(section)` opens one) / status, sharing, password, blocked people | `web/src/components/Profile.tsx` / `web/src/components/You.tsx` |
 | Ready-made themes / the painted backgrounds (Nebula, Aurora, Retro, Paper) / what blocks are made of (`skin` in a block's config or in `look`) | `web/src/lib/themes.ts`, `web/src/components/Themes.tsx`, `wear` in `session.ts` / `Backdrop.tsx` / `web/src/components/Skins.tsx`. All of their looks: `web/src/styles/skins.css` |
+| Own background: picture or folder, blur, dim (`pic` in the look) / files of the kinds `back` and `sticker` (`role`), who may load them, cleaning up | `web/src/lib/background.ts`, `Backdrop.tsx`, `OwnPicture` in `Appearance.tsx` / `server/files.ts` |
+| Themes people make, their codes, friends' ones, trying on (server / client) | `server/themes.ts` / `web/src/state/themes.ts`, `Workshop` and `TryingOn` in `web/src/components/Themes.tsx` |
 | Theme, accent colour (`--hue` on the page, saved with the account) | `web/src/components/Appearance.tsx`, `paintAccent` in `web/src/state/session.ts`, `web/public/theme.js` |
 | Background, see-through blocks, corners, text size, calmer animations | `shared/look.ts` (what there is), `Appearance.tsx`, `paintLook` in `session.ts`, `scripts/scales.ts` (multiplies the sizes in the CSS when building), `web/src/lib/calm.ts` (ask this before moving things from code). The background's colour (`tint`): `paintLook`, `[data-tint]` in `base.css`, `web/public/theme.js` |
 | "Watching now" | `hub.watching` in `server/rooms.ts`, `web/src/blocks/chat/Friends.tsx` |

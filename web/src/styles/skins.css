@@ -23,6 +23,10 @@
 .backdrop.is-paper { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .25 0 0 0 .34 -.08'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23n)'/%3E%3C/svg%3E") }
 .backdrop.is-paper i { display: none }
 
+.backdrop.is-picture img { position: absolute; inset: calc(var(--blur) * -2); width: calc(100% + var(--blur) * 4); height: calc(100% + var(--blur) * 4); object-fit: cover; filter: blur(var(--blur)); opacity: 0; transition: opacity 1.2s; will-change: transform }
+.backdrop.is-picture img.on { opacity: 1 }
+.backdrop.is-picture::after { content: ''; position: absolute; inset: 0; background: var(--void); opacity: var(--dark) }
+
 /* What blocks are made of: `data-skin` comes from BlockFrame.tsx, and is a block's own (`data-own`) or the one for all. */
 .block[data-skin=glass] .shell { background: linear-gradient(155deg, color-mix(in srgb, var(--ink) 13%, transparent), transparent 42%), color-mix(in srgb, var(--surface) 74%, transparent); border-color: color-mix(in srgb, var(--ink) 20%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 22%, transparent), var(--shadow) }
 /* Blurring what's behind is dear, so only single blocks do it. */
@@ -103,3 +107,26 @@
 [data-look=terminal] .scene { background: linear-gradient(oklch(.6 .13 145 / .3) 1px, transparent 0) 0 0 / 9px 9px, linear-gradient(90deg, oklch(.6 .13 145 / .3) 1px, transparent 0) 0 0 / 9px 9px, var(--v) }
 [data-look=paper] .scene { background: linear-gradient(#b08d5a40 1px, transparent 0) 0 0 / 9px 9px, linear-gradient(90deg, #b08d5a40 1px, transparent 0) 0 0 / 9px 9px, var(--v) }
 [data-look=paper] .scene i { border-radius: 1px }
+
+.workshop { display: grid; gap: 9px; margin-top: 4px }
+.workshop li { position: relative; display: grid; min-width: 0 }
+.workshop .dresses button:not(.icon-btn) > span { overflow: hidden; white-space: nowrap }
+.workshop .dresses button > small { margin-top: -4px; font-size: 11px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.workshop .dresses [aria-pressed=true] { color: var(--ink); font-weight: 600 }
+.workshop .dresses [aria-pressed=true] .scene { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent) }
+.workshop .icon-btn { position: absolute; right: 3px; top: 3px; display: grid; width: 24px; height: 24px; color: var(--ink); background: color-mix(in srgb, var(--surface) 80%, transparent) }
+.workshop form { display: grid; gap: 9px }
+.workshop form input { flex: 1; min-width: 0 }
+.own-back { display: grid; gap: 11px; padding: 12px; border: 1px solid var(--line); border-radius: 13px; margin-top: 4px }
+.own-back.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent) }
+.own-back select { flex: 1; min-width: 0 }
+.own-back .pick { display: grid; place-items: center; height: 104px; border-radius: 10px; background: var(--raised) 50% / cover }
+.own-back .pick span { display: flex; align-items: center; gap: 8px; padding: 7px 13px; border-radius: 99px; font-size: 13px; background: color-mix(in srgb, var(--surface) 86%, transparent) }
+/* What's going on right now, over everything, at the top. */
+.strips { position: fixed; z-index: 60; left: 50%; top: 66px; translate: -50%; display: grid; justify-items: center; gap: 8px; pointer-events: none }
+.strip { pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 15px; border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line)); border-radius: 99px; background: var(--surface); box-shadow: 0 12px 34px -12px #000a; font-size: 13.5px; white-space: nowrap; animation: strip-in .45s var(--spring) }
+.strip > svg { color: var(--accent); flex: none }
+.strip .btn { min-height: 32px; padding: 0 12px }
+.strip > span { overflow: hidden; text-overflow: ellipsis }
+@keyframes strip-in { from { translate: 0 -22px; opacity: 0 } }
+@media (max-width: 720px) { .strips { width: calc(100vw - 20px); top: 58px } .strip { max-width: 100% } }

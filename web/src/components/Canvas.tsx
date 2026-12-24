@@ -1,5 +1,5 @@
 import { useEffect, useRef, type DragEvent, type MouseEvent } from 'react'
-import { LayoutGrid, LayoutTemplate, Maximize, Moon, Plus, Sparkles, Sun, UserRound, type LucideIcon } from 'lucide-react'
+import { AlignVerticalJustifyCenter, LayoutGrid, LayoutTemplate, Maximize, Moon, Plus, Sparkles, Sun, UserRound, type LucideIcon } from 'lucide-react'
 import { motion } from 'motion/react'
 import { meta } from '../blocks/meta.ts'
 import { registry } from '../blocks/registry.ts'
@@ -8,6 +8,7 @@ import { startDots } from '../lib/dots.ts'
 import { Backdrop } from './Backdrop.tsx'
 import { ART, NOTE, PIC } from '../lib/drag.ts'
 import { ghost } from '../lib/ghost.ts'
+import { guiding, setGuiding } from '../lib/guides.ts'
 import { maybePictures, sourcesIn } from '../lib/pictures.ts'
 import { wheelZoom } from '../lib/wheelZoom.ts'
 import { toggleTheme, useSession } from '../state/session.ts'
@@ -27,7 +28,7 @@ function menu(e: MouseEvent) {
   const at = toWorld(e.clientX, e.clientY), dark = useSession.getState().theme === 'dark', { clientX: x, clientY: y } = e
   offer(e,
     [{ label: 'Add a block here', icon: Plus, more: offered().filter(t => t !== 'group' || !isStacked()).map(t => ({ label: meta[t].name, icon: registry[t].icon as LucideIcon, run: () => addBlock(t, {}, at) })) }],
-    [{ label: 'Tidy up', icon: LayoutGrid, run: tidy }, { label: 'Show everything', icon: Maximize, run: fit }, { label: 'Templates', icon: LayoutTemplate, run: () => useUI.setState({ templates: true }) }],
+    [{ label: 'Tidy up', icon: LayoutGrid, run: tidy }, { label: 'Show everything', icon: Maximize, run: fit }, { label: guiding() ? 'Turn off snap lines' : 'Turn on snap lines', icon: AlignVerticalJustifyCenter, run: () => setGuiding(!guiding()) }, { label: 'Templates', icon: LayoutTemplate, run: () => useUI.setState({ templates: true }) }],
     [{ label: dark ? 'Use light mode' : 'Use dark mode', icon: dark ? Sun : Moon, run: () => toggleTheme(new DOMRect(x, y)) },
       { label: 'Your profile', icon: UserRound, run: () => openProfile() }, { label: 'What’s new', icon: Sparkles, run: () => useUI.setState({ notes: true }) }])
 }
@@ -129,7 +130,7 @@ export function Canvas() {
       <Backdrop />
       <canvas className="dots" ref={dots} aria-hidden />
       <div className="world" ref={world}>
-        <div id="ghost" />
+        <div id="ghost" /><div id="guides" aria-hidden />
         {order.filter(id => !phone || onPhone(useBoard.getState().blocks[id])).map(id => useBoard.getState().blocks[id]?.type === 'group' ? <Mat key={id} id={id} /> : <BlockFrame key={id} id={id} />)}
         {!phone && <Arrows />}
         <Awaited />

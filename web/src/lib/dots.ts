@@ -104,7 +104,7 @@ export function startDots(el: HTMLCanvasElement) {
     if (Math.abs(mouse.target - mouse.pull) < 0.01) mouse.pull = mouse.target
     g.clearRect(0, 0, w, h)
     const { back } = useSession.getState().look
-    if (back === 'plain') ripples.length = 0
+    if (back === 'plain' || back === 'picture') ripples.length = 0
     else if (SKIES.includes(back)) stars(now); else paper(now, back !== 'dots')
     if (ripples.length || mouse.pull !== mouse.target) wake()
   }

@@ -35,6 +35,7 @@ function detailOf(b: Block, me: number) {
   if (b.type === 'draw' || b.type === 'countdown' || b.type === 'guess' || b.type === 'tiers' || b.type === 'duel') return ({ draw: drawings, countdown: countdowns, guess: games, tiers, duel: duels }[b.type].use.getState().all as Record<number, { name: string }>)[c.id]?.name
   if (b.type === 'room' || b.type === 'radio') return useRooms.getState().rooms[c.room]?.name
   if (b.type === 'note') return words(String(c.text ?? '')).slice(0, 60)
+  if (b.type === 'character') return c.name ? String(c.name) : undefined
   if (b.type === 'danbooru' || b.type === 'gelbooru' || b.type === 'pixiv') return c.artist?.name ?? (c.mode === 'tags' ? c.tags?.join(' ') : undefined)
 }
 function hits(): Hit[] {

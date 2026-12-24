@@ -11,12 +11,14 @@ export const common = (b: Block): Block => ({ ...b, config: without(b.config, OW
 /** Only the layout and what the blocks are set to. What's written in notes is left out unless asked for. */
 export const bare = (b: Block, notes = false): Block => {
   const { board: _, ...rest } = b, config = without(b.config, [...OWN, ...TIED, ...(notes ? [] : ['text'])])
+  // Everything in it is about one character.
+  if (b.type === 'character') return { ...rest, config: b.config.skin ? { skin: b.config.skin } : {} }
   return { ...rest, config: b.type === 'note' ? { text: '', ...config, ...(notes && { text: String(config.text ?? '').split('\n').filter(l => !/^!\[[^\]]*\]\(pic:/.test(l)).join('\n') }) } : config }
 }
 
 /** What a block shows that several people own together, as the kinds in server/users.ts. */
 export function jointOf(b: Pick<Block, 'type' | 'config'>): ['list' | 'room' | 'drawing' | 'countdown' | 'game' | 'gallery' | 'tier' | 'duel', number] | null {
-  const [kind, id] = ({ checklist: ['list', b.config.list], room: ['room', b.config.room], radio: ['room', b.config.room], draw: ['drawing', b.config.id], countdown: ['countdown', b.config.id], guess: ['game', b.config.id], gallery: ['gallery', b.config.id], frame: ['gallery', b.config.id], note: ['gallery', b.config.id], tiers: ['tier', b.config.id], duel: ['duel', b.config.id] } as Record<string, any>)[b.type] ?? []
+  const [kind, id] = ({ checklist: ['list', b.config.list], room: ['room', b.config.room], radio: ['room', b.config.room], draw: ['drawing', b.config.id], countdown: ['countdown', b.config.id], guess: ['game', b.config.id], gallery: ['gallery', b.config.id], frame: ['gallery', b.config.id], note: ['gallery', b.config.id], character: ['gallery', b.config.id], tiers: ['tier', b.config.id], duel: ['duel', b.config.id] } as Record<string, any>)[b.type] ?? []
   return Number.isInteger(id) && id > 0 ? [kind, id] : null
 }
 

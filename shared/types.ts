@@ -82,11 +82,13 @@ export interface Follow { source: FollowSource; value: string; label: string }
 export type BlockType =
   | 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist' | 'room'
   | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess' | 'gallery' | 'frame'
-  | 'tiers' | 'duel' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'season' | 'suggest'
+  | 'character' | 'tiers' | 'duel' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'season' | 'suggest'
   /** Only on shared boards: the one chat everyone there has. */
   | 'deskchat'
   /** Only for admins, and never on a shared board. */
   | 'bot'
+  /** Only admins can place it and go live. On a shared board, everyone there can watch. */
+  | 'stream'
   /** A mat other blocks lie on. It's stored like a block, so it syncs like one. */
   | 'group'
 export interface Block {
@@ -121,8 +123,11 @@ export type Attachment =
   | { kind: 'album'; album: number; code: string; title: string }
   /** `title` is the question. Who voted for what is in the message's `votes`. */
   | { kind: 'poll'; title: string; options: string[]; multi: boolean }
+  | { kind: 'sticker'; src: string; w: number; h: number; title: string }
+  /** An invitation to follow someone around a shared board. `code` lets those join who aren't on it. */
+  | { kind: 'tour'; desk: number; code: string; title: string }
 /** What the browser sends: an upload by its id, or a GIF or artwork as it is. */
-export type Outgoing = { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { tier: number } | { duel: number } | { desk: number } | { poll: { title: string; options: string[]; multi: boolean } }
+export type Outgoing = { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { tier: number } | { duel: number } | { desk: number } | { poll: { title: string; options: string[]; multi: boolean } } | { sticker: string } | { tour: number }
 export interface Reaction { emoji: string; users: number[] }
 /** The message a reply answers, shortened. `kind` tells what was attached. */
 export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null }
@@ -268,11 +273,32 @@ export interface Bot {
   total: number; left: number
 }
 
-export type NoticeKind = 'ping' | 'request' | 'friend' | 'group' | 'invite' | 'remind'
+/** Made by someone, out of what can also be chosen one by one. `code` only comes with one's own, `by` with others'. */
+export interface OwnTheme { id: number; name: string; open: boolean; theme: Theme; accent: number; look: Look; code?: string; by?: User }
+/** A sticker's id is also that of its file. */
+export interface Sticker { id: string; name: string; w: number; h: number }
+export interface StickerPack { id: number; name: string; by: User; stickers: Sticker[] }
+/** What the guide of a tour sees, in canvas coordinates, and which group or block is in focus. */
+export interface View { x: number; y: number; w: number; h: number; focus: string | null }
+export interface Tour { desk: number; by: number; followers: number[]; view: View | null }
+/** Someone streaming their screen. `peer` stands for the browser it comes from. */
+export interface Live { stage: string; peer: string; user: User; title: string; height: number; fps: number; sound: boolean; mic: boolean; since: number; viewers: number[]; /** A small picture of what's on, now and then. */ preview: string | null }
+
+export type NoticeKind = 'live' | 'ping' | 'request' | 'friend' | 'group' | 'invite' | 'remind'
 /** A line under the bell. What it says: shared/notices.ts. */
 export interface Notice { key: string; kind: NoticeKind; user?: User; what: string; text: string; /** Where a click leads: web/src/lib/go.ts. */ go: string; count: number; at: number; seen: boolean }
 
 export type ServerEvent =
+  | { t: 'themes' }
+  | { t: 'sticker-pack'; pack: StickerPack }
+  | { t: 'sticker-pack-gone'; id: number }
+  | { t: 'tour'; desk: number; tour: Tour | null }
+  | { t: 'tour-view'; desk: number; view: View }
+  /** Everyone who's live on this stage. */
+  | { t: 'streams'; stage: string; lives: Live[] }
+  /** This stream isn't wanted there, or not anymore. */
+  | { t: 'stream-refused'; peer: string; elsewhere?: true }
+  | { t: 'stream-signal'; stage: string; by: number; peer: string; from: string; data: unknown }
   /** `say`: a reminder they asked for, and they're here to see it. */
   | { t: 'notice'; notice: Notice; say?: boolean }
   /** Without a key, all of them. */
@@ -388,4 +414,8 @@ export type ClientEvent =
   | { t: 'seeing'; what: string[] }
   | { t: 'ink'; drawing: number; stroke: Omit<Stroke, 'by'> }
   | { t: 'gallery-shift'; gallery: number; places: Record<string, Place> }
+  | { t: 'view'; desk: number; view: View }
+  /** Goes live, changes what's said about it, or, without `live`, stops. */
+  | { t: 'stream'; stage: string; peer: string; live: Pick<Live, 'height' | 'fps' | 'sound' | 'mic' | 'title'> | null }
+  | { t: 'stream-signal'; stage: string; to: number; peer: string; from: string; data: unknown }
   | { t: 'cursor'; desk: number; x: number; y: number; hold: Held | null }

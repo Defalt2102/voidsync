@@ -49,24 +49,26 @@ export function groupSize(id: string, w: number, h: number) {
   const mat = all()[id], need = around({ x: mat.x, y: mat.y, w: meta.group.minW, h: meta.group.minH }, membersOf(all(), id))
   return { w: Math.max(need.w, snap(w)), h: Math.max(need.h, snap(h)) }
 }
-export function resizeGroup(id: string, w: number, h: number) {
-  const old = all()[id], mat = { ...old, ...groupSize(id, w, h) }
+/** `exact` sizes line up with something and aren't put on the grid. */
+export function resizeGroup(id: string, w: number, h: number, exact = false) {
+  const old = all()[id], mat = { ...old, ...(exact ? { w, h } : groupSize(id, w, h)) }
   // Blocks it now reaches go onto it.
   const had = looseIn(all(), old), on = looseIn(all(), mat).filter(b => !had.includes(b))
   change({ [id]: around(mat, on), ...Object.fromEntries(on.map(b => [b.id, { group: id }])) }, true)
 }
 export function tidyGroup(id: string) {
-  const mat = all()[id], on = membersOf(all(), id).sort(byPlace)
+  const mat = all()[id], every = membersOf(all(), id), on = every.filter(b => !b.config.lock).sort(byPlace)
   if (!on.length) return
-  const at = pack(on)
+  // Around the locked ones.
+  const held = every.filter(b => b.config.lock).map(b => ({ x: b.x - mat.x - PAD, y: b.y - mat.y - HEAD, w: b.w, h: b.h })), at = pack(on, held), whole = [...at, ...held]
   change({
-    [id]: { w: Math.max(meta.group.minW, ...at.map(r => r.x + r.w + PAD * 2)), h: Math.max(...at.map(r => r.y + r.h)) + HEAD + PAD },
+    [id]: { w: Math.max(meta.group.minW, ...whole.map(r => r.x + r.w + PAD * 2)), h: Math.max(...whole.map(r => r.y + r.h)) + HEAD + PAD },
     ...Object.fromEntries(on.map((b, i) => [b.id, { x: mat.x + PAD + at[i].x, y: mat.y + HEAD + at[i].y }])),
   }, true)
 }
 /** Without `blocks`, they stay where they are. They keep its name, so undoing puts them back on. */
 export function removeGroup(id: string, blocks: boolean) {
-  const mat = all()[id], gone = [mat, ...(blocks ? membersOf(all(), id) : [])]
+  const mat = all()[id], gone = [mat, ...(blocks ? membersOf(all(), id).filter(b => !b.config.lock) : [])]
   removeAll(gone)
   toast(blocks ? `${nameOf(mat)} fell into the void.` : `${nameOf(mat)} is ungrouped.`, { label: 'Undo', run: undoLast() })
 }

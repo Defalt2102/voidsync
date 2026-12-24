@@ -1,7 +1,7 @@
 /** WebSocket hub: every live update to a browser goes through here. */
 import type { IncomingMessage, Server } from 'node:http'
 import { WebSocketServer, type WebSocket } from 'ws'
-import type { Activity, ClientEvent, ServerEvent, Share, Watching } from '../shared/types.ts'
+import type { Activity, Attachment, ClientEvent, ServerEvent, Share, Watching } from '../shared/types.ts'
 import { sessionFrom } from './auth.ts'
 import type { DB } from './db.ts'
 import { sameOrigin } from './http.ts'
@@ -34,6 +34,16 @@ export class Hub {
   onShift: (userId: number, m: unknown) => void = () => {}
   /** Set by desks.ts. Passes on where someone points on a shared board. */
   onCursor: (userId: number, m: unknown) => void = () => {}
+  /** Set by tours.ts. Passes on what a guide sees, and starts a tour. Returns the board's name. */
+  onView: (userId: number, m: unknown) => void = () => {}
+  startTour: (desk: number, userId: number) => string = () => ''
+  /** Set by stickers.ts. A sticker as something to send. */
+  sticker: (id: string, userId: number) => Attachment = () => { throw new Error('No stickers here.') }
+  /** Set by stream.ts. Someone goes live or stops, two browsers find each other, a page is gone, a board changed. */
+  onStream: (ws: WebSocket, userId: number, m: unknown) => void = () => {}
+  onStreamSignal: (ws: WebSocket, userId: number, m: unknown) => void = () => {}
+  onLeft: (ws: WebSocket) => void = () => {}
+  stageChanged: (desk: number) => void = () => {}
   /** Set by seeing.ts. Who has something shared in view. */
   lookers: (key: string) => number[] = () => []
   /** Set by joint.ts. Puts someone on a checklist, watchroom and so on. */
@@ -133,7 +143,7 @@ export class Hub {
     this.onCount()
     ws.on('pong', () => { ws.dead = false })
     ws.on('error', () => ws.terminate())
-    let lastTyping = 0, second = 0, inks = 0
+    let lastTyping = 0, second = 0, inks = 0, calls = 0
     ws.on('message', raw => {
       try {
         const m = JSON.parse(String(raw)) as ClientEvent
@@ -142,10 +152,17 @@ export class Hub {
         if (m.t === 'here') return void (m.on === true ? this.looking.add(ws) : this.looking.delete(ws))
         if (m.t === 'rooms' && Array.isArray(m.ids)) return this.onRooms(ws, id, m.ids.filter(Number.isInteger).slice(0, 20), m.cast)
         if (m.t === 'seeing' && Array.isArray(m.what)) return this.onSeeing(ws, id, m.what.filter(w => typeof w === 'string').slice(0, 60))
-        if (m.t === 'ink' || m.t === 'cursor' || m.t === 'gallery-shift' || m.t === 'signal') {
+        if (m.t === 'stream') return this.onStream(ws, id, m)
+        if (m.t === 'stream-signal') {
+          // Many small messages when several people tune in at once.
           const now = Math.floor(Date.now() / 1000)
-          if (now !== second) { second = now; inks = 0 }
-          return ++inks > 60 ? undefined : m.t === 'signal' ? this.onSignal(id, m) : m.t === 'gallery-shift' ? this.onShift(id, m) : m.t === 'ink' ? this.onInk(id, m) : this.onCursor(id, m)
+          if (now !== second) { second = now; inks = calls = 0 }
+          return ++calls > 600 ? undefined : this.onStreamSignal(ws, id, m)
+        }
+        if (m.t === 'view' || m.t === 'ink' || m.t === 'cursor' || m.t === 'gallery-shift' || m.t === 'signal') {
+          const now = Math.floor(Date.now() / 1000)
+          if (now !== second) { second = now; inks = calls = 0 }
+          return ++inks > 60 ? undefined : m.t === 'view' ? this.onView(id, m) : m.t === 'signal' ? this.onSignal(id, m) : m.t === 'gallery-shift' ? this.onShift(id, m) : m.t === 'ink' ? this.onInk(id, m) : this.onCursor(id, m)
         }
         if (m.t !== 'typing' || !Number.isInteger(m.conversationId) || Date.now() - lastTyping < 800) return
         lastTyping = Date.now()
@@ -161,6 +178,7 @@ export class Hub {
       this.onRooms(ws, id, [])
       group.delete(ws)
       this.onSeeing(ws, id, [])
+      this.onLeft(ws)
       if (!group.size && this.sockets.get(id) === group) {
         this.sockets.delete(id)
         this.presence(id, false)

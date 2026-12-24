@@ -84,10 +84,10 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   }
 
   /** Streams the request body to disk, so big videos never sit in memory. With `from`, takes one that came in pieces. */
-  async function save(req: Request, o: { conversation: number | null; gallery?: number; room?: number; max: number; type: RegExp; w: number; h: number; wrong: string; sound?: boolean }) {
-    ;(o.gallery ? limitPics : limit)(String(req.user.id))
-    const add = (id: string, type: string, size: number) => db.prepare('INSERT INTO files (id, user_id, conversation_id, gallery_id, room_id, type, size, w, h, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, req.user.id, o.conversation, o.gallery ?? null, o.room ?? null, type, size, o.w, o.h, Date.now())
+  async function save(req: Request, o: { conversation: number | null; gallery?: number; room?: number; role?: 'back' | 'sticker'; max: number; type: RegExp; w: number; h: number; wrong: string; sound?: boolean }) {
+    ;(o.gallery || o.role === 'sticker' ? limitPics : limit)(String(req.user.id))
+    const add = (id: string, type: string, size: number) => db.prepare('INSERT INTO files (id, user_id, conversation_id, gallery_id, room_id, role, used, type, size, w, h, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, req.user.id, o.conversation, o.gallery ?? null, o.room ?? null, o.role ?? null, o.role ? 1 : 0, type, size, o.w, o.h, Date.now())
     if (req.query.from) { const f = await whole(req, o); add(f.id, f.type, f.size); return f.id }
     if (Number(req.headers['content-length']) > o.max) throw tooBig(o.max)
     if (used(req.user.id) + (Number(req.headers['content-length']) || 0) > QUOTA) throw new HttpError(413, 'You’ve used up your 2 GB of uploads on this server.')
@@ -139,18 +139,20 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     res.status(201).json({ id: await save(req, { conversation: null, room: room.id, max: maxUpload(), type: /^audio\//, sound: true, w: 1, h: 1, wrong: 'That isn’t a sound file VoidSync knows. MP3, M4A, FLAC, WAV, OGG and WebM work.' }) })
   })
 
+  /** A background others get to see, as it's part of a theme someone hands around. */
+  const inTheme = (id: string) => !!db.prepare('SELECT 1 FROM themes WHERE instr(data, ?)').get(id)
   r.get('/files/:id', (req, res) => {
     const id = parse(z.string().regex(/^[0-9a-f]{32}$/), req.params.id)
     const f = db.prepare('SELECT * FROM files WHERE id = ?').get(id) as any
     // Avatars are for everyone signed in, shared files only for people in that chat.
     // Earlier avatars only for the person they show.
-    const allowed = f && (f.gallery_id ? jointPeople(db, 'gallery', f.gallery_id).includes(req.user.id) : f.room_id ? jointPeople(db, 'room', f.room_id).includes(req.user.id) : f.conversation_id ? memberIds(db, f.conversation_id).includes(req.user.id) : f.user_id === req.user.id || findUser(db, f.user_id).avatar === id)
+    const allowed = f && (f.gallery_id ? jointPeople(db, 'gallery', f.gallery_id).includes(req.user.id) : f.room_id ? jointPeople(db, 'room', f.room_id).includes(req.user.id) : f.conversation_id ? memberIds(db, f.conversation_id).includes(req.user.id) : f.role === 'sticker' || f.user_id === req.user.id || (f.role === 'back' ? inTheme(id) : findUser(db, f.user_id).avatar === id))
     if (!allowed) throw new HttpError(404, 'That file isn’t available.')
     res.set({ 'Content-Type': f.type, 'Cache-Control': 'private, max-age=31536000, immutable' })
     res.sendFile(id, { root: dir, cacheControl: false }, () => {})
   })
 
-  const past = (userId: number) => (db.prepare('SELECT f.id FROM files f JOIN users u ON u.id = f.user_id WHERE f.user_id = ? AND f.conversation_id IS NULL AND f.gallery_id IS NULL AND f.room_id IS NULL AND f.used = 1 AND f.id IS NOT u.avatar ORDER BY f.created DESC').all(userId) as any[]).map(f => f.id as string)
+  const past = (userId: number) => (db.prepare('SELECT f.id FROM files f JOIN users u ON u.id = f.user_id WHERE f.user_id = ? AND f.conversation_id IS NULL AND f.gallery_id IS NULL AND f.room_id IS NULL AND f.role IS NULL AND f.used = 1 AND f.id IS NOT u.avatar ORDER BY f.created DESC').all(userId) as any[]).map(f => f.id as string)
   function earlier(req: Request) {
     const id = String(req.params.id)
     if (!past(req.user.id).includes(id)) throw new HttpError(404, 'That picture is gone.')
@@ -181,9 +183,25 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   })
   r.delete('/me/avatar', async (req, res) => { res.json(await setAvatar(req.user.id, null)) })
 
+  r.post('/me/backgrounds', async (req, res) => {
+    res.status(201).json({ id: await save(req, { conversation: null, role: 'back', max: 12 * MB, type: /^image\//, w: 1, h: 1, wrong: 'Pick a PNG, JPG, GIF, WebP or AVIF image.' }) })
+  })
+  /** The background of someone's theme, for good. Theirs may go. */
+  r.post('/me/backgrounds/copy', (req, res) => {
+    const { file } = parse(z.object({ file: z.string().regex(/^[0-9a-f]{32}$/) }), req.body), f = db.prepare("SELECT user_id FROM files WHERE id = ? AND role = 'back'").get(file) as any
+    if (f?.user_id === req.user.id) return void res.json({ id: file })
+    const id = f && inTheme(file) ? again(file, null, req.user.id, 'back') : null
+    if (!id) throw new HttpError(404, 'That background is gone.')
+    limit(String(req.user.id))
+    res.status(201).json({ id })
+  })
+
   /** Removes uploads that were never sent, and files whose chat is gone. */
   async function clean() {
     db.prepare('DELETE FROM files WHERE used = 0 AND created < ?').run(Date.now() - DAY)
+    // Backgrounds nobody wears or handed around, and stickers that are in no pack and no message.
+    db.prepare("DELETE FROM files WHERE role = 'back' AND created < ? AND NOT EXISTS (SELECT 1 FROM users WHERE instr(look, files.id)) AND NOT EXISTS (SELECT 1 FROM themes WHERE instr(data, files.id))").run(Date.now() - DAY)
+    db.prepare("DELETE FROM files WHERE role = 'sticker' AND created < ? AND NOT EXISTS (SELECT 1 FROM stickers WHERE id = files.id AND gone = 0) AND NOT EXISTS (SELECT 1 FROM messages WHERE attachment LIKE '{\"kind\":\"sticker\"%' AND instr(attachment, files.id)) AND NOT EXISTS (SELECT 1 FROM room_notes WHERE attachment LIKE '{\"kind\":\"sticker\"%' AND instr(attachment, files.id))").run(Date.now() - DAY)
     const keep = new Set((db.prepare('SELECT id FROM files').all() as any[]).map(f => f.id))
     for (const name of await readdir(dir)) {
       if (keep.has(name) || !/^[0-9a-f]{32}$/.test(name)) continue
@@ -218,15 +236,15 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   }
   const letGo = (id: string) => void db.prepare('UPDATE files SET used = 0, created = ? WHERE id = ?').run(Date.now(), id)
   /** The same file once more, for a copied gallery. Null if it's gone. */
-  function again(id: string, gallery: number, userId: number): string | null {
+  function again(id: string, gallery: number | null, userId: number, role: string | null = null): string | null {
     const f = db.prepare('SELECT * FROM files WHERE id = ?').get(id) as any, copy = randomBytes(16).toString('hex')
     if (!f) return null
     const { used } = db.prepare('SELECT coalesce(sum(size), 0) used FROM files WHERE user_id = ?').get(userId) as any
     if (used + f.size > QUOTA) throw new HttpError(413, 'You’ve used up your 2 GB of uploads on this server, so these pictures can’t be copied.')
     // Two names for the same file take no more room, where the disk can do that.
     try { linkSync(join(dir, id), join(dir, copy)) } catch { try { copyFileSync(join(dir, id), join(dir, copy)) } catch { return null } }
-    db.prepare('INSERT INTO files (id, user_id, gallery_id, type, size, w, h, used, created) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)').run(copy, userId, gallery, f.type, f.size, f.w, f.h, Date.now())
+    db.prepare('INSERT INTO files (id, user_id, gallery_id, role, type, size, w, h, used, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)').run(copy, userId, gallery, role, f.type, f.size, f.w, f.h, Date.now())
     return copy
   }
-  return { router: r, claim, claimForRoom, keepSound, release, keep, letGo, again }
+  return { router: r, save, claim, claimForRoom, keepSound, release, keep, letGo, again }
 }

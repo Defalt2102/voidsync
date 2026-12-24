@@ -111,11 +111,11 @@ export function toggleTheme(from: DOMRect) {
 }
 
 /** A whole theme at once, spreading out like the one above. What has to do with reading, such as the text size, stays. */
-export function wear(t: { theme: Theme; accent: number; look: Look }, from: DOMRect) {
+export function wear(t: { theme: Theme; accent: number; look: Look }, from: DOMRect, keep = true) {
   const { style } = document.documentElement, apply = () => flushSync(() => { paint(t.theme); paintAccent(t.accent); paintLook(t.look) })
   style.setProperty('--tx', `${from.x + from.width / 2}px`); style.setProperty('--ty', `${from.y + from.height / 2}px`)
   if (document.startViewTransition && !calm()) document.startViewTransition(apply); else apply()
-  void updateMe(t)
+  if (keep) void updateMe(t)
 }
 
 onLive(e => {

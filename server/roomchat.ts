@@ -14,7 +14,7 @@ export const NOTES_LAST = 24 * 3600_000
 const MOST = 300
 const outgoing = z.object({
   body: z.string().trim().max(1000, 'Keep it under 500 characters.').default(''),
-  attachment: z.union([z.object({ file: z.string().max(40), explicit: z.boolean().optional() }), z.object({ gif }), z.object({ art: sharedArt })]).optional(),
+  attachment: z.union([z.object({ file: z.string().max(40), explicit: z.boolean().optional() }), z.object({ gif }), z.object({ art: sharedArt }), z.object({ sticker: z.string().max(40) })]).optional(),
 }).refine(m => m.body || m.attachment, 'Write something first.')
 
 export function roomChat(db: DB, hub: Hub, files: { claimForRoom: (file: string, userId: number, room: number) => Attachment; release: (src: string) => void }) {
@@ -33,7 +33,7 @@ export function roomChat(db: DB, hub: Hub, files: { claimForRoom: (file: string,
   r.post('/rooms/:id/notes', (req, res) => {
     const room = jointFor(db, 'room', idOf(req.params.id), req.user.id), me = req.user.id, { body, attachment: a } = parse(outgoing, req.body)
     limit(String(me))
-    const attachment: Attachment | null = !a ? null : 'file' in a ? { ...files.claimForRoom(a.file, me, room.id), ...(a.explicit && { explicit: true }) } : 'gif' in a ? { kind: 'gif', ...a.gif }
+    const attachment: Attachment | null = !a ? null : 'file' in a ? { ...files.claimForRoom(a.file, me, room.id), ...(a.explicit && { explicit: true }) } : 'gif' in a ? { kind: 'gif', ...a.gif } : 'sticker' in a ? hub.sticker(a.sticker, me)
       : { kind: 'art', src: a.art.thumb, w: a.art.w, h: a.art.h, title: `${a.art.title} by ${a.art.artist}`.slice(0, 300), link: a.art.url, art: a.art, ...(a.art.explicit && { explicit: true }) }
     const note = toNote(db.prepare('INSERT INTO room_notes (room_id, user_id, body, attachment, created) VALUES (?, ?, ?, ?, ?) RETURNING *').get(room.id, me, body, attachment && JSON.stringify(attachment), Date.now()))
     hub.send(jointPeople(db, 'room', room.id), { t: 'room-note', room: room.id, note, from: toUser(findUser(db, me)) })

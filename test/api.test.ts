@@ -1151,8 +1151,8 @@ test('galleries: places in the free layout are shared, and moves are passed on l
   assert.equal((await a.call('POST', '/gallerys', { block: 'f2', from: g.id })).body.pics[0].at.x, 99)
 })
 test('the look is saved with the account, and nobody else hears about it', async () => {
-  const a = await signUp('looka'), look = { back: 'stars', clear: 30, round: 1.5, text: 1.12, calm: true, skin: 'neon', tint: [40, 1.2] }
-  assert.deepEqual((await a.call('GET', '/me')).body.look, { back: 'dots', clear: 0, round: 1, text: 1, calm: false, skin: 'plain', tint: null })
+  const a = await signUp('looka'), look = { back: 'stars', clear: 30, round: 1.5, text: 1.12, calm: true, skin: 'neon', tint: [40, 1.2], pic: null }
+  assert.deepEqual((await a.call('GET', '/me')).body.look, { back: 'dots', clear: 0, round: 1, text: 1, calm: false, skin: 'plain', tint: null, pic: null })
   assert.equal((await a.call('PATCH', '/me', { look })).status, 200); assert.deepEqual((await a.call('GET', '/me')).body.look, look)
   await a.call('PATCH', '/me', { bio: 'hi' }); assert.deepEqual((await a.call('GET', '/me')).body.look, look)
   for (const bad of [{ clear: 100 }, { back: 'fire' }, { text: 9 }, { tint: [40, 9] }, { skin: 'fur' }]) assert.equal((await a.call('PATCH', '/me', { look: { ...look, ...bad } })).status, 400)
@@ -1279,4 +1279,113 @@ test('radio: a shared board has its own, and its people are those on the board',
   const e = await signUp('rdk_e'); assert.equal((await e.call('POST', '/rooms/join', { code: r.code })).status, 400)
   assert.equal((await b.call('DELETE', `/rooms/${r.id}/members/${b.id}`)).status, 400); assert.equal((await b.call('PATCH', `/rooms/${r.id}`, { name: 'x' })).status, 400)
   await a.call('DELETE', `/desks/${d.id}/members/${b.id}`); assert.equal((await rooms(b)).length, 0); assert.equal((await b.call('POST', `/rooms/${r.id}/next`, { from: null })).status, 404)
+})
+
+async function listen(c: Client) {
+  const ws = new WebSocket(base.replace('http', 'ws') + '/ws', { headers: { cookie: c.cookie() } }), events: any[] = []
+  ws.on('message', d => events.push(JSON.parse(String(d))))
+  await new Promise(r => ws.once('open', r))
+  const next = async (f: (e: any) => unknown) => { for (let i = 0; i < 100; i++) { const at = events.findIndex(e => f(e)); if (at >= 0) return events.splice(at, 1)[0]; await new Promise(r => setTimeout(r, 20)) } assert.fail('Nothing came.') }
+  return { ws, events, next, say: (m: object) => ws.send(JSON.stringify(m)) }
+}
+const LOOKS = { back: 'dots', clear: 0, round: 1, text: 1, calm: false, skin: 'plain', tint: null, pic: null }
+
+test('themes: codes, friends, and whose background it is', async () => {
+  const [a, b, c] = await Promise.all(['thma', 'thmb', 'thmc'].map(n => signUp(n)))
+  await befriend(a, b)
+  const file = (await (await raw(a, 'POST', '/me/backgrounds', PNG)).json() as any).id as string, at = `${base}/api/files/${file}`, see = async (x: Client) => (await fetch(at, { headers: { cookie: x.cookie() } })).status
+  assert.equal(await see(a), 200); assert.equal(await see(b), 404)
+  const make = async (x: Client, pic: object | null, open = false) => (await x.call('POST', '/themes', { name: 'Night', open, theme: 'dark', accent: 200, look: { ...LOOKS, text: 1.12, calm: true, back: 'picture', pic: pic && { file: null, folder: null, every: 10, blur: 4, dim: 20, ...pic } } })).body
+  const t = await make(a, { file })
+  assert.deepEqual([t.look.pic.file, t.look.pic.blur, t.look.text, t.look.calm], [file, 4, 1, false])
+  assert.equal((await b.call('GET', '/themes')).body.friends.length, 0)
+  assert.equal((await a.call('PATCH', `/themes/${t.id}`, { open: true })).status, 204)
+  const [seen] = (await b.call('GET', '/themes')).body.friends
+  assert.deepEqual([seen.name, seen.by.username, seen.code], ['Night', 'thma', undefined]); assert.equal((await c.call('GET', '/themes')).body.friends.length, 0)
+  assert.equal((await c.call('POST', '/themes/find', { code: t.code.toLowerCase() })).body.name, 'Night')
+  assert.equal(await see(c), 200)
+  const copy = (await c.call('POST', '/me/backgrounds/copy', { file })).body.id
+  assert.notEqual(copy, file)
+  // A folder stays its owner's, and so does a picture that isn't one's own.
+  assert.deepEqual([(await make(a, { folder: 3 })).look].map(l => [l.back, l.pic]), [['dots', null]])
+  assert.deepEqual([(await make(b, { file })).look].map(l => [l.back, l.pic]), [['dots', null]])
+  assert.equal((await b.call('DELETE', `/themes/${t.id}`)).status, 404)
+  assert.equal((await a.call('DELETE', `/themes/${t.id}`)).status, 204)
+  assert.equal(await see(c), 404); assert.equal((await c.call('POST', '/me/backgrounds/copy', { file })).status, 404)
+})
+
+test('stickers: only the owner changes a pack, others keep it, and sent ones stay', async () => {
+  const [a, b] = await Promise.all(['stka', 'stkb'].map(n => signUp(n))), chat = await befriend(a, b), live = await listen(b)
+  const pack = (await a.call('POST', '/stickers/packs', { name: 'Cats' })).body.id
+  const id = (await (await raw(a, 'POST', `/stickers/packs/${pack}/files?w=4&h=3&name=Hi`, PNG)).json() as any).id as string
+  assert.equal((await raw(b, 'POST', `/stickers/packs/${pack}/files?w=4&h=3&name=Hi`, PNG)).status, 404)
+  const send = (x: Client, sticker: string) => x.call('POST', `/conversations/${chat}/messages`, { body: '', attachment: { sticker } })
+  assert.equal((await send(b, id)).status, 404)
+  assert.equal((await send(a, id)).status, 201)
+  assert.deepEqual((await live.next(e => e.t === 'message')).message.attachment, { kind: 'sticker', src: `/api/files/${id}`, w: 4, h: 3, title: 'Hi' })
+  assert.equal((await b.call('GET', `/stickers/of/${id}`)).body.name, 'Cats')
+  assert.equal((await b.call('PUT', `/stickers/of/${id}`)).status, 204)
+  assert.equal((await live.next(e => e.t === 'sticker-pack')).pack.stickers.length, 1)
+  assert.equal((await send(b, id)).status, 201)
+  await a.call('DELETE', `/stickers/packs/${pack}/files/${id}`)
+  assert.equal((await live.next(e => e.t === 'sticker-pack')).pack.stickers.length, 0)
+  assert.equal((await send(b, id)).status, 404)
+  assert.equal((await fetch(`${base}/api/files/${id}`, { headers: { cookie: b.cookie() } })).status, 200)
+  await a.call('DELETE', `/stickers/packs/${pack}`)
+  await live.next(e => e.t === 'sticker-pack-gone'); assert.deepEqual((await b.call('GET', '/stickers')).body, [])
+  live.ws.close()
+})
+
+test('tours: a card in the chat, followers see what the guide sees, nobody else does', async () => {
+  const [a, b, c] = await Promise.all(['tora', 'torb', 'torc'].map(n => signUp(n))), chat = await befriend(a, b)
+  const d = (await a.call('POST', '/desks', { name: 'Trip' })).body, [la, lb] = [await listen(a), await listen(b)], card = { body: '', attachment: { tour: d.id } }
+  assert.equal((await b.call('POST', `/conversations/${chat}/messages`, card)).status, 404)
+  assert.equal((await a.call('POST', `/conversations/${chat}/messages`, card)).status, 201)
+  const got = (await lb.next(e => e.t === 'message')).message.attachment
+  assert.deepEqual([got.kind, got.desk, got.title], ['tour', d.id, 'Trip'])
+  assert.equal((await b.call('PUT', `/desks/${d.id}/tour/follow`)).status, 404)
+  await b.call('POST', '/desks/join', { code: got.code }); await c.call('POST', '/desks/join', { code: got.code })
+  assert.equal((await b.call('PUT', `/desks/${d.id}/tour/follow`)).body.by, a.id)
+  const view = { x: 10, y: 20, w: 800, h: 600, focus: null }
+  la.say({ t: 'view', desk: d.id, view })
+  assert.deepEqual((await lb.next(e => e.t === 'tour-view')).view, view)
+  // Someone following can't steer.
+  lb.say({ t: 'view', desk: d.id, view: { ...view, x: 99 } }); await new Promise(r => setTimeout(r, 80))
+  assert.equal((await c.call('GET', '/tours')).body[0].view.x, 10)
+  assert.equal((await c.call('POST', '/conversations', { type: 'dm', userId: a.id })).status !== 500, true)
+  await b.call('DELETE', `/desks/${d.id}/tour`); assert.equal((await a.call('GET', '/tours')).body.length, 1)
+  await a.call('DELETE', `/desks/${d.id}/tour`)
+  await lb.next(e => e.t === 'tour' && !e.tour); assert.deepEqual((await b.call('GET', '/tours')).body, [])
+  la.ws.close(); lb.ws.close()
+})
+
+test('streams: only admins go live, the board watches, strangers hear nothing', async () => {
+  const [a, b, c] = await Promise.all(['stra', 'strb', 'strc'].map(n => signUp(n)))
+  const d = (await a.call('POST', '/desks', { name: 'Show' })).body
+  await b.call('POST', '/desks/join', { code: d.code })
+  const block = { id: 'st', type: 'stream', x: 0, y: 0, w: 600, h: 400, z: 1, config: {} }, put = (x: Client) => x.call('PATCH', `/desks/${d.id}/blocks`, { add: [block], change: [], remove: [] }), stage = `desk:${d.id}`
+  assert.equal((await put(a)).status, 403); assert.equal((await a.call('PATCH', '/board', { upsert: [block], remove: [] })).status, 403)
+  db.prepare('UPDATE users SET admin = 1 WHERE id = ?').run(a.id)
+  const [la, lb, lc] = await Promise.all([a, b, c].map(listen)), live = { height: 1080, fps: 30, sound: true, mic: false, title: 'Game' }, on = { t: 'stream', stage, peer: 'peer-one-1', live }
+  // Not without a block there.
+  la.say(on); await la.next(e => e.t === 'stream-refused')
+  assert.equal((await put(a)).status < 300, true)
+  lb.say({ ...on, peer: 'peer-two-2' }); await lb.next(e => e.t === 'stream-refused')
+  la.say(on)
+  const [l] = (await lb.next(e => e.t === 'streams' && e.lives.length)).lives
+  assert.deepEqual([l.user.username, l.title, l.height, l.viewers], ['stra', 'Game', 1080, []])
+  assert.ok((await b.call('GET', '/notices')).body.some?.((n: any) => n.kind === 'live') ?? JSON.stringify((await b.call('GET', '/notices')).body).includes('live:'))
+  const sig = (to: number, peer: string, from: string, data: object) => ({ t: 'stream-signal', stage, to, peer, from, data })
+  lc.say(sig(a.id, 'peer-one-1', 'viewer-cc', { join: true })); lb.say(sig(a.id, 'peer-one-1', 'viewer-bb', { join: true }))
+  const join = await la.next(e => e.t === 'stream-signal'); assert.deepEqual([join.by, join.from], [b.id, 'viewer-bb'])
+  assert.deepEqual((await lb.next(e => e.t === 'streams' && e.lives[0]?.viewers.length)).lives[0].viewers, [b.id])
+  la.say(sig(b.id, 'viewer-bb', 'peer-one-1', { sdp: 1 })); assert.deepEqual((await lb.next(e => e.t === 'stream-signal')).data, { sdp: 1 })
+  assert.deepEqual((await c.call('GET', '/streams')).body, {}); assert.equal((await b.call('GET', '/streams')).body[stage].length, 1)
+  // Whoever leaves the board stops watching, and without the block nothing is on.
+  await b.call('DELETE', `/desks/${d.id}/members/${b.id}`)
+  assert.deepEqual((await la.next(e => e.t === 'stream-signal' && e.data.end)).from, 'viewer-bb'); assert.deepEqual((await b.call('GET', '/streams')).body, {})
+  await a.call('PATCH', `/desks/${d.id}/blocks`, { add: [], change: [], remove: ['st'] })
+  await la.next(e => e.t === 'stream-refused'); assert.deepEqual((await a.call('GET', '/streams')).body, {})
+  assert.equal(lc.events.some(e => String(e.t).startsWith('stream')), false)
+  for (const x of [la, lb, lc]) x.ws.close()
 })

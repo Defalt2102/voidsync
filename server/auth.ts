@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'nod
 import { promisify } from 'node:util'
 import { Router, type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod'
-import { BACKS, SKINS, MAX_CLEAR } from '../shared/look.ts'
+import { BACKS, SKINS, MAX_BLUR, MAX_CLEAR, MAX_DIM } from '../shared/look.ts'
 import { EVERYONE } from '../shared/mentions.ts'
 import type { DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
@@ -50,12 +50,14 @@ const credentials = z.object({
   password: z.string({ error: 'Enter a password.' })
     .min(8, 'Passwords need at least 8 characters.').max(200, 'That password is too long.'),
 })
+const picOf = z.object({ file: z.string().regex(/^[0-9a-f]{32}$/).nullable(), folder: z.union([z.literal('all'), z.number().int().positive(), z.string().regex(/^a\d{1,12}$/)]).nullable(), every: z.number().int().min(1).max(1440), blur: z.number().min(0).max(MAX_BLUR), dim: z.number().min(0).max(MAX_DIM) })
+export const lookOf = z.object({ back: z.enum(BACKS), clear: z.number().min(0).max(MAX_CLEAR), round: z.number().min(0.2).max(2), text: z.number().min(0.8).max(1.5), calm: z.boolean(), skin: z.enum(SKINS).default('plain'), tint: z.tuple([z.number().min(0).max(360), z.number().min(0).max(2)]).nullable().default(null) , pic: picOf.nullable().default(null) })
 const profile = z.object({
   displayName: z.string().trim().min(1, 'Your display name can’t be empty.').max(32, 'Keep your display name under 32 characters.').optional(),
   hue: z.number().int().min(0).max(359).optional(),
   theme: z.enum(['dark', 'light']).optional(),
   accent: z.number().int().min(0).max(359).optional(),
-  look: z.object({ back: z.enum(BACKS), clear: z.number().min(0).max(MAX_CLEAR), round: z.number().min(0.2).max(2), text: z.number().min(0.8).max(1.5), calm: z.boolean(), skin: z.enum(SKINS).default('plain'), tint: z.tuple([z.number().min(0).max(360), z.number().min(0).max(2)]).nullable().default(null) }).optional(),
+  look: lookOf.optional(),
   explicit: z.boolean().optional(),
   offered: z.boolean().optional(),
   mode: z.enum(['on', 'away', 'dnd']).optional(),

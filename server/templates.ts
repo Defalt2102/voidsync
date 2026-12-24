@@ -11,7 +11,7 @@ import { idOf, newCode } from './joint.ts'
 
 const MAX_MINE = 30
 /** What only works where it is. */
-const STAYS = ['bot', 'deskchat']
+const STAYS = ['bot', 'deskchat', 'stream']
 export function templates(db: DB, hub: Hub) {
   const r = Router(), limit = rateLimiter(20, 10 * 60_000, 'That’s a lot of codes. Wait a few minutes and try again.')
   const toTemplate = (t: any): Template => ({ id: t.id, name: t.name, code: t.code, blocks: JSON.parse(t.data) })

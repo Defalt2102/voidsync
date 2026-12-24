@@ -18,6 +18,9 @@ import { Sky } from './components/Sky.tsx'
 import { useLooking } from './components/Shared.tsx'
 import { Templates } from './components/Templates.tsx'
 import { Toasts } from './components/Toasts.tsx'
+import { TryingOn } from './components/Themes.tsx'
+import { TourStrip } from './components/TourStrip.tsx'
+import { LiveStrip } from './components/LiveStrip.tsx'
 import { TopBar } from './components/TopBar.tsx'
 import { Viewer } from './components/Viewer.tsx'
 import { VoidDock } from './components/VoidDock.tsx'
@@ -70,7 +73,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion={still ? 'always' : 'user'}>
-      {id ? <><Canvas /><TopBar /><VoidDock /><Places /><Tuner /><Templates /><QuickSearch /><SidePanel /><Lightbox /><Viewer /><WhatsNew /><Welcome /><SendTo /><Renew /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
+      {id ? <><Canvas /><TopBar /><VoidDock /><div className="strips"><TryingOn /><TourStrip /><LiveStrip /></div><Places /><Tuner /><Templates /><QuickSearch /><SidePanel /><Lightbox /><Viewer /><WhatsNew /><Welcome /><SendTo /><Renew /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
         <main className="offline"><p>{error}</p><button className="btn primary" onClick={() => void boot()}>Try again</button></main>
       )}
       <Toasts />
