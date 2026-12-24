@@ -19,6 +19,7 @@ export function DiscordOffer() {
   useEffect(() => { const d = dialog.current!; if (open && !d.open) { setPicture(!me.avatar); setError(''); d.showModal() } else if (!open) d.close() }, [open])
   // Coming back from Discord with the browser's back button brings the page as it was left.
   useEffect(() => { const back = () => setBusy(false); addEventListener('pageshow', back); return () => removeEventListener('pageshow', back) }, [])
+  const finds = useSession(s => s.features.discordFriends)
   const told = async () => { if (!me.offered) await updateMe({ offered: true }) }
   function close() { useUI.setState({ discord: false }); void told() }
   async function link() {
@@ -31,10 +32,10 @@ export function DiscordOffer() {
       <ul>
         <li><Image size={20} /><span><b>Your banner comes along</b><small>It’s shown on your profile and in chats, and follows when you change it on Discord.</small></span></li>
         <li><CircleUserRound size={20} /><span><b>Your picture too, if you like</b><small>Take it over with one click, now or later in your profile.</small></span></li>
-        <li><UsersRound size={20} /><span><b>Find people you know</b><small>Others here who linked Discord are suggested as friends, and you to them.</small></span></li>
+        {finds && <li><UsersRound size={20} /><span><b>Find people you know</b><small>Friends from Discord who are here too are suggested to you, and you to them. Nobody else.</small></span></li>}
       </ul>
       <Toggle label="Use my Discord picture here" hint="You can crop it before it’s saved." on={picture} onChange={setPicture} />
-      <p className="dim">VoidSync only sees your Discord name, picture and banner. It can’t see your messages, servers or friends, and you can unlink any time.</p>
+      <p className="dim">VoidSync only sees your Discord name, picture and banner{finds ? ', and your friends list. Of that, it only keeps who is here too' : ''}. It can’t see your messages{finds ? ' or servers' : ', servers or friends'}, and you can unlink any time.</p>
       {error && <p className="error" role="alert">{error}</p>}
       <footer><button type="button" className="btn ghost" disabled={busy} onClick={close}>Not now</button><button type="button" className="btn primary" autoFocus disabled={busy} onClick={() => void link()}>{busy ? 'Opening Discord…' : 'Continue to Discord'}</button></footer>
     </dialog>

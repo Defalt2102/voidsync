@@ -40,13 +40,13 @@ export function desks(db: DB, hub: Hub) {
       const add = db.prepare('INSERT OR IGNORE INTO members (conversation_id, user_id, last_read) VALUES (?1, ?2, (SELECT coalesce(max(id), 0) FROM messages WHERE conversation_id = ?1))')
       for (const u of on) add.run(c.id, u)
     })
-    hub.send(on, { t: 'social' })
+    hub.send(on, { t: 'social', only: 'chats' })
   }
   const { router: r, people } = joint<Desk>(db, hub, 'desk', {
     full: (base, d) => ({ ...base, blocks: (db.prepare('SELECT count(*) n FROM desk_blocks WHERE desk_id = ?').get(d.id) as any).n }),
     event: desk => ({ t: 'desk', desk }), gone: id => ({ t: 'desk-gone', id }),
     joined: (id, user) => { for (const row of db.prepare('SELECT data, by FROM desk_blocks WHERE desk_id = ? AND by IS NOT NULL').all(id) as any[]) open(JSON.parse(row.data), row.by, [user]); hub.deskPeople(id); seat(id); hub.deskRadio(id) },
-    left: (id, user) => { hub.deskPeople(id); seat(id); hub.deskRadio(id); hub.send([user], { t: 'social' }) },
+    left: (id, user) => { hub.deskPeople(id); seat(id); hub.deskRadio(id); hub.send([user], { t: 'social', only: 'chats' }) },
   })
   const limit = rateLimiter(600, 60_000, 'That’s a lot of changes at once. Wait a moment and try again.')
 

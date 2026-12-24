@@ -4,6 +4,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod'
 import { hashPassword, sessionFrom } from './auth.ts'
 import { tx, type DB } from './db.ts'
+import { discordReady } from './discord.ts'
 import { HttpError, parse } from './http.ts'
 import type { Hub } from './hub.ts'
 import { findUser, toMe, toUser } from './users.ts'
@@ -23,6 +24,8 @@ export function admin(db: DB, hub: Hub) {
   /** Finds songs for people without the companion, see songs.ts. Only the server ever uses it. */
   let youtube: string | null = (db.prepare("SELECT value FROM settings WHERE key = 'youtube'").get() as any)?.value ?? null
   let spotify: string | null = (db.prepare("SELECT value FROM settings WHERE key = 'spotify'").get() as any)?.value ?? null
+  /** Discord lets the owner's app read friends lists, which it has to be asked for. Only the owner can know. */
+  let discordFriends = !!db.prepare("SELECT 1 FROM settings WHERE key = 'discord-friends'").get()
   const admins = () => (db.prepare('SELECT id FROM users WHERE admin = 1').all() as any[]).map(r => r.id as number)
   const changed = () => hub.send(admins(), { t: 'admin' })
 
@@ -55,7 +58,7 @@ export function admin(db: DB, hub: Hub) {
 
   router.get('/admin', (_req, res) => {
     const users = (db.prepare('SELECT * FROM users ORDER BY display_name COLLATE NOCASE').all() as any[]).map(r => ({ ...toUser(r), created: r.created, admin: !!r.admin, locked: !!r.locked, waiting: !!r.must_change }))
-    res.json({ users, maintenance: closed, spotify, youtube: !!youtube } satisfies AdminView)
+    res.json({ users, maintenance: closed, spotify, youtube: !!youtube, discordFriends: discordReady() ? discordFriends : null } satisfies AdminView)
   })
   router.post('/admin/users/:id/password', async (req, res) => {
     const { id } = target(req), password = temporary(), pass = await hashPassword(password)
@@ -81,6 +84,15 @@ export function admin(db: DB, hub: Hub) {
     changed()
     res.status(204).end()
   })
+  router.put('/admin/discord-friends', (req, res) => {
+    discordFriends = parse(z.object({ on: z.boolean() }), req.body).on
+    if (discordFriends) db.prepare("INSERT OR REPLACE INTO settings VALUES ('discord-friends', '1')").run()
+    else db.prepare("DELETE FROM settings WHERE key = 'discord-friends'").run()
+    hub.all({ t: 'discord-friends', on: discordFriends })
+    hub.all({ t: 'social', only: 'chats' })
+    changed()
+    res.status(204).end()
+  })
   router.put('/admin/youtube', async (req, res) => {
     const { key } = parse(z.object({ key: z.string().trim().regex(/^[\w-]{30,60}$/, 'That doesn’t look like an API key. It’s about 39 letters and digits, and begins with AIza.').nullable() }), req.body)
     if (key && await hooks.works(key) === false) throw new HttpError(400, 'YouTube doesn’t accept this key. Check that “YouTube Data API v3” is turned on for it.')
@@ -101,5 +113,5 @@ export function admin(db: DB, hub: Hub) {
     changed()
     res.status(204).end()
   })
-  return { router, gate, changed, closed: () => closed, spotify: () => spotify, youtube: () => youtube, hooks, stop: () => clearInterval(look) }
+  return { router, gate, changed, closed: () => closed, spotify: () => spotify, youtube: () => youtube, discordFriends: () => discordFriends && discordReady(), hooks, stop: () => clearInterval(look) }
 }

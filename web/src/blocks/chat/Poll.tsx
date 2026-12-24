@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Check, Plus, X } from 'lucide-react'
 import type { Attachment, Message, User } from '../../../../shared/types.ts'
 import { IconButton, Toggle } from '../../components/ui.tsx'
+import { several } from '../../lib/crowd.ts'
 import { useSession } from '../../state/session.ts'
 import { vote } from '../../state/social.ts'
 import './poll.css'
@@ -37,7 +38,7 @@ export function Poll({ m, a, people, readOnly }: { m: Message; a: Extract<Attach
     <div className="shared poll" role="group" aria-label={`Poll: ${a.title}`}>
       <b>{a.title}</b>
       {a.options.map((o, i) => {
-        const who = votes[i] ?? [], on = mine.includes(i), names = who.map(id => (id === me ? 'You' : people.get(id)?.displayName ?? 'Former member')).join(', ')
+        const who = votes[i] ?? [], on = mine.includes(i), names = several(who.map(id => (id === me ? 'You' : people.get(id)?.displayName ?? 'Former member')))
         return (
           <button type="button" key={i} disabled={readOnly} role={a.multi ? 'checkbox' : 'radio'} aria-checked={on} title={names || 'No votes yet'} onClick={() => choose(i)}>
             <i style={{ width: `${voters ? (100 * who.length) / voters : 0}%` }} />

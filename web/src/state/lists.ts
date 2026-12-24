@@ -1,4 +1,5 @@
 /** Checklists. Changes show at once, and the server's version settles what several people did together. */
+import { renew } from '../lib/renew.ts'
 import { create } from 'zustand'
 import type { Checklist, ListItem } from '../../../shared/types.ts'
 import { api, ApiError, errorText, get } from '../lib/api.ts'
@@ -95,6 +96,8 @@ export function openList(id: number) {
 }
 
 onLive(e => {
+  if (e.t === 'social' && e.only) return
+  if (e.t === 'social' && e.user) { if (loading) again = true; return useLists.setState(s => ({ lists: renew(s.lists, e.user!) })) }
   if (e.t !== 'list' && e.t !== 'list-gone' && e.t !== 'list-item' && e.t !== 'social') return
   // An answer that is on its way may be older than this.
   if (loading) again = true

@@ -46,7 +46,11 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Colours, buttons, inputs | `web/src/styles/base.css` |
 | Friends, chats (server / client) | `server/social.ts` / `web/src/state/social.ts` |
 | Shared-Chat (`deskchat`), the one chat of a shared board: who's in it (`seat`) / the block, a `Thread` without the list / kept apart as `deskChats`, unread, in view | `server/desks.ts` / `web/src/blocks/deskchat.tsx` / `web/src/state/social.ts` |
-| Chat list, favourites | `web/src/blocks/chat.tsx`, `chat/ChatRow.tsx` |
+| Chat list with search and filter, favourites / a group's look / friends, people you may know | `web/src/blocks/chat.tsx`, `chat/ChatRow.tsx` / `chat/GroupFace.tsx` / `chat/Friends.tsx` |
+| Groups of people: members, adding, code, owner's rights (server / client) / starting or joining one | `owned`, `enter` in `server/social.ts` / `chat/GroupInfo.tsx` / `chat/NewGroup.tsx` |
+| Long lists of people: searching, ordering, shortening names, `99+` | `web/src/lib/crowd.ts`, `chat/Seek.tsx` |
+| Someone's new name, picture or status, put in place without loading anything (`user` in the `social` event) | `web/src/lib/renew.ts`, `changed` in `server/app.ts` |
+| Friends from Discord as suggestions: reading and keeping them / allowing it | `meet` in `server/discord.ts` (table `discord_pals`) / `DiscordFriends` in `web/src/components/Admin.tsx` |
 | Pings: who's meant, `@everyone` by a group's owner (`pings` in `server/social.ts`) / their sound and that of private messages (`knock`), notifications / name list | `shared/mentions.ts` / `web/src/state/pings.ts` (plays `web/src/sounds/message.wav`), `web/src/components/Pings.tsx` / `chat/Mentions.tsx` |
 | Explicit pictures: blur / marking / the setting | `chat/Attachment.tsx` (`Veiled`) / `Composer.tsx`, `rated` in `web/src/state/social.ts`, `explicit` in `sources/danbooru.ts` / `web/src/components/Profile.tsx` |
 | Who's online, and who may see it | `watcherIds` in `server/users.ts`, `server/hub.ts` / `useOnline` in `web/src/state/social.ts` |
@@ -123,6 +127,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 
 ## Rules
 
+- About 50 people use it at once. A change to one person or chat must not make everyone load lists again: send what changed, or `{ t: 'social', only: 'chats' }`. Lists of people or chats need a search once they're long (`MANY`).
 - Everything is live. A write goes over HTTP, then `hub.send` tells the user's other tabs (`ServerEvent` in `shared/types.ts`). Never add a refresh button.
 - **Everything happens inside VoidSync.** Show content here, in a block or the viewer. Where a site can't be shown, open a small window with `openWindow`. Never a new tab. Links with `target="_blank"` are caught by `lib/inside.ts`.
 - **Feeds load from the user's own browser and IP.** The server does accounts, boards, chat and friends. It only loads feeds for `DEMO` or `SERVER_FEEDS=1`, and through `/api/relay` for people Danbooru or Pixiv is blocked for. Load those two with `reach` (`lib/relay.ts`), which tries directly first.

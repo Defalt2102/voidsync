@@ -1,4 +1,5 @@
 /** What friends did, and what you let them see. */
+import { renew } from '../lib/renew.ts'
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import type { Activity, Me, Share } from '../../../shared/types.ts'
@@ -17,7 +18,8 @@ onLive(e => {
   if (e.t === 'activity') useActivity.setState(s => ({ list: [e.entry, ...s.list.filter(x => x.id !== e.entry.id)].sort((a, b) => b.id - a.id).slice(0, 200) }))
   if (e.t === 'activity-gone') useActivity.setState(s => ({ list: s.list.filter(x => !e.ids.includes(x.id)) }))
   // Friends came or went, or changed how they look.
-  if (e.t === 'social') void load()
+  if (e.t === 'social' && e.user) useActivity.setState(s => ({ list: renew(s.list, e.user!) }))
+  else if (e.t === 'social' && !e.only) void load()
 })
 onReconnect(() => { if (useActivity.getState().loaded) void load() })
 useSession.subscribe((s, p) => { if (!s.me && p.me) useActivity.setState({ list: [], loaded: false }) })

@@ -9,6 +9,7 @@ import { loadFeed } from '../lib/feeds.ts'
 import { address } from '../lib/useFeed.ts'
 import { splitPosts } from '../lib/posts.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
+import { renew } from '../lib/renew.ts'
 import { showChat, showDeskChat } from './board.ts'
 import { clearPing, knock, ping } from './pings.ts'
 import { useSession } from './session.ts'
@@ -16,7 +17,7 @@ import { toast } from './ui.ts'
 
 interface Thread { messages: Message[]; done: boolean }
 interface State extends Social { loaded: boolean; threads: Record<number, Thread>; typing: Record<number, Record<number, number>>; /** Pinned messages of chats that were opened. */ pins: Record<number, Message[]> }
-const blank: State = { online: [], suggested: [], friends: [], incoming: [], outgoing: [], conversations: [], deskChats: [], loaded: false, threads: {}, typing: {}, pins: {}, blocked: [], notes: {}, watching: {} }
+const blank: State = { online: [], suggested: [], askDiscord: false, friends: [], incoming: [], outgoing: [], conversations: [], deskChats: [], loaded: false, threads: {}, typing: {}, pins: {}, blocked: [], notes: {}, watching: {} }
 export const useSocial = create<State>(() => blank)
 /** Conversations open on screen right now, so they never count as unread. */
 const open = new Map<number, number>()
@@ -27,15 +28,28 @@ const isBlocked = (id: number) => useSocial.getState().blocked.some(b => b.id ==
 const lists = (s: Pick<Social, 'conversations' | 'deskChats'>, f: (c: Conversation) => Conversation) => ({ conversations: s.conversations.map(f), deskChats: s.deskChats.map(f) })
 /** A chat by its id, those of shared boards too. */
 const chatOf = (id: number) => { const s = useSocial.getState(); return s.conversations.find(c => c.id === id) ?? s.deskChats.find(c => c.id === id) }
+/** Answers on their way, and whether something happened since that they can't know about. */
+let flying = 0, late = false
 export async function loadSocial() {
-  const got = await get<Social>('/social')
+  flying++
+  let got: Social
+  try { got = await get<Social>('/social') } finally { if (!--flying && late) { late = false; setTimeout(() => void refresh()) } }
   // Private nicknames stand in for names wherever people are listed.
   const as = <T extends User>(list: T[]) => list.map(u => (got.notes[u.id]?.nick ? { ...u, displayName: got.notes[u.id].nick } : u))
   const s = { ...got, friends: as(got.friends), incoming: as(got.incoming), outgoing: as(got.outgoing), suggested: as(got.suggested), ...lists(got, c => ({ ...c, members: as(c.members) })) }
+  // Groups can have many people. Those that didn't change stay the same object, so their messages aren't drawn again.
+  const had = new Map([...useSocial.getState().conversations, ...useSocial.getState().deskChats].map(c => [c.id, c.members]))
+  Object.assign(s, lists(s, c => { const old = had.get(c.id); return old && JSON.stringify(old) === JSON.stringify(c.members) ? { ...c, members: old } : c }))
   useSocial.setState({ ...s, loaded: true })
   for (const c of [...s.conversations, ...s.deskChats]) if (c.unread && reading(c.id)) void markRead(c.id)
 }
-const refresh = () => void loadSocial().catch(() => {})
+let loading = false, again = false
+/** One at a time: whatever happens meanwhile is covered by one more at the end. */
+async function refresh() {
+  if (loading) return void (again = true)
+  loading = true
+  try { do { again = false; await loadSocial() } while (again) } catch { /* the next event or reconnect tries again */ } finally { loading = false }
+}
 /** Shared-Chats in view. They're always open on their board, so being open says nothing. */
 const inView = new Set<number>()
 export function setInView(id: number, on: boolean) {
@@ -44,6 +58,15 @@ export function setInView(id: number, on: boolean) {
 }
 const reading = (id: number) => open.has(id) && (inView.has(id) || !chatOf(id)?.desk) && !document.hidden && document.hasFocus()
 
+/** Chats being read further up. The others let go of old messages, which come back when scrolling there. */
+export const readingUp = new Set<number>()
+const KEPT = 250
+function trim(id: number) {
+  useSocial.setState(s => {
+    const t = s.threads[id]
+    return t && t.messages.length > KEPT && !readingUp.has(id) ? { threads: { ...s.threads, [id]: { messages: t.messages.slice(-KEPT / 2), done: false } } } : s
+  })
+}
 function append(id: number, incoming: Message[], done?: boolean) {
   useSocial.setState(s => {
     const t = s.threads[id] ?? { messages: [], done: false }
@@ -123,8 +146,9 @@ function gone(id: number, message: number) {
     const t = s.threads[id], pins = { ...s.pins, ...(s.pins[id] && { [id]: s.pins[id].filter(m => m.id !== message) }) }
     return t ? { pins, threads: { ...s.threads, [id]: { ...t, messages: t.messages.filter(m => m.id !== message).map(m => (m.reply?.id === message ? { ...m, reply: null } : m)) } } } : s
   })
-  // What's last and unread changed too.
-  refresh()
+  // What's last and unread may have changed too.
+  const c = chatOf(id)
+  if (!c || c.last?.id === message || message > c.lastRead) void refresh()
 }
 /** For everyone in the chat, and for good. */
 export async function deleteMessage(m: Message) {
@@ -160,6 +184,11 @@ export async function createGroup(name: string, members: number[]) {
   await loadSocial()
   return id
 }
+export async function joinGroup(code: string) {
+  const { id } = await api<{ id: number }>('POST', '/conversations/join', { code })
+  await loadSocial()
+  return id
+}
 /** Keeps a chat at the top of your list. */
 export async function setFavorite(id: number, favorite: boolean) {
   patch(id, { favorite })
@@ -172,6 +201,8 @@ export async function setMuted(id: number, muted: Muted) {
 }
 /** What still asks for your attention in a chat. */
 export const loud = (c: Conversation) => (c.muted === 'no' ? c.unread : c.muted === 'pings' ? c.pings : 0)
+/** Newest first, for choosing one. */
+export const recent = (list: Conversation[]) => [...list].sort((a, b) => Number(b.favorite) - Number(a.favorite) || (b.last?.createdAt ?? 0) - (a.last?.createdAt ?? 0))
 export const titleOf = (c: Conversation, me: number) => c.name ?? c.members.find(m => m.id !== me)?.displayName ?? 'Deleted account'
 export const useUnread = () => useSocial(s => s.conversations.reduce((n, c) => n + loud(c), 0) + s.incoming.length)
 /** The same for the Shared-Chat of a shared board, or of all of them. */
@@ -183,7 +214,7 @@ function setTyping(conversationId: number, userId: number, until: number) {
 function received(m: Message, from: User) {
   const mine = from.id === useSession.getState().me?.id
   const s = useSocial.getState()
-  if (s.threads[m.conversationId]) append(m.conversationId, [m])
+  if (s.threads[m.conversationId]) { append(m.conversationId, [m]); trim(m.conversationId) }
   setTyping(m.conversationId, m.userId, 0)
   const c = chatOf(m.conversationId), me = useSession.getState().me!.id
   if (isBlocked(from.id)) return
@@ -191,15 +222,17 @@ function received(m: Message, from: User) {
   if (m.mentions.includes(me) && !quiet) void ping(m, { ...from, displayName: called(from) }, c, reading(m.conversationId), () => (c?.desk ? showDeskChat(c.desk) : showChat(m.conversationId)))
   // Private chats make a sound with every message, the others only with pings. The first message of a new chat can be faster than the chat.
   else if (!quiet) void (c ? Promise.resolve() : loadSocial()).then(() => { const now = chatOf(m.conversationId); if (now?.type === 'dm' && now.muted === 'no') void knock(m) }, () => {})
-  if (!c) return refresh()
+  if (!c) return void refresh()
   patch(c.id, { last: m, unread: mine ? 0 : c.unread + 1, pings: mine ? 0 : c.pings + (m.mentions.includes(me) ? 1 : 0), ...(mine && { lastRead: m.id }) })
   if (!mine && reading(c.id)) void markRead(c.id)
 }
 
 onLive(e => {
+  if (flying && ['message', 'message-changed', 'favorite', 'muted', 'read', 'presence'].includes(e.t) || flying && e.t === 'social' && e.user) late = true
   if (e.t === 'message') received(e.message, e.from)
   if (e.t === 'reactions') setReactions(e.conversationId, e.messageId, e.reactions)
-  if (e.t === 'social') refresh()
+  if (e.t === 'social' && e.user) { const u = e.user, { displayName } = u; useSocial.setState(s => { const { threads: _, pins: __, typing: ___, ...rest } = s; return renew(rest, { ...u, displayName: s.notes[u.id]?.nick || displayName }) }) }
+  else if (e.t === 'social') void refresh()
   if (e.t === 'desk') { const c = useSocial.getState().deskChats.find(c => c.desk === e.desk.id); if (c && (c.name !== e.desk.name || c.ownerId !== e.desk.ownerId)) patch(c.id, { name: e.desk.name, ownerId: e.desk.ownerId }) }
   if (e.t === 'read') read(e.conversationId)
   if (e.t === 'message-changed') changed(e.message)
@@ -214,7 +247,7 @@ onLive(e => {
   }
 })
 onReconnect(() => {
-  refresh()
+  void refresh()
   // Threads may have gaps now. Open ones reload, the rest load when opened.
   useSocial.setState({ threads: {}, pins: {} })
   for (const id of open.keys()) { void loadOlder(id); void loadPins(id) }

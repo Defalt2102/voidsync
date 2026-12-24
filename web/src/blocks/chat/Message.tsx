@@ -12,6 +12,7 @@ import { radioItem } from '../../state/radio.ts'
 import type { Spot } from '../../lib/popover.ts'
 import { useSession } from '../../state/session.ts'
 import { deleteMessage, gist, pinMessage, react, useOnline, useSocial } from '../../state/social.ts'
+import { several } from '../../lib/crowd.ts'
 import { splitPosts } from '../../lib/posts.ts'
 import { Attachment } from './Attachment.tsx'
 import { Poll } from './Poll.tsx'
@@ -31,8 +32,8 @@ const former = { displayName: 'Former member', hue: 0, avatar: null }
 export interface Actions { edit: (m: Msg) => void; reply: (m: Msg) => void; pick: (m: Msg, at: Spot) => void; jump: (id: number) => void }
 
 /** One message. `lead` is the first of several in a row. The handlers in `on` never change. */
-export const Message = memo(function Message({ m, lead, group, people, readOnly, on }: {
-  m: Msg; lead: boolean; group: boolean; people: Map<number, User>; readOnly: boolean; on: Actions
+export const Message = memo(function Message({ m, owner, lead, group, people, readOnly, on }: {
+  m: Msg; /** This person owns the group, and may delete what others wrote. */ owner: boolean; lead: boolean; group: boolean; people: Map<number, User>; readOnly: boolean; on: Actions
 }) {
   const me = useSession(s => s.me!.id), mine = m.userId === me
   const [sure, setSure] = useState(false), online = useOnline(m.userId)
@@ -43,7 +44,7 @@ export const Message = memo(function Message({ m, lead, group, people, readOnly,
   const stay = (e: MouseEvent) => e.preventDefault()
   const more = (song = false): Section[] => [[song && radioItem(m.body), !readOnly && mine && (!!m.body || !!m.attachment) && m.attachment?.kind !== 'poll' && { label: 'Edit message', icon: Pencil, run: () => on.edit(m) },
     !readOnly && { label: m.pinned ? 'Unpin message' : 'Pin message', icon: m.pinned ? PinOff : Pin, run: () => pinMessage(m, !m.pinned) },
-    !!m.body && copyItem('Copy message', inWords(m.body)), mine && { label: 'Delete message', icon: Trash2, danger: true, run: () => setSure(true) }]]
+    !!m.body && copyItem('Copy message', inWords(m.body)), (mine || owner) && { label: 'Delete message', icon: Trash2, danger: true, run: () => setSure(true) }]]
   const blocked = useSocial(s => s.blocked.some(b => b.id === m.userId)), [shown, setShown] = useState(false)
   if (blocked && !shown) return <div className="msg lead" data-id={m.id}><button type="button" className="btn ghost dim" onClick={() => setShown(true)}>Message from someone you blocked. Show it</button></div>
   // Under a post there's room for it, next to one it would be far away.
@@ -57,14 +58,14 @@ export const Message = memo(function Message({ m, lead, group, people, readOnly,
         offer(e, [!readOnly && { label: 'Reply', icon: Reply, run: () => on.reply(m) }, !readOnly && { label: 'Add a reaction', icon: SmilePlus, run: () => on.pick(m, at) }, radioItem(m.body), ...more()[0]])
       }}>
       {!mine && group && (lead ? <button type="button" className="face-btn" aria-label={`Profile of ${who.displayName}`} disabled={!('id' in who)} onClick={e => 'id' in who && showCard(who, e.currentTarget)}><Avatar user={who} online={people.has(m.userId) ? online : undefined} size={26} /></button> : <i className="pad-avatar" />)}
-      <div className="bubble">{!mine && lead && group && <small>{who.displayName}</small>}
+      <div className="bubble">{!mine && lead && group && <small className="by" style={{ '--h': who.hue } as any}>{who.displayName}</small>}
         {m.reply && <button type="button" className="quote" title="Go to this message" onClick={() => on.jump(m.reply!.id)}><b>{nameOf(m.reply.userId)}</b><span>{gist(m.reply)}</span></button>}
         {rest && <p className={onlyEmotes(rest) ? 'big' : ''} title={time}>{linkify(rest, m.mentions.flatMap(id => people.get(id) ?? []), me, m.everyone)}{m.edited && <small className="edited">edited</small>}</p>}
         {posts.map(p => <PostCard key={p.id} post={p} />)}
         {m.attachment?.kind === 'poll' && <Poll m={m} a={m.attachment} people={people} readOnly={readOnly} />}
         {m.attachment && <Attachment a={m.attachment} mine={mine} />}
         {(m.reactions.length > 0 || (post && !readOnly)) && <div className="reactions">{m.reactions.map(r => {
-          const names = r.users.map(nameOf).join(', ')
+          const names = several(r.users.map(nameOf))
           return <button key={r.emoji} type="button" disabled={readOnly} aria-pressed={r.users.includes(me)} title={names} aria-label={`${inWords(r.emoji)} from ${names}`} onMouseDown={stay} onClick={() => void react(m, r.emoji)}>{withEmotes(r.emoji)}<b key={r.users.length}>{r.users.length}</b></button>
         })}{post && !readOnly && add}</div>}
         {sure && <div className="sure" role="alert"><span>Delete it for everyone?</span><button type="button" className="btn danger" autoFocus onClick={() => { setSure(false); void deleteMessage(m) }}>Delete</button><button type="button" className="btn" onClick={() => setSure(false)}>Keep</button></div>}

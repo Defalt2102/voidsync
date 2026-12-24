@@ -10,7 +10,7 @@ import type { Art, FollowSource, Outgoing } from '../../../shared/types.ts'
 import { addAllToAlbum, useAlbums } from '../state/albums.ts'
 import { freeName, newFolder, putInFolder, toggleFollow, toggleSave, useLibrary } from '../state/library.ts'
 import { useSession } from '../state/session.ts'
-import { sendMessage, titleOf, useSocial, writable } from '../state/social.ts'
+import { sendMessage, recent, titleOf, useSocial, writable } from '../state/social.ts'
 import { openArt, toast } from '../state/ui.ts'
 import { errorText } from './api.ts'
 import { readable } from './clips.ts'
@@ -41,7 +41,7 @@ export const windowItem = (url: string): Item => ({ label: 'Open the original in
 
 export function shareItem(what: { body?: string; attachment?: Outgoing }): Item | null {
   const { conversations, friends } = useSocial.getState(), me = useSession.getState().me!.id
-  const chats = conversations.filter(c => writable(c, me, friends)).slice(0, 9)
+  const chats = recent(conversations).filter(c => writable(c, me, friends)).slice(0, 9)
   return chats.length ? { label: 'Send to a chat', icon: Forward, more: chats.map(c => ({ label: titleOf(c, me), run: doing(() => sendMessage(c.id, what.body ?? '', what.attachment), `Sent to ${titleOf(c, me)}.`) })) } : null
 }
 export function followItem(source: FollowSource, value: string, label: string): Item | null {

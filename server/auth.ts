@@ -67,7 +67,7 @@ const profile = z.object({
   seen: z.string().regex(/^\d{1,4}\.\d{1,4}\.\d{1,4}$/).optional(),
 })
 
-export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me: Me, seenByOthers: boolean) => void; joined: () => void; closed: () => string | null }) {
+export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me: Me, seenByOthers: 'look' | 'all' | null) => void; joined: () => void; closed: () => string | null }) {
   const router = Router()
   const limitLogin = rateLimiter(10, 15 * 60_000, 'Too many attempts. Wait 15 minutes and try again.')
   const limitRegister = rateLimiter(10, 3600_000, 'Too many new accounts from this address. Try again in an hour.')
@@ -160,7 +160,8 @@ export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me:
     const p = parse(profile, req.body)
     const m = { ...req.user, ...p }
     db.prepare('UPDATE users SET display_name = ?, hue = ?, theme = ?, accent = ?, look = ?, seen_version = ?, explicit = ?, mode = ?, status = ?, bio = ?, watching = ?, discord_offered = ?, birthday = ?, progress = ? WHERE id = ?').run(m.displayName, m.hue, m.theme, m.accent, JSON.stringify(m.look), m.seen, m.explicit ? 1 : 0, m.mode, m.status, m.bio, m.watching ? 1 : 0, m.offered ? 1 : 0, m.birthday, m.progress ? 1 : 0, m.id)
-    on.change(m, Object.keys(p).some(k => !['theme', 'accent', 'look', 'explicit', 'seen', 'offered'].includes(k)))
+    const seen = Object.keys(p).filter(k => !['theme', 'accent', 'look', 'explicit', 'seen', 'offered'].includes(k))
+    on.change(m, !seen.length ? null : seen.some(k => ['watching', 'birthday', 'progress'].includes(k)) ? 'all' : 'look')
     res.json(m)
   })
 

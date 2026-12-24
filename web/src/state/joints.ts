@@ -1,4 +1,5 @@
 /** Drawing boards, countdowns and guessing games: which ones you're part of. The same for all of them (see server/joint.ts). */
+import { renew } from '../lib/renew.ts'
 import { create } from 'zustand'
 import type { BlockType, Countdown, Drawing, Game, Joint, ServerEvent } from '../../../shared/types.ts'
 import { api, errorText, get } from '../lib/api.ts'
@@ -18,6 +19,8 @@ export function store<T extends Joint>(path: string, block: BlockType, heard: (e
     try { do { again = false; const all = await get<T[]>(`/${path}`); if (!again) use.setState({ all: Object.fromEntries(all.map(x => [x.id, x])), loaded: true }) } while (again) } catch { /* the next event or reconnect tries again */ } finally { loading = false }
   }
   onLive(e => {
+    if (e.t === 'social' && e.only) return
+    if (e.t === 'social' && e.user) { if (loading) again = true; return use.setState(s => ({ all: renew(s.all, e.user!) })) }
     const it = heard(e)
     // An answer that is on its way may be older than this.
     if (loading && (it !== undefined || e.t === 'social')) again = true

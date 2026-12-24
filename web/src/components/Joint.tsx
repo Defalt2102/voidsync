@@ -6,7 +6,9 @@ import { api, errorText } from '../lib/api.ts'
 import { useSeeing, useSeen } from '../lib/seeing.ts'
 import { copyText } from '../lib/save.ts'
 import { useSession } from '../state/session.ts'
-import { called, sendMessage, titleOf, useSocial, writable } from '../state/social.ts'
+import { fits, MANY } from '../lib/crowd.ts'
+import { Seek } from '../blocks/chat/Seek.tsx'
+import { called, recent, sendMessage, titleOf, useSocial, writable } from '../state/social.ts'
 import { toast } from '../state/ui.ts'
 import { Avatar, IconButton } from './ui.tsx'
 import './joint.css'
@@ -79,9 +81,9 @@ export function Head<T extends Joint>({ kit, it, share, onShare, faces, children
 export function Share<T extends Joint>({ kit, it, listening }: { kit: Kit<T>; it: T; /** Who counts as here, if not those who have it in view. */ listening?: number[] }) {
   const me = useSession(s => s.me)!
   const conversations = useSocial(s => s.conversations), friends = useSocial(s => s.friends)
-  const [sent, setSent] = useState<number[]>([]), [all, setAll] = useState(false), inView = useSeen(`${kit.path}:${it.id}`), seen = listening ?? inView
+  const [sent, setSent] = useState<number[]>([]), [all, setAll] = useState(false), [q, setQ] = useState(''), inView = useSeen(`${kit.path}:${it.id}`), seen = listening ?? inView
   const here = it.members.filter(m => seen.includes(m.id)), rest = it.members.filter(m => !seen.includes(m.id))
-  const chats = conversations.filter(c => writable(c, me.id, friends)), mine = it.ownerId === me.id
+  const chats = recent(conversations).filter(c => writable(c, me.id, friends)), mine = it.ownerId === me.id
   const send = (id: number) => { setSent(s => [...s, id]); sendMessage(id, '', kit.outgoing(it.id)).catch(e => { setSent(s => s.filter(x => x !== id)); toast(errorText(e)) }) }
   const person = (m: Joint['members'][number]) => (
     <div className="row" key={m.id}><Avatar user={m} size={26} /><span className="grow">{called(m)}{m.id === me.id && ' (you)'}</span>
@@ -95,7 +97,8 @@ export function Share<T extends Joint>({ kit, it, listening }: { kit: Kit<T>; it
         {mine && <IconButton label="Make a new code. The old one stops working" onClick={() => void call('POST', `${kit.path}/${it.id}/code`)}><RefreshCw size={15} /></IconButton>}
       </div>
       {chats.length > 0 && <><span className="label">Or send it to a chat</span>
-        <div className="to-chats">{chats.map(c => <button key={c.id} type="button" className="btn" disabled={sent.includes(c.id)} onClick={() => send(c.id)}>{sent.includes(c.id) && <Check size={14} />}{titleOf(c, me.id)}</button>)}</div></>}
+        {chats.length > MANY && <Seek value={q} onChange={setQ} label="Search chats" />}
+        <div className="to-chats">{chats.filter(c => fits(q, titleOf(c, me.id))).slice(0, 12).map(c => <button key={c.id} type="button" className="btn" disabled={sent.includes(c.id)} onClick={() => send(c.id)}>{sent.includes(c.id) && <Check size={14} />}{titleOf(c, me.id)}</button>)}</div></>}
       {it.members.length > 1 && <><span className="label">Here now</span>{here.map(person)}
         {rest.length > 0 && <button type="button" className="btn ghost" aria-expanded={all} onClick={() => setAll(!all)}><ChevronRight size={15} className={all ? 'turned' : ''} />{rest.length === 1 ? '1 other isn’t here right now' : `${rest.length} others aren’t here right now`}</button>}
         {all && rest.map(person)}</>}

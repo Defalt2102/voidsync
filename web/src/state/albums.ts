@@ -1,4 +1,5 @@
 /** Shared folders: who's in them, and their artworks once someone opens one. */
+import { renew } from '../lib/renew.ts'
 import { create } from 'zustand'
 import type { Album, AlbumArt, Art } from '../../../shared/types.ts'
 import { api, errorText, get } from '../lib/api.ts'
@@ -83,7 +84,8 @@ export function openAlbum(id: number) {
 }
 
 onLive(e => {
-  if (e.t === 'social' && useAlbums.getState().loaded) reload()
+  if (e.t === 'social' && e.user) useAlbums.setState(s => ({ albums: renew(s.albums, e.user!) }))
+  else if (e.t === 'social' && !e.only && useAlbums.getState().loaded) reload()
   if (e.t === 'album') keep(e.album)
   if (e.t === 'album-art') { put(e.album, e.key, e.item); useAlbums.setState(s => (s.albums[e.album] ? { albums: { ...s.albums, [e.album]: { ...s.albums[e.album], count: e.count } } } : s)) }
   if (e.t === 'album-out') useAlbums.setState(s => ({ ...(s.arts[e.album] && { arts: { ...s.arts, [e.album]: s.arts[e.album].filter(x => !e.keys.includes(x.art.key)) } }), ...(s.albums[e.album] && { albums: { ...s.albums, [e.album]: { ...s.albums[e.album], count: e.count } } }) }))

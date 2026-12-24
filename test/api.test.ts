@@ -237,15 +237,18 @@ test('avatars replace each other, and only their owner sees earlier ones', async
   assert.equal((await raw(a, 'GET', one.avatar.slice(4))).status, 404)
 })
 
-test('discord: linking needs the same session, gives a banner, and suggests other linked people', async t => {
+test('discord: linking needs the same session, gives a banner, and suggests only friends from there', async t => {
   process.env.DISCORD_CLIENT_ID = '1'; process.env.DISCORD_CLIENT_SECRET = 'x'
   t.after(() => { delete process.env.DISCORD_CLIENT_ID; delete process.env.DISCORD_CLIENT_SECRET })
   const real = globalThis.fetch
-  let who = '100001', face = '0123456789abcdef', tokens = 0
+  let who = '100001', face = '0123456789abcdef', tokens = 0, scope = 'identify'
+  /** Who is friends with whom on Discord. 100004 isn't here. */
+  const pals: Record<string, { id: string; type: number }[]> = { 100001: [{ id: '100002', type: 1 }, { id: '100003', type: 3 }, { id: '100004', type: 1 }], 100002: [{ id: '100001', type: 1 }], 100003: [] }
   const asked: string[] = []
   t.mock.method(globalThis, 'fetch', async (url: any, init: any) => {
     const u = String(url)
-    if (u.endsWith('/oauth2/token') && ++tokens) return Response.json({ access_token: 'a', refresh_token: 'r' })
+    if (u.endsWith('/oauth2/token') && ++tokens) return Response.json({ access_token: 'a', refresh_token: 'r', scope })
+    if (u.endsWith('/users/@me/relationships')) return Response.json(pals[who])
     if (u.endsWith('/users/@me')) return Response.json({ id: who, username: `d${who}`, global_name: null, banner: who === '100001' ? 'a_0123456789abcdef' : null, avatar: who === '100001' ? face : null, accent_color: 0xff })
     if (u.startsWith('https://cdn.discordapp.com/')) { asked.push(u); return new Response(PNG, { headers: { 'content-type': 'image/png' } }) }
     return real(url, init)
@@ -259,8 +262,35 @@ test('discord: linking needs the same session, gives a banner, and suggests othe
   who = '100002'
   assert.equal(await finish(b, await state(b)), '/?discord=linked')
   const suggested = async (x: Client) => (await x.call('GET', '/social')).body.suggested.map((u: any) => u.username)
+  // Being linked isn't enough, and without Discord's permission nobody is suggested.
+  assert.deepEqual([await suggested(a), await suggested(b)], [[], []])
+  assert.ok(!(await a.call('POST', '/discord/link')).body.url.includes('relationships'))
+  db.prepare('UPDATE users SET admin = 1 WHERE id = ?').run(c.id)
+  assert.equal((await a.call('PUT', '/admin/discord-friends', { on: true })).status, 403)
+  assert.equal((await c.call('PUT', '/admin/discord-friends', { on: true })).status, 204)
+  assert.equal((await a.call('GET', '/social')).body.askDiscord, true)
+  assert.ok((await a.call('POST', '/discord/link')).body.url.includes('identify+relationships.read'))
+  // One of the two lists is enough. Requests and people who aren't friends there don't count.
+  scope = 'relationships.read identify'; who = '100003'
+  await finish(c, await state(c))
+  who = '100001'
+  await finish(a, await state(a))
+  assert.deepEqual([await suggested(a), await suggested(b), await suggested(c)], [['disc_b'], ['disc_a'], []])
+  assert.equal((await a.call('GET', '/social')).body.askDiscord, false)
+  assert.equal((await a.call('GET', `/users/${b.id}/card`)).status, 200)
+  assert.equal((await a.call('GET', `/users/${c.id}/card`)).status, 404)
+  assert.equal((db.prepare('SELECT count(*) n FROM discord_pals').get() as any).n, 1)
+  // Not friends there anymore.
+  pals[100002] = []; who = '100002'
+  await finish(b, await state(b))
+  assert.deepEqual([await suggested(a), await suggested(b)], [[], []])
+  pals[100002] = [{ id: '100001', type: 1 }]
+  await finish(b, await state(b))
   assert.deepEqual(await suggested(a), ['disc_b'])
-  assert.deepEqual(await suggested(c), [])
+  await c.call('PUT', '/admin/discord-friends', { on: false })
+  assert.deepEqual(await suggested(a), [])
+  await c.call('PUT', '/admin/discord-friends', { on: true })
+  await c.call('DELETE', '/discord')
   assert.equal((await a.call('GET', '/me')).body.banner, `/api/users/${a.id}/banner?v=a_0123456789abcdef`)
   assert.equal((await b.call('GET', '/me')).body.banner, '#0000ff')
   // Their picture, only for themselves, and a changed one is noticed. Asking twice at once spends the token once.
@@ -279,6 +309,50 @@ test('discord: linking needs the same session, gives a banner, and suggests othe
   assert.equal((await c.call('GET', '/me')).body.offered, true)
   await b.call('DELETE', '/discord')
   assert.deepEqual(await suggested(a), [])
+  await c.call('PUT', '/admin/discord-friends', { on: false })
+})
+
+test('groups: codes, who may add people, removing them, a new owner, and tidying up', async () => {
+  const a = await signUp('crowd_a'), b = await signUp('crowd_b'), c = await signUp('crowd_c'), d = await signUp('crowd_d')
+  await befriend(a, b); await befriend(b, d)
+  const { id } = (await a.call('POST', '/conversations', { type: 'group', name: 'Karaoke', members: [b.id] })).body, path = `/conversations/${id}`
+  const seen = async (x: Client) => (await x.call('GET', '/social')).body.conversations.find((g: any) => g.id === id)
+  // By code, without being anyone's friend. Only the owner makes one.
+  assert.equal((await b.call('POST', `${path}/code`)).status, 403)
+  const { code } = (await a.call('POST', `${path}/code`)).body
+  assert.equal((await b.call('GET', '/social')).body.conversations.find((g: any) => g.id === id).code, code)
+  assert.equal((await c.call('POST', '/conversations/join', { code: 'AAAA-AAAA' })).status, 404)
+  assert.deepEqual((await c.call('POST', '/conversations/join', { code: code.toLowerCase().replace('-', '') })).body, { id })
+  assert.equal((await seen(c)).members.length, 3)
+  // Closed: others neither add people nor see the code.
+  assert.equal((await b.call('PATCH', path, { closed: true })).status, 403)
+  await a.call('PATCH', path, { closed: true })
+  assert.equal((await b.call('POST', `${path}/members`, { members: [d.id] })).status, 403)
+  assert.deepEqual([(await seen(b)).code, (await seen(a)).code], [null, code])
+  await a.call('PATCH', path, { closed: false })
+  assert.equal((await b.call('POST', `${path}/members`, { members: [d.id] })).status, 204)
+  // The owner deletes what others wrote, they don't.
+  const say = async (x: Client) => (await x.call('POST', `${path}/messages`, { body: 'Hi' })).body.id
+  const one = await say(c), two = await say(a)
+  assert.equal((await c.call('DELETE', `${path}/messages/${two}`)).status, 403)
+  assert.equal((await a.call('DELETE', `${path}/messages/${one}`)).status, 204)
+  // Removed, and the code they know is worthless.
+  assert.equal((await b.call('DELETE', `${path}/members/${c.id}`)).status, 403)
+  assert.equal((await a.call('DELETE', `${path}/members/${a.id}`)).status, 400)
+  assert.equal((await a.call('DELETE', `${path}/members/${c.id}`)).status, 204)
+  assert.equal(await seen(c), undefined)
+  assert.equal((await c.call('POST', '/conversations/join', { code })).status, 404)
+  assert.equal((await c.call('GET', `${path}/messages`)).status, 404)
+  // Handing it over.
+  assert.equal((await a.call('PATCH', path, { owner: c.id })).status, 404)
+  await a.call('PATCH', path, { owner: d.id })
+  assert.equal((await seen(a)).ownerId, d.id)
+  assert.equal((await a.call('PATCH', path, { name: 'Mine' })).status, 403)
+  await d.call('DELETE', `${path}/code`)
+  assert.equal((await seen(d)).code, null)
+  // Without a word, it goes to whoever has been there longest.
+  await d.call('POST', `${path}/leave`)
+  assert.equal((await seen(b)).ownerId, a.id)
 })
 
 test('replies carry the original, and only from the same chat', async () => {

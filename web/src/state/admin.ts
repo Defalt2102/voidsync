@@ -14,5 +14,6 @@ onReconnect(again)
 export const resetPassword = async (id: number) => (await api<{ password: string }>('POST', `/admin/users/${id}/password`)).password
 export const lock = (id: number, on: boolean) => api('PUT', `/admin/users/${id}/lock`, { on })
 export const setSpotify = (client: string | null) => api('PUT', '/admin/spotify', { client })
+export const setDiscordFriends = (on: boolean) => api('PUT', '/admin/discord-friends', { on })
 export const setYoutube = (key: string | null) => api('PUT', '/admin/youtube', { key })
 export const maintain = (on: boolean, message?: string) => api('PUT', '/admin/maintenance', { on, message })

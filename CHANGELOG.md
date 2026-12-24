@@ -1,5 +1,33 @@
 # Release notes
 
+## 1.58.0
+
+### Room for more people
+
+- **Search your chats, friends and group members** once there are more than a few
+  - Chats can be narrowed down to unread ones or groups, and are found by who's in them
+- **Groups are easy to tell apart**, with initials in a colour of their own and who wrote last
+- **Names in chats have colours**, and "@" offers whoever wrote last first
+- **Friends and members are sorted** into online and offline
+- **Much less loading**: a new name, picture or status shows up in place, and long chats stay light
+
+---
+
+### Groups
+
+- **Join with a code**, without being friends with anyone in the group
+  - The owner makes it under the member count, "Add people"
+- **The owner can remove people, delete messages and hand the group over**
+  - "Only I can add people" keeps a group closed
+- **Up to 100 people** in a group or on a shared board
+
+---
+
+### People you may know
+
+- **Only friends from your Discord friends list** are suggested, no longer everyone who linked Discord
+  - It's empty until Discord allows VoidSync to read friends lists
+
 ## 1.57.1
 
 - **Block settings slide in inside the block** instead of coming from somewhere below it

@@ -1,8 +1,8 @@
-/** Linking a Discord account: banner, picture, and suggestions of other people who linked theirs. */
+/** Linking a Discord account: banner, picture, and which friends from there are here too. */
 import { randomBytes } from 'node:crypto'
 import { Router, type Request } from 'express'
 import { z } from 'zod'
-import type { DB } from './db.ts'
+import { tx, type DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
 import type { Hub } from './hub.ts'
 import { fetchImage, passOn } from './image.ts'
@@ -11,6 +11,8 @@ import type { Me } from '../shared/types.ts'
 
 const API = 'https://discord.com/api'
 const HOUR = 3600_000
+/** Discord only gives it to apps it granted access to its Social SDK, see the admin panel. */
+const FRIENDS = 'relationships.read'
 export const discordReady = () => !!(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET)
 class Revoked extends Error {}
 
@@ -33,27 +35,43 @@ const profile = z.object({
   banner: z.string().regex(/^\w{10,60}$/).nullish().catch(null), avatar: z.string().regex(/^\w{10,60}$/).nullish().catch(null), accent_color: z.number().int().min(0).max(0xffffff).nullish().catch(null),
 })
 async function whoIs(tokens: any) {
-  return { ...profile.parse(await call('/v10/users/@me', { headers: { Authorization: `Bearer ${tokens.access_token}` } })), refresh: String(tokens.refresh_token) }
+  const as = { headers: { Authorization: `Bearer ${tokens.access_token}` } }, may = String(tokens.scope ?? '').split(' ').includes(FRIENDS)
+  // Null if we may not see them, or can't right now. 1 is a friend, the others are requests and blocks.
+  const friends = may ? z.array(z.object({ id: z.string(), type: z.number() })).nullable().catch(null).parse(await call('/v10/users/@me/relationships', as).catch(() => null))?.filter(f => f.type === 1).map(f => f.id) ?? null : null
+  return { ...profile.parse(await call('/v10/users/@me', as)), refresh: String(tokens.refresh_token), may, friends }
 }
 
-export function discord(db: DB, hub: Hub, changed: (me: Me) => void) {
+export function discord(db: DB, hub: Hub, changed: (me: Me) => void, askFriends: () => boolean) {
   const r = Router()
   const limit = rateLimiter(20, HOUR, 'Too many attempts. Try again in an hour.')
   const limitPicture = rateLimiter(20, HOUR, 'That’s a lot of tries. Take a break and try again in an hour.')
   const states = new Map<string, { session: string; expires: number }>()
   const redirect = (req: Request) => `${(process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '')}/api/discord/callback`
-  /** Everyone's suggestions depend on who is linked. */
-  const linkedChanged = () => hub.send((db.prepare('SELECT id FROM users WHERE discord_id IS NOT NULL').all() as any[]).map(u => u.id), { t: 'social' })
+  const palsOf = (id: number) => (db.prepare('SELECT other id FROM discord_pals WHERE user_id = ?1 UNION SELECT user_id FROM discord_pals WHERE other = ?1').all(id) as any[]).map(p => p.id as number)
+  /** Keeps which friends from Discord are here too. The rest of the list is forgotten at once. The newest list of the two counts. */
+  function meet(id: number, friends: string[]) {
+    const before = palsOf(id), now = (db.prepare('SELECT id FROM users WHERE id != ? AND discord_id IN (SELECT value FROM json_each(?))').all(id, JSON.stringify(friends)) as any[]).map(u => u.id as number)
+    const differ = [...before.filter(x => !now.includes(x)), ...now.filter(x => !before.includes(x))]
+    if (!differ.length) return
+    tx(db, () => {
+      db.prepare('DELETE FROM discord_pals WHERE user_id = ?1 OR other = ?1').run(id)
+      for (const other of now) db.prepare('INSERT INTO discord_pals VALUES (?, ?)').run(id, other)
+    })
+    hub.send([id, ...differ], { t: 'social', only: 'chats' })
+  }
 
   function store(id: number, p: Awaited<ReturnType<typeof whoIs>>) {
-    db.prepare('UPDATE users SET discord_id = ?, discord_name = ?, discord_banner = ?, discord_avatar = ?, discord_accent = ?, discord_refresh = ?, discord_synced = ? WHERE id = ?')
-      .run(p.id, p.global_name || p.username, p.banner ?? null, p.avatar ?? null, p.accent_color ?? null, p.refresh, Date.now(), id)
-    changed(toMe(findUser(db, id)))
+    const was = findUser(db, id)
+    db.prepare('UPDATE users SET discord_id = ?, discord_name = ?, discord_banner = ?, discord_avatar = ?, discord_accent = ?, discord_refresh = ?, discord_synced = ?, discord_friends = ? WHERE id = ?')
+      .run(p.id, p.global_name || p.username, p.banner ?? null, p.avatar ?? null, p.accent_color ?? null, p.refresh, Date.now(), p.may ? 1 : 0, id)
+    const now = findUser(db, id)
+    if (['discord_name', 'discord_banner', 'discord_accent'].some(k => now[k] !== was[k])) changed(toMe(now))
+    if (p.friends) meet(id, p.friends)
   }
   function unlink(id: number) {
-    db.prepare('UPDATE users SET discord_id = NULL, discord_name = NULL, discord_banner = NULL, discord_avatar = NULL, discord_accent = NULL, discord_refresh = NULL WHERE id = ?').run(id)
+    db.prepare('UPDATE users SET discord_id = NULL, discord_name = NULL, discord_banner = NULL, discord_avatar = NULL, discord_accent = NULL, discord_refresh = NULL, discord_friends = 0 WHERE id = ?').run(id)
     changed(toMe(findUser(db, id)))
-    linkedChanged()
+    meet(id, [])
   }
 
   r.post('/discord/link', (req, res) => {
@@ -62,7 +80,7 @@ export function discord(db: DB, hub: Hub, changed: (me: Me) => void) {
     for (const [k, s] of states) if (s.expires < Date.now()) states.delete(k)
     const state = randomBytes(24).toString('base64url')
     states.set(state, { session: req.sessionHash, expires: Date.now() + 10 * 60_000 })
-    res.json({ url: `https://discord.com/oauth2/authorize?${new URLSearchParams({ response_type: 'code', client_id: process.env.DISCORD_CLIENT_ID!, scope: 'identify', state, redirect_uri: redirect(req) })}` })
+    res.json({ url: `https://discord.com/oauth2/authorize?${new URLSearchParams({ response_type: 'code', client_id: process.env.DISCORD_CLIENT_ID!, scope: askFriends() ? `identify ${FRIENDS}` : 'identify', state, redirect_uri: redirect(req) })}` })
   })
 
   // Discord sends the browser back here. Whatever happens, it ends up on the canvas with a result to show.
@@ -77,7 +95,7 @@ export function discord(db: DB, hub: Hub, changed: (me: Me) => void) {
       const p = await whoIs(await form('/oauth2/token', { grant_type: 'authorization_code', code, redirect_uri: redirect(req) }))
       if (db.prepare('SELECT 1 FROM users WHERE discord_id = ? AND id != ?').get(p.id, req.user.id)) return back('taken')
       store(req.user.id, p)
-      linkedChanged()
+      hub.send([req.user.id], { t: 'social', only: 'chats' })
       back('linked')
     } catch (e) {
       console.warn('[Discord] Linking failed:', (e as Error).message || 'the code was refused')

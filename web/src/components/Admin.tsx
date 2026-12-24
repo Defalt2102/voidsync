@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Copy, Download, KeyRound, Lock, LockOpen } from 'lucide-react'
 import type { AdminUser, SuggestionState } from '../../../shared/types.ts'
 import { errorText } from '../lib/api.ts'
-import { loadAdmin, lock, maintain, resetPassword, setSpotify, setYoutube, useAdmin } from '../state/admin.ts'
+import { loadAdmin, lock, maintain, resetPassword, setDiscordFriends, setSpotify, setYoutube, useAdmin } from '../state/admin.ts'
 import { spotifyRedirect } from '../state/spotify.ts'
 import { asText, KINDS, loadSuggestions, mark, STATES, takeBack, useSuggestions } from '../state/suggestions.ts'
 import { toast } from '../state/ui.ts'
@@ -70,6 +70,22 @@ function SongSearch({ on }: { on: boolean }) {
   )
 }
 
+/** Discord gives friends lists only to apps it granted access, and nobody but their owner can tell. */
+function DiscordFriends({ on }: { on: boolean }) {
+  return (
+    <section className="admin-part"><h3>Discord friends</h3>
+      {on ? <p>“People you may know” shows friends from Discord who are here too. If linking Discord stops with an error about scopes, turn this off again.</p> : <>
+        <p className="dim">“People you may know” only shows friends from Discord, so it stays empty until Discord lets your app read friends lists.</p>
+        <ol>
+          <li>Open your app at <a href="https://discord.com/developers/applications" target="_blank" rel="noreferrer">discord.com/developers</a>, the one VoidSync links accounts with.</li>
+          <li>Under “Social SDK”, fill in the form to get access.</li>
+          <li>Turn it on here, then link your own Discord to test it. If Discord shows an error, turn it off again.</li>
+        </ol></>}
+      <button className={`btn ${on ? '' : 'primary'}`} onClick={() => void run(setDiscordFriends(!on))}>{on ? 'Turn off' : 'Discord gave access, turn on'}</button>
+    </section>
+  )
+}
+
 /** From everyone's Suggestions block. The server keeps them in a file, see server/suggestions.ts. */
 function Suggestions() {
   const all = useSuggestions(s => s.all), [only, setOnly] = useState<SuggestionState | 'all'>('new')
@@ -121,6 +137,7 @@ export function Admin() {
     <>
       <Maintenance message={view.maintenance} />
       <Suggestions />
+      {view.discordFriends !== null && <DiscordFriends on={view.discordFriends} />}
       <SongSearch on={view.youtube} />
       <SpotifyApp client={view.spotify} />
       <section className="admin-part"><h3>Accounts</h3>

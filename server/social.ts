@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib'
 import { Router } from 'express'
 import { z } from 'zod'
 import { fold, tx, type DB } from './db.ts'
@@ -5,13 +6,13 @@ import { HttpError, parse, rateLimiter } from './http.ts'
 import { friendIds, memberIds, type Hub } from './hub.ts'
 import { sharedArt } from './board.ts'
 import { gif } from './gifs.ts'
-import { jointFor, type JointKind } from './joint.ts'
+import { jointFor, newCode, type JointKind } from './joint.ts'
 import { findUser, toUser, watcherIds } from './users.ts'
 import { inWords, isEmote } from '../shared/emotes.ts'
 import { meansEveryone, mentioned } from '../shared/mentions.ts'
 import type { Attachment, Conversation, Friend, Message, Muted, Quote, Reaction, Social, Suggested } from '../shared/types.ts'
 
-const MAX_GROUP = 50
+const MAX_GROUP = 100
 const TOO_LONG = 'Messages can be up to 2,000 characters.'
 const words = z.string().trim().max(9000, TOO_LONG).refine(b => inWords(b).length <= 2000, TOO_LONG)
 const poll = z.object({
@@ -51,18 +52,20 @@ function toMessages(db: DB, rows: any[]): Message[] {
   }))
 }
 
-export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: number, conversationId: number) => Attachment; release: (src: string) => void }) {
+export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: number, conversationId: number) => Attachment; release: (src: string) => void }, discordFriends: () => boolean) {
   const r = Router()
   const limitMessages = rateLimiter(15, 10_000, 'You’re sending messages very fast. Take a breath and try again.')
   const limitRequests = rateLimiter(30, 3600_000, 'That’s a lot of friend requests. Try again in an hour.')
+  const limitCodes = rateLimiter(20, 10 * 60_000, 'That’s a lot of codes. Wait a few minutes and try again.')
   const limitReactions = rateLimiter(60, 30_000, 'That’s a lot of reactions. Wait a moment and try again.')
   const limitFinds = rateLimiter(60, 30_000, 'That’s a lot of searches. Wait a moment and try again.')
   /** Who of these a message can ping: nobody who blocked its author. */
-  const pingable = (members: number[], me: number) => { const no = new Set((db.prepare('SELECT user_id FROM barred WHERE other = ?').all(me) as any[]).map(b => b.user_id)); return members.filter(id => id !== me && !no.has(id)).map(id => findUser(db, id)) }
+  const pingable = (members: number[], me: number) => { return db.prepare('SELECT id, username FROM users WHERE id IN (SELECT value FROM json_each(?1)) AND id != ?2 AND id NOT IN (SELECT user_id FROM barred WHERE other = ?2)').all(JSON.stringify(members), me) as unknown as { id: number; username: string }[] }
+  const ownerOf = (c: any): number | null => (c.desk_id ? (db.prepare('SELECT owner_id FROM desks WHERE id = ?').get(c.desk_id) as any)?.owner_id : c.owner_id)
   /** Who a message pings. Only the group's owner (or the shared board's) can ping everyone, `was` keeps that while editing. */
   function pings(c: any, body: string, me: number, members: number[], was = false) {
-    const people = pingable(members, me), owner = c.desk_id ? (db.prepare('SELECT owner_id FROM desks WHERE id = ?').get(c.desk_id) as any)?.owner_id : c.owner_id
-    const everyone = c.type !== 'dm' && (was || owner === me) && meansEveryone(body), ids = everyone ? people.map(p => p.id) : mentioned(body, people)
+    const people = pingable(members, me)
+    const everyone = c.type !== 'dm' && (was || ownerOf(c) === me) && meansEveryone(body), ids = everyone ? people.map(p => p.id) : mentioned(body, people)
     return { ids: ids.length ? JSON.stringify(ids) : null, everyone: everyone ? 1 : null }
   }
   const areFriends = (a: number, b: number) => friendIds(db, a).includes(b)
@@ -92,41 +95,51 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     const me = req.user.id
     const people = (sql: string) => (db.prepare(sql).all(me) as any[]).map(toUser)
     const blocked = people('SELECT u.* FROM barred b JOIN users u ON u.id = b.other WHERE b.user_id = ? ORDER BY b.rowid')
-    const friends: Friend[] = friendIds(db, me).map(id => ({
-      ...toUser(findUser(db, id)), online: hub.online(id),
-    }))
-    const all = (db.prepare(`
+    const friends: Friend[] = people(`SELECT * FROM users WHERE id IN (SELECT addressee FROM friendships WHERE requester = ?1 AND accepted = 1 UNION SELECT requester FROM friendships WHERE addressee = ?1 AND accepted = 1)`).map(u => ({ ...u, online: hub.online(u.id) }))
+    // Everyone is looked up once, however many chats they share with this person.
+    const known = new Map(people('SELECT * FROM users WHERE id IN (SELECT o.user_id FROM members m JOIN members o ON o.conversation_id = m.conversation_id WHERE m.user_id = ?)').map(u => [u.id, u]))
+    const inChat = db.prepare('SELECT user_id FROM members WHERE conversation_id = ? ORDER BY user_id')
+    const waiting = db.prepare(`SELECT count(*) n, count(CASE WHEN mentions IS NOT NULL AND EXISTS (SELECT 1 FROM json_each(mentions) WHERE value = ?3) THEN 1 END) pings
+      FROM (SELECT mentions FROM messages WHERE conversation_id = ?1 AND id > ?2 AND user_id != ?3 AND user_id NOT IN (SELECT other FROM barred WHERE user_id = ?3) ORDER BY id DESC LIMIT 1000)`)
+    const newest = db.prepare('SELECT * FROM messages WHERE conversation_id = ? AND user_id NOT IN (SELECT other FROM barred WHERE user_id = ?) ORDER BY id DESC LIMIT 1')
+    const rows = db.prepare(`
       SELECT c.*, m.last_read, m.favorite, m.muted, d.name desk_name, d.owner_id desk_owner FROM conversations c JOIN members m ON m.conversation_id = c.id LEFT JOIN desks d ON d.id = c.desk_id WHERE m.user_id = ?1
         AND (c.desk_id IS NULL OR EXISTS (SELECT 1 FROM desk_blocks b WHERE b.desk_id = c.desk_id AND json_extract(b.data, '$.type') = 'deskchat'))
-        AND NOT (c.type = 'dm' AND EXISTS (SELECT 1 FROM members o JOIN barred b ON b.user_id = ?1 AND b.other = o.user_id WHERE o.conversation_id = c.id))`).all(me) as any[])
-      .map((c): Conversation => {
-        const { n, pings } = db.prepare(`SELECT count(*) n, count(CASE WHEN EXISTS (SELECT 1 FROM json_each(mentions) WHERE value = ?3) THEN 1 END) pings
-          FROM messages WHERE conversation_id = ?1 AND id > ?2 AND user_id != ?3 AND user_id NOT IN (SELECT other FROM barred WHERE user_id = ?3)`).get(c.id, c.last_read, me) as any
-        const last = db.prepare('SELECT * FROM messages WHERE conversation_id = ? AND user_id NOT IN (SELECT other FROM barred WHERE user_id = ?) ORDER BY id DESC LIMIT 1').get(c.id, me)
-        return {
-          id: c.id, type: c.type, name: c.desk_name ?? c.name, ownerId: c.desk_owner ?? c.owner_id, ...(c.desk_id && { desk: c.desk_id }),
-          members: (db.prepare('SELECT u.* FROM members m JOIN users u ON u.id = m.user_id WHERE m.conversation_id = ?').all(c.id) as any[]).map(toUser),
-          last: last ? toMessages(db, [last])[0] : null,
-          unread: n, pings, favorite: !!c.favorite, muted: MUTED[c.muted] ?? 'no', lastRead: c.last_read,
-          // Pages still open from before 1.30 stop working without it.
-          ...{ seen: {} },
-        }
-      })
-    // Only people who linked Discord see each other here.
-    const suggested = req.user.discord === null ? [] : (db.prepare(`
+        AND NOT (c.type = 'dm' AND EXISTS (SELECT 1 FROM members o JOIN barred b ON b.user_id = ?1 AND b.other = o.user_id WHERE o.conversation_id = c.id))`).all(me) as any[]
+    const last = new Map(toMessages(db, rows.map(c => newest.get(c.id, me)).filter(Boolean)).map(m => [m.conversationId, m]))
+    const all = rows.map((c): Conversation => {
+      const { n, pings } = waiting.get(c.id, c.last_read, me) as any
+      return {
+        id: c.id, type: c.type, name: c.desk_name ?? c.name, ownerId: c.desk_owner ?? c.owner_id, ...(c.desk_id && { desk: c.desk_id }),
+        ...(c.type === 'group' && { closed: !!c.closed, code: c.closed && c.owner_id !== me ? null : c.code }),
+        members: (inChat.all(c.id) as any[]).flatMap(m => known.get(m.user_id) ?? []),
+        last: last.get(c.id) ?? null,
+        unread: n, pings, favorite: !!c.favorite, muted: MUTED[c.muted] ?? 'no', lastRead: c.last_read,
+        // Pages still open from before 1.30 stop working without it.
+        ...{ seen: {} },
+      }
+    })
+    // Friends on Discord, and only as long as VoidSync may read friends lists there. It counts when either of the two lists says so.
+    const suggested = req.user.discord === null || !discordFriends() ? [] : (db.prepare(`
       WITH pals AS (SELECT requester a, addressee b FROM friendships WHERE accepted = 1 UNION SELECT addressee, requester FROM friendships WHERE accepted = 1)
       SELECT u.*, (SELECT count(*) FROM pals p JOIN pals q ON q.a = p.b AND q.b = u.id WHERE p.a = ?1) mutual FROM users u
-      WHERE u.discord_id IS NOT NULL AND u.id != ?1 AND NOT EXISTS (SELECT 1 FROM barred WHERE (user_id = ?1 AND other = u.id) OR (user_id = u.id AND other = ?1))
+      WHERE u.id IN (SELECT other FROM discord_pals WHERE user_id = ?1 UNION SELECT user_id FROM discord_pals WHERE other = ?1) AND u.locked = 0
+        AND NOT EXISTS (SELECT 1 FROM barred WHERE (user_id = ?1 AND other = u.id) OR (user_id = u.id AND other = ?1))
         AND NOT EXISTS (SELECT 1 FROM friendships f WHERE (f.requester = ?1 AND f.addressee = u.id) OR (f.requester = u.id AND f.addressee = ?1))
-      ORDER BY mutual DESC, u.created DESC LIMIT 30`).all(me) as any[]).map((u): Suggested => ({ ...toUser(u), mutual: u.mutual }))
-    res.json({
+      ORDER BY mutual DESC, u.display_name`).all(me) as any[]).map((u): Suggested => ({ ...toUser(u), mutual: u.mutual }))
+    const answer = JSON.stringify({
       friends, conversations: all.filter(c => !c.desk), deskChats: all.filter(c => c.desk), suggested, blocked,
+      askDiscord: req.user.discord !== null && discordFriends() && !findUser(db, me).discord_friends,
       notes: Object.fromEntries((db.prepare('SELECT other, nick, note FROM notes WHERE user_id = ?').all(me) as any[]).map(n => [n.other, { nick: n.nick, note: n.note }])),
       watching: Object.fromEntries(friends.flatMap(f => { const w = hub.watching(f.id); return w ? [[f.id, w]] : [] })),
       online: watcherIds(db, me).filter(id => hub.online(id)),
       incoming: people('SELECT u.* FROM friendships f JOIN users u ON u.id = f.requester WHERE f.addressee = ? AND f.accepted = 0'),
       outgoing: people('SELECT u.* FROM friendships f JOIN users u ON u.id = f.addressee WHERE f.requester = ? AND f.accepted = 0'),
     } satisfies Social)
+    // The same people are in it many times over.
+    res.set({ 'Content-Type': 'application/json; charset=utf-8', Vary: 'Accept-Encoding' })
+    if (answer.length > 4000 && req.acceptsEncodings('gzip')) res.set('Content-Encoding', 'gzip').end(gzipSync(answer, { level: 1 }))
+    else res.end(answer)
   })
 
   r.post('/friends', (req, res) => {
@@ -183,28 +196,74 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
       for (const u of everyone) add.run(c.id, u)
       return c.id as number
     })
-    hub.send(everyone, { t: 'social' })
+    hub.send(everyone, { t: 'social', only: 'chats' })
     res.status(201).json({ id })
   })
 
-  r.patch('/conversations/:id', (req, res) => {
+  /** A group only its owner may change. */
+  function owned(req: { params: any; user: { id: number } }, what: string) {
     const c = membership(idOf(req.params.id), req.user.id)
-    if (c.type !== 'group' || c.owner_id !== req.user.id) throw new HttpError(403, 'Only the group’s owner can rename it.')
-    db.prepare('UPDATE conversations SET name = ? WHERE id = ?').run(parse(z.object({ name: groupName }), req.body).name, c.id)
-    hub.send(memberIds(db, c.id), { t: 'social' })
+    if (c.type !== 'group' || c.owner_id !== req.user.id) throw new HttpError(403, `Only the group’s owner can ${what}.`)
+    return c
+  }
+  const tellChats = (id: number, others: number[] = []) => hub.send([...memberIds(db, id), ...others], { t: 'social', only: 'chats' })
+  // Its name, who may add people, and who owns it.
+  r.patch('/conversations/:id', (req, res) => {
+    const p = parse(z.object({ name: groupName.optional(), closed: z.boolean().optional(), owner: z.number().int().positive().optional() }), req.body)
+    const c = owned(req, p.name !== undefined ? 'rename it' : 'change that')
+    if (p.owner !== undefined && !memberIds(db, c.id).includes(p.owner)) throw new HttpError(404, 'They aren’t in this group anymore.')
+    db.prepare('UPDATE conversations SET name = ?, closed = ?, owner_id = ? WHERE id = ?').run(p.name ?? c.name, Number(p.closed ?? c.closed), p.owner ?? c.owner_id, c.id)
+    tellChats(c.id)
     res.status(204).end()
   })
+  // POST makes a code others can join with, or a new one. DELETE ends it.
+  r.post('/conversations/:id/code', (req, res) => {
+    const c = owned(req, 'make a code'), code = newCode()
+    db.prepare('UPDATE conversations SET code = ? WHERE id = ?').run(code, c.id)
+    tellChats(c.id)
+    res.json({ code })
+  })
+  r.delete('/conversations/:id/code', (req, res) => {
+    const c = owned(req, 'turn off the code')
+    db.prepare('UPDATE conversations SET code = NULL WHERE id = ?').run(c.id)
+    tellChats(c.id)
+    res.status(204).end()
+  })
+  r.post('/conversations/join', (req, res) => {
+    limitCodes(String(req.user.id))
+    const code = parse(z.object({ code: z.string().max(20) }), req.body).code.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^.{4}/, '$&-')
+    const c = db.prepare("SELECT * FROM conversations WHERE code = ? AND type = 'group'").get(code) as any
+    if (!c) throw new HttpError(404, 'No group has this code. Check it, or ask for a new one.')
+    enter(c.id, [req.user.id])
+    res.json({ id: c.id })
+  })
+  r.delete('/conversations/:id/members/:user', (req, res) => {
+    const c = owned(req, 'remove people'), id = idOf(req.params.user)
+    if (id === req.user.id) throw new HttpError(400, 'Leave the group instead.')
+    // The code they may know stops working too.
+    tx(db, () => {
+      db.prepare('DELETE FROM members WHERE conversation_id = ? AND user_id = ?').run(c.id, id)
+      if (c.code) db.prepare('UPDATE conversations SET code = ? WHERE id = ?').run(newCode(), c.id)
+    })
+    tellChats(c.id, [id])
+    res.status(204).end()
+  })
+  function enter(id: number, people: number[]) {
+    const current = memberIds(db, id)
+    if (new Set([...current, ...people]).size > MAX_GROUP) throw new HttpError(400, `Groups hold up to ${MAX_GROUP} people.`)
+    if (people.every(p => current.includes(p))) return
+    // Newcomers start with a clean slate instead of a wall of unread messages.
+    const add = db.prepare(`INSERT OR IGNORE INTO members (conversation_id, user_id, last_read) VALUES (?, ?, (SELECT coalesce(max(id), 0) FROM messages WHERE conversation_id = ?))`)
+    tx(db, () => { for (const u of people) add.run(id, u, id) })
+    tellChats(id)
+  }
   r.post('/conversations/:id/members', (req, res) => {
     const c = membership(idOf(req.params.id), req.user.id)
     if (c.type !== 'group') throw new HttpError(400, c.type === 'desk' ? 'Only people on the shared board can be in this chat.' : 'Start a group to talk with more people.')
     const { members } = parse(z.object({ members: ids }), req.body)
+    if (c.closed && c.owner_id !== req.user.id) throw new HttpError(403, 'In this group, only the owner adds people.')
     requireFriends(req.user.id, members)
-    const current = memberIds(db, c.id)
-    if (new Set([...current, ...members]).size > MAX_GROUP) throw new HttpError(400, `Groups hold up to ${MAX_GROUP} people.`)
-    // Newcomers start with a clean slate instead of a wall of unread messages.
-    const add = db.prepare(`INSERT OR IGNORE INTO members (conversation_id, user_id, last_read) VALUES (?, ?, (SELECT coalesce(max(id), 0) FROM messages WHERE conversation_id = ?))`)
-    tx(db, () => { for (const u of members) add.run(c.id, u, c.id) })
-    hub.send([...current, ...members], { t: 'social' })
+    enter(c.id, members)
     res.status(204).end()
   })
   r.post('/conversations/:id/leave', (req, res) => {
@@ -212,11 +271,12 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     if (c.type !== 'group') throw new HttpError(400, c.type === 'desk' ? 'This chat belongs to the shared board. Leave that instead.' : 'Private chats can’t be left. Remove the friend instead.')
     tx(db, () => {
       db.prepare('DELETE FROM members WHERE conversation_id = ? AND user_id = ?').run(c.id, req.user.id)
-      const heir = memberIds(db, c.id)[0]
+      // Whoever has been here longest.
+      const heir = (db.prepare('SELECT user_id FROM members WHERE conversation_id = ? ORDER BY rowid LIMIT 1').get(c.id) as any)?.user_id
       if (heir === undefined) db.prepare('DELETE FROM conversations WHERE id = ?').run(c.id)
       else if (c.owner_id === req.user.id) db.prepare('UPDATE conversations SET owner_id = ? WHERE id = ?').run(heir, c.id)
     })
-    hub.send([req.user.id, ...memberIds(db, c.id)], { t: 'social' })
+    hub.send([req.user.id, ...memberIds(db, c.id)], { t: 'social', only: 'chats' })
     res.status(204).end()
   })
 
@@ -301,11 +361,11 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     const word = q ? "(holds(body, ?3) OR holds(json_extract(attachment, '$.title'), ?3) OR holds(json_extract(attachment, '$.options'), ?3))" : '?3 = ?3'
     res.json(toMessages(db, db.prepare(`SELECT * FROM messages WHERE conversation_id = ?1 AND id < ?2 AND ${kind} AND ${word} ORDER BY id DESC LIMIT 40`).all(c.id, before, fold(q))))
   })
-  // For everyone, and for good. Only your own, also in a chat you can't write in anymore.
+  // For everyone, and for good. Your own, also in a chat you can't write in anymore, and any in a group you own.
   r.delete('/conversations/:id/messages/:message', (req, res) => {
     const c = membership(idOf(req.params.id), req.user.id), row = messageIn(c.id, idOf(req.params.message))
     if (!row) return void res.status(204).end()
-    if (row.user_id !== req.user.id) throw new HttpError(403, 'You can only delete your own messages.')
+    if (row.user_id !== req.user.id && (c.type === 'dm' || ownerOf(c) !== req.user.id)) throw new HttpError(403, 'You can only delete your own messages.')
     tx(db, () => {
       db.prepare('DELETE FROM messages WHERE id = ?').run(row.id)
       db.prepare('UPDATE messages SET reply_to = NULL WHERE reply_to = ?').run(row.id)

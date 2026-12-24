@@ -1,19 +1,20 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react'
-import { ArrowDown, ArrowLeft, ChevronDown, Ellipsis, Pin, PinOff, Search, Star } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ChevronDown, Ellipsis, Pin, PinOff, Search, Star, UsersRound } from 'lucide-react'
 import type { Conversation, Message as Msg } from '../../../../shared/types.ts'
 import { EmojiPicker } from '../../components/EmojiPicker.tsx'
 import { showCard } from '../../components/ProfileCard.tsx'
 import { PingOffer } from '../../components/Pings.tsx'
 import { Avatar, bannerStyle, IconButton } from '../../components/ui.tsx'
-import { api, errorText } from '../../lib/api.ts'
+import { upTo99 } from '../../lib/crowd.ts'
 import { ART, NOTE, PIC } from '../../lib/drag.ts'
 import type { Spot } from '../../lib/popover.ts'
 import { useSession } from '../../state/session.ts'
-import { loadOlder, openThread, react, gist, pinMessage, setFavorite, titleOf, useSocial } from '../../state/social.ts'
+import { loadOlder, openThread, react, gist, pinMessage, readingUp, setFavorite, titleOf, useSocial } from '../../state/social.ts'
 import { toast } from '../../state/ui.ts'
 import { Composer, type Handle } from './Composer.tsx'
 import { Message, type Actions } from './Message.tsx'
-import { PickFriends } from './PickFriends.tsx'
+import { GroupInfo } from './GroupInfo.tsx'
+import { GroupFace } from './GroupFace.tsx'
 import { Finder } from './Finder.tsx'
 import { muteItem } from './mute.ts'
 import { openMenu } from '../../lib/menu.ts'
@@ -49,10 +50,14 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
   const desk = chat.type === 'desk'
   const here = useSocial(s => chat.members.filter(m => m.id !== me.id && s.online.includes(m.id)).length)
   const starred = chat.favorite ? 'Remove from favourites' : 'Add to favourites'
-  const others = useMemo(() => chat.members.filter(m => m.id !== me.id), [chat.members, me.id])
+  // For pings: whoever wrote last comes first, as they're most likely meant.
+  const others = useMemo(() => { const at = new Map(messages.map((m, i) => [m.userId, i])); return chat.members.filter(m => m.id !== me.id).sort((a, b) => (at.get(b.id) ?? -1) - (at.get(a.id) ?? -1) || a.displayName.localeCompare(b.displayName)) }, [chat.members, me.id, last])
+  const owner = chat.type !== 'dm' && chat.ownerId === me.id
   const writers = Object.entries(typing ?? {}).filter(([, t]) => t > Date.now()).map(([id]) => people.get(+id)?.displayName).filter(Boolean)
 
   useEffect(() => openThread(chat.id), [chat.id])
+  // While reading further up, nothing up there is let go.
+  useEffect(() => { if (atEnd) return; readingUp.add(chat.id); return () => { readingUp.delete(chat.id) } }, [chat.id, atEnd])
   // Someone deleted what was being answered.
   useEffect(() => {
     if (reply && thread && !messages.some(m => m.id === reply.id)) setReply(null)
@@ -104,14 +109,15 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
     const el = list.current!
     stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
     setAtEnd(stick.current)
+    if (!stick.current) readingUp.add(chat.id)
     if (el.scrollTop > 80 || loading.current || !thread || thread.done || !messages.length) return
     loading.current = true
     height.current = el.scrollHeight
     await loadOlder(chat.id)
   }
-  const toEnd = () => { stick.current = true; setAtEnd(true); const el = list.current!; el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }) }
+  const toEnd = () => { stick.current = true; setAtEnd(true); const el = list.current!; /* From far up it goes at once. */ el.scrollTo({ top: el.scrollHeight, behavior: el.scrollHeight - el.scrollTop > 4000 ? 'instant' : 'smooth' }) }
   const firstNew = line === null ? undefined : messages.find(m => m.id > line && m.userId !== me.id)?.id
-  const members = <button className={`btn ghost members ${info ? 'open' : ''}`} aria-expanded={info} onClick={() => setInfo(!info)}>{chat.members.length === 1 ? 'Only you' : `${chat.members.length} members`}{here > 0 && <span className="here">{here} online</span>}<ChevronDown size={15} /></button>
+  const members = <button className={`btn ghost members ${info ? 'open' : ''}`} aria-expanded={info} onClick={() => setInfo(!info)}>{chat.members.length === 1 ? 'Only you' : <><UsersRound size={14} />{chat.members.length}<span className="word"> members</span></>}{here > 0 && <span className="here" title={`${here} online`}>{here}<span className="word"> online</span></span>}<ChevronDown size={15} /></button>
   return (
     <div className={`thread ${over ? 'over' : ''}`} onDragOver={e => { if (!readOnly && accepts(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true) } }}
       onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) }}
@@ -120,7 +126,7 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
       <header className={other?.banner ? 'bannered' : ''} style={bannerStyle(other)}>
         {onBack && <IconButton label="Back to chats" onClick={onBack}><ArrowLeft size={18} /></IconButton>}
         {other ? <button type="button" className="other" title="Show profile" onClick={e => showCard(other, e.currentTarget)}><Avatar user={other} online={friends.find(f => f.id === other.id)?.online ?? false} size={28} /><span><b>{titleOf(chat, me.id)}</b>{other.status && <small>{other.status}</small>}</span></button>
-          : !desk && <b>{titleOf(chat, me.id)}</b>}
+          : !desk && <><GroupFace chat={chat} size={28} /><b title={titleOf(chat, me.id)}>{titleOf(chat, me.id)}</b></>}
         {desk && members}
         {!desk && <button className="icon-btn star" aria-pressed={chat.favorite} aria-label={starred} title={starred} onClick={() => void setFavorite(chat.id, !chat.favorite)}><Star size={17} /></button>}
         <IconButton label="Search and shared media" aria-expanded={finding} onClick={() => setFinding(!finding)}><Search size={17} /></IconButton>
@@ -141,16 +147,16 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
             <Fragment key={m.id}>
               {day && <p className="day">{dayOf(m.createdAt)}</p>}
               {m.id === firstNew && <p className="new-line" role="separator">New messages</p>}
-              <Message m={m} lead={lead || m.id === firstNew} group={chat.type !== 'dm'} people={people} readOnly={readOnly} on={on} />
+              <Message m={m} owner={owner} lead={lead || m.id === firstNew} group={chat.type !== 'dm'} people={people} readOnly={readOnly} on={on} />
             </Fragment>
           )
         })}
-        {writers.length > 0 && <p className="typing"><i /><i /><i />{writers.length > 2 ? 'Several people are' : `${writers.join(' and ')} ${writers.length > 1 ? 'are' : 'is'}`} typing</p>}
+        {writers.length > 0 && <p className="typing"><i /><i /><i />{writers.length > 2 ? `${writers.length} people are` : `${writers.join(' and ')} ${writers.length > 1 ? 'are' : 'is'}`} typing</p>}
       </div>
       <div className="foot">
-      {!atEnd && <button type="button" className="to-end" aria-label="To the newest message" title="To the newest message" onClick={toEnd}><ArrowDown size={18} />{chat.unread > 0 && <b className="badge">{chat.unread}</b>}</button>}
+      {!atEnd && <button type="button" className="to-end" aria-label="To the newest message" title="To the newest message" onClick={toEnd}><ArrowDown size={18} />{chat.unread > 0 && <b className="badge">{upTo99(chat.unread)}</b>}</button>}
       {readOnly ? <p className="readonly dim">You’re not friends anymore, so this chat is read-only.</p> : (
-        <Composer ref={composer} chatId={chat.id} people={others} everyone={chat.type !== 'dm' && chat.ownerId === me.id} focus={focus} reply={reply} replyName={reply && (reply.userId === me.id ? 'yourself' : people.get(reply.userId)?.displayName ?? 'Former member')} onReply={setReply} onSent={() => { stick.current = true; setAtEnd(true); setLine(null) }}
+        <Composer ref={composer} chatId={chat.id} people={others} everyone={owner} focus={focus} reply={reply} replyName={reply && (reply.userId === me.id ? 'yourself' : people.get(reply.userId)?.displayName ?? 'Former member')} onReply={setReply} onSent={() => { stick.current = true; setAtEnd(true); setLine(null) }}
           editing={editing} onEdit={setEditing} onEditLast={() => { const m = messages.findLast(m => m.userId === me.id && m.body && m.attachment?.kind !== 'poll'); if (m) on.edit(m) }} />
       )}
       </div>
@@ -174,29 +180,6 @@ function Pins({ pins, readOnly, onJump }: { pins: Msg[]; readOnly: boolean; onJu
       <button type="button" className="btn ghost" aria-expanded={all} onClick={() => setAll(!all)}>{pins.length} pinned</button>
       {all && <ul>{pins.map(m => <li key={m.id}><button type="button" className="hit" onClick={() => go(m.id)}><span>{gist(m)}</span></button>
         {!readOnly && <IconButton label="Unpin message" onClick={() => void pinMessage(m, false)}><PinOff size={15} /></IconButton>}</li>)}</ul>}
-    </div>
-  )
-}
-
-function GroupInfo({ chat, onLeft }: { chat: Conversation; onLeft: () => void }) {
-  const me = useSession(s => s.me)!
-  const all = useSocial(s => s.friends), online = useSocial(s => s.online)
-  const friends = all.filter(f => !chat.members.some(m => m.id === f.id))
-  const desk = chat.type === 'desk', [picked, pick] = useState<number[]>([])
-  const [name, setName] = useState(chat.name ?? '')
-  const [sure, setSure] = useState(false)
-  const run = async (p: Promise<unknown>, then?: () => void) => { try { await p; then?.() } catch (e) { toast(errorText(e)) } }
-  return (
-    <div className="scroll group-info">
-      {!desk && chat.ownerId === me.id && (
-        <form className="row" onSubmit={e => { e.preventDefault(); void run(api('PATCH', `/conversations/${chat.id}`, { name })) }}>
-          <input value={name} maxLength={50} aria-label="Group name" onChange={e => setName(e.target.value)} /><button className="btn" disabled={!name.trim() || name.trim() === chat.name}>Rename</button></form>
-      )}
-      {chat.members.map(m => <div className="person" key={m.id}><button type="button" className="face-btn" aria-label={`Profile of ${m.displayName}`} onClick={e => showCard(m, e.currentTarget)}><Avatar user={m} online={m.id === me.id || online.includes(m.id)} size={28} /></button><span className="grow"><b>{m.displayName}{m.id === me.id && ' (you)'}</b>{m.status && <small>{m.status}</small>}</span>{m.id === chat.ownerId && <small className="dim">Owner</small>}</div>)}
-      {!desk && friends.length > 0 && <><span className="label">Add friends</span><PickFriends friends={friends} picked={picked} onChange={pick} />
-        {picked.length > 0 && <button className="btn primary" onClick={() => void run(api('POST', `/conversations/${chat.id}/members`, { members: picked }), () => pick([]))}>Add {picked.length} to group</button>}</>}
-      {desk ? <p className="dim">Everyone on this shared board is in here, and nobody else.</p> : sure ? <div className="row"><button className="btn danger" onClick={() => void run(api('POST', `/conversations/${chat.id}/leave`), onLeft)}>Leave for good</button><button className="btn" onClick={() => setSure(false)}>Stay</button></div>
-        : <button className="btn" onClick={() => setSure(true)}>Leave group</button>}
     </div>
   )
 }

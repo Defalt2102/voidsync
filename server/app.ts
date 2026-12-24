@@ -38,7 +38,7 @@ import { relay } from './relay.ts'
 import { feedRoutes, relaying } from './feeds.ts'
 import { createFeeds } from '../sources/index.ts'
 import { keys } from '../sources/keys.ts'
-import { contactIds } from './users.ts'
+import { contactIds, findUser, toUser } from './users.ts'
 import { songs } from './songs.ts'
 import { Watcher } from '../sources/watcher.ts'
 import type { Me } from '../shared/types.ts'
@@ -79,13 +79,17 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   }))
 
   /** A new name, picture or banner shows up at once for everyone who knows this person. */
-  const changed = (me: Me) => { hub.send([me.id], { t: 'me', me }); hub.send([me.id, ...contactIds(db, me.id)], { t: 'social' }) }
+  const changed = (me: Me) => { hub.send([me.id], { t: 'me', me }); hub.send([me.id, ...contactIds(db, me.id)], { t: 'social', user: toUser(findUser(db, me.id)) }) }
   const data = o.dbPath === ':memory:' ? mkdtempSync(join(tmpdir(), 'voidsync-')) : resolve(dirname(o.dbPath))
   const uploads = files(db, o.dbPath === ':memory:' ? data : join(data, 'files'), changed)
   const boss = admin(db, hub)
   const { router, requireUser } = auth(db, {
     signOut: hash => hub.dropSession(hash),
-    change: (me, seen) => (seen ? changed(me) : hub.send([me.id], { t: 'me', me })),
+    change: (me, seen) => {
+      if (seen === 'look') return changed(me)
+      hub.send([me.id], { t: 'me', me })
+      if (seen) hub.send([me.id, ...contactIds(db, me.id)], { t: 'social' })
+    },
     joined: boss.changed, closed: boss.closed,
   })
   const finder = songs(db, boss.youtube, o.youtubeApi)
@@ -95,7 +99,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   const api = express.Router()
   api.use(csrfGuard, express.json({ limit: '300kb' }), boss.gate, router)
   seeing(db, hub)
-  api.use(requireUser, boss.router, bots.router, board(db, hub), uploads.router, social(db, hub, uploads), gifs(db, hub), lists(db, hub), rooms(db, hub, uploads), finder.router, roomChat(db, hub, uploads), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), tiers(db, hub), duels(db, hub), watchlist(db, hub), suggestions(db, hub, join(data, 'suggestions.jsonl')), activity(db, hub), people(db, hub), emoji.router, discord(db, hub, changed).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify, () => !!boss.youtube()), ...(relaying(feeds) ? [relay()] : []))
+  api.use(requireUser, boss.router, bots.router, board(db, hub), uploads.router, social(db, hub, uploads, boss.discordFriends), gifs(db, hub), lists(db, hub), rooms(db, hub, uploads), finder.router, roomChat(db, hub, uploads), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), tiers(db, hub), duels(db, hub), watchlist(db, hub), suggestions(db, hub, join(data, 'suggestions.jsonl')), activity(db, hub), people(db, hub), emoji.router, discord(db, hub, changed, boss.discordFriends).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify, () => !!boss.youtube(), boss.discordFriends), ...(relaying(feeds) ? [relay()] : []))
   // For what happens for everyone at once, such as slideshows on shared boards.
   api.get('/clock', (_req, res) => { res.json({ now: Date.now() }) })
   api.use(() => { throw new HttpError(404, 'There’s nothing at this address.') })

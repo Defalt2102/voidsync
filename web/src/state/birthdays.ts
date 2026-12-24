@@ -1,4 +1,5 @@
 /** When people celebrate, for the birthdays block, its reminders, and a word on the day itself. */
+import { renew } from '../lib/renew.ts'
 import { create } from 'zustand'
 import type { Birthday } from '../../../shared/types.ts'
 import { get } from '../lib/api.ts'
@@ -35,7 +36,10 @@ function greet() {
 }
 let day = today()
 setInterval(() => { if (day !== today()) { day = today(); if (useBirthdays.getState().loaded) greet() } }, 60_000)
-onLive(e => { if (e.t === 'social' && useBirthdays.getState().loaded) void load() })
+onLive(e => {
+  if (e.t !== 'social' || !useBirthdays.getState().loaded) return
+  if (e.user) useBirthdays.setState(s => ({ list: renew(s.list, e.user!) })); else void load()
+})
 onReconnect(() => { if (useBirthdays.getState().loaded) void load() })
 useSession.subscribe((s, p) => {
   if (!s.me && p.me) useBirthdays.setState({ list: [], loaded: false })

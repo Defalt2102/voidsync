@@ -32,7 +32,7 @@ onLive(e => {
   if (!useWatchlist.getState().loaded) return
   if (e.t === 'watched') place(e.id, e.item)
   if (e.t === 'friend-watched') useWatchlist.setState(s => ({ friends: [...s.friends.filter(f => f.user !== e.user || f.show !== e.show), ...(e.at ? [e.at] : [])] }))
-  if (e.t === 'social') void load()
+  if (e.t === 'social' && !e.only && !e.user) void load()
 })
 onReconnect(() => { if (useWatchlist.getState().loaded) void load() })
 useSession.subscribe((s, p) => { if (!s.me && p.me) useWatchlist.setState({ items: {}, friends: [], loaded: false }) })

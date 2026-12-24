@@ -27,9 +27,9 @@ export type Share = 'saved' | 'watched' | 'finished'
 /** Something a friend did. `art` for saved, `url` for watched, `title` and `place` (the checklist) for finished. */
 export interface Activity { id: number; user: User; kind: Share; at: number; art?: Art; url?: string; title?: string; place?: string }
 export interface AdminUser extends User { created: number; admin: boolean; locked: boolean; /** Hasn't replaced the temporary password yet. */ waiting: boolean }
-export interface AdminView { users: AdminUser[]; /** What people see while VoidSync is closed. Null while it's open. */ maintenance: string | null; /** The client ID of the owner's Spotify app. */ spotify: string | null; /** Whether a YouTube key was entered. */ youtube: boolean }
+export interface AdminView { users: AdminUser[]; /** What people see while VoidSync is closed. Null while it's open. */ maintenance: string | null; /** The client ID of the owner's Spotify app. */ spotify: string | null; /** Whether a YouTube key was entered. */ youtube: boolean; /** Whether the owner's Discord app may read friends lists. Null without one. */ discordFriends: boolean | null }
 /** What the server can do, and the limits the browser should know. */
-export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean; maintenance: boolean; /** The client ID accounts link Spotify with. */ spotify: string | null; /** Songs can be searched through the server. */ songs: boolean }
+export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean; maintenance: boolean; /** The client ID accounts link Spotify with. */ spotify: string | null; /** Songs can be searched through the server. */ songs: boolean; /** Linking Discord also asks for the friends list. */ discordFriends: boolean }
 
 export interface Art {
   key: string
@@ -128,6 +128,10 @@ export interface Conversation {
   id: number; type: 'dm' | 'group' | 'desk'; name: string | null; ownerId: number | null
   /** The shared board whose Shared-Chat this is. */
   desk?: number
+  /** Groups: lets others join. Members only get it if they may add people. */
+  code?: string | null
+  /** Groups: only the owner adds people. */
+  closed?: boolean
   members: User[]; last: Message | null; unread: number
   /** How many of the unread messages ping you. */
   pings: number
@@ -140,10 +144,11 @@ export interface Conversation {
 }
 export interface Friend extends User { online: boolean }
 /** Someone else who linked Discord. */
+/** A friend on Discord who isn't one here yet. */
 export interface Suggested extends User { mutual: number }
 /** A watchroom a friend is in. */
 export interface Watching { id: number; name: string; radio?: boolean }
-export interface Social { blocked: User[]; /** Names and notes only you see, by user. */ notes: Record<number, { nick: string; note: string }>; /** Friends in a watchroom who share that. */ watching: Record<number, Watching>; /** Friends and people in your groups who are here right now. */ online: number[];  suggested: Suggested[]; friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[]; /** Those of shared boards. They’re kept apart so they never show up among your chats. */ deskChats: Conversation[] }
+export interface Social { blocked: User[]; /** Names and notes only you see, by user. */ notes: Record<number, { nick: string; note: string }>; /** Friends in a watchroom who share that. */ watching: Record<number, Watching>; /** Friends and people in your groups who are here right now. */ online: number[]; suggested: Suggested[]; /** Linked to Discord before friends lists could be read, so linking again would find friends. */ askDiscord: boolean; friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[]; /** Those of shared boards. They’re kept apart so they never show up among your chats. */ deskChats: Conversation[] }
 
 /** What people own together, and join with a code. */
 export interface Joint { id: number; name: string; code: string; ownerId: number | null; members: User[] }
@@ -325,12 +330,14 @@ export type ServerEvent =
   | { t: 'activity'; entry: Activity }
   | { t: 'activity-gone'; ids: number[] }
   | { t: 'watching'; userId: number; room: Watching | null }
-  | { t: 'social' }
+  /** Friends or chats changed. With `only`, nothing but the chats, with `user`, only how that person looks. */
+  | { t: 'social'; only?: 'chats'; user?: User }
   /** Something in the admin panel changed. */
   | { t: 'admin' }
   | { t: 'maintenance'; message: string | null }
   | { t: 'spotify'; client: string | null }
   | { t: 'songs'; on: boolean }
+  | { t: 'discord-friends'; on: boolean }
   /** Signed out by an admin. */
   | { t: 'out'; why: string }
   | { t: 'read'; conversationId: number }

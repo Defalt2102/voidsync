@@ -8,7 +8,7 @@ import type { Hub } from './hub.ts'
 import { toUser, type JOINTS } from './users.ts'
 import type { Joint, ServerEvent } from '../shared/types.ts'
 
-const MAX_MINE = 50, MAX_PEOPLE = 50
+const MAX_MINE = 50, MAX_PEOPLE = 100
 /** Without characters that look alike. */
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 export const newCode = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('').replace(/^.{4}/, '$&-')

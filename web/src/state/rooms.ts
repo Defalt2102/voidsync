@@ -1,4 +1,5 @@
 /** Watchrooms: what they play, and who's there. The server's clock decides where a video is. */
+import { renew } from '../lib/renew.ts'
 import { create } from 'zustand'
 import type { Room, RoomState } from '../../../shared/types.ts'
 import { api, errorText, get } from '../lib/api.ts'
@@ -86,6 +87,8 @@ export function openRoom(id: number) {
 }
 
 onLive(e => {
+  if (e.t === 'social' && e.only) return
+  if (e.t === 'social' && e.user) { if (loading) again = true; return useRooms.setState(s => ({ rooms: renew(s.rooms, e.user!) })) }
   if (e.t === 'room-jam') { if (loading) again = true; return patch(e.id, () => ({ jam: e.jam })) }
   // Its own radio goes with a shared board.
   if (e.t === 'desk-gone') useRooms.setState(s => ({ rooms: Object.fromEntries(Object.entries(s.rooms).filter(([, r]) => r.desk !== e.id)) }))
