@@ -15,7 +15,7 @@ async function connect(target) {
   let n = 0
   await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('No connection')) })
   ws.onmessage = m => { const d = JSON.parse(m.data), w = waiting.get(d.id); if (w) { waiting.delete(d.id); d.error ? w.no(new Error(d.error.message)) : w.ok(d.result) } }
-  const send = (method, params = {}) => new Promise((ok, no) => { const id = ++n; waiting.set(id, { ok, no }); ws.send(JSON.stringify({ id, method, params })); setTimeout(() => { if (waiting.delete(id)) no(new Error(`${method} took too long`)) }, 20_000) })
+  const send = (method, params = {}) => new Promise((ok, no) => { const id = ++n; waiting.set(id, { ok, no }); ws.send(JSON.stringify({ id, method, params })); setTimeout(() => { if (waiting.delete(id)) no(new Error(`${method} took too long`)) }, 20_000).unref() })
   const run = async (f, ...args) => {
     const r = await send('Runtime.evaluate', { expression: typeof f === 'string' ? f : `(${f})(...${JSON.stringify(args)})`, awaitPromise: true, returnByValue: true, userGesture: true })
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
@@ -39,6 +39,13 @@ export function start(file, args, port, env = {}) {
   return {
     kid, targets, said: () => said,
     page: match => until(`a page with ${match}`, async () => { const t = (await targets()).find(t => t.url.includes(match)); return t && connect(t) }, 30_000),
-    stop: () => new Promise(done => { if (kid.exitCode !== null) return done(); kid.on('exit', done); kid.kill(); setTimeout(() => { kid.kill('SIGKILL'); done() }, 5000) }),
+    /** Asks it to quit, as ending it at once on Windows would lose what isn't on the disk yet, such as a new sign-in. */
+    stop: async () => {
+      if (kid.exitCode !== null) return
+      const gone = new Promise(done => kid.on('exit', () => done(true)))
+      try { const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(), all = await connect({ webSocketDebuggerUrl }); all.send('Browser.close').catch(() => {}) } catch { /* not that far yet */ }
+      if (await Promise.race([gone, pause(8000)])) return
+      kid.kill('SIGKILL'); await gone
+    },
   }
 }

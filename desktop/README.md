@@ -10,7 +10,7 @@ in it without an update. This folder only exists on the branch `desktop`, so `gi
 3. Enter the address you open VoidSync with in your browser, and sign in.
 
 To update, install the newer one over it. To remove it, use Windows' “Installed apps”. Sign-ins and settings stay in
-`%APPDATA%\voidsync-desktop` until you delete that folder.
+`%APPDATA%\VoidSync` until you delete that folder.
 
 ## Where things are
 
