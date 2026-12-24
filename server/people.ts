@@ -39,6 +39,8 @@ export function people(db: DB, hub: Hub) {
     const me = req.user.id, { id } = known(me, idOf(req.params.id))
     if (id === me) throw new HttpError(400, 'You can’t block yourself.')
     db.prepare('INSERT OR IGNORE INTO barred VALUES (?, ?)').run(me, id)
+    for (const n of db.prepare('SELECT key FROM notices WHERE user_id = ? AND by_id = ?').all(me, id) as any[]) hub.unnotify(me, n.key)
+    hub.unnotify(id, `friend:${me}`)
     db.prepare('DELETE FROM friendships WHERE (requester = ?1 AND addressee = ?2) OR (requester = ?2 AND addressee = ?1)').run(me, id)
     hub.send([me, id], { t: 'social' })
     res.status(204).end()

@@ -9,6 +9,8 @@ import './styles/overlays.css'
 import './styles/phone.css'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
+import './lib/app.ts'
+import './lib/go.ts'
 import './state/keys.ts'
 import { boot } from './state/session.ts'
 

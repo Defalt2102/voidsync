@@ -1,0 +1,14 @@
+{
+  "id": "/", "name": "VoidSync", "short_name": "VoidSync", "description": "Art, VTubers and friends on one living canvas.",
+  "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#0c0716", "theme_color": "#0c0716", "categories": ["social", "entertainment"],
+  "icons": [
+    { "src": "/icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Chats", "url": "/?go=chats", "icons": [{ "src": "/icons/192.png", "sizes": "192x192" }] },
+    { "name": "What you missed", "url": "/?go=bell", "icons": [{ "src": "/icons/192.png", "sizes": "192x192" }] }
+  ],
+  "share_target": { "action": "/share", "method": "POST", "enctype": "multipart/form-data", "params": { "title": "title", "text": "text", "url": "url", "files": [{ "name": "files", "accept": ["image/*", "video/*", ".jpg", ".png", ".gif", ".webp", ".mp4", ".webm"] }] } }
+}

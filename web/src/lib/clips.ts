@@ -2,14 +2,16 @@
 import { useCompanion } from './companion.ts'
 import { onServer } from './feeds.ts'
 import { relayed, relayUrl } from './relay.ts'
+import { worker } from './worker.ts'
 import { copyOnServer } from './remoteImage.ts'
 
 let helper: Promise<boolean> | undefined
-/** Starts public/clips.js, once a video is opened. Browsers offer that on https and localhost only, and Firefox plays nothing that comes this way. */
+/** Needs public/sw.js. Browsers offer that on https and localhost only, and Firefox plays nothing that comes this way. */
 const helped = () => (helper ??= (async () => {
   const sw = navigator.serviceWorker
   if (!sw || /Firefox\//.test(navigator.userAgent)) return false
-  const mine = await sw.register('/clips.js')
+  const mine = await worker()
+  if (!mine) return false
   if (!sw.controller) await Promise.race([new Promise(ok => { sw.addEventListener('controllerchange', ok, { once: true }); mine.active?.postMessage('claim') }), new Promise(ok => setTimeout(ok, 4000))])
   return !!sw.controller
 })().catch(() => false).then(on => { if (!on) helper = undefined; return on }))

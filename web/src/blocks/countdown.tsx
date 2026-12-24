@@ -6,7 +6,7 @@ import { Head, Manage, Share, Start, type Kit } from '../components/Joint.tsx'
 import { IconButton, Segmented, Toggle } from '../components/ui.tsx'
 import { nextOf, parts } from '../lib/countdown.ts'
 import { copyItem, offer, shareItem } from '../lib/menu.ts'
-import { AHEAD, readyToRemind } from '../lib/reminders.ts'
+import { AHEAD, askToRemind, useReminded } from '../lib/reminders.ts'
 import { countdowns } from '../state/joints.ts'
 import type { BlockProps } from './registry.ts'
 import './countdown.css'
@@ -33,7 +33,7 @@ function Running({ it, config, setConfig }: { it: Countdown } & Pick<BlockProps,
     was.current = over
   }, [over])
   const bell = config.remind !== undefined && config.remind !== 'off'
-  const remind = () => { if (bell) setConfig({ remind: 'off' }); else if (readyToRemind()) setConfig({ remind: '10' }) }
+  const remind = () => { if (bell) setConfig({ remind: 'off' }); else { askToRemind(); setConfig({ remind: '10' }) } }
   return (
     <div className="joint countdown" onContextMenu={e => offer(e, [{ label: 'Change the time', icon: CalendarClock, run: () => setEditing(true) }, shareItem({ attachment: { countdown: it.id } }), copyItem('Copy code', it.code)])}>
       <Head kit={kit} it={it} share={share} onShare={setShare}>{at && !over && <IconButton label={bell ? 'Don’t remind me' : 'Remind me'} aria-pressed={bell} onClick={remind}>{bell ? <Bell size={16} fill="currentColor" /> : <Bell size={16} />}</IconButton>}</Head>
@@ -58,11 +58,11 @@ function When({ it, onDone }: { it: Countdown; onDone: () => void }) {
   )
 }
 export function Settings({ block, config, setConfig }: BlockProps) {
-  const all = countdowns.use(s => s.all)
+  const all = countdowns.use(s => s.all), reminded = useReminded()
   return <>
     {all[config.id] && <div className="field"><span className="label">{config.remind && config.remind !== 'off' ? <Bell size={14} /> : <BellOff size={14} />} Remind me before</span>
-      <Segmented label={`Remind ${block.id}`} value={String(config.remind ?? 'off')} onChange={remind => { if (remind === 'off' || readyToRemind()) setConfig({ remind }) }} options={[['off', 'Off'], ...AHEAD.map(([v, l]): [string, string] => [v, v === '0' ? 'On time' : l.replace(' minutes', ' min')])]} />
-      <small>Your companion shows the reminder, also while VoidSync is closed.</small></div>}
+      <Segmented label={`Remind ${block.id}`} value={String(config.remind ?? 'off')} onChange={remind => { if (remind !== 'off') askToRemind(); setConfig({ remind }) }} options={[['off', 'Off'], ...AHEAD.map(([v, l]): [string, string] => [v, v === '0' ? 'On time' : l.replace(' minutes', ' min')])]} />
+      <small>{reminded}</small></div>}
     <Manage kit={kit} mine={all} id={config.id} onPick={id => setConfig({ id })} />
   </>
 }

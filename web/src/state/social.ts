@@ -56,7 +56,7 @@ export function setInView(id: number, on: boolean) {
   if (on) inView.add(id); else inView.delete(id)
   if (on && reading(id)) void markRead(id)
 }
-const reading = (id: number) => open.has(id) && (inView.has(id) || !chatOf(id)?.desk) && !document.hidden && document.hasFocus()
+export const reading = (id: number) => open.has(id) && (inView.has(id) || !chatOf(id)?.desk) && !document.hidden && document.hasFocus()
 
 /** Chats being read further up. The others let go of old messages, which come back when scrolling there. */
 export const readingUp = new Set<number>()

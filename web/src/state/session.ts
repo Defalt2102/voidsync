@@ -19,6 +19,8 @@ export const useSession = create<Session>(() => ({
 
 function remembered() { try { return localStorage.getItem('voidsync-look') } catch { return null } }
 /** Also done by theme.js, before anything is on the screen. */
+/** The bar around the page: the title of the app's window, and the top of phones. */
+const paintBar = () => document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor)
 export function paintLook(it: Look) {
   const look = toLook(it), { style, dataset } = document.documentElement
   for (const [k, v] of [['--round', look.round], ['--type', look.text], ['--airy', `${look.clear}%`]] as const) style.setProperty(k, String(v))
@@ -26,12 +28,14 @@ export function paintLook(it: Look) {
   if (look.tint) { dataset.tint = ''; style.setProperty('--th', String(look.tint[0])); style.setProperty('--tc', String(look.tint[1])) } else delete dataset.tint
   try { localStorage.setItem('voidsync-look', JSON.stringify(look)) } catch { /* private mode */ }
   useSession.setState({ look })
+  paintBar()
 }
 
 function paint(theme: Theme) {
   document.documentElement.dataset.theme = theme
   try { localStorage.setItem('voidsync-theme', theme) } catch { /* private mode */ }
   useSession.setState({ theme })
+  paintBar()
 }
 
 /** Everything takes its accent colour from --hue, unless it has its own. */

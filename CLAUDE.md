@@ -14,7 +14,12 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Going around geo-blocks (server / client) | `server/relay.ts` / `web/src/lib/relay.ts` |
 | Browser extension / the page's side of it | `extension/` / `web/src/lib/companion.ts` |
 | The companion in Firefox: manifest / signing (makes `signed/*.xpi`, the guide then offers one click) | `shared/companion.ts` / `scripts/companion.ts`, `.github/workflows/release.yml` |
-| Videos from Danbooru and Gelbooru: ways to them / the player / why it needs a service worker | `web/src/lib/clips.ts`, `fetchVideo` in `server/image.ts` / `web/src/components/ArtVideo.tsx` / `web/public/clips.js` |
+| Videos from Danbooru and Gelbooru: ways to them / the player / why it needs a service worker | `web/src/lib/clips.ts`, `fetchVideo` in `server/image.ts` / `web/src/components/ArtVideo.tsx` / `web/public/sw.js` |
+| VoidSync as an app (Android, Windows): name, icons, shortcuts, "Share" / what runs in the background: notifications, page without connection / installing it | `web/public/manifest.webmanifest`, `web/public/icons/` / `web/public/sw.js`, `web/src/lib/worker.ts` / `web/src/lib/app.ts`, `web/src/components/GetApp.tsx` |
+| Notifications while VoidSync is closed: sending them (makes its own key) / turning them on / who is "here" and gets none (`hub.away`, `here` event) | `server/push.ts` / `web/src/state/push.ts`, `web/src/components/Pings.tsx` / `server/hub.ts`, `mark` in `web/src/state/pings.ts` |
+| The bell: what lands there (`hub.notify`, `unnotify`, `noticed`) / its words / the panel | `server/notices.ts` / `shared/notices.ts` / `web/src/state/notices.ts`, `web/src/components/Bell.tsx` |
+| Where a notification or shortcut leads (`chat:5`, `block:watchlist`, `/?go=`) | `web/src/lib/go.ts` |
+| "Send to VoidSync": the menu in the companion / what arrives, also from Android's "Share" / choosing where it goes | `menus`, `parcel` in `extension/background.js` / `web/src/state/parcel.ts` / `web/src/components/SendTo.tsx` |
 | Which files can be shared, told by their content; cleaning JPEGs | `shared/media.ts` |
 | Overlay for articles, posts, videos | `web/src/lib/inside.ts`, `web/src/components/Viewer.tsx`, `web/src/lib/article.ts` |
 | Files gone after an update of the server, when a page was open | `web/src/lib/fresh.ts` (wrap every lazy `import()` in `part`), `web/src/components/Boundary.tsx` |
@@ -89,7 +94,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Its looks: words and questions answered by themselves / counting Danbooru's tags / filter / answers beside the block, on phones as tabs | `shared/looks.ts` / `sources/looks.ts` / `web/src/lib/looks.ts` / `web/src/blocks/guess/Overview.tsx` |
 | Countdowns (server / client) | `server/countdowns.ts` / `web/src/blocks/countdown.tsx`, `web/src/lib/countdown.ts` |
 | Friend activity (server / client) | `server/activity.ts` (called through `hub.did`) / `web/src/state/activity.ts`, `web/src/components/Shares.tsx` |
-| Reminders | `web/src/lib/reminders.ts` (collects them from the blocks), `extension/background.js` (shows them) |
+| Reminders | `web/src/lib/reminders.ts` (collects them from the blocks), `/reminders` and `due` in `server/notices.ts` (bell, notifications), `extension/background.js` (shows them where there's a companion) |
 | When episodes air, from AniList / the watchlist's order by that | `web/src/lib/releases.ts` / `web/src/lib/airing.ts` |
 | Random pick / stream calendar | `web/src/blocks/pick.tsx`, `random` in `sources/danbooru.ts` / `web/src/blocks/calendar.tsx`, `week` in `sources/streams.ts` |
 | Client state of drawing boards, countdowns, games | `web/src/state/joints.ts` |
@@ -135,7 +140,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 - **Everything happens inside VoidSync.** Show content here, in a block or the viewer. Where a site can't be shown, open a small window with `openWindow`. Never a new tab. Links with `target="_blank"` are caught by `lib/inside.ts`.
 - **Feeds load from the user's own browser and IP.** The server does accounts, boards, chat and friends. It only loads feeds for `DEMO` or `SERVER_FEEDS=1`, and through `/api/relay` for people Danbooru or Pixiv is blocked for. Load those two with `reach` (`lib/relay.ts`), which tries directly first.
 - Files in `sources/` run in browsers too: no Node modules, no `process.env`. Keys come from `sources/keys.ts`.
-- The extension reads fixed addresses only, checks which page asks, and never hands cookies to a page. X's are only copied into a partitioned jar of the same browser. It runs in Firefox too, so check there what an API lacks. After changing it, raise its version in `manifest.json` (the guide then asks those below `ENOUGH` in `CompanionGuide.tsx` to update, so raise that only when needed), and `NEEDS` in `state/x.ts` if X blocks depend on it. Articles are fetched without sign-ins. Keep it that way.
+- The extension reads fixed addresses only, checks which page asks, and never hands cookies to a page. X's are only copied into a partitioned jar of the same browser. It runs in Firefox too, so check there what an API lacks. After changing it, raise its version in `manifest.json` (the guide then asks those below `ENOUGH` in `CompanionGuide.tsx` to update, so raise that only when needed), and `NEEDS` in `state/x.ts` if X blocks depend on it. Articles are fetched without sign-ins. Other sites are only read when someone right-clicks something there and picks “Send to VoidSync”: just that one thing, without sign-ins unless only its own page may load it. Keep it that way.
 - **Avoid changes that need a new companion version or a new `.env` setting.** Each one is work for every user or for the server's owner. First look for a way in the page or the server, with a sensible default. If there is none, it's allowed: say why in the release notes, and keep older companions and existing `.env` files working.
 - `sources/watcher.ts` polls each distinct feed once and pushes changes. Blocks use `useFeed`, which subscribes.
 - Write text sizes and corners in plain `px`. The build makes them follow what people chose.
@@ -145,7 +150,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 - The server runs TypeScript without a build step: no enums, no parameter properties, `.ts` in imports, `import type` for types.
 - Danbooru answers 403 to pictures inside other sites unless the referer is its own. Only the companion can set that, so without it `useWalled` (`remoteImage.ts`) explains instead of showing holes.
 - KLIPY is called from the browser only, never through the server or a cache. Its terms require it.
-- The server never fetches an address supplied by a user, except images and videos on `i.pximg.net`, `cdn.donmai.us` and `img*.gelbooru.com` (`server/image.ts`), the few fixed addresses in `server/relay.ts`, and Discord's API. Bot tokens stay in the database and never reach a browser. The relay never gets a key, cookie or sign-in.
+- The server never fetches an address supplied by a user, except images and videos on `i.pximg.net`, `cdn.donmai.us` and `img*.gelbooru.com` (`server/image.ts`), the few fixed addresses in `server/relay.ts`, the browser makers' push services (`SERVICES` in `server/push.ts`), and Discord's API. Bot tokens stay in the database and never reach a browser. The relay never gets a key, cookie or sign-in.
 
 Check with `npm run typecheck`, `npm test`, `npm run build`. `npm run demo` runs without outside sources.
 

@@ -1,10 +1,12 @@
 import { useEffect, useRef } from 'react'
-import { BellOff, Circle, Clock3, Heart, type LucideIcon, LayoutGrid, Maximize, MessageCircle, Minus, Moon, Plus, Search, Shield, Sun } from 'lucide-react'
+import { Bell, BellOff, Circle, Clock3, Heart, type LucideIcon, LayoutGrid, Maximize, MessageCircle, Minus, Moon, Plus, Search, Shield, Sun } from 'lucide-react'
 import { camera, fit, onCamera, showChat, tidy, zoomAt } from '../state/board.ts'
 import { toggleTheme, updateMe, useSession } from '../state/session.ts'
+import { useUnseen } from '../state/notices.ts'
 import { useUnread } from '../state/social.ts'
 import { useUI } from '../state/ui.ts'
 import { Avatar, IconButton, modes } from './ui.tsx'
+import { upTo99 } from '../lib/crowd.ts'
 import { offer } from '../lib/menu.ts'
 import type { Mode } from '../../../shared/types.ts'
 
@@ -13,11 +15,11 @@ const icons: Record<Mode, LucideIcon> = { on: Circle, away: Clock3, dnd: BellOff
 export function TopBar() {
   const me = useSession(s => s.me)!, theme = useSession(s => s.theme), demo = useSession(s => s.features.demo), closed = useSession(s => s.features.maintenance)
   const online = useUI(s => s.online)
-  const unread = useUnread()
+  const unread = useUnread(), missed = useUnseen()
   const percent = useRef<HTMLSpanElement>(null)
   useEffect(() => onCamera(() => { if (percent.current) percent.current.textContent = `${Math.round(camera.s * 100)}%` }), [])
   const zoom = (f: number) => zoomAt(innerWidth / 2, innerHeight / 2, f)
-  const toggle = (panel: 'follows' | 'profile' | 'admin') => useUI.setState(s => ({ panel: s.panel === panel ? null : panel, section: null }))
+  const toggle = (panel: 'follows' | 'profile' | 'admin' | 'bell') => useUI.setState(s => ({ panel: s.panel === panel ? null : panel, section: null }))
   return (
     <>
       <div className="brand"><img src="/logo.svg" alt="" /><span>VoidSync</span>
@@ -28,7 +30,8 @@ export function TopBar() {
         <IconButton label="Quick search (Ctrl+K)" onClick={() => useUI.setState({ search: true })}><Search size={18} /></IconButton>
         <button className="btn ghost" onClick={() => toggle('follows')}><Heart size={17} /><span>Following</span></button>
         <IconButton className="to-chats-button" label={unread ? `Messages, ${unread} new` : 'Messages'} onClick={() => showChat()}><MessageCircle size={18} />{unread > 0 && <b className="badge" key={unread}>{unread > 99 ? '99+' : unread}</b>}</IconButton>
-        <IconButton label={theme === 'dark' ? 'Use light mode' : 'Use dark mode'} onClick={e => toggleTheme(e.currentTarget.getBoundingClientRect())}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</IconButton>
+        <IconButton className="bell-button" data-new={missed || undefined} key={`bell-${missed > 0}`} label={missed ? `What you missed, ${missed} new` : 'What you missed'} onClick={() => toggle('bell')}><Bell size={18} />{missed > 0 && <b className="badge" key={missed}>{upTo99(missed)}</b>}</IconButton>
+        <IconButton className="to-theme" label={theme === 'dark' ? 'Use light mode' : 'Use dark mode'} onClick={e => toggleTheme(e.currentTarget.getBoundingClientRect())}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</IconButton>
         {me.admin && <IconButton label="Admin" onClick={() => toggle('admin')}><Shield size={18} /></IconButton>}
         <button className="me" aria-label="Your profile" title="Your profile" onClick={() => toggle('profile')}
           onContextMenu={e => offer(e, (Object.keys(modes) as Mode[]).map(mode => ({ label: mode === me.mode ? `${modes[mode]} (now)` : modes[mode], icon: icons[mode], run: () => updateMe({ mode }) })))}><Avatar user={me} online={me.mode === 'on' ? undefined : true} size={32} /></button>

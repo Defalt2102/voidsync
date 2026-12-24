@@ -264,7 +264,16 @@ export interface Bot {
   total: number; left: number
 }
 
+export type NoticeKind = 'ping' | 'request' | 'friend' | 'group' | 'invite' | 'remind'
+/** A line under the bell. What it says: shared/notices.ts. */
+export interface Notice { key: string; kind: NoticeKind; user?: User; what: string; text: string; /** Where a click leads: web/src/lib/go.ts. */ go: string; count: number; at: number; seen: boolean }
+
 export type ServerEvent =
+  /** `say`: a reminder they asked for, and they're here to see it. */
+  | { t: 'notice'; notice: Notice; say?: boolean }
+  /** Without a key, all of them. */
+  | { t: 'notices-seen'; key?: string }
+  | { t: 'notice-gone'; key: string | null }
   /** Only to the admin whose they are. */
   | { t: 'bots'; bots: Bot[] }
   | { t: 'message'; message: Message; from: User }
@@ -357,6 +366,8 @@ export type ServerEvent =
   | { t: 'feed'; feed: string; page: Page<any> }
 /** Sent from browser to server. */
 export type ClientEvent =
+  /** Whether someone is looking at this tab. */
+  | { t: 'here'; on: boolean }
   | { t: 'typing'; conversationId: number }
   /** The complete set of feeds this tab shows, as "kind?query". */
   | { t: 'watch'; feeds: string[] }

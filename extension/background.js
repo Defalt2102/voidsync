@@ -3,6 +3,7 @@
  * With your sign-ins, only the addresses below can be read, so a connected page
  * never gets at anything else on these sites, such as your messages or settings.
  * Articles are read without any sign-in, and never from your home network.
+ * What you send to VoidSync with a right-click is the one thing read from other sites.
  */
 const ROUTES = [
   { host: 'danbooru.donmai.us', paths: /^\/(posts|autocomplete)\.json$/, cookies: true },
@@ -226,6 +227,61 @@ chrome.notifications.onClicked.addListener(async name => {
 })
 chrome.notifications.onClosed.addListener(name => void chrome.storage.local.remove(`shown ${name}`))
 
+/**
+ * "Send to VoidSync": a right-click on a picture, a link or a page of any site. Only what was clicked is read, and only then. It waits here
+ * until the connected page asks for it, once, and is gone after that. Where it goes is chosen there.
+ */
+let parcel = null
+const SEND = { image: 'Send picture to VoidSync', link: 'Send link to VoidSync', page: 'Send this page to VoidSync' }
+async function menus(on) {
+  await chrome.contextMenus.removeAll()
+  if (on) for (const [id, title] of Object.entries(SEND)) chrome.contextMenus.create({ id, title, contexts: [id], documentUrlPatterns: ['http://*/*', 'https://*/*'] })
+}
+const packed = async res => {
+  const bytes = new Uint8Array(await res.arrayBuffer()), type = (res.headers.get('content-type') ?? '').split(';')[0]
+  if (!res.ok || !type.startsWith('image/') || !bytes.length || bytes.length > MAX) return null
+  let raw = ''
+  for (let i = 0; i < bytes.length; i += 32768) raw += String.fromCharCode(...bytes.subarray(i, i + 32768))
+  return { type, base64: btoa(raw) }
+}
+/** Runs in the page that was clicked, for pictures only that page may load. */
+async function fromPage(url) {
+  try {
+    const blob = await (await fetch(url)).blob()
+    if (!blob.type.startsWith('image/') || blob.size > 20 * 1024 * 1024) return null
+    return await new Promise(ok => { const r = new FileReader(); r.onload = () => ok({ type: blob.type, base64: String(r.result).split(',')[1] }); r.onerror = () => ok(null); r.readAsDataURL(blob) })
+  } catch { return null }
+}
+async function pictureAt(url, tab, frame) {
+  const u = new URL(url)
+  if (u.protocol === 'data:' || isPublic(u)) try { const p = await packed(await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(15_000) })); if (p) return p } catch { /* the page may */ }
+  return (await chrome.scripting.executeScript({ target: { tabId: tab, frameIds: [frame ?? 0] }, func: fromPage, args: [url] }).catch(() => []))[0]?.result ?? null
+}
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  // Asked first, while the click still counts. Usually it was allowed when connecting.
+  const may = info.menuItemId === 'image' ? chrome.permissions.request({ origins: ['https://*/*'] }).catch(() => false) : null
+  await may
+  const list = await sites()
+  if (!list.length || !tab) return
+  const picture = info.menuItemId === 'image' ? await pictureAt(info.srcUrl, tab.id, info.frameId) : null
+  const page = info.pageUrl ?? tab.url, src = /^https?:/.test(info.srcUrl ?? '') ? info.srcUrl : undefined
+  // With a picture goes the page it's from, or the post it leads to on sites that show many.
+  const link = info.menuItemId === 'link' ? info.linkUrl : info.menuItemId === 'image' ? (picture ? (/^https:\/\/(danbooru\.donmai\.us\/posts\/|gelbooru\.com\/index\.php\?.*s=view)/.test(info.linkUrl ?? '') ? info.linkUrl : page) : src ?? page) : page
+  const open = (await Promise.all(list.map(s => chrome.tabs.query({ url: `${s.replace(/:\d+$/, '')}/*` })))).flat().filter(t => t.url && list.includes(new URL(t.url).origin)).sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0]
+  parcel = { at: Date.now(), to: open ? new URL(open.url).origin : list[0], what: { ...(picture && { picture }), src, link, title: info.menuItemId === 'link' ? info.linkText ?? '' : (tab.title ?? '') } }
+  if (!open) return void chrome.tabs.create({ url: list[0] })
+  await chrome.tabs.update(open.id, { active: true }); await chrome.windows.update(open.windowId, { focused: true })
+  // A page with the companion's older script asks once it's loaded again.
+  chrome.tabs.sendMessage(open.id, { sent: true }, { frameId: 0 }).catch(() => chrome.tabs.reload(open.id))
+})
+/** Handed over once, to the page it's meant for. */
+function handOver(origin) {
+  if (!parcel || parcel.to !== origin) return { parcel: null }
+  const { at, what } = parcel
+  parcel = null
+  return { parcel: Date.now() - at < 5 * 60_000 ? what : null }
+}
+
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   (async () => {
     // A link clicked in X's page, inside a connected VoidSync page.
@@ -234,7 +290,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       return (await sites()).includes(to) ? { to, url: await unwrap(m.leave).catch(() => m.leave) } : {}
     }
     if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || !(await sites()).includes(sender.origin)) return { error: 'This page isn’t connected.' }
-    return m.hello ? { version: chrome.runtime.getManifest().version } : m.x ? prepareX(sender, m.x) : Array.isArray(m.reminders) ? remember(sender.origin, m.reminders) : m.article ? article(m.url) : load(m)
+    return m.hello ? { version: chrome.runtime.getManifest().version } : m.take ? handOver(sender.origin) : m.x ? prepareX(sender, m.x) : Array.isArray(m.reminders) ? remember(sender.origin, m.reminders) : m.article ? article(m.url) : load(m)
   })().then(reply, e => reply({ error: e.message }))
   return true
 })
@@ -270,6 +326,7 @@ async function rules(list) {
 async function apply() {
   const list = await sites()
   await rules(list)
+  await menus(list.length > 0)
   const matches = [...new Set(list.map(s => { const u = new URL(s); return `${u.protocol}//${u.hostname}/*` }))]
   await chrome.scripting.unregisterContentScripts()
   const x = { matches: [`${X}/*`], allFrames: true, runAt: 'document_start' }

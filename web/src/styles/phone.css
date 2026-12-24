@@ -14,7 +14,7 @@
   .brand { left: 14px; top: 13px }
   .brand em:not(.warn) { display: none }
   .bar.top { right: 8px; top: 6px; padding: 3px; box-shadow: none; background: none; border-color: transparent }
-  .bar.top .btn span, .bar.top .to-chats-button { display: none }
+  .bar.top .btn span, .bar.top .to-chats-button, .bar.top .to-theme { display: none }
   .bar.top .btn { padding: 8px 9px }
 
   .strip { position: fixed; z-index: 19; top: var(--head); left: 0; right: 0; height: var(--strip); display: flex; align-items: center; gap: 6px; padding: 0 12px; overflow-x: auto; scrollbar-width: none }

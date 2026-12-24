@@ -9,11 +9,12 @@ import { toggleFollow, useLibrary } from '../state/library.ts'
 import { useSession } from '../state/session.ts'
 import { useUI } from '../state/ui.ts'
 import { part } from '../lib/fresh.ts'
+import { Bell } from './Bell.tsx'
 import { Back, Profile, sectionName } from './Profile.tsx'
 import { IconButton, spring, SuggestInput } from './ui.tsx'
 
 const Admin = lazy(() => part(() => import('./Admin.tsx')).then(m => ({ default: m.Admin })))
-const titles = { follows: 'Following', admin: 'Admin' }
+const titles = { follows: 'Following', admin: 'Admin', bell: 'What you missed' }
 
 type Found = { value: string; label: string }
 const byTag = async (raw: string) => {
@@ -91,7 +92,7 @@ export function SidePanel() {
         <motion.aside key="panel" className="side" aria-label={title} initial={{ x: '110%' }} animate={{ x: 0 }} exit={{ x: '110%' }} transition={{ type: 'spring', stiffness: 340, damping: 34 }}>
           <header>{panel === 'profile' && section && <Back from={section} />}<h2>{title}</h2><IconButton label="Close" onClick={close}><X size={18} /></IconButton></header>
           {panel === 'profile' ? <Profile /> : <div className="scroll pad">
-            {panel === 'admin' ? <Suspense><Admin /></Suspense> : <>
+            {panel === 'bell' ? <Bell /> : panel === 'admin' ? <Suspense><Admin /></Suspense> : <>
               <p className="dim">Blocks set to “Following” show new work from everything listed here.</p>
               {(Object.keys(sources) as FollowSource[]).map(s => <Follows key={s} source={s} />)}
             </>}

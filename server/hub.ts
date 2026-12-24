@@ -5,6 +5,8 @@ import type { Activity, ClientEvent, ServerEvent, Share, Watching } from '../sha
 import { sessionFrom } from './auth.ts'
 import type { DB } from './db.ts'
 import { sameOrigin } from './http.ts'
+import type { News } from './notices.ts'
+import type { PushMessage } from './push.ts'
 import { watcherIds } from './users.ts'
 import type { Watcher } from '../sources/watcher.ts'
 
@@ -43,7 +45,19 @@ export class Hub {
   heard: (ids: Iterable<number>, event: ServerEvent) => void = () => {}
   /** Set by admin.ts. False for people VoidSync is closed for. */
   welcome: (id: number) => boolean = () => true
+  /** Set by notices.ts. Puts something under people's bell and, unless `tell` is false, sends it to those who are away. */
+  notify: (ids: Iterable<number>, n: News, tell?: boolean) => void = () => {}
+  /** Takes it away again, or marks it as seen. */
+  unnotify: (id: number, key: string) => void = () => {}
+  noticed: (id: number, key: string) => void = () => {}
+  /** To the browsers of those who are away: not looking at VoidSync anywhere, and fine with being disturbed. */
+  push: (ids: Iterable<number>, m: PushMessage) => void = () => {}
+  away: (id: number) => boolean = () => false
+  /** Connections of pages someone is looking at. */
+  private looking = new Set<WebSocket>()
   constructor(db: DB, watcher: Watcher) { this.db = db; this.watcher = watcher }
+
+  attending(id: number) { return [...this.sockets.get(id)?.keys() ?? []].some(ws => this.looking.has(ws)) }
 
   online(id: number) { return this.sockets.has(id) }
 
@@ -106,6 +120,7 @@ export class Hub {
       try {
         const m = JSON.parse(String(raw)) as ClientEvent
         if (m.t === 'watch' && Array.isArray(m.feeds)) return this.watcher.set(ws, m.feeds.filter(f => typeof f === 'string').slice(0, 60))
+        if (m.t === 'here') return void (m.on === true ? this.looking.add(ws) : this.looking.delete(ws))
         if (m.t === 'rooms' && Array.isArray(m.ids)) return this.onRooms(ws, id, m.ids.filter(Number.isInteger).slice(0, 20), m.cast)
         if (m.t === 'seeing' && Array.isArray(m.what)) return this.onSeeing(ws, id, m.what.filter(w => typeof w === 'string').slice(0, 60))
         if (m.t === 'ink' || m.t === 'cursor' || m.t === 'gallery-shift' || m.t === 'signal') {
@@ -121,6 +136,7 @@ export class Hub {
     })
     ws.on('close', () => {
       this.watcher.set(ws, [])
+      this.looking.delete(ws)
       this.onRooms(ws, id, [])
       group.delete(ws)
       this.onSeeing(ws, id, [])

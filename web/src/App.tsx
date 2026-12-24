@@ -11,6 +11,7 @@ import { Lightbox } from './components/Lightbox.tsx'
 import { Phone, usePhone } from './components/Phone.tsx'
 import { ProfileCard } from './components/ProfileCard.tsx'
 import { QuickSearch } from './components/QuickSearch.tsx'
+import { SendTo } from './components/SendTo.tsx'
 import { SidePanel } from './components/SidePanel.tsx'
 import { Sky } from './components/Sky.tsx'
 import { useLooking } from './components/Shared.tsx'
@@ -31,6 +32,7 @@ import { loadBoard } from './state/board.ts'
 import { loadEmotes } from './state/emotes.ts'
 import { loadGifs } from './state/gifs.ts'
 import { loadLibrary } from './state/library.ts'
+import { loadNotices, useNotices } from './state/notices.ts'
 import { useRadio } from './state/radio.ts'
 import { boot, useSession } from './state/session.ts'
 import { loadSocial, useDeskUnread, useUnread } from './state/social.ts'
@@ -47,11 +49,14 @@ export function App() {
   const { ready, error, closed } = useSession()
   const id = useSession(s => (s.me?.mustChange ? undefined : s.me?.id)), choosing = useSession(s => s.me?.mustChange)
   const unread = useUnread() + useDeskUnread()
+  // Requests and pings in chats are counted already. The icon of the app shows it all.
+  const waiting = unread + useNotices(s => s.list.filter(n => !n.seen && !['request', 'ping'].includes(n.kind)).length)
+  useEffect(() => { void (waiting && id ? navigator.setAppBadge?.(waiting) : navigator.clearAppBadge?.())?.catch(() => {}) }, [waiting, id])
   useEffect(() => { document.title = unread ? `(${unread}) VoidSync` : 'VoidSync' }, [unread])
   useEffect(() => {
     if (!id) return
     // Blocks can show up before the library and chats have arrived.
-    for (const load of [loadBoard, loadLibrary, loadSocial, loadAlbums, loadGifs, loadEmotes]) load().catch(e => toast(errorText(e)))
+    for (const load of [loadBoard, loadLibrary, loadSocial, loadAlbums, loadGifs, loadEmotes, loadNotices]) load().catch(e => toast(errorText(e)))
   }, [id])
 
   const still = useSession(s => s.look.calm)
@@ -64,7 +69,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion={still ? 'always' : 'user'}>
-      {id ? <><Canvas /><TopBar /><VoidDock /><Places /><Tuner /><Templates /><QuickSearch /><SidePanel /><Lightbox /><Viewer /><WhatsNew /><Welcome /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
+      {id ? <><Canvas /><TopBar /><VoidDock /><Places /><Tuner /><Templates /><QuickSearch /><SidePanel /><Lightbox /><Viewer /><WhatsNew /><Welcome /><SendTo /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
         <main className="offline"><p>{error}</p><button className="btn primary" onClick={() => void boot()}>Try again</button></main>
       )}
       <Toasts />

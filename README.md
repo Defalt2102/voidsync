@@ -38,6 +38,9 @@ npm start        # http://localhost:3000
 - **Drawing boards, radios, countdowns and a guessing game** to share the same way. The game's characters come from AniList.
 - **Friend activity** shows what friends saved, watched or finished. Nobody shares anything until they turn it on.
 - **Watchrooms** to watch videos together, shared the same way. Playing, pausing and jumping happen for everyone. YouTube, Vimeo, Twitch videos and video files stay in step.
+- **As an app** on Android and Windows, with its own icon and window: open *VoidSync as an app* in your profile. Pictures and links from other Android apps can be shared straight into it.
+- **Notifications** for messages, pings, friend requests and reminders, even while VoidSync is closed, and a **bell** that keeps what you missed.
+- **Send to VoidSync:** right-click a picture, link or page on any site and choose a chat, folder or board. Takes the companion.
 - **Everything is live.** New posts, messages and layout changes reach every open tab and device by themselves.
 - Accounts with cookie sessions, dark and light mode, keyboard control, and a layout for phones: one block at a time, swipe to the next.
 
@@ -64,7 +67,7 @@ Updates work the same way and replace the old version. To connect the companion 
 
 It also shows the reminders you set for streams and countdowns, even while VoidSync is closed.
 
-The companion only answers pages you connect this way. With your sign-ins it reads a short, fixed list of addresses ([background.js](extension/background.js)); articles are read without any sign-in. Connect only VoidSync servers you trust.
+The companion only answers pages you connect this way. With your sign-ins it reads a short, fixed list of addresses ([background.js](extension/background.js)); articles are read without any sign-in. From other sites it only reads what you right-click and send to VoidSync. Connect only VoidSync servers you trust.
 
 | Source | Without an account | With your account |
 | --- | --- | --- |
@@ -104,6 +107,8 @@ Both are optional and set up once per server, in `.env`.
 ## Hosting
 
 VoidSync needs a server that keeps running; static hosting such as GitHub Pages can't run it. Put it behind HTTPS and set `TRUST_PROXY=1` when a reverse proxy sits in front, so session cookies are marked secure. Your proxy must allow WebSockets on `/ws`. The database and uploaded files are in `DATA_DIR`; back up that folder. Uploads are limited to `MAX_UPLOAD_MB` (50) each and 2 GB per person; bigger files are sent in pieces under 1 MB, so the usual limits of a reverse proxy don't matter.
+
+Installing VoidSync as an app and notifications while it's closed only work over HTTPS; browsers insist on that. There's nothing to set up: the server makes its own key for notifications and sends them, encrypted, through the services of the browsers' makers (Google, Mozilla, Microsoft, Apple), so it has to be allowed to reach the internet.
 
 `npm run admin -- NAME` on the server makes an account an admin (in Docker: `docker compose exec voidsync node server/link-admin.ts NAME`). Admins can reset passwords, lock accounts and close VoidSync for maintenance. Add `--remove` to take it back.
 

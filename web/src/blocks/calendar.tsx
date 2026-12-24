@@ -5,8 +5,7 @@ import type { Stream } from '../../../shared/types.ts'
 import { IconButton, Segmented, Toggle } from '../components/ui.tsx'
 import type { Link } from '../lib/channels.ts'
 import { copyItem, offer, shareItem, windowItem } from '../lib/menu.ts'
-import { AHEAD, canRemind, readyToRemind } from '../lib/reminders.ts'
-import { useCompanion } from '../lib/companion.ts'
+import { AHEAD, askToRemind, useReminded } from '../lib/reminders.ts'
 import { relative, useNow } from '../lib/time.ts'
 import { address, useFeed } from '../lib/useFeed.ts'
 import { playVideo, useBoard } from '../state/board.ts'
@@ -38,7 +37,7 @@ export function View({ config, setConfig }: BlockProps) {
     // Those that are over are cleared on the way.
     const rest = Object.fromEntries(Object.entries(marks).filter(([url, m]) => url !== s.url && m.at > Date.now() - 86_400_000))
     if (marks[s.url]) return setConfig({ remind: rest })
-    if (readyToRemind()) setConfig({ remind: { ...rest, [s.url]: { at: Date.parse(s.start), title: `${s.channel}: ${s.title}`.slice(0, 200) } } })
+    askToRemind(); setConfig({ remind: { ...rest, [s.url]: { at: Date.parse(s.start), title: `${s.channel}: ${s.title}`.slice(0, 200) } } })
   }
   const Row = (s: Stream) => {
     const at = Date.parse(s.start), on = !!marks[s.url]
@@ -62,11 +61,11 @@ export function View({ config, setConfig }: BlockProps) {
   )
 }
 export function Settings({ block, config, setConfig }: BlockProps) {
-  const holodex = useHolodex(), version = useCompanion(s => s.version)
+  const holodex = useHolodex(), reminded = useReminded()
   return <>
     <p className="dim">Shows the YouTube channels you follow and those in your streams blocks. Twitch and Kick don’t announce streams in a way VoidSync can read.</p>
     <div className="field"><span className="label">Remind me before</span><Segmented label={`Ahead ${block.id}`} value={String(config.ahead ?? '10')} onChange={ahead => setConfig({ ahead })} options={AHEAD.map(([v, l]): [string, string] => [v, v === '0' ? 'On time' : l.replace(' minutes', ' min')])} />
-      <small>{canRemind(version) ? 'Your companion shows the reminder, also while VoidSync is closed.' : 'Reminders are shown by the companion, version 1.7 or newer.'}</small></div>
+      <small>{reminded}</small></div>
     {holodex ? <><Toggle label="Every VTuber" hint="Next to your own channels, from Holodex." on={!!config.everyone} onChange={everyone => setConfig({ everyone })} />
       {config.everyone && <label className="field"><span className="label">Agency</span><select value={config.org ?? ''} onChange={e => setConfig({ org: e.target.value })}><option value="">All VTubers</option>{['Hololive', 'Nijisanji', 'VSpo', 'Phase Connect', 'Independents'].map(o => <option key={o}>{o}</option>)}</select></label>}</>
       : <p className="dim">Without a Holodex key, only the next stream of each channel is known. With one, added under Connections in your settings, you see everything they have planned.</p>}

@@ -11,6 +11,7 @@ import { Friends } from './chat/Friends.tsx'
 import { Seek } from './chat/Seek.tsx'
 import { NewGroup } from './chat/NewGroup.tsx'
 import { Thread } from './chat/Thread.tsx'
+import { useUI } from '../state/ui.ts'
 import type { BlockProps } from './registry.ts'
 import './chat.css'
 
@@ -27,6 +28,9 @@ export function View({ config, setConfig }: BlockProps) {
     ro.observe(root.current!)
     return () => ro.disconnect()
   }, [])
+  // A friend request was clicked elsewhere.
+  const wanted = useUI(s => s.friends)
+  useEffect(() => { if (wanted) { useUI.setState({ friends: false }); setTab('friends'); setConfig({ open: null }) } }, [wanted])
   const current = conversations.find(c => c.id === config.open)
   const [focus, setFocus] = useState(0)
   const open = (id: number | null) => { setConfig({ open: id }); setFocus(n => (id ? n + 1 : 0)); if (id) setTab('chats') }

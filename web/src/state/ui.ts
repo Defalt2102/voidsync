@@ -10,11 +10,11 @@ export type View = { url: string } & (
   | { kind: 'tweet'; id: string }
   | { kind: 'image'; src: string; title: string })
 export interface Toast { id: number; text: string; action?: { label: string; run: () => void } }
-export type Section = 'all' | 'connections' | 'notifications' | 'privacy' | 'account'
+export type Section = 'all' | 'connections' | 'app' | 'notifications' | 'privacy' | 'account'
 interface UI {
   online: boolean
   toasts: Toast[]
-  panel: 'follows' | 'profile' | 'admin' | null
+  panel: 'follows' | 'profile' | 'admin' | 'bell' | null
   /** The page of your profile. `null` is its start, `all` the list of categories. */
   section: Section | null
   voidOpen: boolean
@@ -40,10 +40,12 @@ interface UI {
   shared: boolean
   /** On a phone: the chat over the blocks, and which one. */
   chat: { open: number | null } | null
+  /** The chat block shows friends and requests next. */
+  friends: boolean
   /** On a phone: the list of boards. */
   places: boolean
 }
-export const useUI = create<UI>(() => ({ online: true, toasts: [], panel: null, section: null, voidOpen: false, spot: null, drag: null, lightbox: null, viewer: null, notes: false, welcome: false, search: false, guide: false, discord: false, templates: false, shared: false, chat: null, places: false }))
+export const useUI = create<UI>(() => ({ online: true, toasts: [], panel: null, section: null, voidOpen: false, spot: null, drag: null, lightbox: null, viewer: null, notes: false, welcome: false, search: false, guide: false, discord: false, templates: false, shared: false, chat: null, friends: false, places: false }))
 export const openProfile = (section: Section | null = null) => useUI.setState({ panel: 'profile', section })
 whenStatus(online => useUI.setState({ online }))
 

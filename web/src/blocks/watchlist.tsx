@@ -9,11 +9,10 @@ import { Bookmark, Check, CheckCheck, Clapperboard, ExternalLink, Plus, Trash2, 
 import type { Friend, Watched, WatchState } from '../../../shared/types.ts'
 import { Avatar, IconButton, Segmented, spring, Toggle } from '../components/ui.tsx'
 import { behind, day, sections } from '../lib/airing.ts'
-import { useCompanion } from '../lib/companion.ts'
 import { openWindow } from '../lib/inside.ts'
 import { copyItem, offer, openMenu, type Item } from '../lib/menu.ts'
 import { useShows, watchShows, type Pick, type Show } from '../lib/releases.ts'
-import { canRemind, readyToRemind } from '../lib/reminders.ts'
+import { askToRemind, useReminded } from '../lib/reminders.ts'
 import { relative, useNow } from '../lib/time.ts'
 import { deskId } from '../state/desks.ts'
 import { updateMe, useSession } from '../state/session.ts'
@@ -86,9 +85,9 @@ function Row({ i, own, drop, with: others }: { i: Watched; own: boolean; drop?: 
   )
 }
 export function Settings({ block, config, setConfig }: BlockProps) {
-  const me = useSession(s => s.me!), version = useCompanion(s => s.version), shared = !!deskId(block.board)
+  const me = useSession(s => s.me!), reminded = useReminded(), shared = !!deskId(block.board)
   return <>
-    <Toggle label="Remind me when an episode airs" hint={canRemind(version) ? `For what you’re watching${shared ? ', what this board watches together' : ''} and the first episode of what you planned. Your companion shows it, also while VoidSync is closed.` : 'The companion shows reminders, version 1.7 or newer.'} on={!!config.remind} onChange={on => { if (!on || readyToRemind()) setConfig({ remind: on }) }} />
+    <Toggle label="Remind me when an episode airs" hint={`For what you’re watching${shared ? ', what this board watches together' : ''} and the first episode of what you planned. ${config.remind ? reminded : 'Without this, new episodes of what you’re watching only appear under the bell.'}`} on={!!config.remind} onChange={on => { if (on) askToRemind(); setConfig({ remind: on }) }} />
     <Toggle label="Show friends how far I am" hint="Only the episode number, and only for shows they have on their list too." on={me.progress} onChange={progress => void updateMe({ progress })} />
     {shared && <p className="dim">Everyone on this board sees the shows under “Together”. The other lists and your progress are your own.</p>}
     <p className="dim">Friends’ pictures on the bar show how far they are. The lighter part is what has aired so far. Dates come from AniList and are for the first broadcast in Japan. Streaming sites may take a little longer.</p>

@@ -1,5 +1,37 @@
 # Release notes
 
+## 1.60.0
+
+### VoidSync as an app
+- **Install it on Android and Windows**, with its own icon and window
+  - In your profile under “VoidSync as an app”
+  - On Windows, use Edge or Chrome. Opera and Firefox can’t install websites
+- **Share into it on Android**: pictures and links from other apps, straight to a chat, folder or board
+
+---
+
+### Notifications while it’s closed
+- **Private messages, pings, requests and reminders** reach you without VoidSync being open
+  - Turn it on for each device, in your profile under “Notifications”
+  - Quiet while you’re in VoidSync, on “Do not disturb”, or in muted chats
+  - Encrypted, so only your browser can read them
+- **Reminders no longer need the companion**
+
+---
+
+### A bell for what you missed
+- **Pings, friend requests, invitations and reminders** in one list, at the top right
+  - Several pings from one chat become one line
+  - New episodes of what you’re watching show up there, too
+
+---
+
+### Send to VoidSync
+- **Right-click a picture, link or page on any site** and pick a chat, folder or board
+  - Posts from Danbooru and Gelbooru arrive as artworks, with artist and tags
+  - Needs companion 1.11, as only the companion can add to your browser’s menu. Update it in your profile under “Connections”, if you want this
+  - Everything else works with the one you have
+
 ## 1.59.0
 
 ### Themes

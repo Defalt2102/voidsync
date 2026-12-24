@@ -21,7 +21,7 @@ const snoozed = () => { try { return Number(localStorage.getItem(LATER)) > Date.
 /** Older ones are asked to update. Raise it only when most people need what's new, and otherwise ask where it's missing, as the radio's search does. */
 const ENOUGH = '1.8.0'
 export const outdated = (version: string | null) => !!version && newer(ENOUGH, version)
-const updatable = (version: string | null) => !!version && newer(__COMPANION__, version)
+export const updatable = (version: string | null) => !!version && newer(__COMPANION__, version)
 
 export function CompanionGuide() {
   const open = useUI(s => s.guide), version = useCompanion(s => s.version), loaded = useBoard(s => s.loaded)

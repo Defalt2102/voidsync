@@ -254,6 +254,29 @@ export function openDb(path: string): DB {
       user_id INTEGER NOT NULL, block TEXT NOT NULL, key TEXT NOT NULL,
       PRIMARY KEY (user_id, block, key), FOREIGN KEY (user_id, block) REFERENCES discord_bots(user_id, block) ON DELETE CASCADE
     );
+    -- What the bell shows, see notices.ts. The same key again is counted, not repeated.
+    CREATE TABLE IF NOT EXISTS notices (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      key TEXT NOT NULL, kind TEXT NOT NULL,
+      by_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      what TEXT NOT NULL, text TEXT NOT NULL, go TEXT NOT NULL,
+      created INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 1, seen INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (user_id, key)
+    );
+    CREATE TABLE IF NOT EXISTS reminders (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      id TEXT NOT NULL, at INTEGER NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL, url TEXT, quiet INTEGER NOT NULL,
+      PRIMARY KEY (user_id, id)
+    );
+    CREATE INDEX IF NOT EXISTS reminders_at ON reminders(at);
+    -- Browsers that want to be told while VoidSync is closed, see push.ts. Signing out ends it.
+    CREATE TABLE IF NOT EXISTS push_subs (
+      endpoint TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      session TEXT NOT NULL REFERENCES sessions(hash) ON DELETE CASCADE,
+      p256dh TEXT NOT NULL, auth TEXT NOT NULL, origin TEXT NOT NULL, companion INTEGER NOT NULL, created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS push_subs_user ON push_subs(user_id);
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `)
   // Columns added after 1.0. Older databases get them on the next start.

@@ -13,7 +13,7 @@ import { toast, useUI } from '../state/ui.ts'
 import { linkSpotify, unlinkSpotify, useSpotify, wrongAddress } from '../state/spotify.ts'
 import { signInToPixiv, usePixivState } from '../state/pixiv.ts'
 import { signInToX, useX } from '../state/x.ts'
-import { outdated } from './CompanionGuide.tsx'
+import { outdated, updatable } from './CompanionGuide.tsx'
 
 const Row = ({ name, text, children }: { name: string; text: ReactNode; children?: ReactNode }) => (
   <div className="account"><span><b>{name}</b><small>{text}</small></span>{children}</div>
@@ -53,10 +53,10 @@ async function checkDanbooru(k: Keys) {
 }
 
 function Companion({ version }: { version: string | null }) {
-  const old = outdated(version)
+  const old = outdated(version), more = !old && updatable(version)
   return (
-    <Row name="Companion" text={old ? 'There’s a newer version.' : version ? 'Connected. Feeds load from this browser.' : 'A small extension that lets your browser show Danbooru’s pictures, Pixiv, X, streams and news here.'}>
-      {(!version || old) && <button className="btn primary" onClick={() => useUI.setState({ guide: true, panel: null })}>{old ? 'Update' : 'Set up'}</button>}</Row>
+    <Row name="Companion" text={old ? 'There’s a newer version.' : more ? 'Connected, and works. The newest one also lets you send pictures and links here from any site, with a right-click.' : version ? 'Connected. Feeds load from this browser.' : 'A small extension that lets your browser show Danbooru’s pictures, Pixiv, X, streams and news here.'}>
+      {(!version || old || more) && <button className={`btn ${more ? '' : 'primary'}`} onClick={() => useUI.setState({ guide: true, panel: null })}>{old || more ? 'Update' : 'Set up'}</button>}</Row>
   )
 }
 

@@ -3,6 +3,9 @@ import { create } from 'zustand'
 import type { Conversation, Message, User } from '../../../shared/types.ts'
 import { inWords } from '../../../shared/emotes.ts'
 import file from '../sounds/message.wav'
+import { announceHere } from '../lib/live.ts'
+import { worker } from '../lib/worker.ts'
+import { usePush } from './push.ts'
 import { toast } from './ui.ts'
 
 /** Kept per browser, as the permission is. `asked` is when someone answered the offer to turn it on. */
@@ -56,7 +59,12 @@ const here = () => !document.hidden && document.hasFocus()
 let leave: (() => void) | null = null
 /** Only one at a time: several events come at once, and a second hold would never be let go. */
 let holding = false
+/** Someone who left the page open and went away should hear of things on their phone. */
+let active = Date.now()
+for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(type, () => { active = Date.now() }, { capture: true, passive: true })
+const AWAY = 5 * 60_000
 function mark() {
+  announceHere(here() && Date.now() - active < AWAY)
   if (!here()) { leave?.(); leave = null }
   else if (!holding && navigator.locks) {
     holding = true
@@ -75,7 +83,10 @@ const inAnyTab = async () => here() || !!(await navigator.locks?.query().catch((
 
 const shown = new Map<number, Notification>()
 /** Goes away once the chat is read, in this or another tab. */
-export function clearPing(conversationId: number) { shown.get(conversationId)?.close(); shown.delete(conversationId) }
+export function clearPing(conversationId: number) {
+  shown.get(conversationId)?.close(); shown.delete(conversationId)
+  if (usePush.getState().on) void worker().then(w => w?.getNotifications({ tag: `chat:${conversationId}` })).then(all => all?.forEach(n => n.close()), () => {})
+}
 
 /** With several tabs open, one of them speaks. Resolves to whether it's this one. */
 async function mySay(id: number | string, first: boolean) {
@@ -98,7 +109,8 @@ export async function ping(m: Message, from: User, chat: Conversation | undefine
   if (!(await mySay(m.id, here() || (!busy && canPlay()))) || seen) return
   const s = usePings.getState(), title = `${from.displayName} pinged ${m.everyone ? 'everyone' : 'you'}${chat?.name ? ` in ${chat.name}` : ''}`
   const heard = s.sound && !busy && chime()
-  if (s.popup && access() === 'granted') try {
+  // With push on, that one says it. Unless someone is here, as the server keeps quiet then.
+  if (s.popup && access() === 'granted' && (!usePush.getState().on || here())) try {
     clearPing(m.conversationId)
     // The system plays its own sound unless ours was heard, sound is off or someone is here.
     const n = new Notification(title, { body: inWords(m.body).slice(0, 200), icon: from.avatar ?? '/logo.svg', tag: `ping-${m.id}`, requireInteraction: true, silent: heard || busy || !s.sound })

@@ -1,6 +1,7 @@
 /**
- * Reminders for streams, countdowns, episodes and birthdays. They live in the blocks' settings, so they follow you everywhere, and are handed to
- * the companion, which shows them even while VoidSync is closed. This only keeps the companion's list up to date.
+ * Reminders for streams, countdowns, episodes and birthdays. They live in the blocks' settings, so they follow you everywhere. The server gets a
+ * list of what's due when: it puts them under the bell and sends notifications (server/notices.ts). A companion gets it too and shows them in its
+ * browser, even while VoidSync is closed. This only keeps both lists up to date.
  */
 import type { Block } from '../../../shared/types.ts'
 import { nextOf } from './countdown.ts'
@@ -12,18 +13,24 @@ import { deskId } from '../state/desks.ts'
 import { countdowns } from '../state/joints.ts'
 import { useSession } from '../state/session.ts'
 import { called } from '../state/social.ts'
-import { useUI } from '../state/ui.ts'
+import { canPush, pushOn, usePush } from '../state/push.ts'
+import { toast } from '../state/ui.ts'
+import { api } from './api.ts'
+import { canRemind } from './reminding.ts'
 import { needWatchlist, useWatchlist } from '../state/watchlist.ts'
 
 export interface Reminder { id: string; /** When to show it. */ at: number; title: string; text: string; url?: string }
 export const AHEAD: [string, string][] = [['0', 'When it starts'], ['10', '10 minutes'], ['60', '1 hour'], ['1440', '1 day']]
-const NEEDS = [1, 7]
-export const canRemind = (version: string | null) => { const [a, b] = (version ?? '0.0').split('.').map(Number); return a > NEEDS[0] || (a === NEEDS[0] && b >= NEEDS[1]) }
-/** True if reminders work here. If not, opens the guide. */
-export function readyToRemind() {
-  if (canRemind(useCompanion.getState().version)) return true
-  useUI.setState({ guide: true })
-  return false
+/** Where reminders show up besides the bell, for the hints in the blocks. */
+export function useReminded() {
+  const companion = useCompanion(c => canRemind(c.version)), push = usePush(p => p.on)
+  return companion ? 'Your companion shows it, also while VoidSync is closed.' : push ? 'This device tells you, also while VoidSync is closed.' : 'It waits under the bell at the top right. To be told while VoidSync is closed, turn on notifications in your settings.'
+}
+/** Called with the click that sets one, as browsers only ask for notifications then. */
+export function askToRemind() {
+  if (canRemind(useCompanion.getState().version) || usePush.getState().on) return
+  if (canPush() && Notification.permission === 'default') void pushOn().then(wrong => { if (wrong) toast(wrong) })
+  else if (!usePush.getState().on) toast('You’ll find it under the bell at the top right.')
 }
 const before = (min: number) => (min >= 1440 ? 'Tomorrow at this time' : min >= 60 ? 'In an hour' : min > 0 ? `In ${min} minutes` : 'Now')
 
@@ -52,12 +59,18 @@ function collect(blocks: Block[]): Reminder[] {
   }
   return [...all.values()].sort((a, b) => a.at - b.at).slice(0, 200)
 }
-let timer = 0, told = ''
+/** Of shows that are followed without a reminder. Only what's known anyway, so nothing is loaded for it. Undefined if that isn't sure. */
+function quietly(asked: Reminder[]) {
+  const { loaded, items } = useWatchlist.getState(), { shows } = useShows.getState(), on = Object.values(items).filter(i => i.state === 'watching')
+  if (!loaded || on.some(i => !shows[i.id])) return
+  return on.flatMap((i): Reminder[] => { const next = shows[i.id].next, id = `episode-${i.id}-${next?.episode}`; return next && next.at > Date.now() && !asked.some(a => a.id === id) ? [{ id, at: next.at, title: `${i.title}, episode ${next.episode}`.slice(0, 200), text: 'It’s airing now' }] : [] }).slice(0, 200)
+}
+let timer = 0, told = '', left = ''
 function soon() {
   clearTimeout(timer)
   timer = window.setTimeout(() => {
     const { version } = useCompanion.getState(), { loaded } = useBoard.getState()
-    if (!loaded || !canRemind(version) || !useSession.getState().me) return
+    if (!loaded || !useSession.getState().me) return
     const blocks = Object.values(everything()), due = blocks.some(b => b.type === 'countdown' && b.config.remind !== undefined)
     // An unfinished list would take reminders away.
     if (due && !countdowns.use.getState().loaded) return countdowns.need()
@@ -65,9 +78,9 @@ function soon() {
     if (blocks.some(b => b.type === 'watchlist' && b.config.remind) && !useWatchlist.getState().loaded) return needWatchlist()
     const shows = awaited(blocks).map(w => w.id)
     if (shows.some(id => !useShows.getState().shows[id])) return needShows(shows)
-    const list = collect(blocks), key = JSON.stringify(list)
-    if (key === told) return
-    setReminders(list).then(() => { told = key }, () => {})
+    const list = collect(blocks), key = JSON.stringify(list), episodes = quietly(list), all = JSON.stringify([list, episodes])
+    if (all !== left) { left = all; api('PUT', '/reminders', { list, episodes }).catch(() => { left = '' }) }
+    if (key !== told && canRemind(version)) setReminders(list).then(() => { told = key }, () => {})
   }, 600)
 }
 useBoard.subscribe((s, p) => { if (s.blocks !== p.blocks || s.elsewhere !== p.elsewhere || s.loaded !== p.loaded) soon() })
@@ -76,4 +89,4 @@ useBirthdays.subscribe(soon)
 useWatchlist.subscribe((s, p) => { if (s.items !== p.items) soon() })
 useShows.subscribe((s, p) => { if (s.shows !== p.shows) soon() })
 useCompanion.subscribe((s, p) => { if (s.version !== p.version || s.starts !== p.starts) { told = ''; soon() } if (s.open && s.open !== p.open) playVideo(s.open.url) })
-useSession.subscribe((s, p) => { if (!s.me && p.me) { told = ''; if (canRemind(useCompanion.getState().version)) void setReminders([]).catch(() => {}) } })
+useSession.subscribe((s, p) => { if (!s.me && p.me) { told = left = ''; if (canRemind(useCompanion.getState().version)) void setReminders([]).catch(() => {}) } })

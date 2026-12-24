@@ -6,11 +6,11 @@ import { HttpError, parse, rateLimiter } from './http.ts'
 import { friendIds, memberIds, type Hub } from './hub.ts'
 import { sharedArt } from './board.ts'
 import { gif } from './gifs.ts'
-import { jointFor, newCode, type JointKind } from './joint.ts'
+import { jointFor, newCode, NOUN, type JointKind } from './joint.ts'
 import { findUser, toUser, watcherIds } from './users.ts'
 import { inWords, isEmote } from '../shared/emotes.ts'
 import { meansEveryone, mentioned } from '../shared/mentions.ts'
-import type { Attachment, Conversation, Friend, Message, Muted, Quote, Reaction, Social, Suggested } from '../shared/types.ts'
+import type { Attachment, Conversation, Friend, Message, Muted, Quote, Reaction, Social, Suggested, User } from '../shared/types.ts'
 
 const MAX_GROUP = 100
 const TOO_LONG = 'Messages can be up to 2,000 characters.'
@@ -142,6 +142,11 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     else res.end(answer)
   })
 
+  /** Someone said yes to a request of `other`. */
+  function befriended(me: number, other: number) {
+    hub.unnotify(me, `friend:${other}`)
+    hub.notify([other], { key: `friend:${me}`, kind: 'friend', by: me, go: 'friends' })
+  }
   r.post('/friends', (req, res) => {
     const { username } = parse(z.object({ username: z.string().trim().min(1, 'Enter a username.').max(40) }), req.body)
     limitRequests(String(req.user.id))
@@ -155,7 +160,9 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     if (areFriends(me, other.id)) throw new HttpError(409, `You’re already friends with ${other.display_name}.`)
     // If they already asked, adding them back accepts the request.
     const accepted = db.prepare('UPDATE friendships SET accepted = 1 WHERE requester = ? AND addressee = ?').run(other.id, me).changes > 0
-    if (!accepted) db.prepare('INSERT OR IGNORE INTO friendships VALUES (?, ?, 0)').run(me, other.id)
+    const asked = !accepted && db.prepare('INSERT OR IGNORE INTO friendships VALUES (?, ?, 0)').run(me, other.id).changes > 0
+    if (accepted) befriended(me, other.id)
+    if (asked) hub.notify([other.id], { key: `friend:${me}`, kind: 'request', by: me, go: 'friends' })
     hub.send([me, other.id], { t: 'social' })
     res.json({ accepted })
   })
@@ -163,6 +170,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     const other = idOf(req.params.id)
     const done = db.prepare('UPDATE friendships SET accepted = 1 WHERE requester = ? AND addressee = ?').run(other, req.user.id).changes
     if (!done) throw new HttpError(404, 'That request was withdrawn.')
+    befriended(req.user.id, other)
     hub.send([req.user.id, other], { t: 'social' })
     res.status(204).end()
   })
@@ -170,6 +178,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
   r.delete('/friends/:id', (req, res) => {
     const other = idOf(req.params.id), me = req.user.id
     db.prepare('DELETE FROM friendships WHERE (requester = ? AND addressee = ?) OR (requester = ? AND addressee = ?)').run(me, other, other, me)
+    hub.unnotify(me, `friend:${other}`); hub.unnotify(other, `friend:${me}`)
     hub.send([me, other], { t: 'social' })
     res.status(204).end()
   })
@@ -197,6 +206,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
       return c.id as number
     })
     hub.send(everyone, { t: 'social', only: 'chats' })
+    if (body.type === 'group') hub.notify(everyone.filter(p => p !== me), { key: `group:${id}`, kind: 'group', by: me, what: body.name, go: `chat:${id}` })
     res.status(201).json({ id })
   })
 
@@ -263,7 +273,9 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     const { members } = parse(z.object({ members: ids }), req.body)
     if (c.closed && c.owner_id !== req.user.id) throw new HttpError(403, 'In this group, only the owner adds people.')
     requireFriends(req.user.id, members)
+    const current = memberIds(db, c.id)
     enter(c.id, members)
+    hub.notify(members.filter(m => !current.includes(m)), { key: `group:${c.id}`, kind: 'group', by: req.user.id, what: c.name, go: `chat:${c.id}` })
     res.status(204).end()
   })
   r.post('/conversations/:id/leave', (req, res) => {
@@ -301,9 +313,25 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     const [message] = toMessages(db, [db.prepare('INSERT INTO messages (conversation_id, user_id, body, attachment, reply_to, mentions, everyone, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *')
       .get(c.id, me, body, attachment && JSON.stringify(attachment), replyTo ?? null, to.ids, to.everyone, Date.now())])
     db.prepare('UPDATE members SET last_read = ? WHERE conversation_id = ? AND user_id = ?').run(message.id, c.id, me)
-    hub.send(members, { t: 'message', message, from: toUser(findUser(db, me)) })
+    const from = toUser(findUser(db, me))
+    hub.send(members, { t: 'message', message, from })
+    tell(c, message, from)
     res.status(201).json(message)
   })
+  /** Tells those who may not be looking: a line under the bell for pings and invitations, and a notification for pings and private messages. */
+  function tell(c: any, m: Message, from: User) {
+    const go = c.desk_id ? `desk:${c.desk_id}` : `chat:${c.id}`, a = m.attachment, thing = a && a.kind in NOUN ? (a as { kind: JointKind; title: string }) : null
+    const text = inWords(m.body).slice(0, 200) || (a ? `Sent ${thing ? `an invitation: ${thing.title}` : a.kind === 'poll' ? 'a poll' : a.kind === 'gif' ? 'a GIF' : a.kind === 'video' ? 'a video' : 'a picture'}` : '')
+    const what = c.type === 'dm' ? '' : c.desk_id ? (db.prepare('SELECT name FROM desks WHERE id = ?').get(c.desk_id) as any)?.name ?? '' : c.name
+    for (const { id, muted } of db.prepare('SELECT user_id id, muted FROM members WHERE conversation_id = ?1 AND user_id != ?2 AND user_id NOT IN (SELECT user_id FROM barred WHERE other = ?2)').all(c.id, from.id) as any[]) {
+      if (MUTED[muted] === 'all') continue
+      if (m.mentions.includes(id)) hub.notify([id], { key: `chat:${c.id}`, kind: 'ping', by: from.id, what, text, go })
+      else {
+        if (thing) hub.notify([id], { key: `invite:${thing.kind}:${(thing as any)[thing.kind]}`, kind: 'invite', by: from.id, what: thing.title, text: NOUN[thing.kind].replace(/^./, l => l.toUpperCase()), go }, false)
+        if (c.type === 'dm' && MUTED[muted] === 'no') hub.push([id], { title: from.displayName, body: text, tag: `chat:${c.id}`, go, ...(from.avatar && { icon: from.avatar }) })
+      }
+    }
+  }
   /** A message that can still be changed, in a chat this person can write in. */
   function changing(req: { params: any; user: { id: number } }) {
     const c = membership(idOf(req.params.id), req.user.id), row = messageIn(c.id, idOf(req.params.message)), members = memberIds(db, c.id)
@@ -373,6 +401,8 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     const a = row.attachment && JSON.parse(row.attachment) as Attachment
     if (a && (a.kind === 'image' || a.kind === 'video')) files.release(a.src)
     hub.send(memberIds(db, c.id), { t: 'message-gone', conversationId: c.id, messageId: row.id })
+    // The bell shouldn't keep what it said.
+    for (const id of JSON.parse(row.mentions ?? '[]')) hub.unnotify(id, `chat:${c.id}`)
     res.status(204).end()
   })
   // PUT adds a reaction, DELETE takes it back.
@@ -409,6 +439,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     const c = membership(idOf(req.params.id), req.user.id)
     const { upTo } = db.prepare('SELECT coalesce(max(id), 0) upTo FROM messages WHERE conversation_id = ?').get(c.id) as any
     db.prepare('UPDATE members SET last_read = ? WHERE conversation_id = ? AND user_id = ?').run(upTo, c.id, req.user.id)
+    hub.noticed(req.user.id, `chat:${c.id}`); hub.noticed(req.user.id, `group:${c.id}`)
     hub.send([req.user.id], { t: 'read', conversationId: c.id })
     res.status(204).end()
   })

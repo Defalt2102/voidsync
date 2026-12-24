@@ -1,12 +1,13 @@
 /** Your profile. It opens with how things look; everything else is behind the settings button, sorted into categories. */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowLeft, Bell, ChevronRight, Eye, KeyRound, Link2, LogOut, Settings as Gear, type LucideIcon } from 'lucide-react'
+import { AppWindow, ArrowLeft, Bell, ChevronRight, Eye, KeyRound, Link2, LogOut, Settings as Gear, type LucideIcon } from 'lucide-react'
 import { signOut, updateMe, useSession } from '../state/session.ts'
 import { openProfile, useUI, type Section } from '../state/ui.ts'
 import { Accounts } from './Accounts.tsx'
 import { AdultToggle } from './AdultToggle.tsx'
 import { Appearance } from './Appearance.tsx'
+import { GetApp } from './GetApp.tsx'
 import { PingSettings } from './Pings.tsx'
 import { ProfilePicture } from './ProfilePicture.tsx'
 import { Blocked, Password, Sharing, Status } from './You.tsx'
@@ -14,7 +15,8 @@ import { Avatar, bannerStyle, IconButton } from './ui.tsx'
 
 const categories: Record<Exclude<Section, 'all'>, { name: string; what: string; icon: LucideIcon; show: () => ReactNode }> = {
   connections: { name: 'Connections', what: 'Discord, Spotify, X, Pixiv and other accounts', icon: Link2, show: () => <Accounts /> },
-  notifications: { name: 'Notifications', what: 'Sound for messages, notices when someone pings you', icon: Bell, show: () => <PingSettings /> },
+  app: { name: 'VoidSync as an app', what: 'Its own icon and window on Android and Windows', icon: AppWindow, show: () => <GetApp /> },
+  notifications: { name: 'Notifications', what: 'Sounds, and being told while VoidSync is closed', icon: Bell, show: () => <PingSettings /> },
   privacy: { name: 'Privacy and content', what: 'What friends see, explicit pictures, blocked people', icon: Eye, show: () => <><Sharing /><Explicit /><Blocked /></> },
   account: { name: 'Account', what: 'Password and signing out', icon: KeyRound, show: () => <><Password /><button className="btn" onClick={() => { useUI.setState({ panel: null }); void signOut() }}><LogOut size={16} />Sign out</button></> },
 }

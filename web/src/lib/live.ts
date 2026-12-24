@@ -20,6 +20,10 @@ let rooms: number[] = [], casting: { room: number; peer: string } | undefined
 /** Tells who's in which watchroom. Said again on every new connection. */
 export function announceRooms(ids: number[], cast?: { room: number; peer: string }) { rooms = ids; casting = cast; send({ t: 'rooms', ids, ...(cast && { cast }) }) }
 
+let here = false
+/** Tells whether someone is looking at this tab. While they aren't, the server sends notifications. */
+export function announceHere(on: boolean) { if (on !== here) { here = on; send({ t: 'here', on }) } }
+
 let seeing: string[] = []
 /** Tells what shared things are in view. */
 export function announceSeeing(what: string[]) { seeing = what; send({ t: 'seeing', what }) }
@@ -36,6 +40,7 @@ function open() {
     tries = 0
     onStatus(true)
     watchChanged()
+    if (here) send({ t: 'here', on: true })
     if (rooms.length) announceRooms(rooms, casting)
     if (seeing.length) announceSeeing(seeing)
     // Anything may have changed while we were away.
