@@ -241,14 +241,14 @@ test('discord: linking needs the same session, gives a banner, and suggests only
   process.env.DISCORD_CLIENT_ID = '1'; process.env.DISCORD_CLIENT_SECRET = 'x'
   t.after(() => { delete process.env.DISCORD_CLIENT_ID; delete process.env.DISCORD_CLIENT_SECRET })
   const real = globalThis.fetch
-  let who = '100001', face = '0123456789abcdef', tokens = 0, scope = 'identify'
+  let who = '100001', face = '0123456789abcdef', tokens = 0, lists = 0, scope = 'identify'
   /** Who is friends with whom on Discord. 100004 isn't here. */
   const pals: Record<string, { id: string; type: number }[]> = { 100001: [{ id: '100002', type: 1 }, { id: '100003', type: 3 }, { id: '100004', type: 1 }], 100002: [{ id: '100001', type: 1 }], 100003: [] }
   const asked: string[] = []
   t.mock.method(globalThis, 'fetch', async (url: any, init: any) => {
     const u = String(url)
     if (u.endsWith('/oauth2/token') && ++tokens) return Response.json({ access_token: 'a', refresh_token: 'r', scope })
-    if (u.endsWith('/users/@me/relationships')) return Response.json(pals[who])
+    if (u.endsWith('/users/@me/relationships') && ++lists) return Response.json(pals[who])
     if (u.endsWith('/users/@me')) return Response.json({ id: who, username: `d${who}`, global_name: null, banner: who === '100001' ? 'a_0123456789abcdef' : null, avatar: who === '100001' ? face : null, accent_color: 0xff })
     if (u.startsWith('https://cdn.discordapp.com/')) { asked.push(u); return new Response(PNG, { headers: { 'content-type': 'image/png' } }) }
     return real(url, init)
@@ -289,7 +289,14 @@ test('discord: linking needs the same session, gives a banner, and suggests only
   assert.deepEqual(await suggested(a), ['disc_b'])
   await c.call('PUT', '/admin/discord-friends', { on: false })
   assert.deepEqual(await suggested(a), [])
+  // Turned off, nothing stays and the list isn't read, even from those who allowed it.
+  assert.equal((db.prepare('SELECT count(*) n FROM discord_pals').get() as any).n, 0)
+  const reads = lists
+  await finish(b, await state(b))
+  assert.equal(lists, reads)
   await c.call('PUT', '/admin/discord-friends', { on: true })
+  await finish(b, await state(b))
+  assert.deepEqual([lists - reads, await suggested(a)], [1, ['disc_b']])
   await c.call('DELETE', '/discord')
   assert.equal((await a.call('GET', '/me')).body.banner, `/api/users/${a.id}/banner?v=a_0123456789abcdef`)
   assert.equal((await b.call('GET', '/me')).body.banner, '#0000ff')

@@ -1,4 +1,5 @@
 /** Everything VoidSync connects to: the category Connections in the settings. */
+import { DiscordData } from './DiscordData.tsx'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { alreadyIn } from '../../../sources/danbooru.ts'
@@ -79,10 +80,11 @@ export function Accounts() {
     <section className="accounts">
       <h3>Linked to your profile</h3>
       <Row name="Discord" text={discord !== null ? `Linked as ${discord}` : features.discord
-        ? 'Brings your banner and picture here, and helps you find people you know.' : 'Not set up on this server yet.'}>
+        ? `Brings your banner and picture here${features.discordFriends ? ', and finds your Discord friends. That reads your friends list' : ''}.` : 'Not set up on this server yet.'}>
         {discord !== null ? <button className="btn" disabled={busy} onClick={() => void run(() => api('DELETE', '/discord'))}>Unlink</button>
           : features.discord && <button className="btn primary" onClick={() => useUI.setState({ discord: true })}>Link</button>}
       </Row>
+      {(discord !== null || features.discord) && <details className="discord-more"><summary>What VoidSync does with your Discord data</summary><DiscordData /></details>}
       <Spotify />
       {!features.serverFeeds && !features.demo && <>
         <h3>Sites in this browser</h3>

@@ -3,10 +3,17 @@
 .discord-offer::backdrop { background: color-mix(in srgb, var(--void) 74%, transparent) }
 .discord-offer header { display: flex; align-items: center; justify-content: space-between; gap: 10px }
 .discord-offer h2 { font: 400 22px/1.25 var(--display) }
+.discord-offer h3 { margin-bottom: 8px; font-size: 15px; font-weight: 650 }
 .discord-offer ul { display: grid; gap: 14px }
 .discord-offer li { display: flex; gap: 13px }
 .discord-offer li svg { flex: none; margin-top: 2px; color: var(--accent) }
 .discord-offer li span { display: grid; gap: 2px }
 .discord-offer li small, .discord-offer p { font-size: 14px; line-height: 1.45; color: var(--dim) }
 .discord-offer p.error { color: var(--bad) }
-.discord-offer footer { display: flex; justify-content: flex-end; gap: 8px }
+.discord-offer footer { position: sticky; bottom: -24px; margin: 0 -24px -24px; padding: 14px 24px 20px; border-top: 1px solid var(--line); background: var(--surface); display: flex; justify-content: flex-end; gap: 8px }
+.discord-data { display: grid; gap: 2px; padding: 14px 16px; border-radius: 14px; background: var(--raised); font-size: 13.5px; line-height: 1.45 }
+.discord-data dt { font-weight: 600 }
+.discord-data dt:not(:first-child) { margin-top: 9px }
+.discord-data dd { margin: 0; color: var(--dim) }
+.discord-more summary { width: fit-content; color: var(--accent); font-size: 13.5px; cursor: pointer }
+.discord-more .discord-data { margin-top: 8px }

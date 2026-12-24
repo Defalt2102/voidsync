@@ -1,5 +1,14 @@
 # Release notes
 
+## 1.58.1
+
+### Your Discord data
+
+- **See what VoidSync does with it** before you link: what's read, what's kept and who sees it
+  - Also in your profile under "Connections", if you're linked already
+- **Your friends list** is only read if friend suggestions are turned on here and you allow it on Discord
+  - Only friends who are here too are kept, and unlinking deletes that
+
 ## 1.58.0
 
 ### Room for more people

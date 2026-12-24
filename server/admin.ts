@@ -87,7 +87,8 @@ export function admin(db: DB, hub: Hub) {
   router.put('/admin/discord-friends', (req, res) => {
     discordFriends = parse(z.object({ on: z.boolean() }), req.body).on
     if (discordFriends) db.prepare("INSERT OR REPLACE INTO settings VALUES ('discord-friends', '1')").run()
-    else db.prepare("DELETE FROM settings WHERE key = 'discord-friends'").run()
+    // Who knows whom on Discord isn't needed any more then. Turned on again, it's read anew.
+    else db.exec("DELETE FROM settings WHERE key = 'discord-friends'; DELETE FROM discord_pals")
     hub.all({ t: 'discord-friends', on: discordFriends })
     hub.all({ t: 'social', only: 'chats' })
     changed()

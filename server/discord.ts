@@ -1,4 +1,4 @@
-/** Linking a Discord account: banner, picture, and which friends from there are here too. */
+/** Linking a Discord account: banner, picture, and which friends from there are here too. People are told what's kept in web/src/components/DiscordData.tsx, so change both together. */
 import { randomBytes } from 'node:crypto'
 import { Router, type Request } from 'express'
 import { z } from 'zod'
@@ -34,10 +34,10 @@ const profile = z.object({
   id: z.string().regex(/^\d{5,25}$/), username: z.string(), global_name: z.string().nullish(),
   banner: z.string().regex(/^\w{10,60}$/).nullish().catch(null), avatar: z.string().regex(/^\w{10,60}$/).nullish().catch(null), accent_color: z.number().int().min(0).max(0xffffff).nullish().catch(null),
 })
-async function whoIs(tokens: any) {
+async function whoIs(tokens: any, ask: boolean) {
   const as = { headers: { Authorization: `Bearer ${tokens.access_token}` } }, may = String(tokens.scope ?? '').split(' ').includes(FRIENDS)
-  // Null if we may not see them, or can't right now. 1 is a friend, the others are requests and blocks.
-  const friends = may ? z.array(z.object({ id: z.string(), type: z.number() })).nullable().catch(null).parse(await call('/v10/users/@me/relationships', as).catch(() => null))?.filter(f => f.type === 1).map(f => f.id) ?? null : null
+  // Null if it's turned off here, we may not see them, or can't right now. 1 is a friend, the others are requests and blocks.
+  const friends = may && ask ? z.array(z.object({ id: z.string(), type: z.number() })).nullable().catch(null).parse(await call('/v10/users/@me/relationships', as).catch(() => null))?.filter(f => f.type === 1).map(f => f.id) ?? null : null
   return { ...profile.parse(await call('/v10/users/@me', as)), refresh: String(tokens.refresh_token), may, friends }
 }
 
@@ -92,7 +92,7 @@ export function discord(db: DB, hub: Hub, changed: (me: Me) => void, askFriends:
     if (known?.session !== req.sessionHash || known.expires < Date.now()) return back('expired')
     if (typeof code !== 'string') return back('cancelled')
     try {
-      const p = await whoIs(await form('/oauth2/token', { grant_type: 'authorization_code', code, redirect_uri: redirect(req) }))
+      const p = await whoIs(await form('/oauth2/token', { grant_type: 'authorization_code', code, redirect_uri: redirect(req) }), askFriends())
       if (db.prepare('SELECT 1 FROM users WHERE discord_id = ? AND id != ?').get(p.id, req.user.id)) return back('taken')
       store(req.user.id, p)
       hub.send([req.user.id], { t: 'social', only: 'chats' })
@@ -148,7 +148,7 @@ export function discord(db: DB, hub: Hub, changed: (me: Me) => void, askFriends:
       const tokens = await form('/oauth2/token', { grant_type: 'refresh_token', refresh_token: u.discord_refresh })
       // The old token is spent, so keep the new one even if the next step fails.
       db.prepare('UPDATE users SET discord_refresh = ?, discord_synced = ? WHERE id = ? AND discord_id IS NOT NULL').run(String(tokens.refresh_token), Date.now(), id)
-      const p = await whoIs(tokens)
+      const p = await whoIs(tokens, askFriends())
       if (findUser(db, id)?.discord_id === p.id) store(id, p)
     } catch (e) { if (e instanceof Revoked && findUser(db, id)?.discord_refresh === u.discord_refresh) unlink(id); else throw e }
   }

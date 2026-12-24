@@ -9,7 +9,7 @@ import { fitsUser, inOrder, MANY } from '../../lib/crowd.ts'
 import { linkDiscord } from '../../lib/discord.ts'
 import { offer } from '../../lib/menu.ts'
 import { openDm, useSocial } from '../../state/social.ts'
-import { toast } from '../../state/ui.ts'
+import { openProfile, toast } from '../../state/ui.ts'
 import { Seek } from './Seek.tsx'
 
 const attempt = (p: Promise<unknown>) => p.catch(e => toast(errorText(e)))
@@ -64,9 +64,10 @@ export function Friends({ onOpen }: { onOpen: (id: number) => void }) {
         {outgoing.length > 0 && title('Requests you sent', outgoing.length)}
         {outgoing.map(u => row(u, undefined, `@${u.username}`, <IconButton label={`Cancel request to ${u.displayName}`} onClick={() => remove(u)}><X size={17} /></IconButton>))}
         {suggested.length > 0 && title('People you may know', suggested.length)}
+        {suggested.length > 0 && <p className="dim from-discord">From Discord friends lists. <button type="button" className="as-link" onClick={() => openProfile('connections')}>How this works</button></p>}
         {suggested.map(u => row(u, undefined, u.mutual ? `Discord friend, ${u.mutual} in common` : 'Friend on Discord',
           <IconButton label={`Add ${u.displayName}`} onClick={() => attempt(api('POST', '/friends', { username: u.username }))}><UserPlus size={17} /></IconButton>))}
-        {askDiscord && <div className="ask-discord"><p>See which of your Discord friends are here. Discord asks you once if that’s okay.</p><button type="button" className="btn" disabled={linking} onClick={() => { setLinking(true); linkDiscord(false).catch(e => { setLinking(false); toast(errorText(e)) }) }}>Find Discord friends</button></div>}
+        {askDiscord && <div className="ask-discord"><p>See which of your Discord friends are here. VoidSync reads your friends list for that, and only keeps who’s here too. Discord asks you first. <button type="button" className="as-link" onClick={() => openProfile('connections')}>What happens with your data</button></p><button type="button" className="btn" disabled={linking} onClick={() => { setLinking(true); linkDiscord(false).catch(e => { setLinking(false); toast(errorText(e)) }) }}>Find Discord friends</button></div>}
         {!friends.length && !incoming.length && !outgoing.length && !suggested.length && <div className="state"><p className="dim">Ask a friend for their username and add them above.</p></div>}
       </>}
     </div>

@@ -51,6 +51,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Long lists of people: searching, ordering, shortening names, `99+` | `web/src/lib/crowd.ts`, `chat/Seek.tsx` |
 | Someone's new name, picture or status, put in place without loading anything (`user` in the `social` event) | `web/src/lib/renew.ts`, `changed` in `server/app.ts` |
 | Friends from Discord as suggestions: reading and keeping them / allowing it | `meet` in `server/discord.ts` (table `discord_pals`) / `DiscordFriends` in `web/src/components/Admin.tsx` |
+| What people are told about their Discord data (has to stay true when `server/discord.ts` changes) | `web/src/components/DiscordData.tsx` |
 | Pings: who's meant, `@everyone` by a group's owner (`pings` in `server/social.ts`) / their sound and that of private messages (`knock`), notifications / name list | `shared/mentions.ts` / `web/src/state/pings.ts` (plays `web/src/sounds/message.wav`), `web/src/components/Pings.tsx` / `chat/Mentions.tsx` |
 | Explicit pictures: blur / marking / the setting | `chat/Attachment.tsx` (`Veiled`) / `Composer.tsx`, `rated` in `web/src/state/social.ts`, `explicit` in `sources/danbooru.ts` / `web/src/components/Profile.tsx` |
 | Who's online, and who may see it | `watcherIds` in `server/users.ts`, `server/hub.ts` / `useOnline` in `web/src/state/social.ts` |

@@ -6,6 +6,7 @@ import { linkDiscord } from '../lib/discord.ts'
 import { newer } from '../lib/notes.ts'
 import { updateMe, useSession } from '../state/session.ts'
 import { useUI } from '../state/ui.ts'
+import { DiscordData } from './DiscordData.tsx'
 import { IconButton, Toggle } from './ui.tsx'
 import './discord-offer.css'
 
@@ -32,10 +33,10 @@ export function DiscordOffer() {
       <ul>
         <li><Image size={20} /><span><b>Your banner comes along</b><small>It’s shown on your profile and in chats, and follows when you change it on Discord.</small></span></li>
         <li><CircleUserRound size={20} /><span><b>Your picture too, if you like</b><small>Take it over with one click, now or later in your profile.</small></span></li>
-        {finds && <li><UsersRound size={20} /><span><b>Find people you know</b><small>Friends from Discord who are here too are suggested to you, and you to them. Nobody else.</small></span></li>}
+        <li><UsersRound size={20} /><span><b>{finds ? 'Find your Discord friends' : 'Find your Discord friends, later'}</b><small>{finds ? 'VoidSync reads your friends list to suggest friends who are here too, and you to them. Nobody else.' : 'Friend suggestions aren’t turned on here yet. Discord asks you before VoidSync can read your friends list.'}</small></span></li>
       </ul>
       <Toggle label="Use my Discord picture here" hint="You can crop it before it’s saved." on={picture} onChange={setPicture} />
-      <p className="dim">VoidSync only sees your Discord name, picture and banner{finds ? ', and your friends list. Of that, it only keeps who is here too' : ''}. It can’t see your messages{finds ? ' or servers' : ', servers or friends'}, and you can unlink any time.</p>
+      <section><h3>What happens with your data</h3><DiscordData /></section>
       {error && <p className="error" role="alert">{error}</p>}
       <footer><button type="button" className="btn ghost" disabled={busy} onClick={close}>Not now</button><button type="button" className="btn primary" autoFocus disabled={busy} onClick={() => void link()}>{busy ? 'Opening Discord…' : 'Continue to Discord'}</button></footer>
     </dialog>
