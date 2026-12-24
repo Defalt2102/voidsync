@@ -31,5 +31,6 @@ To update, install the newer one over it. To remove it, use Windows' “Installe
 
 A push to `desktop` builds, installs and tests it on Windows (`.github/workflows/desktop.yml`). With a new version in
 `package.json` it also publishes a pre-release `desktop-v<version>`, with `NOTES.md` as its text.
+With `[look]` in the commit message, the log also holds a picture of the desktop with the program on it (`scripts/look.ps1`).
 
 When the companion in `extension/` changed on `main`, merge `main` into `desktop` and raise the version here. Never merge `desktop` into `main`.
