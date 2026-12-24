@@ -26,6 +26,8 @@ interface UI {
   viewer: View | null
   /** The release notes were asked for. */
   notes: boolean
+  /** The first steps, see components/Welcome.tsx. */
+  welcome: boolean
   /** Ctrl+K. */
   search: boolean
   /** The steps for adding the companion. */
@@ -41,7 +43,7 @@ interface UI {
   /** On a phone: the list of boards. */
   places: boolean
 }
-export const useUI = create<UI>(() => ({ online: true, toasts: [], panel: null, section: null, voidOpen: false, spot: null, drag: null, lightbox: null, viewer: null, notes: false, search: false, guide: false, discord: false, templates: false, shared: false, chat: null, places: false }))
+export const useUI = create<UI>(() => ({ online: true, toasts: [], panel: null, section: null, voidOpen: false, spot: null, drag: null, lightbox: null, viewer: null, notes: false, welcome: false, search: false, guide: false, discord: false, templates: false, shared: false, chat: null, places: false }))
 export const openProfile = (section: Section | null = null) => useUI.setState({ panel: 'profile', section })
 whenStatus(online => useUI.setState({ online }))
 

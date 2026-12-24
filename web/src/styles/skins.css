@@ -1,0 +1,105 @@
+/* What's behind the blocks: components/Backdrop.tsx. The layers move as they are, nothing is painted anew. */
+.backdrop { position: absolute; inset: 0; overflow: hidden; pointer-events: none; animation: fade 1s }
+.backdrop i { position: absolute; will-change: transform }
+.backdrop.is-nebula i { inset: -30%; --k: .34 }
+[data-theme=light] .backdrop.is-nebula i { --k: .2 }
+.backdrop.is-nebula i:nth-child(1) { background: radial-gradient(38% 34% at 34% 38%, oklch(.6 .2 var(--hue) / var(--k)), transparent), radial-gradient(22% 26% at 46% 52%, oklch(.72 .15 calc(var(--hue) + 45) / calc(var(--k) * .8)), transparent); animation: drift 90s ease-in-out infinite alternate }
+.backdrop.is-nebula i:nth-child(2) { background: radial-gradient(34% 40% at 68% 62%, oklch(.52 .2 calc(var(--hue) - 65) / var(--k)), transparent), radial-gradient(18% 20% at 60% 44%, oklch(.68 .16 calc(var(--hue) - 25) / calc(var(--k) * .7)), transparent); animation: drift 120s ease-in-out infinite alternate-reverse }
+.backdrop.is-nebula i:nth-child(3) { background: radial-gradient(26% 14% at 52% 50%, oklch(.12 .04 var(--hue) / .5), transparent); rotate: -24deg }
+[data-theme=light] .backdrop.is-nebula i:nth-child(3) { opacity: .15 }
+@keyframes drift { from { transform: translate(-4%, 3%) rotate(-7deg) } to { transform: translate(5%, -4%) rotate(9deg) scale(1.12) } }
+.backdrop.is-aurora i { inset: -12% -30% 18%; filter: blur(26px); mask: linear-gradient(transparent 4%, #000 34%, #0008 62%, transparent) }
+.backdrop.is-aurora i:nth-child(1) { background: repeating-linear-gradient(98deg, transparent 0, oklch(.74 .17 var(--hue) / .34) 7%, transparent 13%, oklch(.7 .15 calc(var(--hue) + 45) / .22) 19%, transparent 27%); animation: sway 46s ease-in-out infinite alternate }
+.backdrop.is-aurora i:nth-child(2) { background: repeating-linear-gradient(83deg, transparent 0 6%, oklch(.64 .19 calc(var(--hue) + 130) / .24) 12%, transparent 19%, oklch(.78 .16 calc(var(--hue) - 15) / .22) 25%, transparent 33%); animation: sway 64s ease-in-out infinite alternate-reverse }
+.backdrop.is-aurora i:nth-child(3) { inset: 60% -10% -10%; filter: none; mask: none; background: radial-gradient(60% 90% at 50% 100%, oklch(.5 .12 var(--hue) / .22), transparent) }
+@keyframes sway { from { transform: translateX(-9%) skewX(-7deg) } to { transform: translateX(9%) skewX(8deg) scaleY(1.12) } }
+.backdrop.is-retro i:nth-child(1) { left: 50%; bottom: 33%; width: min(52vh, 460px); aspect-ratio: 1; translate: -50% 38%; border-radius: 50%; background: linear-gradient(oklch(.85 .16 80), oklch(.68 .24 var(--hue)) 70%); mask: linear-gradient(#000 44%, transparent 44% 46%, #000 46% 53%, transparent 53% 56%, #000 56% 62%, transparent 62% 66%, #000 66%); opacity: .75 }
+.backdrop.is-retro i:nth-child(2) { inset: 67% 0 0; background: linear-gradient(color-mix(in srgb, oklch(.55 .2 var(--hue)) 38%, var(--void)), var(--void) 60%); box-shadow: 0 -1px 0 oklch(.75 .2 var(--hue)), 0 -8px 50px oklch(.65 .24 var(--hue) / .55) }
+/* The floor: a far bigger sheet, tipped over. It moves by one square and starts again. */
+.backdrop.is-retro::after { content: ''; position: absolute; inset: 67% -60% -90%; background: linear-gradient(oklch(.7 .2 var(--hue) / .6) 1.5px, transparent 0) 0 0 / 100% 64px, linear-gradient(90deg, oklch(.7 .2 var(--hue) / .6) 1.5px, transparent 0) 50% 0 / 64px 100%; transform-origin: 50% 0; transform: perspective(300px) rotateX(58deg); mask: linear-gradient(transparent, #000 12%); animation: ride 7s linear infinite }
+@keyframes ride { to { transform: perspective(300px) rotateX(58deg) translateY(64px) } }
+.backdrop.is-retro i:nth-child(3) { display: none }
+[data-theme=light] .backdrop.is-retro i:nth-child(1) { opacity: .4 }
+.backdrop.is-paper { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .25 0 0 0 .34 -.08'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23n)'/%3E%3C/svg%3E") }
+.backdrop.is-paper i { display: none }
+
+/* What blocks are made of: `data-skin` comes from BlockFrame.tsx, and is a block's own (`data-own`) or the one for all. */
+.block[data-skin=glass] .shell { background: linear-gradient(155deg, color-mix(in srgb, var(--ink) 13%, transparent), transparent 42%), color-mix(in srgb, var(--surface) 74%, transparent); border-color: color-mix(in srgb, var(--ink) 20%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 22%, transparent), var(--shadow) }
+/* Blurring what's behind is dear, so only single blocks do it. */
+.block[data-skin=glass][data-own] .shell { background: linear-gradient(155deg, color-mix(in srgb, var(--ink) 13%, transparent), transparent 42%), color-mix(in srgb, var(--surface) 52%, transparent); backdrop-filter: blur(14px) saturate(1.4) }
+.block[data-skin=glass] .block-head { border-color: color-mix(in srgb, var(--ink) 12%, transparent) }
+
+.block[data-skin=neon] .shell { border: 2px solid var(--accent); box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 80%, transparent), 0 0 26px color-mix(in srgb, var(--accent) 42%, transparent), inset 0 0 18px color-mix(in srgb, var(--accent) 16%, transparent) }
+.block[data-skin=neon] .block-head { border-color: color-mix(in srgb, var(--accent) 45%, transparent) }
+.block[data-skin=neon]:not(.block-frame) .block-head h2 { color: color-mix(in oklch, var(--accent) 55%, var(--ink)); text-shadow: 0 0 12px color-mix(in srgb, var(--accent) 80%, transparent) }
+[data-theme=light] .block[data-skin=neon]:not(.block-frame) .block-head h2 { text-shadow: none }
+
+/* Both are bright, also in the dark. */
+.block:is([data-skin=polaroid], [data-skin=paper]) .shell { --surface: #fffdf7; --raised: #f3eee2; --line: #ddd4c2; --ink: #2a2330; --dim: #6c6170; --ember: #a84a08; --bad: #b3203a; --al: .5; --ac: .19; --accent-ink: #fff; color-scheme: light; color: var(--ink); background: var(--surface); border-color: #0000001f }
+.block[data-skin=polaroid] .shell { border-radius: 5px; box-shadow: 0 1px 2px #0003, 0 20px 40px -16px #000a }
+.block[data-skin=polaroid]:not(.block-frame) .block-head { order: 2; height: 54px; border: 0; border-radius: 0 }
+.block[data-skin=polaroid]:not(.block-frame) .block-head h2 { font-size: 16px; font-weight: 600 }
+.block[data-skin=polaroid]:not(.block-frame) .block-body { margin: 11px 11px 0; border-radius: 3px; box-shadow: 0 0 0 1px var(--line); background: color-mix(in srgb, var(--raised) 45%, var(--surface)) }
+/* The paper gets longer than the block, so the picture keeps its shape. */
+.block-frame[data-skin=polaroid] .shell { height: auto; padding: 11px 11px 44px; border-width: 0 }
+.block-frame[data-skin=polaroid] :is(.block-body, .frame) { margin: 0; border-radius: 3px }
+.block[data-skin=paper] .shell { border-radius: 3px; box-shadow: 0 1px 1px #0002, 0 14px 30px -14px #0007; background: repeating-linear-gradient(transparent 0 27px, #4a78b01c 27px 28px) 0 44px, var(--surface) }
+.block[data-skin=paper] .block-head { border-bottom: 1.5px solid #c8515140; border-radius: 0 }
+/* A strip of tape. */
+.block[data-skin=paper]::before { content: ''; position: absolute; z-index: 1; left: 50%; top: -11px; width: 92px; height: 23px; translate: -50%; rotate: -1.6deg; background: color-mix(in srgb, var(--accent) 32%, #fff8e0cc); opacity: .72; box-shadow: 0 1px 2px #0002; pointer-events: none }
+.block[data-skin=paper].dragging::before { display: none }
+
+.block[data-skin=crt] .shell { --surface: oklch(.17 .035 var(--hue)); --raised: oklch(.24 .05 var(--hue)); --line: oklch(.37 .075 var(--hue)); --ink: oklch(.9 .1 var(--hue)); --dim: oklch(.72 .1 var(--hue)); --ember: oklch(.84 .15 80); --bad: #ff8b9a; --al: .78; --ac: .19; --accent-ink: #0c0c10; color-scheme: dark; color: var(--ink); background: radial-gradient(120% 120% at 50% 40%, var(--raised), var(--surface) 62%); border: 5px solid oklch(.3 .02 var(--hue)); border-radius: 20px; box-shadow: 0 0 0 1px oklch(.42 .03 var(--hue)), 0 0 34px color-mix(in srgb, var(--accent) 16%, transparent), var(--shadow) }
+.block[data-skin=crt] .shell :is(.block-head, .block-body, input, textarea, button, select) { font-family: ui-monospace, 'Cascadia Code', Consolas, Menlo, monospace }
+.block[data-skin=crt] .shell::after { content: ''; position: absolute; inset: 5px; z-index: 8; border-radius: 15px; pointer-events: none; background: repeating-linear-gradient(#0000 0 2px, #0000002e 2px 3px), radial-gradient(130% 130% at 50% 50%, transparent 62%, #0007) }
+.block[data-skin=crt] :is(.block-head h2, .dim) { text-shadow: 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent) }
+
+.block[data-skin=bare] .shell:not(:has(.block-settings)) { background: none; border-color: transparent; box-shadow: none }
+.block[data-skin=bare] .block-head { border-color: transparent; opacity: 0; transition: opacity .25s }
+.block[data-skin=bare]:is(:hover, :focus-within, .dragging) .shell { border-color: var(--line) }
+.block[data-skin=bare]:is(:hover, :focus-within, .dragging) .block-head { opacity: 1 }
+@media (hover: none) { .block[data-skin=bare] .block-head { opacity: .7 } }
+/* A frame glows by itself. That goes when it's made of something else. */
+.block-frame[data-skin]:not([data-skin=neon]) .block-body::after { display: none }
+.block-frame[data-skin=bare] .block-head { opacity: 0 }
+.block-frame[data-skin=bare]:is(:hover, :focus-within) .block-head { opacity: 1 }
+/* While one is dragged or shrinks into the void, that shows on every kind. */
+.block[data-skin].dragging .shell { box-shadow: 0 40px 80px -20px #000c, 0 0 0 1px var(--accent) }
+.block[data-skin].doomed .shell { border-radius: 48px }
+
+/* Choosing one */
+.skins { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px }
+.skins button { display: grid; gap: 5px; justify-items: center; padding: 6px 2px 5px; border-radius: 11px; font-size: 12px; color: var(--dim); transition: background .2s, color .2s }
+.skins button:hover { background: var(--raised) }
+.skins button[aria-checked=true] { color: var(--ink); background: color-mix(in srgb, var(--accent) 17%, transparent); box-shadow: inset 0 0 0 1.5px var(--accent) }
+.skins i { position: relative; width: 44px; height: 32px; border-radius: 7px; background: var(--surface); border: 1.5px solid var(--line); overflow: hidden }
+.skins i::before { content: ''; position: absolute; inset: 0 0 auto; height: 9px; border-bottom: 1.5px solid var(--line) }
+.skins i b { position: absolute; left: 5px; top: 14px; width: 60%; height: 3px; border-radius: 2px; background: var(--dim); box-shadow: 0 6px var(--dim); opacity: .55 }
+.skins [data-of=usual] { border-style: dashed }
+.skins [data-of=glass] { background: linear-gradient(150deg, #fff6, transparent 60%), linear-gradient(120deg, var(--accent), var(--ember)); border-color: #fff8 }
+.skins [data-of=neon] { border-color: var(--accent); box-shadow: 0 0 9px var(--accent) }
+.skins [data-of=polaroid] { background: var(--raised); border: solid #fffdf7; border-width: 4px 4px 10px; border-radius: 2px; box-shadow: 0 1px 4px #0006 }
+.skins [data-of=polaroid]::before, .skins [data-of=bare]::before { display: none }
+.skins [data-of=polaroid] b { left: 4px; top: 4px }
+.skins [data-of=crt] { background: repeating-linear-gradient(#0000 0 2px, #0006 2px 3px), oklch(.3 .09 var(--hue)); border: 3px solid #4a4652 }
+.skins [data-of=crt] b { background: oklch(.85 .17 var(--hue)); box-shadow: 0 6px oklch(.85 .17 var(--hue)); opacity: .9 }
+.skins [data-of=paper] { border-radius: 1px; background: repeating-linear-gradient(#fffdf7 0 5px, #b9cce3 5px 6px); border-color: #ddd4c2 }
+.skins [data-of=bare] { background: none; border-color: transparent }
+
+.dresses { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 9px }
+.dresses button { --v: oklch(.15 calc(.034 * var(--c)) var(--h)); --s: oklch(.22 calc(.045 * var(--c)) var(--h)); --a: oklch(.72 .17 var(--hue)); display: grid; gap: 5px; font-size: 12.5px; color: var(--dim) }
+.dresses button[data-light] { --v: oklch(.95 calc(.018 * var(--c)) var(--h)); --s: #fffdfb; --a: oklch(.55 .2 var(--hue)) }
+.dresses button > span { display: flex; align-items: center; justify-content: center; gap: 4px }
+.dresses [aria-checked=true] { color: var(--ink); font-weight: 600 }
+.dresses .scene { position: relative; display: block; height: 52px; border-radius: 11px; background: radial-gradient(circle, color-mix(in srgb, var(--a) 40%, transparent) 1px, transparent 1.4px) 0 0 / 9px 9px, var(--v); box-shadow: 0 0 0 1px var(--line); overflow: hidden; transition: box-shadow .2s, transform .4s var(--spring) }
+.dresses button:hover .scene { transform: translateY(-2px) }
+.dresses [aria-checked=true] .scene { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent) }
+.dresses .scene i { position: absolute; left: 14%; top: 24%; width: 38%; height: 54%; border-radius: 5px; background: linear-gradient(var(--a) 5px, var(--s) 0); box-shadow: 0 2px 7px #0005 }
+.dresses .scene i + i { left: 60%; top: 40%; width: 27% }
+[data-look=nebula] .scene { background: radial-gradient(50% 70% at 30% 40%, oklch(.6 .2 335 / .7), transparent), radial-gradient(50% 70% at 75% 65%, oklch(.5 .2 270 / .8), transparent), var(--v) }
+[data-look=aurora] .scene { background: linear-gradient(100deg, transparent 10%, oklch(.75 .17 165 / .7) 28%, transparent 45%, oklch(.65 .17 220 / .6) 62%, transparent 80%), var(--v) }
+[data-look=retro] .scene { background: linear-gradient(transparent 66%, oklch(.7 .22 345) 66% 69%, oklch(.32 .12 320) 69%), radial-gradient(circle at 50% 62%, oklch(.78 .19 50) 30%, transparent 31%), var(--v) }
+[data-look=retro] .scene i { box-shadow: 0 0 0 1px var(--a), 0 0 8px var(--a) }
+[data-look=terminal] .scene { background: linear-gradient(oklch(.6 .13 145 / .3) 1px, transparent 0) 0 0 / 9px 9px, linear-gradient(90deg, oklch(.6 .13 145 / .3) 1px, transparent 0) 0 0 / 9px 9px, var(--v) }
+[data-look=paper] .scene { background: linear-gradient(#b08d5a40 1px, transparent 0) 0 0 / 9px 9px, linear-gradient(90deg, #b08d5a40 1px, transparent 0) 0 0 / 9px 9px, var(--v) }
+[data-look=paper] .scene i { border-radius: 1px }

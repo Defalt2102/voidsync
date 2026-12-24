@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'nod
 import { promisify } from 'node:util'
 import { Router, type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod'
-import { BACKS, MAX_CLEAR } from '../shared/look.ts'
+import { BACKS, SKINS, MAX_CLEAR } from '../shared/look.ts'
 import { EVERYONE } from '../shared/mentions.ts'
 import type { DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
@@ -55,7 +55,7 @@ const profile = z.object({
   hue: z.number().int().min(0).max(359).optional(),
   theme: z.enum(['dark', 'light']).optional(),
   accent: z.number().int().min(0).max(359).optional(),
-  look: z.object({ back: z.enum(BACKS), clear: z.number().min(0).max(MAX_CLEAR), round: z.number().min(0.2).max(2), text: z.number().min(0.8).max(1.5), calm: z.boolean(), tint: z.tuple([z.number().min(0).max(360), z.number().min(0).max(2)]).nullable().default(null) }).optional(),
+  look: z.object({ back: z.enum(BACKS), clear: z.number().min(0).max(MAX_CLEAR), round: z.number().min(0.2).max(2), text: z.number().min(0.8).max(1.5), calm: z.boolean(), skin: z.enum(SKINS).default('plain'), tint: z.tuple([z.number().min(0).max(360), z.number().min(0).max(2)]).nullable().default(null) }).optional(),
   explicit: z.boolean().optional(),
   offered: z.boolean().optional(),
   mode: z.enum(['on', 'away', 'dnd']).optional(),

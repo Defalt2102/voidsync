@@ -7,6 +7,9 @@ import { registry, type ViewType } from '../blocks/registry.ts'
 import { updateBlock, useBoard } from '../state/board.ts'
 import { useSession } from '../state/session.ts'
 import { accents, hueOf } from './BlockFrame.tsx'
+import { isSkin } from '../../../shared/look.ts'
+import { usePhone } from './Phone.tsx'
+import { Skins } from './Skins.tsx'
 import { spring } from './ui.tsx'
 
 export function BlockSettings({ block, setConfig, onRemove }: { block: Block; setConfig: (c: Record<string, unknown>) => void; onRemove: () => void }) {
@@ -29,6 +32,7 @@ export function BlockSettings({ block, setConfig, onRemove }: { block: Block; se
             ))}
             {block.accent && !accents[block.accent] && <button type="button" role="radio" aria-checked aria-label="From a palette" title="From a palette" style={{ '--hue': hueOf(block.accent) } as any}><Check size={14} /></button>}
           </div></div>
+        {!usePhone() && <div className="field"><span className="label">Style</span><Skins value={isSkin(block.config.skin) ? block.config.skin : null} onChange={skin => setConfig({ skin: skin ?? undefined })} /></div>}
       </div>
       <footer><button className="btn danger" onClick={() => { close(); onRemove() }}><Trash2 size={15} />Remove</button><button className="btn primary" onClick={close}>Done</button></footer>
     </motion.section>

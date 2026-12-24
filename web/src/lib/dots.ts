@@ -3,6 +3,8 @@ import { calm } from './calm.ts'
 import { camera, GRID, onCamera } from '../state/board.ts'
 import { useSession } from '../state/session.ts'
 
+/** Those with stars. What else is in them is drawn by Backdrop.tsx. */
+const SKIES = ['stars', 'nebula', 'aurora', 'retro']
 const LENS = 110, WAVE = 900
 const ripples: { x: number; y: number; t: number; power: number }[] = []
 let wake = () => {}
@@ -103,7 +105,7 @@ export function startDots(el: HTMLCanvasElement) {
     g.clearRect(0, 0, w, h)
     const { back } = useSession.getState().look
     if (back === 'plain') ripples.length = 0
-    else if (back === 'stars') stars(now); else paper(now, back === 'grid')
+    else if (SKIES.includes(back)) stars(now); else paper(now, back !== 'dots')
     if (ripples.length || mouse.pull !== mouse.target) wake()
   }
   wake = () => { if (calm()) ripples.length = 0; raf ||= requestAnimationFrame(draw) }

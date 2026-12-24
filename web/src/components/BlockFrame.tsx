@@ -15,7 +15,10 @@ import { allBoards, duplicateBlock, edgePan, flyTo, GRID, isStacked, moveToBoard
 import { invite, nameOf, putOn, settle, takeOff, wrap } from '../state/groups.ts'
 import { connect, targetsOf } from '../state/arrows.ts'
 import { pulled } from '../state/frames.ts'
+import { useSession } from '../state/session.ts'
 import { useUI } from '../state/ui.ts'
+import { isSkin } from '../../../shared/look.ts'
+import { usePhone } from './Phone.tsx'
 import { BlockSettings } from './BlockSettings.tsx'
 import { Ties } from './Arrows.tsx'
 import { Boundary } from './Boundary.tsx'
@@ -53,9 +56,10 @@ function light(t?: HTMLElement) { if (t === landing) return; landing?.classList.
 export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
   const block = useBoard(s => s.blocks[id])
   const settings = useBoard(s => s.settings === id)
+  const usual = useSession(s => s.look.skin), own = isSkin(block?.config.skin)
   /** Where it's shown while it or its group is in focus. */
   const spot = useBoard(s => s.focus?.rects[id]), dim = useBoard(s => !!s.focus && !s.focus.rects[id])
-  const pinned = usePinned(block)
+  const pinned = usePinned(block), phone = usePhone()
   const el = useRef<HTMLElement>(null)
   const stop = useRef<(() => void) | null>(null)
 
@@ -178,6 +182,8 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
   if (!block) return null
   const { icon: Icon, View, Head } = registry[block.type as ViewType]
   const title = block.title || meta[block.type].name, shown = pinned ?? spot ?? block, away = dim && !pinned
+  // On a phone a block is the whole page, and a pinned one lies over other things.
+  const skin = pinned || phone ? 'plain' : own ? block.config.skin : usual
   const pin = canPin(block) && !isStacked() && { label: pinned ? 'Put back on the canvas' : 'Pin to the screen', icon: pinned ? PinOff : Pin, run: () => togglePin(block) }
 
   function keys(e: KeyboardEvent) {
@@ -196,7 +202,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
   }
 
   return (
-    <article ref={el} className={`block block-${block.type} ${block.type === 'deskchat' ? 'block-chat' : ''} ${away ? 'dimmed' : ''} ${pinned ? `pinned ${pinned.x + pinned.w > innerWidth - 392 ? 'on-right' : ''}` : ''}`} popover={pinned ? 'manual' : undefined} inert={away} data-block={id} aria-label={title}
+    <article ref={el} className={`block block-${block.type} ${block.type === 'deskchat' ? 'block-chat' : ''} ${away ? 'dimmed' : ''} ${pinned ? `pinned ${pinned.x + pinned.w > innerWidth - 392 ? 'on-right' : ''}` : ''}`} popover={pinned ? 'manual' : undefined} inert={away} data-block={id} data-skin={skin === 'plain' ? undefined : skin} data-own={own ? '' : undefined} aria-label={title}
       style={{ transform: place(shown.x, shown.y), width: shown.w, height: shown.h, zIndex: spot ? block.z + 2 : block.z, order: Math.round(block.y / 200) * 1000 + Math.round(block.x / 24), ...(pinned && { '--clear': glassOf(block) / 100 }), ...(block.accent && { '--hue': hueOf(block.accent) }) } as any}
       onPointerDownCapture={() => raise(id)}
       onContextMenu={e => offer(e, [

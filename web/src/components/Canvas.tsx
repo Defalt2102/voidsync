@@ -5,6 +5,7 @@ import { meta } from '../blocks/meta.ts'
 import { registry } from '../blocks/registry.ts'
 import { offer } from '../lib/menu.ts'
 import { startDots } from '../lib/dots.ts'
+import { Backdrop } from './Backdrop.tsx'
 import { ART, NOTE, PIC } from '../lib/drag.ts'
 import { ghost } from '../lib/ghost.ts'
 import { maybePictures, sourcesIn } from '../lib/pictures.ts'
@@ -125,6 +126,7 @@ export function Canvas() {
 
   return (
     <main className="viewport" ref={view} aria-label="Your canvas" onContextMenu={menu} {...dropping}>
+      <Backdrop />
       <canvas className="dots" ref={dots} aria-hidden />
       <div className="world" ref={world}>
         <div id="ghost" />

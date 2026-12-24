@@ -19,6 +19,7 @@ import { Toasts } from './components/Toasts.tsx'
 import { TopBar } from './components/TopBar.tsx'
 import { Viewer } from './components/Viewer.tsx'
 import { VoidDock } from './components/VoidDock.tsx'
+import { Welcome } from './components/Welcome.tsx'
 import { WhatsNew } from './components/WhatsNew.tsx'
 import './lib/reminders.ts'
 import './state/history.ts'
@@ -63,7 +64,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion={still ? 'always' : 'user'}>
-      {id ? <><Canvas /><TopBar /><VoidDock /><Places /><Tuner /><Templates /><QuickSearch /><SidePanel /><Lightbox /><Viewer /><WhatsNew /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
+      {id ? <><Canvas /><TopBar /><VoidDock /><Places /><Tuner /><Templates /><QuickSearch /><SidePanel /><Lightbox /><Viewer /><WhatsNew /><Welcome /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
         <main className="offline"><p>{error}</p><button className="btn primary" onClick={() => void boot()}>Try again</button></main>
       )}
       <Toasts />

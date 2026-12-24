@@ -19,6 +19,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Overlay for articles, posts, videos | `web/src/lib/inside.ts`, `web/src/components/Viewer.tsx`, `web/src/lib/article.ts` |
 | Files gone after an update of the server, when a page was open | `web/src/lib/fresh.ts` (wrap every lazy `import()` in `part`), `web/src/components/Boundary.tsx` |
 | What's new after an update | `web/src/components/WhatsNew.tsx`, `web/src/lib/notes.ts` (reads `CHANGELOG.md`) |
+| First steps for new people: pages and pictures / who sees them / the window every tour uses | `web/src/components/showcase/basics.tsx`, `basics.css` / `web/src/lib/welcome.ts`, `web/src/components/Welcome.tsx`, `Steps.tsx` / `web/src/components/Tour.tsx` |
 | The tour of a big release (`TOUR` in `WhatsNew.tsx` says which) / its moving pictures | `web/src/components/Showcase.tsx` / `web/src/components/showcase/scenes.tsx`, `showcase.css` |
 | Guide for adding the companion, its download | `web/src/components/CompanionGuide.tsx`, `web/src/lib/pack.ts` |
 | Right-click menu | `web/src/lib/menu.ts` (`offer` actions from `onContextMenu`), `web/src/components/ContextMenu.tsx` |
@@ -116,6 +117,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | What others see of a user | `server/users.ts` |
 | Profile cards, nicknames and notes, blocking (server / client) | `server/people.ts` / `web/src/components/ProfileCard.tsx`, `called` in `web/src/state/social.ts` |
 | Your own profile: first page, settings categories (`openProfile(section)` opens one) / status, sharing, password, blocked people | `web/src/components/Profile.tsx` / `web/src/components/You.tsx` |
+| Ready-made themes / the painted backgrounds (Nebula, Aurora, Retro, Paper) / what blocks are made of (`skin` in a block's config or in `look`) | `web/src/lib/themes.ts`, `web/src/components/Themes.tsx`, `wear` in `session.ts` / `Backdrop.tsx` / `web/src/components/Skins.tsx`. All of their looks: `web/src/styles/skins.css` |
 | Theme, accent colour (`--hue` on the page, saved with the account) | `web/src/components/Appearance.tsx`, `paintAccent` in `web/src/state/session.ts`, `web/public/theme.js` |
 | Background, see-through blocks, corners, text size, calmer animations | `shared/look.ts` (what there is), `Appearance.tsx`, `paintLook` in `session.ts`, `scripts/scales.ts` (multiplies the sizes in the CSS when building), `web/src/lib/calm.ts` (ask this before moving things from code). The background's colour (`tint`): `paintLook`, `[data-tint]` in `base.css`, `web/public/theme.js` |
 | "Watching now" | `hub.watching` in `server/rooms.ts`, `web/src/blocks/chat/Friends.tsx` |

@@ -27,7 +27,7 @@ export function CompanionGuide() {
   const open = useUI(s => s.guide), version = useCompanion(s => s.version), loaded = useBoard(s => s.loaded)
   const server = useSession(s => s.features.demo || s.features.serverFeeds)
   const asked = useUI(s => s.notes), unread = useSession(s => !s.me!.seen || newer(__VERSION__, s.me!.seen))
-  const reading = asked || unread
+  const reading = useUI(s => s.welcome) || asked || unread
   const dialog = useRef<HTMLDialogElement>(null)
   const needed = !server && loaded && !reading && (!version || outdated(version))
   useEffect(() => {

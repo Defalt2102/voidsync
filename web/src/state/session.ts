@@ -6,7 +6,8 @@ import { ACCENT, type Features, type Me, type Theme } from '../../../shared/type
 import { api, errorText, get, whenClosed, whenSignedOut } from '../lib/api.ts'
 import { connect, disconnect, onLive } from '../lib/live.ts'
 import { pictureWaits, wantPicture } from '../lib/discord.ts'
-import { openProfile, toast } from './ui.ts'
+import { welcome, welcomeWaits } from '../lib/welcome.ts'
+import { openProfile, toast, useUI } from './ui.ts'
 
 interface Session { me: Me | null; ready: boolean; error?: string; features: Features; theme: Theme; /** The hue of the accent colour. */ accent: number; look: Look; /** Why VoidSync is closed right now. */ closed: string | null }
 export const useSession = create<Session>(() => ({
@@ -47,6 +48,7 @@ async function enter(me: Me) {
   useSession.setState({ me, ready: true, error: undefined, features, closed: null })
   connect()
   returned()
+  if (welcomeWaits()) useUI.setState({ welcome: true })
 }
 /** Back from Discord: say how it went. */
 const outcomes: Record<string, string> = {
@@ -76,6 +78,7 @@ export async function signIn(mode: 'login' | 'register', username: string, passw
   // A new account keeps the theme picked on the sign-in screen.
   if (mode === 'register') me.theme = (await api<Me>('PATCH', '/me', { theme: useSession.getState().theme })).theme
   await enter(me)
+  if (mode === 'register') welcome()
 }
 /** Without `current` after a reset, when the temporary one was just used. */
 export async function choosePassword(password: string, current?: string) {
@@ -101,6 +104,14 @@ export function toggleTheme(from: DOMRect) {
   if (document.startViewTransition && !calm()) document.startViewTransition(apply)
   else apply()
   if (useSession.getState().me) void updateMe({ theme: next })
+}
+
+/** A whole theme at once, spreading out like the one above. What has to do with reading, such as the text size, stays. */
+export function wear(t: { theme: Theme; accent: number; look: Look }, from: DOMRect) {
+  const { style } = document.documentElement, apply = () => flushSync(() => { paint(t.theme); paintAccent(t.accent); paintLook(t.look) })
+  style.setProperty('--tx', `${from.x + from.width / 2}px`); style.setProperty('--ty', `${from.y + from.height / 2}px`)
+  if (document.startViewTransition && !calm()) document.startViewTransition(apply); else apply()
+  void updateMe(t)
 }
 
 onLive(e => {

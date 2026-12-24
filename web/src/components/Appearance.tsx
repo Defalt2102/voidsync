@@ -6,6 +6,8 @@ import { ACCENT } from '../../../shared/types.ts'
 import { paintAccent, paintLook, toggleTheme, updateMe, useSession } from '../state/session.ts'
 import { accents } from './BlockFrame.tsx'
 import { usePhone } from './Phone.tsx'
+import { Skins } from './Skins.tsx'
+import { Themes } from './Themes.tsx'
 import { Segmented, Toggle } from './ui.tsx'
 
 export function Appearance() {
@@ -15,6 +17,7 @@ export function Appearance() {
   return (
     <section className="looks">
       <h3>Appearance</h3>
+      <Themes />
       <div className="field"><span className="label">Theme</span>
         <div ref={box}><Segmented label="Theme" value={theme} options={[['dark', <><Moon size={15} />Dark</>], ['light', <><Sun size={15} />Light</>]]} onChange={t => { if (t !== theme) toggleTheme(box.current!.getBoundingClientRect()) }} /></div></div>
       <div className="field"><span className="label">Accent colour</span>
@@ -35,7 +38,9 @@ function Rest() {
   /** One step of three or four. Values in between, from another version, light up none. */
   const steps = (label: string, key: 'round' | 'text', options: [number, string][]) => <div className="field"><span className="label">{label}</span><Segmented label={label} value={String(look[key])} options={options.map(([n, l]) => [String(n), l])} onChange={v => set({ [key]: +v })} /></div>
   return <>
-    {!phone && <div className="field"><span className="label">Background</span><Segmented label="Background" value={look.back} options={[['dots', 'Dots'], ['grid', 'Grid'], ['stars', 'Stars'], ['plain', 'Plain']]} onChange={back => set({ back })} /></div>}
+    {!phone && <div className="field"><span className="label">Background</span><Segmented label="Background" value={look.back} options={[['dots', 'Dots'], ['grid', 'Grid'], ['stars', 'Stars'], ['plain', 'Plain']]} onChange={back => set({ back })} />
+      <Segmented label="More backgrounds" value={look.back} options={[['nebula', 'Nebula'], ['aurora', 'Aurora'], ['retro', 'Retro'], ['paper', 'Paper']]} onChange={back => set({ back })} /></div>}
+    {!phone && <div className="field"><span className="label">Style of the blocks</span><Skins all value={look.skin} onChange={skin => set({ skin: skin ?? 'plain' })} /><small>Any block can have its own, in its settings.</small></div>}
     <div className="field"><span className="pair label">Colour of the background{look.tint && <button type="button" className="link" onClick={() => set({ tint: null })}>Usual violet</button>}</span>
       <input className="hue" type="range" min={0} max={359} value={Math.round(look.tint?.[0] ?? 297)} aria-label="Colour of the background" onChange={e => set({ tint: [+e.target.value, look.tint?.[1] ?? 1] }, 350)} />
       <small>The Palette block can take it from a picture.</small></div>

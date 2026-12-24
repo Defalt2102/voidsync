@@ -11,10 +11,10 @@ import { IconButton, Toggle } from './ui.tsx'
 import './discord-offer.css'
 
 export function DiscordOffer() {
-  const asked = useUI(s => s.discord), me = useSession(s => s.me!), ready = useSession(s => s.features.discord)
-  // Release notes go first.
+  const asked = useUI(s => s.discord), touring = useUI(s => s.welcome), me = useSession(s => s.me!), ready = useSession(s => s.features.discord)
+  // The first steps and release notes go first.
   const first = !me.offered && !!me.seen && !newer(__VERSION__, me.seen)
-  const open = ready && me.discord === null && (asked || first)
+  const open = ready && me.discord === null && (asked || (first && !touring))
   const dialog = useRef<HTMLDialogElement>(null)
   const [picture, setPicture] = useState(!me.avatar), [busy, setBusy] = useState(false), [error, setError] = useState('')
   useEffect(() => { const d = dialog.current!; if (open && !d.open) { setPicture(!me.avatar); setError(''); d.showModal() } else if (!open) d.close() }, [open])

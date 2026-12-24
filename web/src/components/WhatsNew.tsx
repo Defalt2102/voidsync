@@ -10,18 +10,21 @@ import './whats-new.css'
 
 /** The release that has a tour. Whoever comes from an older one sees it, once. */
 const TOUR = '1.54.0'
+/** The one that brought the first steps, which only new people see by themselves. */
+const STEPS = '1.59.0'
 const Showcase = lazy(() => part(() => import('./Showcase.tsx')))
 
 /** The changelog's bold and code marks. */
 const marked = (s: string) => s.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((p, i) => (p.startsWith('**') ? <b key={i}>{p.slice(2, -2)}</b> : p.startsWith('`') ? <code key={i}>{p.slice(1, -1)}</code> : p))
 
 /** Only the newest is unfolded. The others say in a line what they were about. */
-function Notes({ r, open, onTour }: { r: Release; open: boolean; onTour: () => void }) {
+function Notes({ r, open, onTour, onSteps }: { r: Release; open: boolean; onTour: () => void; onSteps: () => void }) {
   const about = r.parts.map(p => p.title).filter(Boolean).join(', ') || r.parts[0]?.points[0]?.text.replace(/[*`]/g, '')
   return (
     <details open={open}>
       <summary><h3>Version {r.version}</h3><span>{about}</span><ChevronDown size={16} /></summary>
       {r.version === TOUR && <button type="button" className="btn tour-again" onClick={onTour}><Sparkles size={15} />Show me around</button>}
+      {r.version === STEPS && <button type="button" className="btn tour-again" onClick={onSteps}><Sparkles size={15} />Take the first steps</button>}
       {r.parts.map((p, i) => (
         <section key={i}>{p.title && <h4>{p.title}</h4>}
           <ul>{p.points.map(x => <li key={x.text}>{marked(x.text)}{x.more.length > 0 && <ul>{x.more.map(m => <li key={m}>{marked(m)}</li>)}</ul>}</li>)}</ul></section>))}
@@ -59,7 +62,7 @@ export function WhatsNew() {
       <div className="notes">
         <header><h2 id="whats-new">What’s new</h2><IconButton label="Close" onClick={close}><X size={20} /></IconButton></header>
         <div className="scroll">
-          {list.map((r, i) => <Notes key={r.version} r={r} open={!i} onTour={() => { useUI.setState({ notes: false }); setAgain(true) }} />)}
+          {list.map((r, i) => <Notes key={r.version} r={r} open={!i} onTour={() => { useUI.setState({ notes: false }); setAgain(true) }} onSteps={() => { close(); useUI.setState({ welcome: true }) }} />)}
         </div>
         <button className="btn primary" autoFocus onClick={close}>Got it</button>
       </div>

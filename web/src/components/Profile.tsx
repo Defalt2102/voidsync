@@ -57,7 +57,7 @@ const Categories = () => <>
     const { name, what, icon: Icon } = categories[k]
     return <li key={k}><button type="button" onClick={() => openProfile(k)}><Icon size={20} /><span><b>{name}</b><small>{what}</small></span><ChevronRight size={18} /></button></li>
   })}</ul>
-  <p className="dim">VoidSync {__VERSION__}. <button className="link" onClick={() => useUI.setState({ notes: true })}>See what’s new</button></p>
+  <p className="dim">VoidSync {__VERSION__}. <button className="link" onClick={() => useUI.setState({ notes: true })}>See what’s new</button> or <button className="link" onClick={() => useUI.setState({ welcome: true, panel: null })}>take the first steps again</button></p>
 </>
 
 /** The way back sits in the panel's header, beside the title. */

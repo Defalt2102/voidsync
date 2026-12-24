@@ -12,5 +12,5 @@ test('sizes in the CSS follow the text size and roundness', () => {
 })
 test('a look that makes no sense is the usual one', () => {
   assert.deepEqual(readLook(null), LOOK); assert.deepEqual(readLook('nonsense'), LOOK)
-  assert.deepEqual(toLook({ back: 'stars', clear: 400, round: 1.5, text: 'big', calm: true, tint: [400, 0.5] }), { back: 'stars', clear: 0, round: 1.5, text: 1, calm: true, tint: [297, 0.5] }); assert.equal(toLook({ tint: 'red' }).tint, null)
+  assert.deepEqual(toLook({ back: 'stars', clear: 400, round: 1.5, text: 'big', calm: true, skin: 'glass', tint: [400, 0.5] }), { back: 'stars', clear: 0, round: 1.5, text: 1, calm: true, skin: 'glass', tint: [297, 0.5] }); assert.equal(toLook({ tint: 'red' }).tint, null)
 })

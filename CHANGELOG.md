@@ -1,5 +1,27 @@
 # Release notes
 
+## 1.59.0
+
+### Themes
+- **Eight complete looks**: Void, Nebula, Aurora, Retrowave, Terminal, Deep sea, Paper and Sakura
+  - At the top of your profile. One click sets colours, background, corners and blocks
+  - You can still change each part, and undo brings your old look back
+- **Four new backgrounds**: Nebula, Aurora, Retro and Paper
+
+---
+
+### Blocks can be made of something
+- **Seven styles**: solid, glass, neon, polaroid, old screen, paper, or no frame at all
+  - For one block: in its settings, under Style. On shared boards, everyone sees it
+  - For all of yours: in your profile
+
+---
+
+### First steps
+- **A short tour for new people**, with the basics and the tricks that are easy to miss
+  - It's worth a look if you've been here for a while, too
+  - Later, it's in your profile's settings and in the quick search (Ctrl+K)
+
 ## 1.58.1
 
 ### Your Discord data
