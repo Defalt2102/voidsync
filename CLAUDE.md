@@ -130,6 +130,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | "Watching now" | `hub.watching` in `server/rooms.ts`, `web/src/blocks/chat/Friends.tsx` |
 | Shared folders (server / client) | `server/albums.ts` / `web/src/state/albums.ts`, `web/src/blocks/saved.tsx` |
 | Admins: resets, locks, maintenance / becoming one / the panel / the screens others see | `server/admin.ts` / `server/link-admin.ts` / `web/src/components/Admin.tsx`, `web/src/state/admin.ts` / `web/src/components/Gates.tsx` |
+| The Windows program (Electron), on the branch `desktop` only: never merge it into `main` | `desktop/README.md` says where things are, `.github/workflows/desktop.yml` builds it |
 | Accounts, cookies | `server/auth.ts`, `web/src/state/session.ts` |
 
 **New block:** add the type to `shared/types.ts` and `server/board.ts`, an entry in `blocks/meta.ts` and `blocks/registry.ts`, and one file in `blocks/`.

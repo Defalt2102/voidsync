@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src file: 'self'" /><link rel="stylesheet" href="own.css" /><title>VoidSync settings</title><script type="module" src="settings.js"></script></head>
+<body><main>
+  <h1>Settings of the program</h1>
+  <p>Everything else is in your profile inside VoidSync.</p>
+  <div class="card">
+    <div class="row"><span>Server<small id="home"></small></span><button id="change">Change</button></div>
+  </div>
+  <h2>In the background</h2>
+  <div class="card">
+    <label class="row"><span>Start with Windows<small id="start-why">Waits next to the clock until you open it</small></span><input type="checkbox" id="start" /></label>
+    <label class="row"><span>Keep running when I close the window<small>Messages, reminders and the radio go on</small></span><input type="checkbox" id="tray" /></label>
+    <label class="row"><span>Notifications for messages and friend requests<small>Private chats, while VoidSync isn’t in front. Pings have their own switch in your profile.</small></span><input type="checkbox" id="toasts" /></label>
+  </div>
+  <h2>Shortcuts that work everywhere</h2>
+  <div class="card">
+    <label class="row"><span>Show or hide VoidSync<small data-for="show"></small></span><input type="text" class="key" id="show" readonly /></label>
+    <label class="row"><span>Mini window on top<small data-for="mini"></small></span><input type="text" class="key" id="mini" readonly /></label>
+    <label class="row"><span>Mute VoidSync<small data-for="mute"></small></span><input type="text" class="key" id="mute" readonly /></label>
+  </div>
+  <p><small>Click one and press the new keys. Backspace turns it off.</small></p>
+  <h2>Other websites</h2>
+  <div class="card">
+    <div class="row"><span>Sign-ins at X, Pixiv and others<small id="forgot">Kept on this PC only. VoidSync’s server never sees them.</small></span><button id="forget">Sign out of all</button></div>
+  </div>
+  <p><small id="version"></small></p>
+</main></body></html>

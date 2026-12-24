@@ -1,0 +1,45 @@
+const $ = id => document.getElementById(id)
+function show(s) {
+  $('home').textContent = s.home || 'None yet'
+  for (const k of ['start', 'tray', 'toasts']) $(k).checked = s[k]
+  $('start').disabled = !s.packaged
+  for (const k of ['show', 'mini', 'mute']) {
+    $(k).value = s.keys[k].replace('CommandOrControl', 'Ctrl') || 'Off'
+    $(k).classList.toggle('taken', !!s.taken[k])
+    const says = document.querySelector(`[data-for=${k}]`)
+    says.textContent = s.taken[k] ? 'Another program uses these keys' : ''; says.className = s.taken[k] ? 'bad' : ''
+  }
+  $('version').textContent = `VoidSync for Windows ${s.version}, with companion ${s.companion}`
+}
+const set = what => program.set(what).then(show)
+void program.get().then(show)
+for (const k of ['start', 'tray', 'toasts']) $(k).addEventListener('change', e => set({ [k]: e.target.checked }))
+
+/** What Electron calls a key, or null for those that can't stand at the end. */
+function named(e) {
+  if (/^Key[A-Z]$/.test(e.code)) return e.key.length === 1 && /[a-z]/i.test(e.key) ? e.key.toUpperCase() : e.code.slice(3)
+  if (/^Digit\d$/.test(e.code)) return e.code.slice(5)
+  if (/^F\d{1,2}$/.test(e.code)) return e.code
+  if (/^Numpad\d$/.test(e.code)) return `num${e.code.slice(6)}`
+  return { Space: 'Space', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown', Insert: 'Insert', Delete: 'Delete' }[e.code] ?? null
+}
+for (const k of ['show', 'mini', 'mute']) {
+  const i = $(k)
+  let before = ''
+  i.addEventListener('focus', () => { before = i.value; i.value = 'Press keys' })
+  i.addEventListener('blur', () => { if (i.value === 'Press keys') i.value = before })
+  i.addEventListener('keydown', e => {
+    if (e.key === 'Tab') return
+    e.preventDefault()
+    if (e.key === 'Escape') return i.blur()
+    if (e.key === 'Backspace') { i.value = 'Off'; void set({ keys: { [k]: '' } }); return i.blur() }
+    const key = named(e), mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Super'].filter(Boolean)
+    // Without Ctrl or Alt, it would take a letter away from every other program.
+    if (!key || (!/^F\d/.test(key) && !e.ctrlKey && !e.altKey && !e.metaKey)) return
+    i.value = [...mods, key].join('+')
+    void set({ keys: { [k]: i.value } })
+    i.blur()
+  })
+}
+$('change').addEventListener('click', () => program.setup())
+$('forget').addEventListener('click', async () => { $('forget').disabled = true; await program.forget(); $('forgot').textContent = 'Signed out everywhere on this PC.' })

@@ -1,0 +1,30 @@
+/** What people set in the program, and where its windows were. Kept in one small file next to its other data. */
+import { app } from 'electron'
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+
+const DEFAULTS = {
+  /** The address of the VoidSync server, such as https://dash.example.com. Empty until someone entered it. */
+  home: '',
+  /** Closing the window keeps VoidSync running next to the clock. */
+  tray: true,
+  toasts: true,
+  keys: { show: 'Ctrl+Alt+V', mini: 'Ctrl+Alt+C', mute: 'Ctrl+Alt+S' },
+  windows: {}, told: false, reminders: {},
+}
+const file = () => join(app.getPath('userData'), 'voidsync.json')
+let now = null
+export function config() {
+  if (now) return now
+  let saved = {}
+  try { saved = JSON.parse(readFileSync(file(), 'utf8')) } catch { /* the first start, or a broken file */ }
+  return (now = { ...DEFAULTS, ...saved, keys: { ...DEFAULTS.keys, ...saved.keys } })
+}
+export function change(what) {
+  now = { ...config(), ...what }
+  mkdirSync(dirname(file()), { recursive: true })
+  // Written beside the old one first, so that switching the computer off halfway loses nothing.
+  writeFileSync(`${file()}.new`, JSON.stringify(now, null, 1))
+  renameSync(`${file()}.new`, file())
+  return now
+}

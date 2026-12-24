@@ -1,0 +1,35 @@
+# VoidSync for Windows
+
+An Electron program around your own VoidSync server. The page still comes from the server, so new versions of VoidSync show up
+in it without an update. This folder only exists on the branch `desktop`, so `git pull` on a server never brings it.
+
+## Installing
+
+1. Open the repository's Releases and download `VoidSync-Setup-<version>.exe` from “VoidSync for Windows”.
+2. Open it. Windows doesn't know who made it, so choose “More info”, then “Run anyway”.
+3. Enter the address you open VoidSync with in your browser, and sign in.
+
+To update, install the newer one over it. To remove it, use Windows' “Installed apps”. Sign-ins and settings stay in
+`%APPDATA%\voidsync-desktop` until you delete that folder.
+
+## Where things are
+
+| What | Where |
+| --- | --- |
+| Start, tray, shortcuts, permissions, notifications | `src/main.js` |
+| Windows: VoidSync, mini, other sites, right-click menu | `src/windows.js` |
+| Runs the companion (`extension/background.js`, unchanged) without a browser | `src/companion.js`, `src/net.js` |
+| Headers for Pixiv, Danbooru, Gelbooru; X in a block and its cookies | `src/sites.js` |
+| What's put into the pages (companion scripts, X in blocks) | `src/preload.js`, filled in by `scripts/prepare.js` |
+| Notifications, badge and so on, inside the VoidSync page | `src/page.js` |
+| Address, settings, "can't be reached" | `pages/`, `src/own.cjs`, `src/find.js`, `src/config.js` |
+
+## Working on it
+
+`npm ci && npm run build` in the folder above, then `npm ci`, `npm start` or `npm test` here.
+`npm run dist` makes the installer on Windows.
+
+A push to `desktop` builds, installs and tests it on Windows (`.github/workflows/desktop.yml`). With a new version in
+`package.json` it also publishes a pre-release `desktop-v<version>`, with `NOTES.md` as its text.
+
+When the companion in `extension/` changed on `main`, merge `main` into `desktop` and raise the version here. Never merge `desktop` into `main`.

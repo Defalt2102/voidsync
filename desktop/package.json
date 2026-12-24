@@ -1,0 +1,38 @@
+{
+  "name": "voidsync-desktop",
+  "productName": "VoidSync",
+  "version": "1.0.0",
+  "description": "VoidSync as a Windows program",
+  "author": "VoidSync",
+  "private": true,
+  "type": "module",
+  "main": "src/main.js",
+  "scripts": {
+    "prepare-app": "node scripts/prepare.js",
+    "start": "npm run prepare-app && electron .",
+    "test": "npm run prepare-app && node --test test/*.test.js",
+    "dist": "npm run prepare-app && electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "voidsync.desktop",
+    "productName": "VoidSync",
+    "artifactName": "VoidSync-Setup-${version}.${ext}",
+    "directories": { "output": "out", "buildResources": "art" },
+    "files": ["src/**", "pages/**", "built/**", "art/*.png", "package.json"],
+    "electronLanguages": ["en-US", "en-GB", "de"],
+    "win": { "target": ["nsis"], "icon": "art/icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "deleteAppDataOnUninstall": false, "shortcutName": "VoidSync" },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    }
+  }
+}

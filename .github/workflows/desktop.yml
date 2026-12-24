@@ -1,0 +1,53 @@
+# Builds VoidSync for Windows on a real Windows, installs it there, uses it, and publishes the installer.
+# Lives on the branch "desktop" only. Its releases are marked as pre-releases, so they never become the latest VoidSync.
+name: Windows program
+on:
+  push:
+    branches: [desktop]
+permissions:
+  contents: write
+concurrency: desktop
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHOTS: ${{ github.workspace }}/shots
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci && npx vite build
+      - run: npm ci && node node_modules/electron/install.js && npm test
+        working-directory: desktop
+      - run: npm run dist
+        working-directory: desktop
+      - name: Install it and use it
+        run: |
+          setup=$(ls "$PWD"/desktop/out/VoidSync-Setup-*.exe)
+          powershell -Command "Start-Process -Wait -FilePath '$(cygpath -w "$setup")' -ArgumentList '/S'"
+          exe=$(cygpath -u "$LOCALAPPDATA")/Programs/voidsync-desktop/VoidSync.exe
+          ls -la "$exe" "$(cygpath -u "$APPDATA")/Microsoft/Windows/Start Menu/Programs/" 
+          cd desktop && VOIDSYNC_EXE=$(cygpath -w "$exe") node --test test/smoke.test.js
+      - name: Uninstall it
+        run: |
+          dir=$(cygpath -u "$LOCALAPPDATA")/Programs/voidsync-desktop
+          powershell -Command "Start-Process -Wait -FilePath '$(cygpath -w "$dir/Uninstall VoidSync.exe")' -ArgumentList '/S'"
+          for i in $(seq 20); do [ -e "$dir/VoidSync.exe" ] || exit 0; sleep 1; done; echo "Still there"; exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures, path: shots, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: installer, path: desktop/out/VoidSync-Setup-*.exe }
+      - name: Publish if the version is new
+        run: |
+          version=$(node -p "require('./desktop/package.json').version")
+          if [ -n "$(git ls-remote --tags origin "refs/tags/desktop-v$version")" ]; then echo "desktop-v$version is already released."; exit 0; fi
+          gh release create "desktop-v$version" desktop/out/VoidSync-Setup-*.exe --prerelease --latest=false --target "$GITHUB_SHA" --title "VoidSync for Windows $version" --notes-file desktop/NOTES.md
