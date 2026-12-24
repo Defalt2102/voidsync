@@ -23,6 +23,8 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Which files can be shared, told by their content; cleaning JPEGs | `shared/media.ts` |
 | Overlay for articles, posts, videos | `web/src/lib/inside.ts`, `web/src/components/Viewer.tsx`, `web/src/lib/article.ts` |
 | Files gone after an update of the server, when a page was open | `web/src/lib/fresh.ts` (wrap every lazy `import()` in `part`), `web/src/components/Boundary.tsx` |
+| Asking people with an old page to reload after an update: which build a page is from (`dist/release.json`) / who's behind, asking (server) / the popup and its animation / the admin's button | `scripts/stamp.ts` / `server/release.ts`, `pagesBesides` in `server/hub.ts` / `web/src/state/renew.ts`, `web/src/components/Renew.tsx`, `renew.css` / `NewVersion` in `web/src/components/Admin.tsx` |
+| Text someone was typing in a chat, kept through a reload | `web/src/lib/drafts.ts` |
 | What's new after an update | `web/src/components/WhatsNew.tsx`, `web/src/lib/notes.ts` (reads `CHANGELOG.md`) |
 | First steps for new people: pages and pictures / who sees them / the window every tour uses | `web/src/components/showcase/basics.tsx`, `basics.css` / `web/src/lib/welcome.ts`, `web/src/components/Welcome.tsx`, `Steps.tsx` / `web/src/components/Tour.tsx` |
 | The tour of a big release (`TOUR` in `WhatsNew.tsx` says which) / its moving pictures | `web/src/components/Showcase.tsx` / `web/src/components/showcase/scenes.tsx`, `showcase.css` |

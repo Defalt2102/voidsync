@@ -7,6 +7,7 @@ import { useUnread } from '../state/social.ts'
 import { useUI } from '../state/ui.ts'
 import { Avatar, IconButton, modes } from './ui.tsx'
 import { upTo99 } from '../lib/crowd.ts'
+import { RenewButton } from './Renew.tsx'
 import { offer } from '../lib/menu.ts'
 import type { Mode } from '../../../shared/types.ts'
 
@@ -27,6 +28,7 @@ export function TopBar() {
         {!online && <em className="warn" role="status">Reconnecting…</em>}
         {me.admin && closed && <em className="warn" role="status">Closed for maintenance</em>}</div>
       <nav className="bar top" aria-label="Main">
+        <RenewButton />
         <IconButton label="Quick search (Ctrl+K)" onClick={() => useUI.setState({ search: true })}><Search size={18} /></IconButton>
         <button className="btn ghost" onClick={() => toggle('follows')}><Heart size={17} /><span>Following</span></button>
         <IconButton className="to-chats-button" label={unread ? `Messages, ${unread} new` : 'Messages'} onClick={() => showChat()}><MessageCircle size={18} />{unread > 0 && <b className="badge" key={unread}>{unread > 99 ? '99+' : unread}</b>}</IconButton>

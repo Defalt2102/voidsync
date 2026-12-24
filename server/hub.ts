@@ -53,6 +53,11 @@ export class Hub {
   /** To the browsers of those who are away: not looking at VoidSync anywhere, and fine with being disturbed. */
   push: (ids: Iterable<number>, m: PushMessage) => void = () => {}
   away: (id: number) => boolean = () => false
+  /** Set by release.ts. A page said which build it's from. */
+  onPage: (tell: (e: ServerEvent) => void, build: string) => void = () => {}
+  /** Pages came or went. */
+  onCount: () => void = () => {}
+  private builds = new Map<WebSocket, string>()
   /** Connections of pages someone is looking at. */
   private looking = new Set<WebSocket>()
   constructor(db: DB, watcher: Watcher) { this.db = db; this.watcher = watcher }
@@ -69,6 +74,18 @@ export class Hub {
 
   /** To everyone who's here. */
   all(event: ServerEvent) { this.send(this.sockets.keys(), event) }
+
+  /** Who's here, and who of them has a page open that isn't from this build. While developing, pages have none. */
+  pagesBesides(build: string) {
+    let old = 0, mute = 0
+    for (const group of this.sockets.values()) {
+      const theirs = [...group.keys()].map(ws => this.builds.get(ws)).filter(b => b !== build && b !== 'dev')
+      if (theirs.length) old++
+      if (theirs.includes(undefined)) mute++
+    }
+    return { people: this.sockets.size, old, mute }
+  }
+  toOldPages(build: string, event: ServerEvent) { const data = JSON.stringify(event); for (const [ws, b] of this.builds) if (b !== build && b !== 'dev') ws.send(data) }
 
   dropSession(hash: string) {
     for (const group of this.sockets.values()) for (const [ws, h] of group) if (h === hash) ws.close(4001, 'signed out')
@@ -113,6 +130,7 @@ export class Hub {
       this.presence(id, true)
     }
     group.set(ws, hash)
+    this.onCount()
     ws.on('pong', () => { ws.dead = false })
     ws.on('error', () => ws.terminate())
     let lastTyping = 0, second = 0, inks = 0
@@ -120,6 +138,7 @@ export class Hub {
       try {
         const m = JSON.parse(String(raw)) as ClientEvent
         if (m.t === 'watch' && Array.isArray(m.feeds)) return this.watcher.set(ws, m.feeds.filter(f => typeof f === 'string').slice(0, 60))
+        if (m.t === 'page' && typeof m.build === 'string') { this.builds.set(ws, m.build.slice(0, 20)); this.onCount(); return this.onPage(e => ws.send(JSON.stringify(e)), m.build) }
         if (m.t === 'here') return void (m.on === true ? this.looking.add(ws) : this.looking.delete(ws))
         if (m.t === 'rooms' && Array.isArray(m.ids)) return this.onRooms(ws, id, m.ids.filter(Number.isInteger).slice(0, 20), m.cast)
         if (m.t === 'seeing' && Array.isArray(m.what)) return this.onSeeing(ws, id, m.what.filter(w => typeof w === 'string').slice(0, 60))
@@ -137,6 +156,8 @@ export class Hub {
     ws.on('close', () => {
       this.watcher.set(ws, [])
       this.looking.delete(ws)
+      this.builds.delete(ws)
+      this.onCount()
       this.onRooms(ws, id, [])
       group.delete(ws)
       this.onSeeing(ws, id, [])

@@ -110,7 +110,7 @@ VoidSync needs a server that keeps running; static hosting such as GitHub Pages 
 
 Installing VoidSync as an app and notifications while it's closed only work over HTTPS; browsers insist on that. There's nothing to set up: the server makes its own key for notifications and sends them, encrypted, through the services of the browsers' makers (Google, Mozilla, Microsoft, Apple), so it has to be allowed to reach the internet.
 
-`npm run admin -- NAME` on the server makes an account an admin (in Docker: `docker compose exec voidsync node server/link-admin.ts NAME`). Admins can reset passwords, lock accounts and close VoidSync for maintenance. Add `--remove` to take it back.
+`npm run admin -- NAME` on the server makes an account an admin (in Docker: `docker compose exec voidsync node server/link-admin.ts NAME`). Admins can reset passwords, lock accounts, close VoidSync for maintenance, and ask everyone who still has an old page open to reload after an update. Add `--remove` to take it back.
 
 ## Develop
 

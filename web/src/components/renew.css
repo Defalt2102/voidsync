@@ -1,0 +1,57 @@
+.renew { margin: auto; padding: 0; width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); border-radius: 28px; background: var(--surface); color: var(--ink); overflow: hidden auto; outline: none; box-shadow: 0 30px 110px color-mix(in srgb, var(--accent) 36%, #0008) }
+.renew[open] { display: block; animation: rn-open .75s var(--spring) }
+.renew::backdrop { background: color-mix(in srgb, var(--void) 76%, transparent); animation: fade .4s }
+@keyframes rn-open { from { opacity: 0; scale: .7; translate: 0 60px } }
+/* The sky stays dark in every theme, as the void is. */
+.rn-sky { position: relative; height: 290px; overflow: hidden; background: radial-gradient(90% 100% at 50% 50%, color-mix(in srgb, var(--accent) 34%, #0c0716), #0c0716 72%) }
+.rn-sky > *, .rn-pull i, .rn-hole i { position: absolute }
+.rn-dust { inset: -60px; background: radial-gradient(circle at 30% 40%, #fffc 1px, transparent 1.6px) 0 0 / 74px 68px, radial-gradient(circle at 70% 20%, #fff7 1px, transparent 1.5px) 0 0 / 47px 53px; -webkit-mask: radial-gradient(circle, #0000 60px, #000 190px); mask: radial-gradient(circle, #0000 60px, #000 190px); animation: rn-turn 160s linear infinite }
+.rn-hole { left: 50%; top: 50%; width: 168px; height: 168px; margin: -84px; animation: rn-hole 1.5s .7s both }
+.rn-hole i { inset: 0; border-radius: 50% }
+.rn-hole .glow { inset: -50px; background: radial-gradient(circle, color-mix(in srgb, var(--accent) 75%, transparent) 38%, transparent 68%); animation: rn-breathe 3.6s ease-in-out infinite alternate }
+.rn-hole .disc { background: conic-gradient(from 20deg, var(--accent), var(--ember), #ff7ab8, var(--accent)); animation: rn-turn 6s linear infinite }
+.rn-hole .disc::after { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: #050309; box-shadow: 0 0 22px 6px #050309 }
+.rn-hole .ring { inset: 50% -62px auto; height: 54px; margin-top: -27px; border: 7px solid transparent; border-color: color-mix(in srgb, var(--accent) 80%, #fff) var(--ember) color-mix(in srgb, var(--ember) 70%, #fff) var(--accent); rotate: -14deg; filter: blur(1px); clip-path: polygon(0 46%, 100% 46%, 100% 100%, 0 100%) }
+@keyframes rn-hole { 0% { scale: 0 } 40% { scale: .8 } 56% { scale: .62 } 72% { scale: 1.14 } 100% { scale: 1 } }
+@keyframes rn-turn { to { rotate: 1turn } }
+@keyframes rn-breathe { from { opacity: .55; scale: .95 } to { opacity: 1; scale: 1.08 } }
+/* Specks that keep falling in */
+.rn-pull { left: 50%; top: 50% }
+.rn-pull i { width: 5px; height: 5px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 50%, #fff); opacity: 0; animation: rn-pull 3.6s calc(1.8s + var(--i) * .4s) cubic-bezier(.5, 0, .9, .6) infinite }
+@keyframes rn-pull { from { transform: rotate(calc(var(--i) * 77deg)) translateX(230px); opacity: 0 } 25% { opacity: .9 } to { transform: rotate(calc(var(--i) * 77deg + 200deg)) translateX(70px) scale(.3); opacity: 0 } }
+/* The old number circles once and is gone, the new one lands with a bang. */
+.rn-sky b { inset: 0; display: grid; grid-auto-flow: column; place-content: center; font: 400 60px/1 var(--display); color: #fff; font-variant-numeric: tabular-nums }
+.rn-sky .was { opacity: .85 }
+.rn-sky .was span { animation: rn-in 1.05s calc(.55s + var(--i) * .06s) cubic-bezier(.6, 0, .9, .5) both }
+@keyframes rn-in { 28% { translate: calc(var(--x) * 16px) -46px; rotate: calc(var(--x) * 12deg); scale: .9; opacity: 1 } 65% { translate: calc(var(--x) * -58px) 26px; rotate: 210deg; scale: .5; opacity: .9 } 100% { translate: calc(var(--x) * -34px) 0; rotate: 560deg; scale: 0; opacity: 0 } }
+.rn-sky .now { filter: drop-shadow(0 2px 9px #050309c0) drop-shadow(0 0 16px color-mix(in srgb, var(--accent) 70%, transparent)) }
+.rn-sky .now span { animation: rn-out .85s calc(1.68s + var(--i) * .05s) var(--spring) backwards }
+@keyframes rn-out { from { translate: calc(var(--x) * -34px) 0; scale: 0; rotate: -200deg; opacity: 0 } }
+.rn-wave { left: 50%; top: 50%; width: 150px; height: 150px; margin: -75px; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--accent) 40%, #fff); opacity: 0; animation: rn-wave 1.2s 1.66s ease-out backwards }
+.rn-wave.two { border-color: var(--ember); animation-delay: 1.8s }
+@keyframes rn-wave { from { scale: .3; opacity: 0 } 12% { opacity: 1 } to { scale: 4.6; opacity: 0; border-width: 0 } }
+.rn-spark { left: 50%; top: 50%; width: 16px; height: 3px; margin: -1.5px -8px; border-radius: 9px; background: linear-gradient(90deg, transparent, #fff, var(--ember)); opacity: 0; animation: rn-spark .95s 1.66s cubic-bezier(.1, .7, .3, 1) backwards }
+@keyframes rn-spark { from { transform: rotate(calc(var(--i) * 22.5deg)) translateX(30px); opacity: 0 } 1% { opacity: 1 } to { transform: rotate(calc(var(--i) * 22.5deg)) translateX(var(--far)) scaleX(.2); opacity: 0 } }
+.rn-say { display: grid; justify-items: center; gap: 10px; padding: 20px 26px 24px; text-align: center }
+.rn-say h2 { font: 400 27px/1.2 var(--display) }
+.rn-say p { max-width: 390px; color: var(--dim); line-height: 1.5 }
+.rn-say ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 4px; padding: 0; list-style: none }
+.rn-say li { padding: 6px 13px; border-radius: 99px; background: var(--raised); border: 1px solid var(--line); font-size: 13.5px; font-weight: 600; animation: rn-chip .8s calc(1.85s + var(--i) * .08s) var(--spring) backwards }
+@keyframes rn-chip { from { translate: 0 -190px; scale: 0; opacity: 0 } }
+.rn-say .row { margin-top: 10px }
+.rn-say h2, .rn-say p, .rn-say .row { animation: sc-up .6s .3s var(--ease) backwards } .rn-say p { animation-delay: .38s } .rn-say .row { animation-delay: .46s }
+/* Reloading: everything falls in, and the void takes the page. */
+.renew.going { pointer-events: none }
+.renew.going :is(.rn-say > :not(ul), .rn-say li, .now span) { animation: rn-fall .5s calc(var(--n, 0) * .05s) cubic-bezier(.6, 0, .9, .5) forwards }
+.renew.going .rn-say > p { --n: 1 } .renew.going .rn-say li { --n: 2 } .renew.going .rn-say > .row { --n: 3 }
+@keyframes rn-fall { to { translate: 0 -190px; scale: 0; rotate: 40deg; opacity: 0 } }
+.renew.going .now span { --n: 3; animation-name: rn-sink } @keyframes rn-sink { to { translate: calc(var(--x) * -34px) 0; scale: 0; rotate: 200deg; opacity: 0 } }
+.renew.going .rn-hole { animation: rn-swallow .85s cubic-bezier(.7, 0, .9, .5) forwards; z-index: 2 }
+@keyframes rn-swallow { 45% { scale: .75 } to { scale: 9 } }
+.renew.going { animation: rn-dark .85s forwards; overflow: hidden } @keyframes rn-dark { 60% { background: var(--surface) } to { background: #050309; border-color: #050309; color: #050309 } }
+.renew.going::backdrop { background: #050309; animation: rn-night .85s cubic-bezier(.7, 0, .9, .5) } @keyframes rn-night { from { background: color-mix(in srgb, var(--void) 76%, transparent) } }
+/* Without motion, nothing is waited for either. */
+[data-calm] .renew * { animation-delay: 0s !important }
+@media (prefers-reduced-motion: reduce) { .renew * { animation-delay: 0s !important } }
+.bar .to-renew { color: var(--accent) } .bar .to-renew svg { animation: rn-turn 1.2s var(--ease) }
+@media (max-width: 480px) { .rn-sky { height: 250px } .rn-sky b { font-size: 48px } .rn-say { padding: 16px 18px 18px } }

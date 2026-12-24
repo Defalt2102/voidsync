@@ -1,5 +1,12 @@
 # Release notes
 
+## 1.61.0
+
+### Updates
+- **A popup tells you when there’s a new version**, with what’s in it
+  - One click reloads the page. “Later” keeps a button at the top right
+- **Messages you’re still typing** in a chat survive a reload
+
 ## 1.60.0
 
 ### VoidSync as an app

@@ -40,6 +40,7 @@ function open() {
     tries = 0
     onStatus(true)
     watchChanged()
+    send({ t: 'page', build: __BUILD__ })
     if (here) send({ t: 'here', on: true })
     if (rooms.length) announceRooms(rooms, casting)
     if (seeing.length) announceSeeing(seeing)

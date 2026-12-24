@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AdminView } from '../../../shared/types.ts'
+import type { AdminView, Pages } from '../../../shared/types.ts'
 import { api, get } from '../lib/api.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
 
@@ -10,6 +10,15 @@ export async function loadAdmin() { wanted = true; useAdmin.setState({ view: awa
 const again = () => { if (wanted) loadAdmin().catch(() => { wanted = false; useAdmin.setState({ view: null }) }) }
 onLive(e => { if (e.t === 'admin') again() })
 onReconnect(again)
+
+/** Who still has an old page open. Undefined until it's known, null if there's nothing to compare with. */
+export const usePages = create<{ pages?: Pages | null }>(() => ({}))
+const count = () => get<Pages | null>('/admin/pages').then(pages => usePages.setState({ pages }), () => {})
+export const loadPages = () => { counting = true; return count() }
+let counting = false
+onLive(e => { if (e.t === 'pages') usePages.setState({ pages: e.pages }) })
+onReconnect(() => { if (counting) void count() })
+export const askToReload = () => api('POST', '/admin/renew')
 
 export const resetPassword = async (id: number) => (await api<{ password: string }>('POST', `/admin/users/${id}/password`)).password
 export const lock = (id: number, on: boolean) => api('PUT', `/admin/users/${id}/lock`, { on })

@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 import { Copy, Download, KeyRound, Lock, LockOpen } from 'lucide-react'
 import type { AdminUser, SuggestionState } from '../../../shared/types.ts'
 import { errorText } from '../lib/api.ts'
-import { loadAdmin, lock, maintain, resetPassword, setDiscordFriends, setSpotify, setYoutube, useAdmin } from '../state/admin.ts'
+import { askToReload, loadAdmin, loadPages, lock, maintain, resetPassword, setDiscordFriends, setSpotify, setYoutube, useAdmin, usePages } from '../state/admin.ts'
+import { useRenew } from '../state/renew.ts'
 import { spotifyRedirect } from '../state/spotify.ts'
 import { asText, KINDS, loadSuggestions, mark, STATES, takeBack, useSuggestions } from '../state/suggestions.ts'
 import { toast } from '../state/ui.ts'
@@ -26,6 +27,23 @@ function Maintenance({ message }: { message: string | null }) {
       <label className="field"><span className="label">Message (optional)</span><input value={text} maxLength={200} placeholder="Back in an hour" onChange={e => setText(e.target.value)} /></label>
       {asking ? <div className="row"><button className="btn danger" onClick={() => { setAsking(false); void run(maintain(true, text)) }}>Close it now</button><button className="btn" onClick={() => setAsking(false)}>Cancel</button></div>
         : <button className="btn" onClick={() => setAsking(true)}>Close for maintenance</button>}
+    </section>
+  )
+}
+
+/** Pages that were open during an update of the server stay as they were until they're reloaded. */
+function NewVersion() {
+  const p = usePages(s => s.pages), [busy, setBusy] = useState(false)
+  useEffect(() => { void loadPages() }, [])
+  if (!p) return null
+  const ask = () => { setBusy(true); void run(askToReload().then(() => toast(p.old === 1 ? 'Asked one person to reload.' : `Asked ${p.old} people to reload.`))).finally(() => setBusy(false)) }
+  return (
+    <section className="admin-part"><h3>New version</h3>
+      <p>Version {p.version} is running. {p.old ? `${p.old} of ${p.people} ${p.people === 1 ? 'person' : 'people'} here still ${p.old === 1 ? 'has' : 'have'} an older page open.` : 'Everyone who’s here has it already.'}</p>
+      <p className="dim">{p.asked && p.old ? 'You asked them to reload. This number goes down as they do.' : 'Asks them to reload, in a popup with what’s new. Whoever comes back later with an old page gets it too, and everyone else is left alone.'}</p>
+      {p.mute > 0 && <p className="dim">{p.mute === 1 ? 'One of them has a page' : `${p.mute} of them have pages`} from before 1.61, which can’t show the popup. Closing VoidSync for maintenance and opening it again reloads those.</p>}
+      <div className="row"><button className="btn primary" disabled={busy || !p.old} onClick={ask}>{p.asked && p.old ? 'Ask again' : 'Ask them to reload'}</button>
+        <button className="btn" onClick={() => useRenew.setState({ now: { version: p.version, news: p.news, at: Date.now(), preview: true }, later: false })}>See the popup</button></div>
     </section>
   )
 }
@@ -135,6 +153,7 @@ export function Admin() {
   const find = q.trim().toLowerCase().replace(/^@/, ''), shown = view.users.filter(u => u.username.toLowerCase().includes(find) || u.displayName.toLowerCase().includes(find))
   return (
     <>
+      <NewVersion />
       <Maintenance message={view.maintenance} />
       <Suggestions />
       {view.discordFriends !== null && <DiscordFriends on={view.discordFriends} />}

@@ -9,6 +9,7 @@ import { EmojiPicker } from '../../components/EmojiPicker.tsx'
 import { IconButton, spring } from '../../components/ui.tsx'
 import { errorText } from '../../lib/api.ts'
 import { artsIn, NOTE, PIC } from '../../lib/drag.ts'
+import { useDraft } from '../../lib/drafts.ts'
 import { gifSent } from '../../lib/klipy.ts'
 import { sendLive } from '../../lib/live.ts'
 import type { Spot } from '../../lib/popover.ts'
@@ -37,7 +38,7 @@ export function Composer({ chatId, people, everyone, focus, reply, replyName, ed
   chatId: number; /** It's a watchroom's chat, so `chatId` is that room: shorter, without polls, replies and pings. */ room?: boolean; people: User[]; /** May ping everyone, as this group's owner. */ everyone?: boolean; focus: number; reply: Message | null; replyName: string | null; editing: Message | null; onEdit: (m: Message | null) => void; onEditLast: () => void; onReply: (m: Message | null) => void; onSent: () => void; ref: Ref<Handle>
 }) {
   const [emoji, setEmoji] = useState<Spot | null>(null)
-  const [text, setText] = useState('')
+  const [text, setText] = useDraft(`${room ? 'room' : 'chat'}-${chatId}`)
   const [items, setItems] = useState<Item[]>([])
   const [gifs, setGifs] = useState(false), [poll, setPoll] = useState(false)
   const [sending, setSending] = useState(false)

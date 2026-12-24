@@ -27,6 +27,10 @@ export type Share = 'saved' | 'watched' | 'finished'
 /** Something a friend did. `art` for saved, `url` for watched, `title` and `place` (the checklist) for finished. */
 export interface Activity { id: number; user: User; kind: Share; at: number; art?: Art; url?: string; title?: string; place?: string }
 export interface AdminUser extends User { created: number; admin: boolean; locked: boolean; /** Hasn't replaced the temporary password yet. */ waiting: boolean }
+/** What was built: `dist/release.json`, from scripts/stamp.ts. `news` has what the latest releases were about, newest first. */
+export interface ReleaseInfo { version: string; build: string; news: { version: string; topics: string[] }[] }
+/** Who still has a page open from before the last update. `mute`: from before 1.61, which can't show the popup. `asked`: when an admin last asked, or 0. */
+export interface Pages extends Pick<ReleaseInfo, 'version' | 'news'> { people: number; old: number; mute: number; asked: number }
 export interface AdminView { users: AdminUser[]; /** What people see while VoidSync is closed. Null while it's open. */ maintenance: string | null; /** The client ID of the owner's Spotify app. */ spotify: string | null; /** Whether a YouTube key was entered. */ youtube: boolean; /** Whether the owner's Discord app may read friends lists. Null without one. */ discordFriends: boolean | null }
 /** What the server can do, and the limits the browser should know. */
 export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean; maintenance: boolean; /** The client ID accounts link Spotify with. */ spotify: string | null; /** Songs can be searched through the server. */ songs: boolean; /** Linking Discord also asks for the friends list. */ discordFriends: boolean }
@@ -343,6 +347,10 @@ export type ServerEvent =
   | { t: 'social'; only?: 'chats'; user?: User }
   /** Something in the admin panel changed. */
   | { t: 'admin' }
+  /** Only to admins. */
+  | { t: 'pages'; pages: Pages | null }
+  /** This page is from before an update, and an admin asks to reload it. */
+  | { t: 'renew'; version: string; news: ReleaseInfo['news']; at: number }
   | { t: 'maintenance'; message: string | null }
   | { t: 'spotify'; client: string | null }
   | { t: 'songs'; on: boolean }
@@ -366,6 +374,8 @@ export type ServerEvent =
   | { t: 'feed'; feed: string; page: Page<any> }
 /** Sent from browser to server. */
 export type ClientEvent =
+  /** Which build this page is from. */
+  | { t: 'page'; build: string }
   /** Whether someone is looking at this tab. */
   | { t: 'here'; on: boolean }
   | { t: 'typing'; conversationId: number }
