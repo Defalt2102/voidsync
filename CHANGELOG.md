@@ -1,5 +1,10 @@
 # Release notes
 
+## 1.57.1
+
+- **Block settings slide in inside the block** instead of coming from somewhere below it
+  - A very small block grows while its settings are open, and shrinks back after
+
 ## 1.57.0
 
 ### One watchlist

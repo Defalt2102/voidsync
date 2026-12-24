@@ -15,7 +15,7 @@ body:is(.moving, .grabbed) iframe { pointer-events: none }
 
 .block { position: absolute; left: 0; top: 0; cursor: default; touch-action: auto; transition: transform .6s var(--spring), width .45s var(--spring), height .45s var(--spring), opacity .4s }
 .block.dragging, .block.resizing { transition: none; will-change: transform; z-index: 99999 !important }
-.shell { height: 100%; display: flex; flex-direction: column; background: color-mix(in srgb, var(--surface), transparent var(--airy)); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; transition: scale .4s var(--spring), border-color .25s, box-shadow .3s, border-radius .3s, opacity .3s }
+.shell { width: 100%; height: 100%; display: flex; flex-direction: column; background: color-mix(in srgb, var(--surface), transparent var(--airy)); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; transition: width .35s var(--ease, ease), height .35s var(--ease, ease), scale .4s var(--spring), border-color .25s, box-shadow .3s, border-radius .3s, opacity .3s }
 .block:hover .shell { border-color: color-mix(in srgb, var(--accent) 42%, var(--line)) }
 .block.dragging .shell { transform-origin: var(--hold, 50% 50%); rotate: var(--tilt, 0deg); scale: 1.025; border-color: var(--accent); box-shadow: 0 40px 80px -20px #000c, 0 0 0 1px var(--accent) }
 /* Firefox decodes a picture anew for every size it's drawn at. Once its memory for pictures is full, a block that was tilted and grown for a drag stayed blank after it. There, a drag only lifts it. */
@@ -30,11 +30,11 @@ body:is(.moving, .grabbed) iframe { pointer-events: none }
 .block-head .icon-btn[aria-expanded=true] { rotate: 90deg; color: var(--accent) }
 .block-body { flex: 1; min-height: 0; position: relative; overflow: clip; content-visibility: auto }
 .block-settings { position: absolute; inset: 0; z-index: 6; background: var(--surface); display: flex; flex-direction: column }
-/* In a low block, the settings reach below it. */
+/* They slide in and out inside the block, which cuts them off. A tiny block grows for as long as they're open. The shadow fills the gap below while they swing past the top. */
 .block:has(.block-settings) { z-index: 9999 !important }
-.shell:has(.block-settings) { overflow: visible; background: var(--surface) }
-.block-body:has(> .block-settings) { overflow: visible; content-visibility: visible }
-.block-settings { bottom: auto; height: max(100%, 380px); border-radius: 0 0 17px 17px; box-shadow: 0 0 0 1px var(--line), var(--shadow); clip-path: inset(0 -60px -60px) }
+.block:not(.pinned) .shell:has(.block-settings) { width: max(100%, 272px); height: max(100%, 272px) }
+.block-body:has(> .block-settings) { content-visibility: visible }
+.block-settings { box-shadow: 0 40px var(--surface) }
 .block-settings .scroll { flex: 1; height: auto }
 .block-settings footer { display: flex; justify-content: space-between; padding: 10px 14px; border-top: 1px solid var(--line) }
 .swatches { display: flex; gap: 9px }
@@ -53,7 +53,6 @@ body:is(.moving, .grabbed) iframe { pointer-events: none }
 .block.pinned { position: fixed; inset: 0 auto auto 0; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible }
 .block.pinned::backdrop { display: none }
 .pinned .shell { box-shadow: 0 18px 50px -12px #000a, 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent) }
-.pinned .block-settings { height: 100% }
 .block-head .pin { margin-right: -5px }
 .block-head .pin[aria-pressed=true] { color: var(--accent); opacity: 1 }
 .grip.w { left: -6px; top: 20px; bottom: 20px; width: 12px; cursor: ew-resize }

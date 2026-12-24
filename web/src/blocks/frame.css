@@ -10,11 +10,10 @@
 .block-frame .block-head .save .star { color: inherit }
 .block-frame .block-head .save:hover { background: color-mix(in srgb, var(--accent-ink) 18%, transparent) }
 .block-frame:is(:hover, .dragging) .block-head, .block-frame .block-head:is(:focus-visible, :has(:focus-visible)), .block-frame .shell:has(.block-settings) .block-head { opacity: 1; pointer-events: auto }
-.block-frame .block-settings { padding-top: 38px; min-width: 288px; border-radius: 18px }
+.block-frame .block-settings { padding: 41px 3px 3px }
+.block-frame:not(.pinned) .shell:has(.block-settings) .block-head { width: max(100%, 272px) }
 .frame { height: 100%; overflow: hidden; border-radius: 18px; cursor: grab; touch-action: none }
 .block-frame.dragging .frame { cursor: grabbing }
-/* Nothing is cut off at the border then, so that the settings fit. */
-.block-frame .shell:has(.block-settings) .frame { clip-path: inset(3px round calc(18px * var(--round) - 3px)) }
 .frame .media, .frame .going-up { position: relative; height: 100%; display: grid; place-items: center; grid-template: minmax(0, 1fr) / minmax(0, 1fr) }
 .frame :is(.media, .going-up) > :is(img, video), .frame .art-video { width: 100%; height: 100%; object-fit: contain }
 .frame .art-video img { width: 100%; height: 100%; object-fit: contain }

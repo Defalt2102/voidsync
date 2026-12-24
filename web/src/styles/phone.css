@@ -9,7 +9,6 @@
   .block-head { touch-action: auto; cursor: default }
   /* Sideways, a swipe inside a block goes on to the next one. */
   .world .block * { overscroll-behavior-x: auto }
-  .block .block-settings { height: 100%; clip-path: none; border-radius: 0 0 17px 17px }
   .empty { bottom: auto; top: 50%; translate: -50% -50%; width: 86vw }
 
   .brand { left: 14px; top: 13px }
