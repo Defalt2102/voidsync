@@ -3,9 +3,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { RotateCcw, Search } from 'lucide-react'
 import { demos } from '../components/showcase/changes.tsx'
 import { demosOf, type DemoId } from '../components/showcase/which.ts'
-import { marked } from '../components/WhatsNew.tsx'
+import { marked, Small } from '../components/WhatsNew.tsx'
 import { Toggle } from '../components/ui.tsx'
-import { editionOf, parseNotes, type Part, type Release } from '../lib/notes.ts'
+import { editionOf, isSmall, parseNotes, type Part, type Release } from '../lib/notes.ts'
 import type { BlockProps } from './registry.ts'
 import './patchnotes.css'
 
@@ -78,7 +78,7 @@ export function View({ config }: BlockProps) {
         {list.map(r => (
           <article key={r.version} data-version={r.version}>
             <h3>{r.date ?? `Version ${r.version}`}{r.date && <small>{r.version}</small>}{r.version === now && <em>You’re on it</em>}</h3>
-            {r.parts.map((p, i) => <Section key={i} version={r.version} p={p} still={config.demos === false} />)}
+            {r.parts.map((p, i) => isSmall(p) ? <Small key={`${i}${!!words.length}`} p={p} open={words.length > 0} /> : <Section key={i} version={r.version} p={p} still={config.demos === false} />)}
           </article>))}
         {all && !list.length && <p className="dim nothing">No change mentions that.</p>}
         {failed && <p className="dim nothing">The notes didn’t load. Reload the page to try again.</p>}

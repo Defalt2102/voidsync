@@ -15,10 +15,12 @@ export const parseNotes = (md: string): Release[] => md.split(/^## (?=\d)/m).sli
   }
   return { version, date: date ?? null, tags: section.match(/^<!-- tags: (.+) -->$/m)?.[1].split(',').map(t => t.trim()) ?? [], parts: parts.filter(p => p.points.length) }
 })
+/** Small changes. They stand at the end of an edition, folded, without demos. */
+export const isSmall = (p: Part) => p.title === 'Bugfixes'
 /** What it's about, in a few words each: the bold starts of its points. */
-export const gists = (r: Release) => r.parts.filter(p => !/^fix/i.test(p.title ?? '')).flatMap(p => p.points.flatMap(x => x.text.match(/^\*\*(.+?)[.:,]?\*\*/)?.[1] ?? []))
+export const gists = (r: Release) => r.parts.filter(p => !isSmall(p)).flatMap(p => p.points.flatMap(x => x.text.match(/^\*\*(.+?)[.:,]?\*\*/)?.[1] ?? []))
 /** What fits on a tag. Editions without any of their own show their topics. */
-export const tagsOf = (r: Release) => (r.tags.length ? r.tags : r.parts.flatMap(p => p.title ?? []))
+export const tagsOf = (r: Release) => (r.tags.length ? r.tags : r.parts.flatMap(p => (isSmall(p) ? [] : p.title ?? [])))
 /** The edition a version is part of. */
 export const editionOf = (all: Release[], version: string) => all.findLast(r => !newer(version, r.version))
 export function newer(a: string, b: string): boolean {

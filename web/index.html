@@ -3,8 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="description" content="Art, VTubers and friends on one living canvas." />
-    <meta name="theme-color" content="#0c0716" />
+    <meta name="description" content="Your own canvas of more than 40 live blocks: art, X, streams, chats, watchrooms, radio, games and shared boards. Everything updates by itself, for you and your friends." />
+    <!-- What chats show for a link. The server fills in the address, see server/page.ts. The picture: scripts/preview.html. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="VoidSync" />
+    <meta property="og:title" content="Your corner of the internet, shared with friends" />
+    <meta property="og:description" content="Your own canvas of more than 40 live blocks: art, X, streams, chats, watchrooms, radio, games and shared boards. Everything updates by itself, for you and your friends." />
+    <meta property="og:image" content="{{origin}}/preview.png?v=1" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The VoidSync logo, a ringed planet in the dark" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- Also the stripe beside the preview in Discord. The page changes it to its own background at once. -->
+    <meta name="theme-color" content="#8b5cf6" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/apple.png" />
     <link rel="icon" href="/logo.svg" type="image/svg+xml" />

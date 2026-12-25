@@ -2,11 +2,10 @@
 
 ## Next
 
-### Chat
-- **Pictures dragged from a gallery always arrive as pictures.** Those whose website doesn’t hand out copies came as a bare link
-
-### Everything else
-- **The popup for a new version names what’s in it in a few words**, instead of whole sentences
+### Bugfixes
+- Pictures dragged from a gallery into a chat arrived as a bare link
+- The popup for a new version had whole sentences on its tags
+- Links to VoidSync have a proper preview in Discord and other chats
 
 ## 1.80.0 (December 25, 2026)
 <!-- tags: Media buttons, Gallery stars, Radio fallback, Steam, Free games, Gacha events, Episode times -->
@@ -68,7 +67,7 @@
 - **Character sheets have fixed boxes** for age, pronouns, species, height and birthday, and room for 13 of your own
 - **The Windows program keeps itself up to date**, from version 1.2 on. Download it in your profile
 
-### Fixed
+### Bugfixes
 - Portraits and long values were cut off in narrow character sheets
 - People filling in a character sheet together overwrote each other
 - Writing at the end of a note jumped when someone added a line below
@@ -145,7 +144,7 @@
 - **Arrows can be conveyor belts**, and stay at the sides you put them
 - **The background can have a colour**, under Appearance
 
-### Fixed
+### Bugfixes
 - Frames turned white in Firefox after moving them around a lot
 
 ## 1.45.0 (December 23, 2026)
@@ -167,7 +166,7 @@
 ### Chat
 - **Age-restricted posts from X show up** with your own X sign-in, through the companion
 
-### Fixed
+### Bugfixes
 - Changing the speed in a watchroom could be undone by someone in sync
 - Part of a series’ name ended a round of Guess the character
 - Friend activity showed “YouTube video” instead of the title
@@ -197,7 +196,7 @@
 - **Danbooru and Gelbooru videos play**, also in chats
 - **More kinds of files in chats**, such as MOV, MKV, BMP and SVG
 
-### Fixed
+### Bugfixes
 - Uploads failed where a server in between refuses anything over 1 MB
 - Some JPEGs couldn’t be pasted
 - Quick search sometimes didn’t take what you typed right away
@@ -223,7 +222,7 @@
 - **Shared blocks show who has them in view right now**
 - **Read receipts in chats are gone**
 
-### Fixed
+### Bugfixes
 - The server crashed when someone left before a picture had loaded
 - Blocks crashed on pages that were open during an update
 - The block menu was squashed on phones
@@ -253,7 +252,7 @@
 - **Sensitive and R-18 works on Pixiv**, for signed-in adults who turn them on
 - **Searches with more tags for Gold accounts**
 
-### Fixed
+### Bugfixes
 - Danbooru keys were dropped or refused by mistake
 - Pinned chats couldn’t be clicked over a video in fullscreen
 - Pictures were arranged badly in Danbooru, Pixiv and the collection
@@ -278,7 +277,7 @@
 - **Danbooru or Pixiv blocked where you are?** They load through your VoidSync server
 - **Crop your profile picture**, or go back to an earlier one
 
-### Fixed
+### Bugfixes
 - X said “Something went wrong”, showed blank pages, or reloaded after a search
 - Fast typing after picking a name or emoji mixed up the text
 

@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- The picture chats show for a link to VoidSync. To change it: open this at 1200 x 630 and save a screenshot as web/public/preview.png, then raise ?v= in web/index.html. -->
+<meta charset="utf-8" />
+<style>
+  @font-face { font-family: Dela; src: url(../node_modules/@fontsource/dela-gothic-one/files/dela-gothic-one-latin-400-normal.woff2) }
+  @font-face { font-family: Onest; font-weight: 100 900; src: url(../node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2) }
+  * { margin: 0; box-sizing: border-box }
+  body { position: relative; width: 1200px; height: 630px; overflow: hidden; background: radial-gradient(circle at 907px 315px, #3d2270 0, #1c1036 330px, #0c0716 680px); color: #efe9fb; font: 500 34px/1.4 Onest }
+  canvas { position: absolute; inset: 0 }
+  img { position: absolute; left: 652px; top: 60px; width: 510px }
+  main { position: absolute; left: 76px; top: 0; height: 100%; width: 590px; display: grid; align-content: center; gap: 24px }
+  h1 { font: 400 100px/1 Dela; letter-spacing: -1px }
+  p { width: 510px; color: #cdc1ea }
+</style>
+<canvas width="1200" height="630"></canvas>
+<img src="../web/public/logo.svg" alt="" />
+<main><h1>VoidSync</h1><p>Art, chats, watch parties and games. Live, with your friends.</p></main>
+<script>
+  // The same stars every time.
+  let s = 7
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647, g = document.querySelector('canvas').getContext('2d')
+  for (let i = 0; i < 190; i++) { const x = r() * 1200, y = r() * 630; if (x < 660 && y > 195 && y < 435) continue; g.fillStyle = `rgba(${r() < .2 ? '255,181,107' : '225,214,255'},${.15 + r() * .6})`; g.beginPath(); g.arc(x, y, .7 + r() * 1.5, 0, 7); g.fill() }
+</script>

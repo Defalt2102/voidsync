@@ -2,7 +2,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ChevronDown, Sparkles, X } from 'lucide-react'
 import { part } from '../lib/fresh.ts'
-import { editionOf, gists, newer, parseNotes, unseen, type Release } from '../lib/notes.ts'
+import { editionOf, gists, isSmall, newer, parseNotes, unseen, type Part, type Release } from '../lib/notes.ts'
 import { updateMe, useSession } from '../state/session.ts'
 import { useUI } from '../state/ui.ts'
 import { IconButton } from './ui.tsx'
@@ -17,6 +17,9 @@ const Showcase = lazy(() => part(() => import('./Showcase.tsx')))
 /** The changelog's bold and code marks. */
 export const marked = (s: string) => s.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((p, i) => (p.startsWith('**') ? <b key={i}>{p.slice(2, -2)}</b> : p.startsWith('`') ? <code key={i}>{p.slice(1, -1)}</code> : p))
 
+/** Bugfixes, for whoever wants to know. */
+export const Small = ({ p, open }: { p: Part; open?: boolean }) => <details className="bugfixes" open={open}><summary>{p.title}<small>{p.points.length}</small><ChevronDown size={13} /></summary><ul>{p.points.map(x => <li key={x.text}>{marked(x.text)}</li>)}</ul></details>
+
 /** Only the newest is unfolded. The others say in a line what they were about. */
 function Notes({ r, open, tour, steps, onTour, onSteps }: { r: Release; open: boolean; /** Whether it brought them. */ tour: boolean; steps: boolean; onTour: () => void; onSteps: () => void }) {
   const about = gists(r).join(', ') || r.parts[0]?.points[0]?.text.replace(/[*`]/g, '')
@@ -25,7 +28,7 @@ function Notes({ r, open, tour, steps, onTour, onSteps }: { r: Release; open: bo
       <summary><h3>{r.date ?? `Version ${r.version}`}{r.date && <small>{r.version}</small>}</h3><span>{about}</span><ChevronDown size={16} /></summary>
       {tour && <button type="button" className="btn tour-again" onClick={onTour}><Sparkles size={15} />Show me around</button>}
       {steps && <button type="button" className="btn tour-again" onClick={onSteps}><Sparkles size={15} />Take the first steps</button>}
-      {r.parts.map((p, i) => (
+      {r.parts.map((p, i) => isSmall(p) ? <Small key={i} p={p} /> : (
         <section key={i}>{p.title && <h4>{p.title}</h4>}
           <ul>{p.points.map(x => <li key={x.text}>{marked(x.text)}{x.more.length > 0 && <ul>{x.more.map(m => <li key={m}>{marked(m)}</li>)}</ul>}</li>)}</ul></section>))}
     </details>

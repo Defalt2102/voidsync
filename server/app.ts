@@ -54,6 +54,7 @@ import { createFeeds } from '../sources/index.ts'
 import { keys } from '../sources/keys.ts'
 import { contactIds, findUser, toUser } from './users.ts'
 import { songs } from './songs.ts'
+import { page } from './page.ts'
 import { stations, type Outside } from './stations.ts'
 import { desktop } from './desktop.ts'
 import { Watcher } from '../sources/watcher.ts'
@@ -133,10 +134,10 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   const dist = join(import.meta.dirname, '../dist')
   if (existsSync(dist)) {
     app.use('/assets', express.static(join(dist, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }))
-    app.use(express.static(dist))
+    app.use(express.static(dist, { index: false }))
     // Android's "Share" is taken by web/public/sw.js. This is for when that isn't there yet.
     app.post('/share', (_req, res) => { res.redirect(303, '/?share') })
-    app.get('/{*path}', (_req, res) => { res.sendFile(join(dist, 'index.html')) })
+    app.get('/{*path}', page(join(dist, 'index.html')))
   }
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {

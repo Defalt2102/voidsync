@@ -20,3 +20,4 @@
 .change-demo:is(:hover, :focus-visible) .stage { box-shadow: 0 0 0 2px var(--accent) } .change-demo:is(:hover, :focus-visible) > small svg { opacity: 1 }
 .patchnotes .nothing { padding: 40px 16px; text-align: center }
 .patchnotes article > h3 small { color: var(--dim); font: 500 13px/1.4 'Onest Variable', sans-serif }
+.patchnotes article > .bugfixes { padding-top: 12px }
