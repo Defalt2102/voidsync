@@ -1,5 +1,17 @@
 # Release notes
 
+## 1.72.0
+
+### Finance Planner, a new block
+- **See what's left this month**, and how much that is per day
+  - Bills and subscriptions, your income and what you spend, all in one place
+- **Write “12.50 lunch” and press Enter.** It finds the right kind by itself
+- **What renews when**, and what it all costs per month and year
+  - Get a reminder the day before, in time to cancel
+- **Set a budget** for food, fun and the rest, and save up for goals
+- **Only you see your entries**, also on shared boards
+  - The eye in the header hides all amounts, for when you share your screen
+
 ## 1.71.0
 
 ### Blocks in their own window

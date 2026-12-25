@@ -57,7 +57,7 @@ export function notices(db: DB, hub: Hub, out: ReturnType<typeof push>) {
     }
     res.status(204).end()
   })
-  const PLACE: Record<string, string> = { episode: 'watchlist', countdown: 'countdown', birthday: 'birthdays' }
+  const PLACE: Record<string, string> = { episode: 'watchlist', countdown: 'countdown', birthday: 'birthdays', bill: 'finance' }
   function due() {
     const now = Date.now()
     for (const x of db.prepare('DELETE FROM reminders WHERE at <= ? RETURNING *').all(now) as any[]) {

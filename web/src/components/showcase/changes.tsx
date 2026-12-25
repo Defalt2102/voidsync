@@ -1,6 +1,6 @@
 /** Small moving pictures for the Patch notes block, one for about everything that ever changed. They're put together from a few pieces; which goes where: which.ts. Each plays once and ends on what explains it. */
 import type { CSSProperties, ReactNode } from 'react'
-import { Activity, AtSign, Ban, BarChart3, Bell, Bot, CalendarDays, Check, ChevronRight, CircleHelp, Clapperboard, CloudOff, Clock, Dices, Disc3, Download, EyeOff, Flame, Folder, Gift, Heart, Hourglass, IdCard, Image, Inbox, KeyRound, ListChecks, Lock, MessageCircle, Newspaper, PencilLine, Pause, Pin, Play, Plus, Radio, RadioTower, Rocket, ScreenShare, ScrollText, Search, Send, ShieldCheck, SkipForward, Star, StickyNote, Undo2, Volume2, type LucideIcon } from 'lucide-react'
+import { Activity, AtSign, Ban, BarChart3, Bell, Bot, CalendarDays, Check, ChevronRight, CircleHelp, Clapperboard, CloudOff, Clock, Dices, Disc3, Download, EyeOff, Flame, Folder, Gift, Heart, Hourglass, IdCard, Image, Inbox, KeyRound, ListChecks, Lock, MessageCircle, Newspaper, PencilLine, Pause, Pin, Play, Plus, Radio, RadioTower, Rocket, ScreenShare, ScrollText, Search, Send, ShieldCheck, SkipForward, Star, StickyNote, Undo2, Volume2, type LucideIcon, Wallet, Repeat, House } from 'lucide-react'
 import { basics, Hand, Hole, Lines, Mini, Pic, Who } from './basics.tsx'
 import { scenes } from './scenes.tsx'
 import type { DemoId } from './which.ts'
@@ -27,6 +27,7 @@ const Bars = ({ n = 22 }) => <div className="k-bars">{Array.from({ length: n }, 
 const old = Object.fromEntries([...scenes.map(s => [s.id, { name: s.name, play: s.play }]), ...basics.toReversed().map(s => [s.id, { name: s.name, play: s.play }])]) as Record<DemoId, Demo>
 
 const fresh = {
+  finance: { name: 'Finance Planner', play: <Box><Mini at={[90, 4, 240, 248]} icon={Wallet} name="Finance Planner"><div className="k-purse"><small>Left</small><b>€640</b><i className="k-purse-bar" /></div><Row icon={Repeat} h={300} name="Music" sub="In 3 days" end={<em>€11</em>} how="up" d={.9} /><Row icon={House} h={250} name="Rent" sub="In 7 days" end={<em>€800</em>} how="up" d={1.2} /></Mini></Box> },
   popout: { name: 'Its own window', play: <Box><At at={[8, 24, 230, 208]} className="k-screen"><Mini at={[14, 18, 90, 80]} icon={Image} name="Art"><Pic h={20} /></Mini></At><Mini at={[118, 70, 120, 110]} className="k-leaves" icon={ListChecks} name="To do"><Lines n={4} /></Mini></Box> },
   delivery: { name: 'Note Delivery', play: <Box><Mini at={[262, 30, 150, 196]} icon={Inbox} name="Note Delivery"><At how="pop" d={2.4} className="k-parcel">Call the dentist</At><At className="k-parcel">Gift for Mia</At></Mini><At at={[14, 150, 220, 44]} className="k-panel k-sucked">Call the dentist</At><i className="k-maw"><Hole /></i></Box> },
   light: { name: 'Light mode', play: <Box className="k-back"><i className="k-far k-unload"><Pic h={265} /></i><Mini at={[28, 34, 150, 150]} icon={Image} name="Art"><Pic h={20} /></Mini><At at={[214, 72, 186, 74]} className="k-panel k-flow k-spread"><b>Light mode</b><i className="k-switch" /></At></Box> },

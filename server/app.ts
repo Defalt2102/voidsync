@@ -22,6 +22,7 @@ import { discordBots } from './discordbot.ts'
 import { emotes } from './emotes.ts'
 import { files } from './files.ts'
 import { captures } from './captures.ts'
+import { finance } from './finance.ts'
 import { gifs } from './gifs.ts'
 import { csrfGuard, HttpError } from './http.ts'
 import { Hub } from './hub.ts'
@@ -115,7 +116,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   const api = express.Router()
   api.use(csrfGuard, express.json({ limit: '300kb' }), boss.gate, router)
   seeing(db, hub)
-  api.use(requireUser, boss.router, program.router, fresh.router, bots.router, pushes.router, bell.router, board(db, hub), uploads.router, social(db, hub, uploads, boss.discordFriends), gifs(db, hub), captures(db, hub), lists(db, hub), rooms(db, hub, uploads), finder.router, roomChat(db, hub, uploads), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), themes(db, hub), stickers(db, hub, uploads), guides.router, streams(db, hub), tiers(db, hub), duels(db, hub), watchlist(db, hub), suggestions(db, hub, join(data, 'suggestions.jsonl')), activity(db, hub), people(db, hub), emoji.router, discord(db, hub, changed, boss.discordFriends).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify, () => !!boss.youtube(), boss.discordFriends), ...(relaying(feeds) ? [relay()] : []))
+  api.use(requireUser, boss.router, program.router, fresh.router, bots.router, pushes.router, bell.router, board(db, hub), uploads.router, social(db, hub, uploads, boss.discordFriends), gifs(db, hub), captures(db, hub), finance(db, hub), lists(db, hub), rooms(db, hub, uploads), finder.router, roomChat(db, hub, uploads), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), themes(db, hub), stickers(db, hub, uploads), guides.router, streams(db, hub), tiers(db, hub), duels(db, hub), watchlist(db, hub), suggestions(db, hub, join(data, 'suggestions.jsonl')), activity(db, hub), people(db, hub), emoji.router, discord(db, hub, changed, boss.discordFriends).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify, () => !!boss.youtube(), boss.discordFriends), ...(relaying(feeds) ? [relay()] : []))
   // For what happens for everyone at once, such as slideshows on shared boards.
   api.get('/clock', (_req, res) => { res.json({ now: Date.now() }) })
   api.use(() => { throw new HttpError(404, 'There’s nothing at this address.') })

@@ -220,6 +220,17 @@ test('notes in Note Delivery belong to whoever wrote them', async () => {
   assert.deepEqual((await b.call('GET', '/captures')).body, [])
 })
 
+test('finances stay with whoever wrote them down', async () => {
+  const a = await signUp('money_a'), b = await signUp('money_b'), bill = { kind: 'bill', name: 'Rent', amount: 80000, every: 'month', day: '2027-01-01', since: '2026-12', group: 'home', remind: true }
+  assert.equal((await a.call('PUT', '/finance/x1', bill)).status, 204)
+  assert.equal((await a.call('PUT', '/finance/x1', { ...bill, amount: 81000 })).status, 204)
+  for (const wrong of [{ ...bill, amount: 0 }, { ...bill, day: '2027-13-01' }, { ...bill, group: 'secret' }, { kind: 'loan' }]) assert.equal((await a.call('PUT', '/finance/x2', wrong)).status, 400)
+  assert.equal((await b.call('PUT', '/finance/x1', { kind: 'setup', currency: 'EUR' })).status, 204)
+  await b.call('DELETE', '/finance/x1')
+  assert.deepEqual((await a.call('GET', '/finance')).body, [{ id: 'x1', ...bill, amount: 81000 }])
+  assert.deepEqual((await b.call('GET', '/finance')).body, [])
+})
+
 test('gifs and artwork only come from their own sites', async () => {
   const a = await signUp('gif_a'), b = await signUp('gif_b')
   const chat = await befriend(a, b)

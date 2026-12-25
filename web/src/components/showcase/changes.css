@@ -103,3 +103,7 @@
 @keyframes k-maw { 0% { scale: 0 } 25%, 68% { scale: 1; translate: 0 } 92% { scale: .5; translate: 205px 20px } 100% { scale: 0; translate: 205px 20px } }
 .k .k-leaves { animation: k-leaves 1.1s .8s var(--ease) both }
 @keyframes k-leaves { to { transform: translate(160px, -14px) scale(1.12) } }
+.k .k-purse { display: grid; justify-items: center; gap: 2px; padding: 6px 0 10px }
+.k .k-purse b { font: 400 24px var(--display); color: var(--accent) }
+.k .k-purse-bar { width: 100%; height: 10px; border-radius: 9px; background: linear-gradient(90deg, var(--accent) 45%, var(--ember) 0 62%, var(--raised) 0); animation: k-purse 1s .3s var(--ease) both }
+@keyframes k-purse { from { clip-path: inset(0 100% 0 0) } }

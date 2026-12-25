@@ -85,7 +85,7 @@ export interface Follow { source: FollowSource; value: string; label: string }
 export type BlockType =
   | 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist' | 'room'
   | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess' | 'gallery' | 'frame'
-  | 'character' | 'tiers' | 'duel' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'season' | 'suggest' | 'patchnotes' | 'delivery'
+  | 'character' | 'tiers' | 'duel' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'season' | 'suggest' | 'patchnotes' | 'delivery' | 'finance'
   /** Only on shared boards: the one chat everyone there has. */
   | 'deskchat'
   /** Only for admins, and never on a shared board. */
@@ -166,6 +166,16 @@ export interface Friend extends User { online: boolean }
 export interface Suggested extends User { mutual: number }
 /** A watchroom a friend is in. */
 export interface Watching { id: number; name: string; radio?: boolean }
+/** What money goes to in the Finance Planner. */
+export const MONEY_GROUPS = ['home', 'food', 'transport', 'subs', 'fun', 'health', 'shopping', 'other'] as const
+export type MoneyGroup = (typeof MONEY_GROUPS)[number]
+export type Every = 'week' | 'month' | 'quarter' | 'year'
+/** Amounts are in cents. `day` is one day it's due, like 2026-03-09, `since` the month it was written down in. */
+interface Regular { name: string; amount: number; every: Every; day: string; since: string; paused?: boolean }
+export type MoneyItem = { id: string } & (
+  | ({ kind: 'bill'; group: MoneyGroup; remind: boolean } & Regular) | ({ kind: 'income' } & Regular)
+  | { kind: 'spent'; name: string; amount: number; day: string; group: MoneyGroup } | { kind: 'budget'; group: MoneyGroup; amount: number }
+  | { kind: 'goal'; name: string; amount: number; saved: number; day: string | null } | { kind: 'setup'; currency: string })
 /** A note written down in passing, waiting in Note Delivery. */
 export interface Capture { id: number; text: string; at: number }
 export interface Social { blocked: User[]; /** Names and notes only you see, by user. */ notes: Record<number, { nick: string; note: string }>; /** Friends in a watchroom who share that. */ watching: Record<number, Watching>; /** Friends and people in your groups who are here right now. */ online: number[]; suggested: Suggested[]; /** Linked to Discord before friends lists could be read, so linking again would find friends. */ askDiscord: boolean; friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[]; /** Those of shared boards. They’re kept apart so they never show up among your chats. */ deskChats: Conversation[] }
@@ -410,6 +420,8 @@ export type ServerEvent =
   | { t: 'folders'; folders: Folder[] }
   | { t: 'place'; key: string; folder: number | null }
   | { t: 'places'; keys: string[]; folder: number | null }
+  /** The Finance Planner, only to whom it belongs. */
+  | { t: 'finance'; id: string; item: MoneyItem | null }
   /** Note Delivery, see server/captures.ts. */
   | { t: 'capture'; capture: Capture } | { t: 'capture-gone'; id: number }
   | { t: 'gif'; id: string; gif: Gif | null }
