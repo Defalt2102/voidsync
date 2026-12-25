@@ -1,5 +1,12 @@
 # Release notes
 
+## 1.78.3
+
+### Watchlist
+- **The time until the next episode shows for every running show.** It used to disappear as soon as you were an episode behind
+  - It’s also exact now, such as “in 2 d 4 h”, and stands first, so narrow blocks don’t cut it off
+  - Running shows without a date say so
+
 ## 1.78.2
 
 ### Finance Planner

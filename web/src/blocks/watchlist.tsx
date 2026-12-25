@@ -8,7 +8,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Bookmark, Check, CheckCheck, Clapperboard, ExternalLink, Plus, Trash2, Undo2, UsersRound } from 'lucide-react'
 import type { Friend, Watched, WatchState } from '../../../shared/types.ts'
 import { Avatar, IconButton, Segmented, spring, Toggle } from '../components/ui.tsx'
-import { behind, day, sections } from '../lib/airing.ts'
+import { behind, goesOn, sections } from '../lib/airing.ts'
 import { openWindow } from '../lib/inside.ts'
 import { copyItem, offer, openMenu, type Item } from '../lib/menu.ts'
 import { useShows, watchShows, type Pick, type Show } from '../lib/releases.ts'
@@ -64,16 +64,17 @@ function Row({ i, own, drop, with: others }: { i: Watched; own: boolean; drop?: 
     ...(left > 0 && i.state !== 'finished' ? [{ label: `I’m caught up, episode ${aired}`, icon: CheckCheck, run: () => seen(aired) }] : []), ...(i.episode && i.state !== 'finished' ? [{ label: 'One episode back', icon: Undo2, run: () => seen(i.episode - 1) }] : []),
     ...TABS.filter(([t]) => t !== i.state || !own).map(([t, l, icon]) => ({ label: t === 'finished' ? 'Mark as finished' : `${own ? 'Move' : 'Add'} to ${own ? '' : 'my '}${l.toLowerCase()}`, icon, run: () => setWatched(show, { state: t }) })),
     copyItem('Copy link', `https://anilist.co/anime/${i.id}`), ...(own ? [{ label: drop ? 'Take off my own list' : 'Take off the list', icon: Trash2, run: () => dropWatched(i) }] : []), ...(drop ? [{ label: 'Take off for everyone here', icon: UsersRound, danger: true, run: () => drop(i.id) }] : [])]
-  const date = i.state === 'finished' || !s ? null : left > 0 && s.last!.at && i.state === 'watching' ? `${aired === total ? 'Last episode' : `Episode ${aired}`} came out ${relative(s.last!.at, now).replace(/^(\d.*)$/, '$1 ago')}`
-    : s.next ? `Episode ${s.next.episode}: ${day(s.next.at, now)}, ${relative(s.next.at, now)}` : s.state === 'soon' ? (s.starts ? `Starts ${s.starts}` : 'No date yet') : s.state === 'paused' ? 'On a break' : null
+  const out = s?.last?.at && left > 0 ? `${aired === total ? 'Last episode' : `Episode ${aired}`} came out ${relative(s.last.at, now).replace(/^(\d.*)$/, '$1 ago')}` : null
+  // What's next comes first, also for someone who still has some to catch up on.
+  const date = i.state === 'finished' || !s ? null : (s.next || !out ? goesOn(s, now) : null) ?? (i.state === 'watching' ? out : null)
   return (
     <motion.article layout transition={spring} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 30 }} onContextMenu={e => offer(e as any, menu())}>
       <button type="button" className="cover" title="Options" aria-label={`Options for ${i.title}`} onClick={e => openMenu(e.currentTarget, menu())}>{i.cover ? <img src={i.cover} alt="" loading="lazy" draggable={false} /> : <Clapperboard size={18} />}</button>
       <div className="watch-info"><b title={i.title}>{i.title}</b>
         <small>{typing ? <form onSubmit={e => { e.preventDefault(); (e.currentTarget.elements[0] as HTMLInputElement).blur() }}><input type="number" autoFocus min={0} max={total ?? 9999} defaultValue={i.episode} aria-label="Last episode you’ve seen" onFocus={e => e.target.select()} onBlur={e => { setTyping(false); const n = Math.round(+e.target.value); if (Number.isFinite(n) && n !== i.episode) seen(n) }} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setTyping(false) } }} /></form>
           : <button type="button" title="Set the episode" onClick={() => setTyping(true)}>{fresh ? (total ? `${total} episodes` : 'Not started') : `Episode ${i.episode}${total ? ` of ${total}` : ''}`}</button>}
-          {i.state === 'watching' && left > 0 && <em>{left === 1 ? '1 to watch' : `${left} to watch`}</em>}</small>
-        {date && <small className="when">{date}</small>}
+          {i.state === 'watching' && left > 0 && <em title={out ?? undefined}>{left === 1 ? '1 to watch' : `${left} to watch`}</em>}</small>
+        {date && <small className="when" title={date}>{date}</small>}
         {(i.state !== 'planned' || others.length > 0) && <div className={`watch-bar ${others.length ? 'friends' : ''}`} role="img" aria-label={`You: ${i.episode}${others.map(o => `, ${called(o.u)}: ${o.episode}`).join('')}`}>
           {aired > 0 && i.state !== 'finished' && <i className="aired" style={{ width: at(aired) }} />}<i className="mine" style={{ width: at(i.episode) }} />
           {others.map(o => <span key={o.u.id} style={{ left: at(o.episode) }} title={`${called(o.u)}: ${o.state === 'finished' ? 'finished' : o.state === 'planned' && !o.episode ? 'planned' : `episode ${o.episode}`}`}><Avatar user={o.u} size={20} /></span>)}</div>}
