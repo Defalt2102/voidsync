@@ -16,7 +16,7 @@ import { useSession } from '../../state/session.ts'
 import { toast } from '../../state/ui.ts'
 import { dragArt, dragPic } from '../../lib/drag.ts'
 import { artItems, offer, openOne } from '../../lib/menu.ts'
-import { useRemoteImage } from '../../lib/remoteImage.ts'
+import { useThumb } from '../../lib/thumb.ts'
 import { wearing } from '../../lib/background.ts'
 import { picture, savePicture } from '../../lib/save.ts'
 import { show } from '../../lib/inside.ts'
@@ -59,12 +59,12 @@ function Bare({ a }: { a: Shared }) {
 
 /** Artwork someone shared, with everything the block it came from knows about it. */
 function Post({ art }: { art: Art }) {
-  const { src, failed, onError } = useRemoteImage(art.thumb)
+  const { ref, src, failed, onError } = useThumb(art.thumb, 320)
   const open = openOne(art)
   return (
     <div className="shared post" style={{ width: Math.max(200, widthOf(art)) }} draggable onDragStart={e => dragArt(e, art)} onContextMenu={e => offer(e, ...artItems(art, open))}>
       <button type="button" className="open" aria-label={`${art.title} by ${art.artist}. Show tags and details`} onClick={open}>
-        <span className="pic" style={{ aspectRatio: Math.max(0.62, art.w / art.h) }}>{failed ? <small>The picture didn’t load</small> : <img src={src} alt="" draggable={false} referrerPolicy="no-referrer" onError={onError} />}{art.video && <span className="clip-mark"><Play size={24} /></span>}</span>
+        <span className="pic" style={{ aspectRatio: Math.max(0.62, art.w / art.h) }}>{failed ? <small>The picture didn’t load</small> : <img ref={ref} src={src} alt="" draggable={false} referrerPolicy="no-referrer" onError={onError} />}{art.video && <span className="clip-mark"><Play size={24} /></span>}</span>
         <span className="about"><b>{art.title}</b><small>{art.artist}{art.tags.length > 0 && `, ${art.tags.length} tags`}</small></span>
       </button>
       <SaveButton art={art} />
@@ -122,14 +122,14 @@ function Invite({ icon: Icon, name, about, on, loaded, open }: { icon: LucideIco
 }
 
 function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' | 'album' | 'poll' | 'drawing' | 'countdown' | 'game' | 'tier' | 'duel' | 'desk' | 'gallery' | 'sticker' | 'tour' }> }) {
-  const { src, failed, onError } = useRemoteImage(a.src)
+  const { ref, src, failed, onError } = useThumb((a.kind === 'image' && a.thumb) || a.src, 320)
   const [gone, setGone] = useState(false)
   if (failed && a.kind === 'art') return <p><a href={a.link} target="_blank" rel="noreferrer">{a.title || 'Open the artwork'}</a></p>
   if (gone && a.kind === 'video') return (
     <div className="shared invite"><Film size={22} /><span><b>Video</b><small>Can’t play here</small></span>
       <button type="button" className="btn" onClick={() => void savePicture(a.src, 'VoidSync video').catch(e => toast(errorText(e)))}>Download</button></div>)
   if (failed || gone) return <p className="dim">This {a.kind === 'video' ? 'video' : 'image'} isn’t available anymore.</p>
-  const img = <img src={src} alt={a.title || 'Shared image'} draggable={false} referrerPolicy="no-referrer" onError={onError} />
+  const img = <img ref={ref} src={src} alt={a.title || 'Shared image'} draggable={false} referrerPolicy="no-referrer" onError={onError} />
   const view = () => show({ kind: 'image', src: a.src, title: a.title, url: a.kind === 'art' ? a.link : `${location.origin}${a.src}` })
   return (
     <div className="shared" style={{ width: widthOf(a), aspectRatio: `${a.w}/${a.h}` }} draggable={a.kind !== 'video'}

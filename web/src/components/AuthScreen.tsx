@@ -19,7 +19,7 @@ export function AuthScreen({ only }: { only?: 'login' }) {
   }
   return (
     <main className={`auth ${busy ? 'entering' : ''}`}>
-      <IconButton className="auth-theme" label={theme === 'dark' ? 'Use light mode' : 'Use dark mode'} onClick={e => toggleTheme(e.currentTarget.getBoundingClientRect())}>
+      <IconButton className="auth-theme" label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'} onClick={e => toggleTheme(e.currentTarget.getBoundingClientRect())}>
         {theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}
       </IconButton>
       <motion.div className="auth-hero" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}>

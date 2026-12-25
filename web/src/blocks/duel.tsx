@@ -12,6 +12,7 @@ import { ART, artsBehind } from '../lib/drag.ts'
 import { artItems, copyItem, offer, openMenu, openOne, shareItem } from '../lib/menu.ts'
 import { FolderSelect, usePool, type PoolFolder } from '../lib/pool.tsx'
 import { imageUrl, useRemoteImage } from '../lib/remoteImage.ts'
+import { useThumb } from '../lib/thumb.ts'
 import { useSeen } from '../lib/seeing.ts'
 import { duels, putIn } from '../state/duels.ts'
 import { useSession } from '../state/session.ts'
@@ -80,7 +81,7 @@ function Lobby({ d }: { d: Duel }) {
 }
 /** Someone else's picture that isn't surely SFW is covered for people who haven't turned those on. */
 function useVeil(p: DuelPic) { const me = useSession(s => s.me!); return p.art.explicit !== false && !me.explicit && p.by !== me.id }
-function Fan({ p, style }: { p: DuelPic; style: CSSProperties }) { const { src, failed, onError } = useRemoteImage(p.art.thumb), veil = useVeil(p); return <i style={style}>{!failed && <img src={src} className={veil ? 'veiled' : ''} alt="" referrerPolicy="no-referrer" onError={onError} />}</i> }
+function Fan({ p, style }: { p: DuelPic; style: CSSProperties }) { const { ref, src, failed, onError } = useThumb(p.art.thumb, 130), veil = useVeil(p); return <i style={style}>{!failed && <img ref={ref} src={src} className={veil ? 'veiled' : ''} alt="" referrerPolicy="no-referrer" onError={onError} />}</i> }
 
 function Pictures({ d, onBack }: { d: Duel; onBack: () => void }) {
   const me = useSession(s => s.me!.id), mine = d.pics.filter(p => p.by === me)
@@ -91,8 +92,8 @@ function Pictures({ d, onBack }: { d: Duel; onBack: () => void }) {
   )
 }
 function Thumb({ p, onRemove }: { p: DuelPic; onRemove: () => void }) {
-  const { src, failed, onError } = useRemoteImage(p.art.thumb), veil = useVeil(p)
-  return <button type="button" title={`${p.art.title}\n${p.art.artist}`} onClick={veil ? undefined : openOne(p.art)} onContextMenu={e => offer(e, [{ label: 'Take out', icon: Trash2, run: onRemove }], ...artItems(p.art))}>{failed ? <span className="dim">?</span> : <img src={src} className={veil ? 'veiled' : ''} alt={p.art.title} loading="lazy" referrerPolicy="no-referrer" onError={onError} />}</button>
+  const { ref, src, failed, onError } = useThumb(p.art.thumb, 130), veil = useVeil(p)
+  return <button type="button" title={`${p.art.title}\n${p.art.artist}`} onClick={veil ? undefined : openOne(p.art)} onContextMenu={e => offer(e, [{ label: 'Take out', icon: Trash2, run: onRemove }], ...artItems(p.art))}>{failed ? <span className="dim">?</span> : <img ref={ref} src={src} className={veil ? 'veiled' : ''} alt={p.art.title} loading="lazy" referrerPolicy="no-referrer" onError={onError} />}</button>
 }
 
 /* ---------- Playing ---------- */
@@ -181,6 +182,6 @@ function Ranking({ d, onBack }: { d: Duel; onBack?: () => void }) {
   )
 }
 function Ranked({ p, n }: { p: DuelPic; n: number }) {
-  const { src, failed, onError } = useRemoteImage(p.art.thumb), veil = useVeil(p)
-  return <li onContextMenu={e => offer(e, ...artItems(p.art, openOne(p.art)))}><b>{n}</b><button type="button" onClick={veil ? undefined : openOne(p.art)}>{!failed && <img className={veil ? 'veiled' : ''} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={onError} />}</button><span><b>{p.art.title}</b><small>{p.art.artist}</small></span><small>{p.wins} of {p.seen} won</small><em>{p.score}</em></li>
+  const { ref, src, failed, onError } = useThumb(p.art.thumb, 130), veil = useVeil(p)
+  return <li onContextMenu={e => offer(e, ...artItems(p.art, openOne(p.art)))}><b>{n}</b><button type="button" onClick={veil ? undefined : openOne(p.art)}>{!failed && <img ref={ref} className={veil ? 'veiled' : ''} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={onError} />}</button><span><b>{p.art.title}</b><small>{p.art.artist}</small></span><small>{p.wins} of {p.seen} won</small><em>{p.score}</em></li>
 }

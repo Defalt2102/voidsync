@@ -12,7 +12,7 @@ import { openInside } from '../lib/inside.ts'
 import { copyItem, offer, openMenu, openMenuAt, shareItem, type Item } from '../lib/menu.ts'
 import { FolderSelect, usePool, type PoolFolder } from '../lib/pool.tsx'
 import { popularShows, searchShows, type Show } from '../lib/releases.ts'
-import { useRemoteImage } from '../lib/remoteImage.ts'
+import { useThumb } from '../lib/thumb.ts'
 import { useSession } from '../state/session.ts'
 import { addItems, dropItem, moveItem, sameAs, tiers, type NewItem } from '../state/tiers.ts'
 import { openArt, toast } from '../state/ui.ts'
@@ -136,8 +136,8 @@ function Tile({ it, i, away, mark, onGrab, menu }: { it: TierList; i: TierItem; 
       <Face i={i} veiled={veiled} /></button>)
 }
 function Face({ i, veiled }: { i: TierItem; veiled?: boolean }) {
-  const { src, failed, onError } = useRemoteImage(i.src)
-  return <>{failed ? <span className="tier-text">{i.title}</span> : <img className={veiled ? 'veiled' : ''} src={src} alt="" decoding="async" draggable={false} referrerPolicy="no-referrer" onError={onError} />}{veiled && <EyeOff size={16} />}{!i.art && !failed && <small>{i.title}</small>}</>
+  const { ref, src, failed, onError } = useThumb(i.src, 150)
+  return <>{failed ? <span className="tier-text">{i.title}</span> : <img ref={ref} className={veiled ? 'veiled' : ''} src={src} alt="" decoding="async" draggable={false} referrerPolicy="no-referrer" onError={onError} />}{veiled && <EyeOff size={16} />}{!i.art && !failed && <small>{i.title}</small>}</>
 }
 
 type From = 'characters' | 'shows' | 'saved'
@@ -167,7 +167,7 @@ function Add({ it, onDone }: { it: TierList; onDone: () => void }) {
     </div>
   )
 }
-function Pic({ n }: { n: NewItem }) { const { src, failed, onError } = useRemoteImage(n.src); return failed ? <span className="tier-text">?</span> : <img src={src} alt="" loading="lazy" draggable={false} referrerPolicy="no-referrer" onError={onError} /> }
+function Pic({ n }: { n: NewItem }) { const { ref, src, failed, onError } = useThumb(n.src, 150); return failed ? <span className="tier-text">?</span> : <img ref={ref} src={src} alt="" loading="lazy" draggable={false} referrerPolicy="no-referrer" onError={onError} /> }
 
 export function Settings({ block, config, setConfig }: BlockProps) {
   const all = tiers.use(s => s.all)

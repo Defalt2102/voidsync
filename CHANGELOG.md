@@ -1,5 +1,22 @@
 # Release notes
 
+## 1.65.0
+
+### Lighter on your computer
+- **Pictures load as small as they’re shown**, and in full once you open them
+  - Zoom in and the sharper one comes by itself
+  - Pictures you send in chats get a small copy too, from now on
+- **What’s far off the screen is let go**, and back before you see it
+- **Long feeds get shorter again** when you return to the top. Older posts load as you scroll
+
+---
+
+### Light mode
+- **A switch for slower computers**, in your profile under Appearance
+  - Plain background, calm animations, and belts without pictures
+  - Only on this device. Your own look is back when you turn it off
+- **The switch between bright and dark** now says light and dark theme
+
 ## 1.64.0
 
 ### Patch notes, a new block

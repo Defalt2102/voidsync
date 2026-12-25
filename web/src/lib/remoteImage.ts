@@ -29,7 +29,14 @@ function missed(host: string) {
   if (n >= 3 && navigator.onLine) useWalled.setState({ [host]: true })
 }
 
-const copies = new Map<string, string>(), loading = new Map<string, Promise<string>>()
+/** What the companion fetched, the oldest first. Browsers keep these whole, so there's a limit, and `onError` below fetches one again that was let go. */
+const MOST = 48 * 1048576
+let held = 0
+const copies = new Map<string, { src: string; size: number }>(), loading = new Map<string, Promise<{ src: string; size: number }>>()
+function drop(url: string) { const c = copies.get(url)!; copies.delete(url); held -= c.size; URL.revokeObjectURL(c.src) }
+/** Nobody looks at the page for a while: what's on it is there already, and the rest can come again. */
+let resting = 0
+document.addEventListener('visibilitychange', () => { clearTimeout(resting); if (document.hidden) resting = window.setTimeout(() => { const used = new Set([...document.images].map(i => i.src)); for (const [url, c] of [...copies]) if (!used.has(c.src)) drop(url) }, 60_000) })
 /** A few at a time, or a wall of pictures would run into limits. */
 let free = 6
 const line: (() => void)[] = []
@@ -40,7 +47,7 @@ async function inTurn<T>(job: () => Promise<T>): Promise<T> {
 async function fetchCopy(url: string) {
   for (let i = 0; ; i++) {
     const res = await reach(url).catch(() => null)
-    if (res?.ok) return URL.createObjectURL(await res.blob())
+    if (res?.ok) { const b = await res.blob(); return { src: URL.createObjectURL(b), size: b.size } }
     // One hiccup shouldn't leave a hole in the wall. What's really gone stays gone.
     if (i === 2 || res?.status === 404) throw new Error('refused')
     await new Promise(r => setTimeout(r, 700 * 3 ** i))
@@ -48,12 +55,13 @@ async function fetchCopy(url: string) {
 }
 async function copy(url: string) {
   const known = copies.get(url)
-  if (known) return known
+  if (known) { copies.delete(url); copies.set(url, known); return known.src }
   if (!useCompanion.getState().version) throw new Error('refused')
-  const src = await (loading.get(url) ?? loading.set(url, inTurn(() => fetchCopy(url)).finally(() => loading.delete(url))).get(url)!)
-  copies.set(url, src)
-  if (copies.size > 250) { const [oldest, old] = copies.entries().next().value!; copies.delete(oldest); URL.revokeObjectURL(old) }
-  return src
+  const got = await (loading.get(url) ?? loading.set(url, inTurn(() => fetchCopy(url)).finally(() => loading.delete(url))).get(url)!)
+  // Two pictures may have waited for the same one.
+  if (!copies.has(url)) { copies.set(url, got); held += got.size }
+  for (const old of copies.keys()) { if (held <= MOST || old === url) break; drop(old) }
+  return got.src
 }
 
 /** The first address to try. Undefined means it has to be fetched by the companion. */
@@ -62,7 +70,7 @@ function first(url: string): string | undefined {
   if (!host) return u
   if (onServer()) return host === 'i.pximg.net' || refused.has(host) ? second(u) : u
   if (relayed(u)) return relayUrl(u)
-  return copies.get(u) ?? (refused.has(host) && useCompanion.getState().version ? undefined : u)
+  return copies.get(u)?.src ?? (refused.has(host) && useCompanion.getState().version ? undefined : u)
 }
 export const copyOnServer = (u: string) => second(u)
 const second = (u: string) => (onServer() ? `/api/${u.includes('pximg') ? 'pixiv' : u.includes('gelbooru') ? 'gelbooru' : 'danbooru'}/image?u=${encodeURIComponent(u)}` : undefined)
@@ -87,7 +95,7 @@ export function useRemoteImage(url: string) {
     if (small && now.src !== first(small) && (onServer() || version)) return set({ url, version, src: first(small), failed: false })
     const u = original(url), host = u.match(HOSTS)?.[1]
     // A copy that was let go to save memory is fetched again.
-    if (host && now.src?.startsWith('blob:') && copies.get(u) !== now.src) return set({ url, version, src: undefined, failed: false })
+    if (host && now.src?.startsWith('blob:') && copies.get(u)?.src !== now.src) return set({ url, version, src: undefined, failed: false })
     if (!host || now.src !== u || !(onServer() || version)) { if (host && !version && !onServer()) missed(host); return set({ ...now, src: undefined, failed: true }) }
     turned.set(host, Date.now())
     set({ url, version, src: second(u), failed: false })

@@ -15,7 +15,7 @@ import { sendLive } from '../../lib/live.ts'
 import type { Spot } from '../../lib/popover.ts'
 import { imageUrl } from '../../lib/remoteImage.ts'
 import { picture } from '../../lib/save.ts'
-import { filesIn, prepare, upload } from '../../lib/upload.ts'
+import { filesIn, prepare, smallCopy, upload } from '../../lib/upload.ts'
 import { useSession } from '../../state/session.ts'
 import { editMessage, gist, sendMessage } from '../../state/social.ts'
 import { isStacked, useBoard } from '../../state/board.ts'
@@ -74,8 +74,11 @@ export function Composer({ chatId, people, everyone, focus, reply, replyName, ed
         const key = ++keys, stop = new AbortController()
         setItems(all => [...all, { key, preview: r.preview, video: r.video, part: 0, explicit, stop }])
         try {
-          const { id } = await upload<{ id: string }>('POST', `/${room ? 'rooms' : 'conversations'}/${chatId}/files?w=${r.w}&h=${r.h}`, r.blob, part => patch(key, { part }), stop.signal)
-          patch(key, { part: 1, out: { file: id } })
+          const send = (b: Blob, w: number, h: number, part?: (n: number) => void) => upload<{ id: string }>('POST', `/${room ? 'rooms' : 'conversations'}/${chatId}/files?w=${w}&h=${h}`, b, part, stop.signal)
+          const { id } = await send(r.blob, r.w, r.h, part => patch(key, { part })), small = r.video ? null : await smallCopy(r)
+          // Without one, the picture itself is shown.
+          const thumb = small && await send(small.blob, small.w, small.h).then(f => f.id, () => undefined)
+          patch(key, { part: 1, out: { file: id, ...(thumb && { thumb }) } })
         } catch (e) { if (!stop.signal.aborted) { remove(key); throw e } }
       } catch (e) { toast(errorText(e)) }
     }))

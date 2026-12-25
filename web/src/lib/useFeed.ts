@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Page } from '../../../shared/types.ts'
 import { errorText } from './api.ts'
+import { FEW, fewer } from './fewer.ts'
 import { loadFeed, useEpoch, watchFeed } from './feeds.ts'
 
-interface State<T> { items: T[]; next: number | null; page?: Page<T>; loading: boolean; error?: string; waiting: T[] }
-const start = { items: [], next: null, loading: true, waiting: [] }
+interface State<T> { items: T[]; next: number | null; page?: Page<T>; loading: boolean; error?: string; waiting: T[]; /** The last entry of each page, and where it went on from there. */ ends: { key: string; next: number }[] }
+const start = { items: [], next: null, loading: true, waiting: [], ends: [] }
 const MAX_ITEMS = 600
+const LOOK = 15_000
 
 /**
  * Loads a feed, pages through it, and keeps it live. New items slide in on
@@ -17,12 +19,12 @@ export function useFeed<T>(address: string | null, keyOf: (t: T) => string, repl
   const [state, set] = useState<State<T>>(start)
   const scroller = useRef<HTMLDivElement>(null)
   const run = useRef(0)
-  const busy = useRef(false)
+  const busy = useRef(false), tries = useRef(0)
   const key = useRef(keyOf)
 
   const merge = useCallback((page: Page<T>) => {
     set(s => {
-      if (replace || !s.items.length) return { items: page.items, next: page.next, page, loading: false, waiting: [] }
+      if (replace || !s.items.length) return { items: page.items, next: page.next, page, loading: false, waiting: [], ends: ending(page, key.current) }
       const known = new Set(s.items.map(key.current))
       const fresh = page.items.filter(i => !known.has(key.current(i)))
       const base = { ...s, page, loading: false, error: undefined }
@@ -40,6 +42,7 @@ export function useFeed<T>(address: string | null, keyOf: (t: T) => string, repl
   const load = useCallback(async () => {
     const mine = ++run.current
     busy.current = false
+    tries.current = 0
     if (!address) return set({ ...start, loading: false })
     set(start)
     try {
@@ -64,12 +67,33 @@ export function useFeed<T>(address: string | null, keyOf: (t: T) => string, repl
     try {
       const page = await loadFeed<T>(`${address}&page=${state.next}`)
       if (mine !== run.current) return
+      tries.current = 0
       set(s => {
         const known = new Set([...s.items, ...s.waiting].map(key.current))
-        return { ...s, items: [...s.items, ...page.items.filter(i => !known.has(key.current(i)))], next: page.next }
+        return { ...s, items: [...s.items, ...page.items.filter(i => !known.has(key.current(i)))], next: page.next, ends: [...s.ends, ...ending(page, key.current)] }
       })
-    } catch { if (mine === run.current) set(s => ({ ...s, next: null })) } finally { if (mine === run.current) busy.current = false }
+    } catch {
+      if (mine !== run.current) return
+      const { next } = state
+      set(s => ({ ...s, next: null }))
+      // Offline for a moment isn't the end of the list.
+      if (tries.current++ < 3) setTimeout(() => { if (mine === run.current) set(s => (s.next === null ? { ...s, next } : s)) }, 10_000 * tries.current)
+    } finally { if (mine === run.current) busy.current = false }
   }, [address, state.next, state.items.length])
+
+  // Whoever reads down there keeps it: only what's well below them goes, once they've stayed put for a while.
+  const long = state.items.length > FEW + 40 && !replace
+  useEffect(() => {
+    if (!long) return
+    let was = -1
+    const t = setInterval(() => {
+      const el = scroller.current
+      if (!el?.clientHeight || busy.current) return
+      if (was !== (was = el.scrollTop)) return
+      set(s => fewer(s, key.current, Math.ceil(((el.scrollTop + el.clientHeight * 4) / el.scrollHeight) * s.items.length)))
+    }, LOOK)
+    return () => clearInterval(t)
+  }, [long])
 
   const showWaiting = useCallback(() => {
     scroller.current?.scrollTo({ top: 0, behavior: 'smooth' })
@@ -78,6 +102,7 @@ export function useFeed<T>(address: string | null, keyOf: (t: T) => string, repl
 
   return { ...state, scroller, reload: load, more, showWaiting }
 }
+const ending = <T,>(page: Page<T>, keyOf: (t: T) => string) => (page.next && page.items.length ? [{ key: keyOf(page.items.at(-1)!), next: page.next }] : [])
 export type Feed<T> = ReturnType<typeof useFeed<T>>
 
 export function address(kind: string, params: Record<string, string | string[] | boolean | undefined>) {

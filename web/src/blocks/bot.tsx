@@ -6,7 +6,7 @@ import type { Bot } from '../../../shared/types.ts'
 import { Segmented, Toggle } from '../components/ui.tsx'
 import { errorText } from '../lib/api.ts'
 import { openOne } from '../lib/menu.ts'
-import { useRemoteImage } from '../lib/remoteImage.ts'
+import { useThumb } from '../lib/thumb.ts'
 import { useAlbums } from '../state/albums.ts'
 import { readArrow, writeArrow } from '../state/arrows.ts'
 import { useBoard } from '../state/board.ts'
@@ -81,9 +81,9 @@ function Links({ bot }: { bot: Bot }) {
       </select><small>{l.count}</small></li>))}</ul>
 }
 function Last({ post, now }: { post: NonNullable<Bot['post']>; now: number }) {
-  const { src, failed, onError } = useRemoteImage(post.art.thumb), ago = now - post.at
+  const { ref, src, failed, onError } = useThumb(post.art.thumb, 120), ago = now - post.at
   return <button type="button" className="bot-last" title="Show it" onClick={openOne(post.art)}>
-    <span className="pic">{!failed && <img src={src} alt="" referrerPolicy="no-referrer" onError={onError} />}</span>
+    <span className="pic">{!failed && <img ref={ref} src={src} alt="" referrerPolicy="no-referrer" onError={onError} />}</span>
     <span className="what"><small>Posted {ago < 60_000 ? 'just now' : `${span(ago)} ago`}</small><b>{post.art.title}</b><small>{post.art.artist}</small></span></button>
 }
 

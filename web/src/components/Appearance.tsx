@@ -8,7 +8,7 @@ import { errorText } from '../lib/api.ts'
 import { maybePictures, sourcesIn, fetchSource } from '../lib/pictures.ts'
 import { FolderSelect } from '../lib/pool.tsx'
 import { toast } from '../state/ui.ts'
-import { paintAccent, paintLook, toggleTheme, updateMe, useSession } from '../state/session.ts'
+import { paintAccent, paintLook, setLight, toggleTheme, updateMe, useSession } from '../state/session.ts'
 import { accents } from './BlockFrame.tsx'
 import { usePhone } from './Phone.tsx'
 import { Skins } from './Skins.tsx'
@@ -62,11 +62,12 @@ function OwnPicture({ look, set }: { look: Look; set: (p: Partial<Look>, wait?: 
 }
 
 function Rest() {
-  const look = useSession(s => s.look), phone = usePhone(), later = useRef(0), [before, setBefore] = useState<Look | null>(null), usual = JSON.stringify({ ...look, pic: null }) === JSON.stringify(LOOK)
+  const look = useSession(s => s.look), light = useSession(s => s.light), phone = usePhone(), later = useRef(0), [before, setBefore] = useState<Look | null>(null), usual = JSON.stringify({ ...look, pic: null }) === JSON.stringify(LOOK)
   const set = (p: Partial<Look>, wait = 0) => { const next = { ...look, ...p }; setBefore(null); paintLook(next); clearTimeout(later.current); later.current = window.setTimeout(() => void updateMe({ look: next }), wait) }
   /** One step of three or four. Values in between, from another version, light up none. */
   const steps = (label: string, key: 'round' | 'text', options: [number, string][]) => <div className="field"><span className="label">{label}</span><Segmented label={label} value={String(look[key])} options={options.map(([n, l]) => [String(n), l])} onChange={v => set({ [key]: +v })} /></div>
   return <>
+    <Toggle label="Light mode" hint="Uses less memory and power: a plain background, calm animations and empty conveyor belts. Only on this device, and your look is back when you turn it off." on={light} onChange={setLight} />
     {!phone && <div className="field"><span className="label">Background</span><Segmented label="Background" value={look.back} options={[['dots', 'Dots'], ['grid', 'Grid'], ['stars', 'Stars'], ['plain', 'Plain']]} onChange={back => set({ back })} />
       <Segmented label="More backgrounds" value={look.back} options={[['nebula', 'Nebula'], ['aurora', 'Aurora'], ['retro', 'Retro'], ['paper', 'Paper']]} onChange={back => set({ back })} />
       <Segmented label="Your own background" value={look.back} options={[['picture', <><ImagePlus size={15} />Your own picture</>]]} onChange={back => set({ back, pic: look.pic ?? PIC })} />

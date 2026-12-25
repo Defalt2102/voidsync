@@ -8,7 +8,14 @@ import type { Feeds } from './index.ts'
 
 /** A connection on the server, or the page itself in the browser. */
 export interface Client { send: (data: string) => void }
-interface Watch { clients: Set<Client>; timer?: ReturnType<typeof setTimeout>; signature?: string; last?: string }
+interface Watch { clients: Set<Client>; timer?: ReturnType<typeof setTimeout>; signature?: number; last?: string }
+
+/** Short, as all it has to tell is whether something changed. */
+function digest(s: string) {
+  let a = 0xdeadbeef, b = 0x41c6ce57
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677) }
+  return 4294967296 * (b >>> 11) + (a >>> 0)
+}
 
 export class Watcher {
   private watches = new Map<string, Watch>()
@@ -54,7 +61,7 @@ export class Watcher {
       if (!feed) return
       every = feed.every
       const page = await feed.load()
-      const signature = JSON.stringify(page.items)
+      const signature = digest(JSON.stringify(page.items))
       if (signature !== w.signature) {
         w.signature = signature
         w.last = JSON.stringify({ t: 'feed', feed: key, page } satisfies ServerEvent)

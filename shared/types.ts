@@ -102,7 +102,7 @@ export interface Block {
 
 export interface Gif { id: string; title: string; src: string; thumb: string; w: number; h: number }
 export type Attachment =
-  | { kind: 'image' | 'video'; src: string; w: number; h: number; title: string; /** The sender said so. */ explicit?: boolean }
+  | { kind: 'image' | 'video'; src: string; /** A small copy, where that helps. */ thumb?: string; w: number; h: number; title: string; /** The sender said so. */ explicit?: boolean }
   /** `art` is the whole post. Messages from before 1.7 don't have it. */
   | { kind: 'art'; src: string; w: number; h: number; title: string; link: string; art?: Art; explicit?: boolean }
   | ({ kind: 'gif' } & Gif)

@@ -33,7 +33,7 @@ export function TopBar() {
         <button className="btn ghost" onClick={() => toggle('follows')}><Heart size={17} /><span>Following</span></button>
         <IconButton className="to-chats-button" label={unread ? `Messages, ${unread} new` : 'Messages'} onClick={() => showChat()}><MessageCircle size={18} />{unread > 0 && <b className="badge" key={unread}>{unread > 99 ? '99+' : unread}</b>}</IconButton>
         <IconButton className="bell-button" data-new={missed || undefined} key={`bell-${missed > 0}`} label={missed ? `What you missed, ${missed} new` : 'What you missed'} onClick={() => toggle('bell')}><Bell size={18} />{missed > 0 && <b className="badge" key={missed}>{upTo99(missed)}</b>}</IconButton>
-        <IconButton className="to-theme" label={theme === 'dark' ? 'Use light mode' : 'Use dark mode'} onClick={e => toggleTheme(e.currentTarget.getBoundingClientRect())}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</IconButton>
+        <IconButton className="to-theme" label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'} onClick={e => toggleTheme(e.currentTarget.getBoundingClientRect())}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</IconButton>
         {me.admin && <IconButton label="Admin" onClick={() => toggle('admin')}><Shield size={18} /></IconButton>}
         <button className="me" aria-label="Your profile" title="Your profile" onClick={() => toggle('profile')}
           onContextMenu={e => offer(e, (Object.keys(modes) as Mode[]).map(mode => ({ label: mode === me.mode ? `${modes[mode]} (now)` : modes[mode], icon: icons[mode], run: () => updateMe({ mode }) })))}><Avatar user={me} online={me.mode === 'on' ? undefined : true} size={32} /></button>

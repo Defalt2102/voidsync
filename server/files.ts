@@ -215,19 +215,20 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   setInterval(tidy, DAY).unref()
 
   /** Turns an upload into a message attachment. Each upload can be sent once, by its owner, in its chat. */
-  function claimIn(where: 'conversation_id' | 'room_id', id: string, userId: number, place: number): Attachment {
+  function claimIn(where: 'conversation_id' | 'room_id', id: string, userId: number, place: number, thumb?: string): Attachment {
     const f = db.prepare(`UPDATE files SET used = 1 WHERE id = ? AND user_id = ? AND ${where} = ? AND used = 0 RETURNING *`).get(id, userId, place) as any
     if (!f) throw new HttpError(400, 'That upload has expired. Add the file again.')
-    return { kind: f.type.startsWith('video/') ? 'video' : 'image', src: `/api/files/${id}`, w: f.w, h: f.h, title: '' }
+    const small = thumb && f.type.startsWith('image/') && db.prepare(`UPDATE files SET used = 1 WHERE id = ? AND user_id = ? AND ${where} = ? AND used = 0 AND type LIKE 'image/%' RETURNING id`).get(thumb, userId, place)
+    return { kind: f.type.startsWith('video/') ? 'video' : 'image', src: `/api/files/${id}`, ...(small && { thumb: `/api/files/${thumb}` }), w: f.w, h: f.h, title: '' }
   }
-  const claim = (id: string, userId: number, conversation: number) => claimIn('conversation_id', id, userId, conversation)
-  const claimForRoom = (id: string, userId: number, room: number) => claimIn('room_id', id, userId, room)
+  const claim = (id: string, userId: number, conversation: number, thumb?: string) => claimIn('conversation_id', id, userId, conversation, thumb)
+  const claimForRoom = (id: string, userId: number, room: number, thumb?: string) => claimIn('room_id', id, userId, room, thumb)
   /** A song someone brought to a radio. It stays until it's taken off the playlist. */
   function keepSound(id: string, userId: number, room: number) {
     if (!db.prepare("UPDATE files SET used = 1 WHERE id = ? AND user_id = ? AND room_id = ? AND used = 0 AND type LIKE 'audio/%' RETURNING id").get(id, userId, room)) throw new HttpError(400, 'That upload has expired. Add the file again.')
   }
   /** Deletes what was attached to a message. */
-  const release = (src: string) => void drop(src.split('/').at(-1)!).catch(e => console.error('Deleting a file failed:', e))
+  const release = (a: { src: string; thumb?: string }) => { for (const src of [a.src, a.thumb]) if (src) void drop(src.split('/').at(-1)!).catch(e => console.error('Deleting a file failed:', e)) }
   /** Keeps an upload in its gallery, and tells its type. Works again for a day after the picture was removed, for undoing that. */
   function keep(id: string, gallery: number): string {
     const f = db.prepare('UPDATE files SET used = 1 WHERE id = ? AND gallery_id = ? AND used = 0 RETURNING type').get(id, gallery) as any

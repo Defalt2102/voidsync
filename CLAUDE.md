@@ -11,6 +11,8 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | One source | `sources/<name>.ts` (runs in the browser, or on the server with `SERVER_FEEDS`) |
 | Feed parameters, poll intervals | `sources/index.ts` |
 | How the browser loads feeds, images | `web/src/lib/feeds.ts`, `remoteImage.ts` |
+| Pictures in blocks: which size, letting go of what's far away (`useThumb`: give its `ref` to an `img` that keeps its size) / how long feeds stay | `web/src/lib/thumb.ts`, `fit.ts` / `web/src/lib/fewer.ts` (both tested in `test/thumbs.test.ts`) |
+| Light mode, for this device only: ask `worn` for the look that's really on, not `look` | `worn`, `setLight` in `web/src/state/session.ts`, `web/public/theme.js` |
 | Going around geo-blocks (server / client) | `server/relay.ts` / `web/src/lib/relay.ts` |
 | Browser extension / the page's side of it | `extension/` / `web/src/lib/companion.ts` |
 | The companion in Firefox: manifest / signing (makes `signed/*.xpi`, the guide then offers one click) | `shared/companion.ts` / `scripts/companion.ts`, `.github/workflows/release.yml` |

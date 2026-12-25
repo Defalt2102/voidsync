@@ -29,7 +29,7 @@ function menu(e: MouseEvent) {
   offer(e,
     [{ label: 'Add a block here', icon: Plus, more: offered().filter(t => t !== 'group' || !isStacked()).map(t => ({ label: meta[t].name, icon: registry[t].icon as LucideIcon, run: () => addBlock(t, {}, at) })) }],
     [{ label: 'Tidy up', icon: LayoutGrid, run: tidy }, { label: 'Show everything', icon: Maximize, run: fit }, { label: guiding() ? 'Turn off snap lines' : 'Turn on snap lines', icon: AlignVerticalJustifyCenter, run: () => setGuiding(!guiding()) }, { label: 'Templates', icon: LayoutTemplate, run: () => useUI.setState({ templates: true }) }],
-    [{ label: dark ? 'Use light mode' : 'Use dark mode', icon: dark ? Sun : Moon, run: () => toggleTheme(new DOMRect(x, y)) },
+    [{ label: dark ? 'Use light theme' : 'Use dark theme', icon: dark ? Sun : Moon, run: () => toggleTheme(new DOMRect(x, y)) },
       { label: 'Your profile', icon: UserRound, run: () => openProfile() }, { label: 'What’s new', icon: Sparkles, run: () => useUI.setState({ notes: true }) }])
 }
 

@@ -39,7 +39,7 @@ import { loadGifs } from './state/gifs.ts'
 import { loadLibrary } from './state/library.ts'
 import { loadNotices, useNotices } from './state/notices.ts'
 import { useRadio } from './state/radio.ts'
-import { boot, useSession } from './state/session.ts'
+import { boot, useSession, worn } from './state/session.ts'
 import { loadSocial, useDeskUnread, useUnread } from './state/social.ts'
 import { toast } from './state/ui.ts'
 
@@ -64,7 +64,7 @@ export function App() {
     for (const load of [loadBoard, loadLibrary, loadSocial, loadAlbums, loadGifs, loadEmotes, loadNotices]) load().catch(e => toast(errorText(e)))
   }, [id])
 
-  const still = useSession(s => s.look.calm)
+  const still = useSession(s => worn(s).calm)
   // A file dropped beside a chat shouldn't replace the page.
   useEffect(() => {
     const keep = (e: DragEvent) => { if (!e.defaultPrevented && e.dataTransfer?.types.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'none' } }

@@ -7,7 +7,7 @@ import { SaveButton } from '../components/SaveButton.tsx'
 import { errorText } from '../lib/api.ts'
 import { copyItem, offer, openOne, windowItem, type Section } from '../lib/menu.ts'
 import { maybePictures, sourcesIn, type Source } from '../lib/pictures.ts'
-import { useRemoteImage } from '../lib/remoteImage.ts'
+import { useEnough, useThumb } from '../lib/thumb.ts'
 import { canCopyPictures, copyPicture, savePicture } from '../lib/save.ts'
 import { deskId } from '../state/desks.ts'
 import { fill, useFilling } from '../state/frames.ts'
@@ -46,7 +46,7 @@ export function View({ block, config, setConfig }: BlockProps) {
     <div className="frame">
       {input}
       {coming ? <div className="going-up">{coming.preview && (coming.video ? <video src={coming.preview} muted playsInline /> : <img src={coming.preview} alt="" draggable={false} />)}<progress value={coming.part} aria-label="Uploading" /></div>
-        : pic && it ? <Media key={pic.id} it={it} pic={pic} onReplace={pick} />
+        : pic && it ? <Media key={pic.id} wide={block.w} it={it} pic={pic} onReplace={pick} />
         : loaded && !fetching && <Empty id={block.id} onPick={pick} />}
     </div>
   )
@@ -62,9 +62,9 @@ function Empty({ id, onPick }: { id: string; onPick: () => void }) {
   )
 }
 
-function Media({ it, pic: p, onReplace }: { it: Gallery; pic: Pic; onReplace: () => void }) {
+function Media({ it, pic: p, wide, onReplace }: { wide: number; it: Gallery; pic: Pic; onReplace: () => void }) {
   const me = useSession(s => s.me)!, [bare, setBare] = useState(false), [open, setOpen] = useState<string | null>(null), [playing, setPlaying] = useState(false), [gone, setGone] = useState(false)
-  const { src, failed, onError } = useRemoteImage(p.src), hidden = !!p.explicit && !me.explicit && p.by !== me.id && !bare
+  const small = useEnough(wide, 720), { ref, src, failed, onError } = useThumb((small && p.thumb) || p.src, wide), hidden = !!p.explicit && !me.explicit && p.by !== me.id && !bare
   const menu = (): Section[] => [
     [!p.video && !hidden && { label: 'View picture', icon: Maximize2, run: () => setOpen(p.id) }, p.art && { label: 'Show the artwork', icon: Images, run: openOne(p.art) }],
     [{ label: p.video ? 'Download video' : 'Download picture', icon: FolderDown, run: () => say(savePicture(p.src, p.title || 'Frame')) }, !p.video && canCopyPictures() && { label: 'Copy picture', icon: Images, run: () => say(copyPicture(p.src), 'Picture copied.') }, !!p.link && copyItem('Copy link', p.link), !!p.link && windowItem(p.link)],
@@ -75,7 +75,7 @@ function Media({ it, pic: p, onReplace }: { it: Gallery; pic: Pic; onReplace: ()
       {failed || gone ? <p className="dim">{p.video ? 'This browser can’t play this video. Right-click to download it.' : 'This picture isn’t there anymore.'}</p>
         : playing && p.art?.video && !hidden ? <ArtVideo art={p.art} />
         : p.video ? <video src={p.src} controls={!hidden} loop playsInline preload="metadata" aria-label={p.title} onLoadedMetadata={e => { if (!e.currentTarget.videoWidth) setGone(true) }} onError={() => setGone(true)} />
-        : <img src={src} alt={p.title} draggable={false} decoding="async" referrerPolicy="no-referrer" onError={() => (p.src.startsWith('/') ? setGone(true) : onError())} />}
+        : <img ref={ref} src={src} alt={p.title} draggable={false} decoding="async" referrerPolicy="no-referrer" onError={() => (p.src.startsWith('/') ? setGone(true) : onError())} />}
       {p.art?.video && !playing && !hidden && <button type="button" className="play" aria-label="Play the video" onClick={() => setPlaying(true)}><Play size={24} fill="currentColor" /></button>}
       {hidden && <button type="button" className="cover" onClick={() => setBare(true)}><EyeOff size={18} />Explicit. Show it</button>}
       {!p.video && <Show it={{ ...it, pics: [p] }} id={open} hidden={() => hidden} menu={menu} onGo={setOpen} />}

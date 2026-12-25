@@ -17,7 +17,7 @@ const MAX_QUEUE = 300, MAX_TRACKS = 300
 const EMPTY = 12_000
 const JAM = 12 * 3600_000
 
-export function rooms(db: DB, hub: Hub, files: { keepSound: (id: string, user: number, room: number) => void; release: (src: string) => void }, empty = EMPTY) {
+export function rooms(db: DB, hub: Hub, files: { keepSound: (id: string, user: number, room: number) => void; release: (a: { src: string }) => void }, empty = EMPTY) {
   /** Which rooms each connection has open. */
   const open = new Map<WebSocket, { user: number; ids: Set<number>; cast?: { room: number; peer: string } }>()
   const leaving = new Map<number, NodeJS.Timeout>()

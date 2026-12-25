@@ -1,7 +1,7 @@
 /** What's behind the blocks: dots, a grid, stars or nothing, as chosen in the profile. All of them yield to the pointer and ripple when blocks land. Draws only while something moves. */
 import { calm } from './calm.ts'
 import { camera, GRID, onCamera } from '../state/board.ts'
-import { useSession } from '../state/session.ts'
+import { useSession, worn } from '../state/session.ts'
 
 /** Those with stars. What else is in them is drawn by Backdrop.tsx. */
 const SKIES = ['stars', 'nebula', 'aurora', 'retro']
@@ -103,7 +103,7 @@ export function startDots(el: HTMLCanvasElement) {
     mouse.pull += (mouse.target - mouse.pull) * 0.14
     if (Math.abs(mouse.target - mouse.pull) < 0.01) mouse.pull = mouse.target
     g.clearRect(0, 0, w, h)
-    const { back } = useSession.getState().look
+    const { back } = worn(useSession.getState())
     if (back === 'plain' || back === 'picture') ripples.length = 0
     else if (SKIES.includes(back)) stars(now); else paper(now, back !== 'dots')
     if (ripples.length || mouse.pull !== mouse.target) wake()
@@ -137,7 +137,7 @@ export function startDots(el: HTMLCanvasElement) {
   addEventListener('pointermove', move, { passive: true })
   document.documentElement.addEventListener('pointerleave', away)
   resize(); theme()
-  const off = onCamera(() => wake()), offLook = useSession.subscribe((s, p) => { if (s.look.back !== p.look.back) wake() })
+  const off = onCamera(() => wake()), offLook = useSession.subscribe((s, p) => { if (worn(s).back !== worn(p).back) wake() })
   return () => {
     off(); offLook(); watch.disconnect(); cancelAnimationFrame(raf)
     wake = () => {}
