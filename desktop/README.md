@@ -37,7 +37,8 @@ Every other website in a block is a process of its own, and stays one: site isol
 what isn't seen is let go instead. Never let go of something that makes sound, and ask before unloading anything
 else that would be lost. `VOIDSYNC_QUICK=1` shortens the waiting for trying it out.
 
-In the tray, `redraw` in `src/main.js` also ends what draws and empty processes, so they start over small. What keeps the
+In the tray, `redraw` in `src/main.js` also ends what draws and empty processes, so they start over small, after every last window.
+Electron would give up on the graphics card then, so its limit is off and `trouble` counts real failures. What keeps the
 page loaded is said in the settings, under “Save memory”.
 
 ## Working on it

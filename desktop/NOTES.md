@@ -1,4 +1,5 @@
-**VoidSync for Windows 1.3.** If you have 1.2, it comes by itself. Otherwise download `VoidSync-Setup` below and open it.
+**VoidSync for Windows 1.3.1** uses little memory next to the clock again, also when you open and close it often. It comes by itself. New in 1.3:
+
 
 - **Write a note from anywhere in Windows**
   - Press the keys of your Note Delivery block, in any program: the screen goes dark, you type, and a black hole takes it to your board

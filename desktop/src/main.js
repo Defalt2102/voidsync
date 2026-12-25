@@ -28,6 +28,10 @@ if (/^http:\/\/(?!localhost|127\.)/.test(config().home)) app.commandLine.appendS
 
 // Pictures and pages of all sites, kept on the disk so they don't load again.
 app.commandLine.appendSwitch('disk-cache-size', String(256 * 1048576))
+// `redraw` below ends what draws each time VoidSync is closed. Three times within an hour, and Electron would do without the
+// graphics card or even stop. So that isn't counted, and `trouble` looks after real trouble instead: then it's as usual.
+const CAREFUL = '--careful'
+if (!process.argv.includes(CAREFUL)) app.commandLine.appendSwitch('disable-gpu-process-crash-limit')
 // What src/background.js connects with only knows the certificates it came with. Windows may know more, such as your own.
 try { tls.setDefaultCACertificates([...tls.getCACertificates('default'), ...tls.getCACertificates('system')]) } catch { /* then those have to do */ }
 
@@ -286,20 +290,30 @@ const end = m => { try { process.kill(m.pid) } catch { /* it ended by itself */ 
 /**
  * Without a window, no process for pages has anything left to do: Electron keeps an empty one ready for the next page.
  * What draws holds on to over 100 MB, even with nothing left to draw. Ended without any window, it starts over small, and
- * with the graphics card like before. Electron gives up on the card after several ends within an hour, so only one in 90 minutes.
+ * with the graphics card like before.
  */
-let fresh = -Infinity, later = 0
+let drew = false, ours = 0, later = 0
 function redraw() {
   clearTimeout(later)
+  // The last one to close comes by here again.
   if (BrowserWindow.getAllWindows().length) return
-  const all = app.getAppMetrics(), g = all.find(m => m.type === 'GPU')
-  for (const m of all) if (m.type === 'Tab') end(m)
-  const wait = fresh + 90 * 60_000 - performance.now()
-  if (!g) return
-  if (wait > 0) { later = setTimeout(redraw, wait + 1000); return }
-  fresh = performance.now()
-  end(g)
+  for (const m of app.getAppMetrics()) if (m.type === 'Tab') end(m); else if (m.type === 'GPU' && drew) { drew = false; ours++; end(m) }
 }
+app.on('browser-window-created', (_e, w) => {
+  w.on('show', () => { drew = true })
+  w.on('closed', () => { clearTimeout(later); if (config().slim) later = setTimeout(redraw, 2000) })
+})
+/** The graphics card fails again and again by itself. Started carefully, Electron does without it once it has to. */
+const trouble = []
+app.on('child-process-gone', (_e, d) => {
+  if (d.type !== 'GPU' || d.reason === 'clean-exit') return
+  if (ours > 0) { ours--; return }
+  trouble.push(Date.now())
+  if (trouble.length < 3 || Date.now() - trouble.at(-3) > 10 * 60_000 || process.argv.includes(CAREFUL)) return
+  const hidden = !BrowserWindow.getAllWindows().some(w => w.isVisible())
+  app.relaunch({ args: [...process.argv.slice(1).filter(a => !['--hidden', '--note', '--shelf'].includes(a)), CAREFUL, ...(hidden ? ['--hidden'] : [])] })
+  app.quit()
+})
 
 /** Hears of messages while there's no page. */
 let ear = null, letting = 0, kept = ''

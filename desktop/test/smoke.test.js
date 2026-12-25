@@ -68,7 +68,7 @@ test('asks for the server, then is VoidSync with a companion inside', { timeout:
     await again.see('.empty')
     assert.equal(second.kid.exitCode ?? 0, 0)
     // Closed, the page goes after a while.
-    await again.run(() => { window.close() })
+    await again.run(() => { setTimeout(() => window.close(), 100) })
     await until('the page is let go', async () => !(await app.targets()).some(t => t.url.startsWith(HOME)), 60_000)
     // What draws starts over then, and still draws.
     const memory = when => { if (process.platform === 'win32') console.log(when, execFileSync('tasklist', ['/fo', 'csv', '/nh']).toString().split('\n').filter(l => /electron|voidsync/i.test(l)).map(l => l.split('","').at(-1).replace(/[^\d]/g, '') / 1000 | 0).join(' + '), 'MB') }
@@ -78,6 +78,16 @@ test('asks for the server, then is VoidSync with a companion inside', { timeout:
     await last.see('.empty'); await pause(1500)
     assert.ok((await last.picture()).length > 20_000)
     memory('Open again:')
+    // Not only the first time, also when it's opened and closed over and over.
+    for (let i = 0; i < 4; i++) {
+      const p = i ? await app.page(HOME) : last, [was] = await app.processes('GPU')
+      await p.run(() => { setTimeout(() => window.close(), 100) })
+      await until(`it starts over small, time ${i + 1}`, async () => { const now = await app.processes('GPU'); return now.length && !now.includes(was) && !(await app.targets()).length }, 60_000)
+      if (i === 3) { await pause(1500); memory('In the tray after several times:') }
+      open([]); const next = await app.page(HOME); await next.see('.empty'); await pause(800)
+      assert.ok((await next.picture()).length > 20_000)
+    }
+    assert.equal(app.kid.exitCode, null)
   } catch (e) { e.message += `\n${app.said().slice(-3000)}`; throw e } finally {
     await app.stop(); server.kill(); await pause(500)
     try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }) } catch { /* Windows still holds a file */ }
