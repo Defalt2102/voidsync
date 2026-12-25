@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { MoneyItem } from '../shared/types.ts'
-import { aside, cents, dues, guess, monthly, nextDue, perMonth, quick } from '../web/src/lib/money.ts'
+import { aside, cents, dues, guess, monthly, nextDue, perMonth, quick, subscribed, type Bill } from '../web/src/lib/money.ts'
 
 test('amounts are read the German and the English way', () => {
   for (const [t, n] of [['12,99', 1299], ['12.99', 1299], ['1.234,50', 123450], ['1,234.50', 123450], ['1.000', 100000], ['0.500', 50], ['€ 7', 700], ['7,5', 750], ['1.234.567', 123456700]] as const) assert.equal(cents(t), n, t)
@@ -32,4 +32,10 @@ test('a month adds up', () => {
   assert.deepEqual([monthly(all, '2026-11').income, monthly(all, '2026-11').spent], [0, 1000])
   assert.equal(aside({ id: 'g', kind: 'goal', name: 'Trip', amount: 100000, saved: 40000, day: '2027-06-25' }, '2026-12-25'), 10000)
   assert.equal(guess('LUNCH', all.filter(i => i.kind === 'spent')), 'food'); assert.equal(guess('Train to Berlin', []), 'transport'); assert.equal(guess('Hm', []), 'other')
+})
+test('only the category Subscriptions counts as a subscription', () => {
+  const bill = (more: object) => ({ id: 'x', kind: 'bill', name: 'x', amount: 1200, every: 'month', day: '2026-12-01', since: '2026-12', group: 'subs', remind: false, ...more }) as Bill
+  // The mark some bills got in 1.78.0 says nothing anymore.
+  assert.equal(subscribed([bill({ group: 'home', sub: true }), bill({ group: 'other' })]), 0)
+  assert.equal(subscribed([bill({}), bill({ every: 'year' }), bill({ paused: true }), bill({ group: 'health' })]), 1300)
 })

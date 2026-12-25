@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import type { AddressInfo } from 'node:net'
 import { after, before, test } from 'node:test'
 import { createApp } from '../server/app.ts'
-import { subscribed, type Bill } from '../web/src/lib/money.ts'
 import { starOf } from '../web/src/lib/star.ts'
 
 let app: ReturnType<typeof createApp>, base = ''
@@ -59,9 +58,4 @@ test('what the star saves', () => {
   assert.equal(starOf({ ...p, art }), art)
   assert.equal(starOf({ ...p, art, explicit: true })!.explicit, true)
   assert.equal(starOf({ ...p, video: true }), null)
-})
-test('only what is marked counts as a subscription', () => {
-  const bill = (more: object) => ({ id: 'x', kind: 'bill', name: 'x', amount: 1200, every: 'month', day: '2026-12-01', since: '2026-12', group: 'subs', remind: false, ...more }) as Bill
-  assert.equal(subscribed([bill({}), bill({ group: 'home' })]), 0)
-  assert.equal(subscribed([bill({ sub: true }), bill({ sub: true, group: 'health', every: 'year' }), bill({ sub: true, paused: true })]), 1300)
 })

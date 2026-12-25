@@ -1,5 +1,11 @@
 # Release notes
 
+## 1.78.1
+
+### Finance Planner
+- **The category alone says what’s a subscription.** Only bills in “Subscriptions” count towards that sum, and the switch is gone
+  - New bills used to start in that category. If one doesn’t belong there, click it and pick another
+
 ## 1.78.0
 
 ### Gallery

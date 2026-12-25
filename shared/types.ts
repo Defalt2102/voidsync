@@ -189,7 +189,7 @@ export type Every = 'week' | 'month' | 'quarter' | 'year'
 /** Amounts are in cents. `day` is one day it's due, like 2026-03-09, `since` the month it was written down in. */
 interface Regular { name: string; amount: number; every: Every; day: string; since: string; paused?: boolean }
 export type MoneyItem = { id: string } & (
-  | ({ kind: 'bill'; group: MoneyGroup; remind: boolean; /** Marked as a subscription by whoever wrote it down. */ sub?: boolean } & Regular) | ({ kind: 'income' } & Regular)
+  | ({ kind: 'bill'; group: MoneyGroup; remind: boolean } & Regular) | ({ kind: 'income' } & Regular)
   | { kind: 'spent'; name: string; amount: number; day: string; group: MoneyGroup } | { kind: 'budget'; group: MoneyGroup; amount: number }
   | { kind: 'goal'; name: string; amount: number; saved: number; day: string | null } | { kind: 'setup'; currency: string })
 /** A note written down in passing, waiting in Note Delivery. */

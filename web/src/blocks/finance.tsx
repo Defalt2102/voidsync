@@ -90,7 +90,7 @@ function BillsPage() {
   const order = [...bills].sort((a, b) => Number(!!a.paused) - Number(!!b.paused) || nextDue(a, now).localeCompare(nextDue(b, now)))
   const row = (b: Bill | Income) => open === b.id ? <motion.li key={b.id} className="open" {...move}><Entry kind={b.kind} item={b} onDone={() => setOpen(null)} /></motion.li> : (
     <motion.li key={b.id} className={b.paused ? 'paused' : ''} {...move}><Mark g={b.kind === 'bill' ? b.group : 'other'} icon={b.kind === 'income' ? Wallet : undefined} />
-      <button className="line" onClick={() => setOpen(b.id)}><b>{b.name}{b.kind === 'bill' && b.remind && <BellRing size={12} aria-label="Reminds you" />}</b><small>{b.paused ? 'Paused' : `${EVERY[b.every]}, next ${nice(nextDue(b, now))}`}{b.kind === 'bill' && b.sub && ', subscription'}</small></button><Sum>{money(b.amount)}</Sum>
+      <button className="line" onClick={() => setOpen(b.id)}><b>{b.name}{b.kind === 'bill' && b.remind && <BellRing size={12} aria-label="Reminds you" />}</b><small>{b.paused ? 'Paused' : `${EVERY[b.every]}, next ${nice(nextDue(b, now))}`}</small></button><Sum>{money(b.amount)}</Sum>
       <IconButton label={b.paused ? 'Goes on' : 'Pause it'} onClick={() => { const { paused, ...rest } = b; void keep(paused ? rest : { ...rest, paused: true }) }}>{b.paused ? <Play size={14} /> : <Pause size={14} />}</IconButton></motion.li>)
   return <>
     <div className="total"><small>Every month, on average</small><Sum>{money(Math.round(each))}</Sum><small><Sum>{money(Math.round(each * 12), true)}</Sum> a year{subs > 0 && <>, {subs < each ? <Sum>{money(Math.round(subs * 12), true)}</Sum> : 'all'} of it for subscriptions</>}</small></div>
