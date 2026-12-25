@@ -427,8 +427,13 @@ export function tidy() {
     const b = list[i], dx = r.x - b.x, dy = r.y - b.y
     for (const m of [b, ...(b.type === 'group' ? membersOf(blocks, b.id) : [])]) patches[m.id] = { x: m.x + dx, y: m.y + dy }
   })
+  const moved = Object.entries(patches).some(([id, p]) => p.x !== blocks[id].x || p.y !== blocks[id].y), board = shown(), view = { ...camera }
   change(patches, true)
   fit()
+  if (!moved) return
+  const back = undoLast()
+  // Also looks at it from where you were.
+  toast('Tidied up.', { label: 'Undo', run: () => { back(); if (shown() === board) fly(view) } }, 10_000)
 }
 
 /* ---------- Camera. Kept outside React: it moves every frame. ---------- */

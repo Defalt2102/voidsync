@@ -191,6 +191,21 @@ test('shared files: only members see them, content decides the type, each is sen
   assert.equal((await raw(c, 'GET', `/files/${id}`)).status, 404)
 })
 
+test('several pictures in one message: all or none are taken, and they go with it', async () => {
+  const a = await signUp('stack_a'), b = await signUp('stack_b'), chat = await befriend(a, b)
+  const up = async () => ((await (await raw(a, 'POST', `/conversations/${chat}/files?w=1&h=1`, PNG)).json()) as { id: string }).id
+  const one = await up(), two = await up(), send = (stack: object[]) => a.call('POST', `/conversations/${chat}/messages`, { attachment: { stack } })
+  assert.equal((await send([{ file: one }])).status, 400)
+  assert.equal((await send([{ file: one }, { file: 'f'.repeat(32) }])).status, 400)
+  const { status, body } = await send([{ file: one, explicit: true }, { file: two }])
+  assert.equal(status, 201)
+  assert.deepEqual(body.attachment.items.map((i: any) => [i.kind, i.src, !!i.explicit]), [['image', `/api/files/${one}`, true], ['image', `/api/files/${two}`, false]])
+  assert.equal((await b.call('GET', `/conversations/${chat}/find?what=media`)).body.length, 1)
+  assert.equal((await a.call('DELETE', `/conversations/${chat}/messages/${body.id}`)).status, 204)
+  await new Promise(r => setTimeout(r, 50))
+  assert.deepEqual(await Promise.all([one, two].map(id => raw(b, 'GET', `/files/${id}`).then(r => r.status))), [404, 404])
+})
+
 test('gifs and artwork only come from their own sites', async () => {
   const a = await signUp('gif_a'), b = await signUp('gif_b')
   const chat = await befriend(a, b)

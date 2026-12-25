@@ -41,7 +41,7 @@ export function Finder({ chatId, people, onJump, onClose }: { chatId: number; pe
         {found.error ? <p className="error">{found.error}</p> : idle ? <p className="dim note">Type a word, or look through media and links.</p>
           : !found.items.length && !found.busy ? <p className="dim note">{q.trim() ? 'Nothing found.' : what === 'media' ? 'No pictures or videos yet.' : 'No links yet.'}</p> : null}
         <div className={what === 'media' ? 'media-grid' : ''}>
-          {found.items.map(m => (what === 'media' && m.attachment ? <Tile key={m.id} a={m.attachment as Shown} mine={m.userId === me} onOpen={() => onJump(m.id)} />
+          {found.items.map(m => (what === 'media' && m.attachment ? (m.attachment.kind === 'stack' ? m.attachment.items : [m.attachment as Shown]).map((a, i) => <Tile key={`${m.id}-${i}`} a={a} mine={m.userId === me} onOpen={() => onJump(m.id)} />)
             : <button type="button" key={m.id} className="hit" onClick={() => onJump(m.id)}><b>{m.userId === me ? 'You' : people.get(m.userId)?.displayName ?? 'Former member'}</b><time>{relative(m.createdAt, now)}</time>
               <span>{what === 'links' ? m.body.match(/https?:\/\/\S+/)?.[0] : inWords(m.body) || (m.attachment && 'title' in m.attachment && m.attachment.title) || gist(m)}</span></button>))}
         </div>

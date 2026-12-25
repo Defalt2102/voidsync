@@ -13,6 +13,9 @@ import type { Spot } from '../../lib/popover.ts'
 import { useSession } from '../../state/session.ts'
 import { deleteMessage, gist, pinMessage, react, useOnline, useSocial } from '../../state/social.ts'
 import { several } from '../../lib/crowd.ts'
+import { hinting } from '../../components/Hint.tsx'
+import { Clock } from './When.tsx'
+import { Reacted } from './Reacted.tsx'
 import { splitPosts } from '../../lib/posts.ts'
 import { Attachment } from './Attachment.tsx'
 import { Poll } from './Poll.tsx'
@@ -50,7 +53,7 @@ export const Message = memo(function Message({ m, owner, lead, group, people, re
   // Under a post there's room for it, next to one it would be far away.
   const post = posts.length > 0 || m.attachment?.kind === 'art'
   const add = <button type="button" className="add" aria-label="Add a reaction" title="Add a reaction" onMouseDown={stay} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); on.pick(m, { x: r.x, y: r.bottom + 6, by: e.currentTarget }) }}><SmilePlus size={16} /></button>
-  const time = new Date(m.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+  const time = <Clock t={m.createdAt} />
   return (
     <div className={`msg ${mine ? 'mine' : ''} ${lead ? 'lead' : ''} ${m.mentions.includes(me) ? 'to-me' : ''}`} data-id={m.id} tabIndex={-1}
       onContextMenu={e => {
@@ -58,15 +61,15 @@ export const Message = memo(function Message({ m, owner, lead, group, people, re
         offer(e, [!readOnly && { label: 'Reply', icon: Reply, run: () => on.reply(m) }, !readOnly && { label: 'Add a reaction', icon: SmilePlus, run: () => on.pick(m, at) }, radioItem(m.body), ...more()[0]])
       }}>
       {!mine && group && (lead ? <button type="button" className="face-btn" aria-label={`Profile of ${who.displayName}`} disabled={!('id' in who)} onClick={e => 'id' in who && showCard(who, e.currentTarget)}><Avatar user={who} online={people.has(m.userId) ? online : undefined} size={26} /></button> : <i className="pad-avatar" />)}
-      <div className="bubble">{!mine && lead && group && <small className="by" style={{ '--h': who.hue } as any}>{who.displayName}</small>}
+      <div className="bubble">{lead ? <small className="by" style={{ '--h': who.hue } as any}>{!mine && group && <b>{who.displayName}</b>}{time}</small> : <span className="later">{time}</span>}
         {m.reply && <button type="button" className="quote" title="Go to this message" onClick={() => on.jump(m.reply!.id)}><b>{nameOf(m.reply.userId)}</b><span>{gist(m.reply)}</span></button>}
-        {rest && <p className={onlyEmotes(rest) ? 'big' : ''} title={time}>{linkify(rest, m.mentions.flatMap(id => people.get(id) ?? []), me, m.everyone)}{m.edited && <small className="edited">edited</small>}</p>}
+        {rest && <p className={onlyEmotes(rest) ? 'big' : ''}>{linkify(rest, m.mentions.flatMap(id => people.get(id) ?? []), me, m.everyone)}{m.edited && <small className="edited">edited</small>}</p>}
         {posts.map(p => <PostCard key={p.id} post={p} />)}
         {m.attachment?.kind === 'poll' && <Poll m={m} a={m.attachment} people={people} readOnly={readOnly} />}
         {m.attachment && <Attachment a={m.attachment} mine={mine} />}
         {(m.reactions.length > 0 || (post && !readOnly)) && <div className="reactions">{m.reactions.map(r => {
           const names = several(r.users.map(nameOf))
-          return <button key={r.emoji} type="button" disabled={readOnly} aria-pressed={r.users.includes(me)} title={names} aria-label={`${inWords(r.emoji)} from ${names}`} onMouseDown={stay} onClick={() => void react(m, r.emoji)}>{withEmotes(r.emoji)}<b key={r.users.length}>{r.users.length}</b></button>
+          return <button key={r.emoji} type="button" disabled={readOnly} aria-pressed={r.users.includes(me)} {...hinting(() => <Reacted chat={m.conversationId} id={m.id} emoji={r.emoji} people={people} />)} aria-label={`${inWords(r.emoji)} from ${names}`} onMouseDown={stay} onClick={() => void react(m, r.emoji)}>{withEmotes(r.emoji)}<b key={r.users.length}>{r.users.length}</b></button>
         })}{post && !readOnly && add}</div>}
         {sure && <div className="sure" role="alert"><span>Delete it for everyone?</span><button type="button" className="btn danger" autoFocus onClick={() => { setSure(false); void deleteMessage(m) }}>Delete</button><button type="button" className="btn" onClick={() => setSure(false)}>Keep</button></div>}
         {!sure && (!readOnly || mine) && <div className="tools">

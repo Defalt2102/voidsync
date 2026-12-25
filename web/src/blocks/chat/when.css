@@ -1,0 +1,24 @@
+.messages .day { align-self: stretch; display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; font-size: 12px }
+.messages .day::before, .messages .day::after { content: ''; flex: 1; height: 1px; background: linear-gradient(to left, color-mix(in srgb, var(--accent) 55%, transparent), transparent) }
+.messages .day::after { transform: scaleX(-1) }
+.messages .day span { display: flex; align-items: center; gap: 7px; padding: 4px 12px 4px 10px; border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius: 99px; background: var(--surface); color: var(--ink); font-weight: 550 }
+/* A tiny black hole. */
+.messages .day i { width: 8px; height: 8px; border-radius: 50%; background: #05030a; box-shadow: 0 0 0 1.5px var(--accent), 0 0 7px 1px var(--accent) }
+.clock-time { color: var(--dim); font-size: 11.5px; font-weight: 450; font-variant-numeric: tabular-nums; cursor: default; transition: color .2s }
+.clock-time:hover { color: var(--accent) }
+.msg .by { display: flex; align-items: baseline; gap: 7px; margin: 0 4px 2px }
+.msg.mine .by { justify-content: flex-end }
+.msg .by b { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+/* For what follows in a row, only while pointing at it. */
+.msg .later { position: absolute; z-index: 1; top: -9px; right: 8px; padding: 1px 7px 2px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); line-height: 1.2; opacity: 0; translate: 0 3px; transition: opacity .15s, translate .25s var(--spring) }
+.msg.mine .later { right: auto; left: 8px }
+.msg:is(:hover, :focus-within, :focus) .later { opacity: 1; translate: 0 }
+@media (hover: none) { .msg:not(:focus-within, :focus) .later { pointer-events: none } }
+.when { display: flex; align-items: center; gap: 12px }
+.when b, .when small { display: block; line-height: 1.35 }
+.when b { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums }
+.when small { color: var(--dim); font-size: 12.5px }
+.orbit-dial { flex: none; fill: none; stroke: var(--line); stroke-width: 1.2 }
+.orbit-dial .hole { fill: #05030a; stroke: var(--accent); stroke-width: 1.4 }
+.orbit-dial .planet { fill: var(--accent); stroke: none }
+.orbit-dial .moon { fill: var(--ember); stroke: none }

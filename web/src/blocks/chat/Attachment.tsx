@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Drama, EyeOff, Film, Footprints, Wallpaper, FolderDown, FolderHeart, GalleryThumbnails, Hourglass, Images, ListChecks, ListOrdered, Maximize2, PencilLine, Play, RadioTower, Swords, TvMinimalPlay, UsersRound, type LucideIcon } from 'lucide-react'
-import type { Art, Attachment as Shared, Joint } from '../../../../shared/types.ts'
+import type { Art, Attachment as Shared, Joint, Piece } from '../../../../shared/types.ts'
 import { SaveButton } from '../../components/SaveButton.tsx'
 import { errorText } from '../../lib/api.ts'
 import { joinRoom, needRooms, openRoom, useRooms } from '../../state/rooms.ts'
@@ -15,23 +15,29 @@ import { follow, nameIn, needTours, useTours } from '../../state/tours.ts'
 import { useSession } from '../../state/session.ts'
 import { toast } from '../../state/ui.ts'
 import { dragArt, dragPic } from '../../lib/drag.ts'
-import { artItems, offer, openOne } from '../../lib/menu.ts'
+import { artItems, offer, openOne, type Section } from '../../lib/menu.ts'
 import { useThumb } from '../../lib/thumb.ts'
 import { wearing } from '../../lib/background.ts'
 import { picture, savePicture } from '../../lib/save.ts'
 import { show } from '../../lib/inside.ts'
 import { FavoriteGif } from './GifPicker.tsx'
 import { Sent, stickerItem } from './Stickers.tsx'
+import { Stack } from './Stack.tsx'
 
+/** What a right-click on a shared file offers. */
+export const fileItems = (a: Extract<Piece, { kind: 'image' | 'video' }>, view: () => void): Section => [a.kind === 'image' && { label: 'View picture', icon: Maximize2, run: view },
+  { label: a.kind === 'video' ? 'Download video' : 'Download picture', icon: FolderDown, run: () => void savePicture(a.src, `VoidSync ${a.kind}`).catch(() => {}) },
+  a.kind === 'image' && stickerItem(a.src, a.title), a.kind === 'image' && !isStacked() && { label: 'Use as background', icon: Wallpaper, run: () => wearing(picture(a.src)) }]
 const widthOf = (a: { w: number; h: number }) => Math.max(90, Math.min(300, a.w, (320 * a.w) / a.h))
 /** Shared media keeps its place while loading, so the chat never jumps. */
 export function Attachment({ a, mine }: { a: Shared; mine: boolean }) {
   const open = useSession(s => !!s.me?.explicit)
+  if (a.kind === 'stack') return <Stack items={a.items} open={open || mine} />
   if ('explicit' in a && a.explicit && !open && !mine) return <Veiled a={a} />
   return <Bare a={a} />
 }
 /** What was uncovered stays so until the page is loaded again. */
-const uncovered = new Set<string>()
+export const uncovered = new Set<string>()
 /** Explicit, and this person hasn't turned that on: blurred, with a warning. Nothing below reacts until it's uncovered. */
 function Veiled({ a }: { a: Shared & { src: string } }) {
   const [on, setOn] = useState(() => !uncovered.has(a.src))
@@ -45,6 +51,7 @@ function Veiled({ a }: { a: Shared & { src: string } }) {
   )
 }
 function Bare({ a }: { a: Shared }) {
+  if (a.kind === 'stack') return null
   if (a.kind === 'list') return <ListInvite a={a} />
   if (a.kind === 'room') return <RoomInvite a={a} />
   if (a.kind === 'album') return <AlbumInvite a={a} />
@@ -121,7 +128,7 @@ function Invite({ icon: Icon, name, about, on, loaded, open }: { icon: LucideIco
   )
 }
 
-function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' | 'album' | 'poll' | 'drawing' | 'countdown' | 'game' | 'tier' | 'duel' | 'desk' | 'gallery' | 'sticker' | 'tour' }> }) {
+function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' | 'album' | 'poll' | 'drawing' | 'countdown' | 'game' | 'tier' | 'duel' | 'desk' | 'gallery' | 'sticker' | 'tour' | 'stack' }> }) {
   const { ref, src, failed, onError } = useThumb((a.kind === 'image' && a.thumb) || a.src, 320)
   const [gone, setGone] = useState(false)
   if (failed && a.kind === 'art') return <p><a href={a.link} target="_blank" rel="noreferrer">{a.title || 'Open the artwork'}</a></p>
@@ -134,8 +141,7 @@ function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' | 'album' | '
   return (
     <div className="shared" style={{ width: widthOf(a), aspectRatio: `${a.w}/${a.h}` }} draggable={a.kind !== 'video'}
       onDragStart={e => { if (a.kind !== 'video') dragPic(e, { src: a.src, title: a.title, ...('explicit' in a && a.explicit && { explicit: true }), ...(a.kind === 'art' && { link: a.link }) }) }}
-      onContextMenu={e => { if (a.kind === 'image' || a.kind === 'video') offer(e, [a.kind === 'image' && { label: 'View picture', icon: Maximize2, run: view }, { label: a.kind === 'video' ? 'Download video' : 'Download picture', icon: FolderDown, run: () => void savePicture(a.src, `VoidSync ${a.kind}`).catch(() => {}) },
-        a.kind === 'image' && stickerItem(a.src, a.title), a.kind === 'image' && !isStacked() && { label: 'Use as background', icon: Wallpaper, run: () => wearing(picture(a.src)) }]) }}>
+      onContextMenu={e => { if (a.kind === 'image' || a.kind === 'video') offer(e, fileItems(a as Extract<Piece, { kind: 'image' | 'video' }>, view)) }}>
       {a.kind === 'video' ? <video src={a.src} controls preload="metadata" playsInline onLoadedMetadata={e => { if (!e.currentTarget.videoWidth) setGone(true) }} onError={() => setGone(true)} />
         : a.kind === 'gif' ? <>{img}<FavoriteGif gif={a} /></>
         : <button type="button" aria-label={a.title || 'View picture'} title={a.title} onClick={view}>{img}</button>}

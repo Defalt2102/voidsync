@@ -1,5 +1,25 @@
 # Release notes
 
+## 1.69.0
+
+### Pictures in chats
+- **Several pictures become one message**, neatly tiled, up to 10
+  - Videos and artworks can be in there too
+  - Click one, then go through the rest with the arrow keys
+
+---
+
+### Times and reactions in chats
+- **New timestamps**: the time stands beside the name, and days have their own line
+  - Point at a time to see the full date
+- **Point at a reaction** to see who gave it, with pictures and names
+  - On phones, hold it
+
+---
+
+### Canvas
+- **Undo after “Tidy up”**: a button for 10 seconds puts everything back, your view too
+
 ## 1.68.0
 
 ### The void, sorted

@@ -13,13 +13,12 @@ import { loadOlder, openThread, react, gist, pinMessage, readingUp, setFavorite,
 import { toast } from '../../state/ui.ts'
 import { Composer, type Handle } from './Composer.tsx'
 import { Message, type Actions } from './Message.tsx'
+import { Day, dayOf } from './When.tsx'
 import { GroupInfo } from './GroupInfo.tsx'
 import { GroupFace } from './GroupFace.tsx'
 import { Finder } from './Finder.tsx'
 import { muteItem } from './mute.ts'
 import { openMenu } from '../../lib/menu.ts'
-
-const dayOf = (t: number) => new Date(t).toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })
 
 const none: Msg[] = [], noPins: Msg[] = []
 const accepts = (e: DragEvent) => ['Files', ART, PIC, NOTE, 'text/uri-list'].some(t => e.dataTransfer.types.includes(t))
@@ -145,7 +144,7 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
           const lead = day || !!m.reply || prev.userId !== m.userId || m.createdAt - prev.createdAt > 5 * 60_000
           return (
             <Fragment key={m.id}>
-              {day && <p className="day">{dayOf(m.createdAt)}</p>}
+              {day && <Day t={m.createdAt} />}
               {m.id === firstNew && <p className="new-line" role="separator">New messages</p>}
               <Message m={m} owner={owner} lead={lead || m.id === firstNew} group={chat.type !== 'dm'} people={people} readOnly={readOnly} on={on} />
             </Fragment>

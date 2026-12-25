@@ -109,6 +109,8 @@ export type Attachment =
   /** `art` is the whole post. Messages from before 1.7 don't have it. */
   | { kind: 'art'; src: string; w: number; h: number; title: string; link: string; art?: Art; explicit?: boolean }
   | ({ kind: 'gif' } & Gif)
+  /** Several in one message. */
+  | { kind: 'stack'; items: Piece[] }
   /** An invitation to a checklist. */
   | { kind: 'list'; list: number; code: string; title: string }
   /** An invitation to a watchroom, or to a radio. */
@@ -130,7 +132,11 @@ export type Attachment =
   /** An invitation to follow someone around a shared board. `code` lets those join who aren't on it. */
   | { kind: 'tour'; desk: number; code: string; title: string }
 /** What the browser sends: an upload by its id, or a GIF or artwork as it is. */
-export type Outgoing = { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { tier: number } | { duel: number } | { desk: number } | { poll: { title: string; options: string[]; multi: boolean } } | { sticker: string } | { tour: number }
+/** What can stand beside others in one message. */
+export type Piece = Extract<Attachment, { kind: 'image' | 'video' | 'art' }>
+/** How many of them. */
+export const MAX_STACK = 10
+export type Outgoing = { stack: Outgoing[] } | { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { tier: number } | { duel: number } | { desk: number } | { poll: { title: string; options: string[]; multi: boolean } } | { sticker: string } | { tour: number }
 export interface Reaction { emoji: string; users: number[] }
 /** The message a reply answers, shortened. `kind` tells what was attached. */
 export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null }

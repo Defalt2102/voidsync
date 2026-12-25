@@ -4,12 +4,12 @@ import type { Playable } from '../lib/video.ts'
 import type { Art } from '../../../shared/types.ts'
 
 /** What the overlay shows. `url` is where it lives outside. */
-export type View = { url: string } & (
+export type View = { url: string; /** What it was opened from, to go through. */ among?: View[] } & (
   | { kind: 'article'; title?: string; source?: string; html?: string }
   | { kind: 'video'; video: Playable }
   | { kind: 'tweet'; id: string }
   | { kind: 'image'; src: string; title: string })
-export interface Toast { id: number; text: string; action?: { label: string; run: () => void } }
+export interface Toast { id: number; text: string; action?: { label: string; run: () => void }; /** How long it stays, shown as a line that runs out. */ ms?: number }
 export type Section = 'all' | 'connections' | 'app' | 'notifications' | 'privacy' | 'account'
 interface UI {
   online: boolean
@@ -53,9 +53,9 @@ whenStatus(online => useUI.setState({ online }))
 
 let n = 0
 export const dismiss = (id: number) => useUI.setState(s => ({ toasts: s.toasts.filter(t => t.id !== id) }))
-export function toast(text: string, action?: Toast['action']) {
+export function toast(text: string, action?: Toast['action'], ms?: number) {
   const id = ++n
-  useUI.setState(s => ({ toasts: [...s.toasts.filter(t => t.text !== text), { id, text, action }].slice(-3) }))
-  setTimeout(() => dismiss(id), action ? 7000 : 4000)
+  useUI.setState(s => ({ toasts: [...s.toasts.filter(t => t.text !== text), { id, text, action, ms }].slice(-3) }))
+  setTimeout(() => dismiss(id), ms ?? (action ? 7000 : 4000))
 }
 export const openArt = (items: Art[], index: number) => useUI.setState({ lightbox: { items, index } })

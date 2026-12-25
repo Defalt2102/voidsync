@@ -1,0 +1,3 @@
+.hint { position: fixed; inset: auto; margin: 0; width: max-content; max-width: 280px; padding: 10px 13px; border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line)); border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow), 0 0 26px -10px var(--accent); font-size: 13px; line-height: 1.4; pointer-events: none; animation: hint .22s var(--spring) }
+.hint:empty { display: none }
+@keyframes hint { from { opacity: 0; scale: .86 } }
