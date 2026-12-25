@@ -1,5 +1,13 @@
 # Release notes
 
+## 1.79.0
+
+### Radio
+- **Stations you can’t reach now play through the VoidSync server.** It’s tried by itself when a station doesn’t start or keeps dropping out
+  - Everyone else still listens directly. After 12 hours, your browser tries the direct way again
+  - The list of stations has the same way around
+  - It works for every station in the public directory, which is all those VoidSync finds
+
 ## 1.78.3
 
 ### Watchlist

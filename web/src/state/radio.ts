@@ -54,7 +54,7 @@ export function toggle(r: Room) { if (!r.state.video) return go(r, r.queue.find(
 export const like = (r: Room, v: RoomVideo) => void roomCall('PUT', `${r.id}/videos/${v.id}/like`, { on: !v.likes?.includes(useSession.getState().me!.id) })
 
 export async function playStation(room: number, s: Pick<Station, 'name' | 'url' | 'cover'> & { id?: string }) {
-  if (await roomCall('POST', `${room}/station`, { url: s.url, title: s.name, cover: s.cover })) { tune(room); if (s.id) heardStation(s.id) }
+  if (await roomCall('POST', `${room}/station`, { url: s.url, title: s.name, cover: s.cover, entry: s.id })) { tune(room); if (s.id) heardStation(s.id) }
 }
 /** One tap: the first station picked for it. */
 export async function playGenre(room: number, g: Genre) {

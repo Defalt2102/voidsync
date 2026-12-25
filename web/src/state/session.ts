@@ -11,7 +11,7 @@ import { openProfile, toast, useUI } from './ui.ts'
 
 interface Session { me: Me | null; ready: boolean; error?: string; features: Features; theme: Theme; /** The hue of the accent colour. */ accent: number; look: Look; /** Light mode, on this device only: see `worn`. */ light: boolean; /** Why VoidSync is closed right now. */ closed: string | null }
 export const useSession = create<Session>(() => ({
-  me: null, ready: false, closed: null, features: { demo: false, serverFeeds: false, holodex: false, discord: false, klipyKey: null, maxUpload: 50 * 1048576, relay: false, maintenance: false, spotify: null, songs: false, discordFriends: false },
+  me: null, ready: false, closed: null, features: { demo: false, serverFeeds: false, holodex: false, discord: false, klipyKey: null, maxUpload: 50 * 1048576, relay: false, stations: false, maintenance: false, spotify: null, songs: false, discordFriends: false },
   theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
   accent: Number(document.documentElement.style.getPropertyValue('--hue') || ACCENT),
   look: readLook(remembered()), light: 'light' in document.documentElement.dataset,

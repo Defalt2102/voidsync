@@ -43,7 +43,7 @@ export interface Deal { id: number; name: string; image: string | null; off: num
 export interface IssuesView { on: boolean; slug: string | null; repo: string; trouble: string | null }
 export interface AdminView { issues: IssuesView; desktop: DesktopView; users: AdminUser[]; /** What people see while VoidSync is closed. Null while it's open. */ maintenance: string | null; /** The client ID of the owner's Spotify app. */ spotify: string | null; /** Whether a YouTube key was entered. */ youtube: boolean; /** Whether the owner's Discord app may read friends lists. Null without one. */ discordFriends: boolean | null }
 /** What the server can do, and the limits the browser should know. */
-export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean; maintenance: boolean; /** The client ID accounts link Spotify with. */ spotify: string | null; /** Songs can be searched through the server. */ songs: boolean; /** Linking Discord also asks for the friends list. */ discordFriends: boolean }
+export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean; /** Radio stations can be, too. */ stations: boolean; maintenance: boolean; /** The client ID accounts link Spotify with. */ spotify: string | null; /** Songs can be searched through the server. */ songs: boolean; /** Linking Discord also asks for the friends list. */ discordFriends: boolean }
 
 export interface Art {
   key: string
@@ -210,7 +210,7 @@ export interface AlbumArt { art: Art; /** Who added it. */ by: number | null }
 export interface RoomVideo {
   id: string; url: string; title?: string
   /** Who added it. */ by?: number
-  /** Internet radio: runs without an end, and isn't on the playlist. */ station?: boolean; cover?: string
+  /** Internet radio: runs without an end, and isn't on the playlist. `entry`: its id in the public directory. */ station?: boolean; cover?: string; entry?: string
   /** Only its name is known. Whoever can looks for it (`s`: how long it should be), see web/src/lib/songs.ts. */ find?: { q: string; s?: number }
   /** Nobody could play it, so it's passed over. `tries` counts the other versions that were looked for. */ broken?: boolean; tries?: number
   likes?: number[]; plays?: number

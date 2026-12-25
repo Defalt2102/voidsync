@@ -20,7 +20,7 @@ export const relaying = (feeds: Feeds | null) => !feeds && process.env.RELAY !==
 export function feedRoutes(feeds: Feeds | null, isDemo: boolean, closed: () => boolean, spotify: () => string | null, songs: () => boolean, discordFriends: () => boolean) {
   const r = Router()
   r.get('/features', (_req, res) => { res.json({
-    demo: isDemo, serverFeeds: !!feeds && !isDemo, holodex: !!process.env.HOLODEX_API_KEY, discord: discordReady(), klipyKey: process.env.KLIPY_API_KEY || null, maxUpload: maxUpload(), relay: relaying(feeds), maintenance: closed(), spotify: spotify(), songs: songs(), discordFriends: discordFriends(),
+    demo: isDemo, serverFeeds: !!feeds && !isDemo, holodex: !!process.env.HOLODEX_API_KEY, discord: discordReady(), klipyKey: process.env.KLIPY_API_KEY || null, maxUpload: maxUpload(), relay: relaying(feeds), stations: !isDemo && process.env.RELAY !== '0', maintenance: closed(), spotify: spotify(), songs: songs(), discordFriends: discordFriends(),
   } satisfies Features) })
   if (!feeds) return r
 

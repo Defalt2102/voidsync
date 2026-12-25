@@ -7,6 +7,8 @@ import { hearCast, useCast, type Hearing } from '../lib/cast.ts'
 import { filePlayer, framePlayer, frameSrc, siteOf, type Player } from '../lib/players.ts'
 import { songUrl, videoIn } from '../lib/songpages.ts'
 import { bestFor, canSearch } from '../lib/songs.ts'
+import { goVia, soundOf, viaServer } from '../lib/stations.ts'
+import { useSession } from '../state/session.ts'
 import { linkedPlayer, nameOfSong, type Heard } from '../lib/spotify.ts'
 import { follow } from '../lib/together.ts'
 import { parseTrack, type Track } from '../lib/tracks.ts'
@@ -16,6 +18,8 @@ import { useLinked, useSpotify } from '../state/spotify.ts'
 import { toast } from '../state/ui.ts'
 
 const set = (p: Partial<ReturnType<typeof useRadio.getState>>) => useRadio.setState(p)
+/** So long a station may take to start before the other way is tried. A blocked connection often says nothing at all. */
+const PATIENCE = 9000
 /** Versions of a song that didn't work here. */
 const dead = new Map<string, string[]>()
 /** Looks a song up that came as a name only. Whoever is first settles it for everyone. */
@@ -49,7 +53,9 @@ function Sound({ room, video, listed, track, own }: { room: Room; video: RoomVid
   const el = useRef<HTMLAudioElement & HTMLIFrameElement>(null), [endless, setEndless] = useState(!!video.station), [heard, setHeard] = useState<Heard | null>(null)
   const site = track.kind === 'frame' && !track.alone ? siteOf(track) : null, playing = room.state.playing, id = room.id, volume = useRadio(s => s.volume)
   const state = () => useRooms.getState().rooms[id]?.state, told = useRef(false), good = useRef(false), again = useRef(0)
-  const [src] = useState(() => (track.kind === 'file' || track.alone ? track.src : frameSrc(track, playing, spot(state()!))))
+  // A station that can't be reached from here goes through the server, or the other way round. `ways` counts how many were tried.
+  const canVia = !!video.station && useSession(s => s.features.stations), [via, setVia] = useState(() => !!video.station && viaServer(video.url)), ways = useRef(1), slow = useRef(0)
+  const [direct] = useState(() => (track.kind === 'file' || track.alone ? track.src : frameSrc(track, playing, spot(state()!))))
   /** This browser can't play it. Once nobody here can, the server takes another version or goes on. */
   async function failed() {
     if (told.current) return
@@ -101,23 +107,31 @@ function Sound({ room, video, listed, track, own }: { room: Room; video: RoomVid
     const a = el.current
     if (!a) return
     if (fresh) a.load()
-    a.play().then(() => { good.current = true; again.current = 0; set({ blocked: false, note: null }) }, e => { if (e?.name === 'NotAllowedError') set({ blocked: true }) })
+    clearTimeout(slow.current)
+    if (canVia && !good.current) slow.current = window.setTimeout(() => { if (state()?.playing) broke() }, PATIENCE)
+    a.play().then(() => { clearTimeout(slow.current); if (canVia && !good.current) goVia(video.url, via); good.current = true; again.current = 0; set({ blocked: false, note: null }) }, e => { if (e?.name === 'NotAllowedError') { clearTimeout(slow.current); set({ blocked: true }) } })
   }
   useEffect(() => {
     if (!endless) return
     listen.now = () => run()
-    if (playing) run(good.current); else el.current!.pause()
-  }, [endless, playing])
+    if (playing) run(good.current); else { clearTimeout(slow.current); el.current!.pause() }
+  }, [endless, playing, via])
   useEffect(() => { if (endless) el.current!.volume = volume }, [endless, volume])
-  useEffect(() => () => set({ blocked: false, preview: false, note: null }), [])
+  useEffect(() => () => { clearTimeout(slow.current); set({ blocked: false, preview: false, note: null }) }, [])
   const broke = () => {
+    clearTimeout(slow.current)
     // A station that ran a moment ago is only cut off.
     if (endless && good.current && again.current < 5) { set({ note: 'Connecting to the station again…' }); setTimeout(() => { if (state()?.video?.id === video.id && state()?.playing) run(true) }, 1500 * 2 ** again.current++); return }
+    if (canVia && ways.current++ < 2) {
+      good.current = false; again.current = 0
+      set({ note: via ? 'Connecting to the station…' : 'Can’t reach this station from here. Trying through the VoidSync server…' })
+      return setVia(!via)
+    }
     void failed()
   }
   if (own) return heard?.cover ? <a className="linked" href={video.url} target="_blank" rel="noreferrer" title="Open on Spotify"><img src={heard.cover} alt="" draggable={false} /></a> : null
-  if (track.kind === 'file') return <audio ref={el} src={src} preload={endless ? 'none' : 'auto'} onError={broke} onLoadedMetadata={e => { if (e.currentTarget.duration === Infinity) setEndless(true) }} />
-  return <iframe ref={el} src={src} title={nameOf(listed)} allow="autoplay; encrypted-media; clipboard-write; fullscreen" referrerPolicy="strict-origin-when-cross-origin" />
+  if (track.kind === 'file') return <audio ref={el} src={via ? soundOf(id, video.id) : direct} preload={endless ? 'none' : 'auto'} onError={broke} onLoadedMetadata={e => { if (e.currentTarget.duration === Infinity) setEndless(true) }} />
+  return <iframe ref={el} src={direct} title={nameOf(listed)} allow="autoplay; encrypted-media; clipboard-write; fullscreen" referrerPolicy="strict-origin-when-cross-origin" />
 }
 
 /** The sound of someone's browser tab. */

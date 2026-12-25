@@ -2,7 +2,12 @@
  * Internet radio from radio-browser.info, a free directory anyone may ask without a key. The ones shown first for a genre
  * were picked by hand, since the directory's own order is mostly about how often robots listen.
  */
-export interface Station { id: string; name: string; url: string; cover: string | null; country: string; about: string }
+import { get } from './api.ts'
+import { useSession } from '../state/session.ts'
+import { clean, type Station } from './stationlist.ts'
+
+export type { Station }
+
 export interface Genre { name: string; tag: string; /** Ids in the directory, the best first. */ picked: string[] }
 export const GENRES: Genre[] = [
   { name: 'Lofi', tag: 'lofi', picked: ['e44b3091-c21e-435a-aaef-88bbbe2a6ce5', 'c6c669a7-6db3-42e2-a38d-02405e882699'] },
@@ -34,20 +39,10 @@ async function ask(path: string): Promise<any[]> {
     } catch { /* the next one */ }
     home = (home + 1) % HOMES.length
   }
+  // Blocked here, perhaps, but not for the server.
+  const [at, q = ''] = path.split('?')
+  if (useSession.getState().features.stations) try { return await get<any[]>(`/stations/directory?${new URLSearchParams({ path: at, q })}`) } catch { /* said below */ }
   throw new Error('The list of stations can’t be reached right now.')
-}
-const https = (u: unknown) => (typeof u === 'string' && /^https:\/\/\S+$/.test(u) && u.length <= 500 ? u : null)
-/** How it's sent, which says nothing about the music: "(128k MP3)" or "320k" at the end. */
-const NOISE = /\s*[[(][^\])]*\b(\d+\s*k(bps|bit\/s)?|mp3|aac\+?)(?!\w)[^\])]*[\])]|\s+\d{2,3}\s*k(bps)?$/gi
-/** Only what every browser plays, over a secure connection. */
-export function clean(rows: any[]): Station[] {
-  const seen = new Set<string>()
-  return rows.flatMap(r => {
-    const url = https(r?.url_resolved), name = String(r?.name ?? '').replace(/[_\s]+/g, ' ').replace(NOISE, '').trim().slice(0, 120)
-    if (!url || !name || r.hls === 1 || !/^(MP3|AAC|AAC\+)$/.test(r.codec) || seen.has(name.toLowerCase()) || seen.has(url)) return []
-    seen.add(name.toLowerCase()); seen.add(url)
-    return [{ id: String(r.stationuuid), name, url, cover: https(r.favicon), country: String(r.countrycode ?? '').slice(0, 2), about: String(r.tags ?? '').split(',').map(t => t.trim()).filter(Boolean).slice(0, 3).join(', ') }]
-  })
 }
 const kept = new Map<string, Promise<Station[]>>()
 function once(key: string, job: () => Promise<Station[]>) {
@@ -67,3 +62,14 @@ export const stationsFor = (g: Genre) => once(`g:${g.name}`, async () => {
 export const findStations = (name: string) => once(`n:${name.toLowerCase()}`, async () => clean(await ask(`stations/search?name=${encodeURIComponent(name)}&${COMMON}&limit=20`)).slice(0, 8))
 /** The directory asks to be told what's listened to. Without waiting, and without saying who. */
 export const heardStation = (id: string) => { void fetch(`${HOMES[home]}/json/url/${encodeURIComponent(id)}`, { credentials: 'omit', referrerPolicy: 'no-referrer' }).catch(() => {}) }
+
+/* Stations that didn't work directly run through the server for a while, see server/stations.ts. Then the direct way gets another chance: people travel, and blocks end. */
+const FOR = 12 * 3600_000, KEY = 'voidsync-stations'
+const roundabout = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') } catch { return {} } }
+export const viaServer = (url: string) => useSession.getState().features.stations && (roundabout()[url] ?? 0) > Date.now()
+export function goVia(url: string, server: boolean) {
+  const all = Object.fromEntries(Object.entries(roundabout()).filter(([u, t]) => u !== url && t > Date.now()))
+  if (server) all[url] = Date.now() + FOR
+  try { localStorage.setItem(KEY, JSON.stringify(all)) } catch { /* private mode. It's found out again each time. */ }
+}
+export const soundOf = (room: number, station: string) => `/api/rooms/${room}/stations/${station}/sound`

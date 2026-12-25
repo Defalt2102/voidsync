@@ -6,6 +6,7 @@ export type DemoId = 'steam' | 'free' | 'cals' | 'guest' | 'gacha' | 'github' | 
 
 /** Without a title, the part stands right under its version. */
 export const which: Record<string, DemoId[]> = {
+  '1.79.0/Radio': ['radio'],
   '1.78.3/Watchlist': ['watchlist'],
   '1.78.2/Finance Planner': ['finance'],
   '1.78.1/Finance Planner': ['finance'],
