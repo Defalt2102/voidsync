@@ -15,10 +15,14 @@ export const isHome = url => !!config().home && originOf(url) === config().home
 
 /** Set by main.js, for every new main window. */
 export const on = { opened: () => {}, /** It ended without being asked, as a page can do that to itself. */ gone: () => {} }
+const widgets = new Map()
 let main = null, mini = null, settings = null, leaving = false, dark = '#0c0716'
 export const quitting = () => { leaving = true }
 export const mainWindow = () => main
-export const homes = () => [main, mini].filter(w => w && !w.isDestroyed())
+/** The windows with the whole page. */
+export const pages = () => [main, mini].filter(w => w && !w.isDestroyed())
+/** Also those with one block. */
+export const homes = () => [...pages(), ...[...widgets.values()].filter(w => !w.isDestroyed())]
 export const isOurs = id => homes().some(w => w.webContents.id === id)
 
 const base = () => ({
@@ -109,10 +113,10 @@ export function openMain({ hidden = false, path = '/' } = {}) {
 }
 /** Windows filled by the page, such as the chat of a watchroom. They go when it does. */
 const filled = new Set()
-export const busy = () => [...filled].some(w => !w.isDestroyed()) || homes().some(w => w.isVisible())
+export const busy = () => [...filled].some(w => !w.isDestroyed()) || pages().some(w => w.isVisible())
 /** Closed to the tray: the page goes, and `front` makes a new one. */
 export function unload() {
-  const old = homes()
+  const old = pages()
   main = mini = null
   for (const w of old) { w.removeAllListeners('close'); w.removeAllListeners('closed'); w.destroy() }
 }
@@ -148,6 +152,7 @@ export function toggleMini() {
 /** After the address changed. */
 export function reload() {
   if (mini && !mini.isDestroyed()) mini.close()
+  for (const w of [...widgets.values()]) w.close()
   // The address is given to the window when it's made, so there has to be a new one.
   const old = main
   main = null
@@ -155,6 +160,32 @@ export function reload() {
   openMain()
   old?.destroy()
 }
+
+/* ---------- One block in a window of its own ---------- */
+
+const blockIn = url => { try { return isHome(url) ? new URL(url).searchParams.get('widget') : null } catch { return null } }
+/** `features` are those of window.open: its size on the board, and where it was dropped. */
+export function openWidget(id, features = '') {
+  const there = widgets.get(id)
+  if (there && !there.isDestroyed()) return there.focus()
+  const n = (name, or) => { const m = features.match(new RegExp(`\\b${name}=(-?\\d+)`)); return m ? Number(m[1]) : or }, size = { width: Math.max(180, n('width', 400)), height: Math.max(120, n('height', 400)) }
+  const name = `widget:${id}`, at = n('left', null) === null ? {} : { x: n('left'), y: n('top', 0) }
+  const w = new BrowserWindow({ ...base(), ...(at.x === undefined ? place(name, size.width, size.height) : { ...size, ...at }), minWidth: 180, minHeight: 120, title: 'VoidSync', frame: false, maximizable: false, fullscreenable: false, skipTaskbar: true, webPreferences: withPage(true) })
+  widgets.set(id, w)
+  w.setMenuBarVisibility(false)
+  w.setAlwaysOnTop(true, 'floating')
+  remember(name, w)
+  watch(w)
+  if (!config().widgets.includes(id)) change({ widgets: [...config().widgets, id] })
+  w.once('ready-to-show', () => { if (!w.isDestroyed()) w.show() })
+  w.on('closed', () => {
+    widgets.delete(id)
+    // Those that are open when the program ends come back with it.
+    if (!leaving) { const { [name]: _, ...rest } = config().windows; change({ widgets: config().widgets.filter(x => x !== id), windows: rest }) }
+  })
+  load(w, `/?widget=${encodeURIComponent(id)}`)
+}
+export const openWidgets = () => { for (const id of config().widgets) openWidget(id) }
 
 /* ---------- The program's own pages ---------- */
 
@@ -179,6 +210,37 @@ export function openUpdate(skip) {
   w.on('close', () => { if (!leaving) over() })
   void w.loadFile(page('update.html'))
   return w
+}
+let note = null
+/** The dark screen for a note, over everything on the screen with the pointer. */
+export function openNote({ hue, calm }) {
+  if (note && !note.isDestroyed()) return note.focus()
+  const { bounds } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+  note = new BrowserWindow({ ...bounds, icon: art('icon.png'), title: 'Write a note', show: false, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, webPreferences: ownPage })
+  const w = note
+  w.setAlwaysOnTop(true, 'screen-saver')
+  w.setBounds(bounds)
+  w.once('ready-to-show', () => { if (!w.isDestroyed()) { w.show(); w.focus() } })
+  w.on('closed', () => { if (note === w) note = null })
+  w.webContents.on('will-navigate', e => e.preventDefault())
+  void w.loadFile(page('capture.html'), { query: { hue: String(hue ?? ''), calm: calm ? 'yes' : 'no' } })
+}
+/** Hidden first, so Windows gives the keyboard back to the program that had it. */
+export function closeNote() { if (note && !note.isDestroyed()) { note.hide(); note.destroy() } }
+
+let shelf = null
+export const shelfWindow = () => (shelf && !shelf.isDestroyed() ? shelf : null)
+export function toggleShelf() {
+  if (shelfWindow()) return shelf.isFocused() ? shelf.close() : shelf.focus()
+  const { workArea: a } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+  shelf = new BrowserWindow({ ...base(), x: a.x + a.width - 320, y: a.y + Math.max(0, Math.round((a.height - 620) / 2)), ...place('shelf', 304, Math.min(620, a.height)), minWidth: 240, minHeight: 260, maxWidth: 560, title: 'Clipboard shelf', frame: false, maximizable: false, fullscreenable: false, skipTaskbar: true, webPreferences: ownPage })
+  const w = shelf
+  w.setAlwaysOnTop(true, 'floating')
+  remember('shelf', w)
+  w.once('ready-to-show', () => { if (!w.isDestroyed()) w.show() })
+  w.on('closed', () => { if (shelf === w) shelf = null })
+  w.webContents.on('will-navigate', e => e.preventDefault())
+  void w.loadFile(page('shelf.html'))
 }
 let setup = null
 /** Asks for the address of the server. Until there's one, this is all there is. */
@@ -248,7 +310,7 @@ export function rules(send) {
       // The chat of a watchroom in a window of its own. The page fills it.
       if (url === '' || url === 'about:blank') return { action: 'allow', overrideBrowserWindowOptions: { ...plain, backgroundColor: dark, alwaysOnTop: isOurs(c.id) } }
       if (!/^https?:/.test(url)) { if (/^(mailto|ms-settings):/.test(url)) void shell.openExternal(url); return { action: 'deny' } }
-      if (isOurs(c.id)) { if (isHome(url)) front(); else outside(popup(url, features)); return { action: 'deny' } }
+      if (isOurs(c.id)) { const one = blockIn(url); if (one) openWidget(one, features); else if (isHome(url)) front(); else outside(popup(url, features)); return { action: 'deny' } }
       // Sites that open a window to sign in need to hear back from it.
       return { action: 'allow', overrideBrowserWindowOptions: plain }
     })

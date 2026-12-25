@@ -37,7 +37,7 @@ jobs:
           powershell -Command "Start-Process -Wait -FilePath '$(cygpath -w "$setup")' -ArgumentList '/S'"
           exe=$(cygpath -u "$LOCALAPPDATA")/Programs/voidsync-desktop/VoidSync.exe
           ls -la "$exe" "$(cygpath -u "$APPDATA")/Microsoft/Windows/Start Menu/Programs/" 
-          cd desktop && VOIDSYNC_EXE=$(cygpath -w "$exe") node --test test/smoke.test.js
+          cd desktop && VOIDSYNC_EXE=$(cygpath -w "$exe") node --test test/smoke.test.js && VOIDSYNC_EXE=$(cygpath -w "$exe") node --test test/extras.test.js
       - name: The next version comes by itself
         run: |
           cd desktop

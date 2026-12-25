@@ -5,6 +5,11 @@ Object.defineProperty(navigator, 'standalone', { get: () => true })
 // Notifications travel through the services of browser makers there. Here the program shows them itself, see below.
 delete window.PushManager
 
+// The page doesn't offer the program to those who have it, and tells it which keys write a note.
+window.voidsyncProgram = true
+window.voidsyncDesk = what => api.know(JSON.parse(JSON.stringify(what)))
+api.onWrite(() => window.dispatchEvent(new CustomEvent('voidsync-write')))
+
 // A click on a notification asks for the window. Next to the clock, it has to be opened first.
 window.focus = () => api.front()
 
@@ -60,8 +65,6 @@ if (!api.mini) {
     // Pings are the page's own business.
     if (t && !t.ping) api.toast({ title: t.title, body: t.body, to: t.to, icon: t.who.avatar ? await picture(t.who.avatar) : '' })
   }
-  // The page doesn't offer the program to those who have it.
-  window.voidsyncProgram = true
   const Socket = WebSocket
   window.WebSocket = class extends Socket { constructor(...a) { super(...a); this.addEventListener('message', e => void heard(e).catch(() => {})) } }
 

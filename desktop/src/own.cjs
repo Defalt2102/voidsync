@@ -6,4 +6,12 @@ contextBridge.exposeInMainWorld('program', {
   home: address => ipcRenderer.invoke('own:home', address),
   setup: () => ipcRenderer.invoke('own:setup'),
   forget: () => ipcRenderer.invoke('own:forget'),
+  // The dark screen for a note, and the clipboard shelf.
+  note: text => ipcRenderer.invoke('own:note', text),
+  done: () => ipcRenderer.send('own:done'),
+  clip: (what, id) => ipcRenderer.invoke('own:clip', what, id),
+  dragClip: id => ipcRenderer.send('own:drag', id),
+  // At once, as a drag only takes text while it begins.
+  wholeClip: id => ipcRenderer.sendSync('own:whole', id),
+  onClips: f => ipcRenderer.on('clips', (_e, s) => f(s)),
 })

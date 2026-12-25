@@ -1,0 +1,6 @@
+@font-face { font-family: 'Onest Variable'; src: url(../built/onest.woff2) format('woff2'); font-weight: 100 900 }
+:root { --hue: 300; --spring: ease-out }
+* { box-sizing: border-box; margin: 0; padding: 0 }
+html, body { height: 100%; overflow: hidden; background: transparent; font: 15px/1.5 'Onest Variable', 'Segoe UI', sans-serif }
+/* Other programs shine through here, and they may be white. */
+.capture-dark { background: radial-gradient(circle at 50% 42%, color-mix(in srgb, oklch(.24 .1 var(--hue)) 86%, transparent), #07040ef2 62%) !important }

@@ -27,6 +27,9 @@ if (top && home && location.origin === home) {
     picture: rect => ipcRenderer.invoke('picture', rect),
     /** The server has a new version of the program. */
     update: () => ipcRenderer.send('update'),
+    /** Which keys open the dark screen for a note, and its colour. */
+    know: what => ipcRenderer.send('know', what),
+    onWrite: f => ipcRenderer.on('write', () => f()),
     onAsk: f => ipcRenderer.on('busy', () => ipcRenderer.send('busy', f())),
     onGo: f => ipcRenderer.on('go', (_e, to) => f(to)),
   }

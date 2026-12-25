@@ -1,7 +1,7 @@
 {
   "name": "voidsync-desktop",
   "productName": "VoidSync",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "VoidSync as a Windows program",
   "author": "VoidSync",
   "private": true,

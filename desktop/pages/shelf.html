@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src data:" /><title>Clipboard shelf</title>
+<link rel="stylesheet" href="own.css" /><link rel="stylesheet" href="shelf.css" /></head>
+<body><header><h1>Clipboard shelf</h1><button id="clear" hidden>Clear</button><button id="close" aria-label="Close">✕</button></header>
+<div id="ask" hidden><p>Keeps the last 20 texts and pictures you copy, ready to drag into VoidSync or any other program.</p><p>It stays on this PC, only while VoidSync runs. What password managers mark as secret is left out.</p><button class="main" id="on">Keep what I copy</button></div>
+<ul id="list"></ul><p id="none" hidden>Copy something, and it shows up here.</p>
+<footer id="foot" hidden><small>Click copies it again. Drag it anywhere.</small><button id="off">Switch off</button></footer>
+<script src="shelf.js"></script></body></html>

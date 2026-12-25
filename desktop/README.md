@@ -26,6 +26,9 @@ It updates itself, once an admin entered a token for GitHub in VoidSync's admin 
 | Closed to the tray: when the page is let go / what listens for messages then / which ones are told / its sound | `rest`, `listen`, `opened` in `src/main.js` (what keeps the page: `onAsk` in `src/page.js`) / `src/background.js` / `src/told.js` / `pages/ring.js` |
 | Updating: looking, loading, when it's put in place / GitHub's word that it built the installer, no keys to look after / the server's part, on `main` | `src/update.js`, `begin` and `quiet` in `src/main.js` / `src/proof.js`, `scripts/card.js` / `server/desktop.ts` |
 | Picture cache: its limit on the disk, emptied from memory when minimised | `disk-cache-size` and `slim` in `src/main.js` |
+| Writing a note from anywhere: its window, keys (from the page: `know`) / the screen itself, the page's own one | `openNote` in `src/windows.js`, `note` and `shortcuts` in `src/main.js` / `pages/capture.*`, `web/src/lib/capture/` copied by `scripts/prepare.js` |
+| Blocks in windows of their own | `openWidget` in `src/windows.js`, `web/src/lib/widget.ts` |
+| Clipboard shelf: watching, what's left out / its window | `src/clips.js` / `pages/shelf.*`, `toggleShelf` in `src/windows.js` |
 | Address, settings, "can't be reached" | `pages/`, `src/own.cjs`, `src/find.js`, `src/config.js` |
 
 ## Memory

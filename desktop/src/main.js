@@ -1,10 +1,11 @@
 /** VoidSync as a Windows program: the page comes from your own server, everything else a browser and the companion do is here. */
-import { app, BrowserWindow, Menu, Notification, Tray, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, powerMonitor, session, shell } from 'electron'
+import { app, BrowserWindow, ClipboardItem, Menu, Notification, Tray, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, powerMonitor, session, shell } from 'electron'
 import { spawn } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import tls from 'node:tls'
 import { fileURLToPath } from 'node:url'
 import { background } from './background.js'
+import { clips } from './clips.js'
 import { change, config } from './config.js'
 import { companion } from './companion.js'
 import { findServer } from './find.js'
@@ -32,8 +33,12 @@ try { tls.setDefaultCACertificates([...tls.getCACertificates('default'), ...tls.
 
 if (!app.requestSingleInstanceLock()) app.quit()
 else void app.whenReady().then(start)
-app.on('second-instance', () => (config().home ? win.front() : win.openSetup()))
-app.on('before-quit', () => { win.quitting(); forget(); updates?.stop() })
+app.on('second-instance', (_e, args) => {
+  if (args.includes('--shelf')) return win.toggleShelf()
+  if (!config().home) return win.openSetup()
+  if (args.includes('--note')) win.openNote(config().notes); else win.front()
+})
+app.on('before-quit', () => { win.quitting(); forget(); updates?.stop(); shelf?.stop() })
 app.on('window-all-closed', () => { if (!config().tray || !config().home) app.quit() })
 
 let helper = null, tray = null, muted = false, unread = 0
@@ -66,6 +71,13 @@ function start() {
   tray = new Tray(icons.tray)
   tray.on('click', win.front)
   drawTray()
+  shelf = clips({ clipboard, dir: join(app.getPath('userData'), 'shelf'), idle: () => powerMonitor.getSystemIdleTime(), changed: tellShelf, picture: png => {
+    const p = nativeImage.createFromBuffer(png), { width: w, height: h } = p.getSize()
+    return { w, h, thumb: `data:image/jpeg;base64,${(w > 560 ? p.resize({ width: 560, quality: 'good' }) : p).toJPEG(80).toString('base64')}` }
+  } })
+  shelf.turn(!!config().shelf)
+  // A right-click on the icon in the taskbar offers these. They reach the program as if it was opened a second time.
+  if (process.platform === 'win32' && app.isPackaged) app.setUserTasks([['Write a note', '--note'], ['Clipboard shelf', '--shelf']].map(([title, args]) => ({ program: process.execPath, arguments: args, iconPath: process.execPath, iconIndex: 0, title, description: title })))
   shortcuts()
   win.on.opened = opened
   win.on.gone = () => { if (config().slim) void listen(); setTimeout(quiet, 4000) }
@@ -117,13 +129,21 @@ function messages() {
   }))
   ipcMain.on('toast', fromHome(t => { if (config().toasts) toast(t) }))
 
+  ipcMain.on('know', fromHome(w => {
+    const keys = (Array.isArray(w?.notes) ? w.notes : []).filter(k => typeof k === 'string' && k.length < 60).slice(0, 5), hue = /^[\d.]{1,8}$/.test(w?.hue) ? w.hue : '', notes = { keys, hue, calm: w?.calm === true }, old = config().notes
+    if (JSON.stringify(old) === JSON.stringify(notes)) return
+    change({ notes })
+    if (JSON.stringify(old.keys) !== JSON.stringify(keys)) shortcuts(true)
+  }))
+
   const own = f => (e, ...a) => { if (!e.senderFrame || !win.isOwn(e.senderFrame.url)) throw new Error('No.'); return f(...a) }
   ipcMain.handle('own:get', own(settings))
   ipcMain.handle('own:set', own(what => {
     if ('start' in what) app.setLoginItemSettings({ openAtLogin: !!what.start, args: ['--hidden'] })
     for (const k of ['tray', 'toasts', 'slim', 'update']) if (k in what) change({ [k]: !!what[k] })
+    if ('shelf' in what) keep(!!what.shelf)
     if (what.update) void updates?.check()
-    if (what.keys) { const keys = {}; for (const k of ['show', 'mini', 'mute']) keys[k] = String(what.keys[k] ?? config().keys[k]).slice(0, 60); change({ keys }); shortcuts() }
+    if (what.keys) { const keys = {}; for (const k of ['show', 'mini', 'mute', 'shelf']) keys[k] = String(what.keys[k] ?? config().keys[k]).slice(0, 60); change({ keys }); shortcuts() }
     drawTray()
     return settings()
   }))
@@ -137,12 +157,44 @@ function messages() {
     setTimeout(() => { forget(); win.reload(); helper.start(); win.closeSetup(); drawTray(); void updates?.check() }, 50)
     return found
   }))
+  ipcMain.handle('own:note', own(async text => {
+    try {
+      const r = await session.defaultSession.fetch(`${config().home}/api/captures`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: String(text) }), signal: AbortSignal.timeout(10_000) })
+      return r.ok ? '' : r.status === 401 ? 'Open VoidSync and sign in first.' : r.status === 404 ? 'Your VoidSync server needs a newer version for this.' : (await r.json().catch(() => ({}))).error || 'That didn’t work. Try again.'
+    } catch { return 'VoidSync can’t be reached right now. Your text stays here.' }
+  }))
+  ipcMain.on('own:done', own(() => win.closeNote()))
+  ipcMain.handle('own:clip', own(async (what, id) => {
+    if (what === 'on' || what === 'off') keep(what === 'on')
+    if (what === 'copy') await shelf.copy(id, ClipboardItem)
+    if (what === 'drop' && id) shelf.drop(id)
+    if (what === 'clear') shelf.drop()
+    return onShelf()
+  }))
+  ipcMain.on('own:whole', (e, id) => { e.returnValue = e.senderFrame && win.isOwn(e.senderFrame.url) ? shelf.whole(id) : '' })
+  ipcMain.on('own:drag', (e, id) => {
+    if (!e.senderFrame || !win.isOwn(e.senderFrame.url)) return
+    const file = shelf.file(id)
+    if (file) e.sender.startDrag({ file, icon: nativeImage.createFromPath(file).resize({ width: 96 }) })
+  })
   ipcMain.handle('own:setup', own(() => win.openSetup()))
   ipcMain.handle('own:forget', own(async () => {
     const host = new URL(config().home).hostname, s = session.defaultSession
     for (const c of await s.cookies.get({})) if (c.domain.replace(/^\./, '') !== host) await s.cookies.remove(`https://${c.domain.replace(/^\./, '')}${c.path}`, c.name).catch(() => {})
     await s.cookies.flushStore()
   }))
+}
+
+/* ---------- The clipboard shelf, see src/clips.js, and notes ---------- */
+
+let shelf = null
+const onShelf = () => ({ on: config().shelf, list: shelf.list() })
+const tellShelf = () => win.shelfWindow()?.webContents.send('clips', onShelf())
+function keep(on) { change({ shelf: on }); shelf.turn(on); tellShelf() }
+/** In VoidSync itself the page does it, so the note can fly into its block. */
+function note() {
+  const here = win.homes().find(w => w.isFocused() && win.isHome(w.webContents.getURL()))
+  if (here) here.webContents.send('write'); else if (config().home) win.openNote(config().notes)
 }
 
 /* ---------- New versions of this program, see src/update.js ---------- */
@@ -189,21 +241,21 @@ async function begin() {
   const { home, after } = config(), fresh = after && Date.now() - after.at < 5 * 60_000
   if (after) change({ after: null })
   const hidden = fresh ? after.hidden : process.argv.includes('--hidden')
-  const open = () => { if (hidden && config().slim) void listen(); else if (!win.homes().length) win.openMain({ hidden }) }
+  const open = () => { if (hidden && config().slim) void listen(); else if (!win.pages().length) win.openMain({ hidden }); win.openWidgets() }
   watchUpdates()
   if (!home) return win.openSetup()
   if (!updates || !config().update) return open()
   if (await updates.left()) { if (await putIn(hidden)) return }
   if (hidden) { open(); return void setTimeout(() => void updates.check(), 5000) }
   const p = await updates.offer(2500).catch(() => null)
-  if (!p || updates.often(p.version) || win.homes().length) { open(); return void updates.check(null, p ?? undefined) }
+  if (!p || updates.often(p.version) || win.pages().length) { open(); return void updates.check(null, p ?? undefined) }
   const w = splash = win.openUpdate(() => { splash = null; open() })
   const tell = code => { if (!w.isDestroyed()) void w.webContents.executeJavaScript(code).catch(() => {}) }
   let last = 0
   const { phase } = await updates.check(n => { if (Date.now() - last > 150) { last = Date.now(); tell(`part(${n})`) } }, p)
   // Skipped in the meantime, or it didn't work out.
   if (splash !== w) return
-  if (phase === 'ready' && !win.homes().length) { tell('last()'); if (await putIn(false)) return }
+  if (phase === 'ready' && !win.pages().length) { tell('last()'); if (await putIn(false)) return }
   splash = null
   open(); w.destroy()
 }
@@ -312,7 +364,7 @@ function ringing() {
   return ready.then(() => w.webContents)
 }
 async function told(t, ask) {
-  const { pings, toasts } = config(), sound = pings.sound !== false && !muted && (t.ping || t.private) && !win.homes().length
+  const { pings, toasts } = config(), sound = pings.sound !== false && !muted && (t.ping || t.private) && !win.pages().length
   if (sound) void ringing().then(c => c.executeJavaScript('ring()')).catch(() => {})
   // The one switch is in the profile, the other in the settings of the program and only for what isn't a ping.
   if (pings.popup === false || (!t.ping && !toasts)) return
@@ -327,8 +379,8 @@ async function told(t, ask) {
 /* ---------- Notifications ---------- */
 
 const shown = new Map()
-function toast({ title, body, to, icon }) {
-  if (win.homes().some(w => w.isFocused())) return
+function toast({ title, body, to, icon, always }) {
+  if (!always && win.homes().some(w => w.isFocused())) return
   shown.get(to)?.close()
   const n = new Notification({ title: String(title).slice(0, 200), body: String(body ?? '').slice(0, 300), icon: String(icon).startsWith('data:image/') ? nativeImage.createFromDataURL(icon) : icons.icon, silent: true })
   shown.set(to, n)
@@ -362,6 +414,8 @@ function drawTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open VoidSync', click: () => (ready ? win.front() : win.openSetup()), ...key('show') },
     { label: 'Mini window on top', enabled: ready, click: win.toggleMini, ...key('mini') },
+    { label: 'Write a note', enabled: ready, click: () => win.openNote(config().notes), accelerator: taken.note ? undefined : config().notes.keys[0], registerAccelerator: false },
+    { label: 'Clipboard shelf', click: win.toggleShelf, ...key('shelf') },
     { label: 'Mute VoidSync', type: 'checkbox', checked: muted, click: () => mute(), ...key('mute') },
     ...(updates?.state.phase === 'ready' ? [{ label: `Restart to update to ${updates.state.version}`, click: () => void putIn(false) }] : []),
     { type: 'separator' },
@@ -371,13 +425,20 @@ function drawTray() {
 }
 /** Which shortcuts another program holds, or that don't exist. */
 let taken = {}
-function shortcuts() {
+function shortcuts(fromPage = false) {
   globalShortcut.unregisterAll()
   taken = {}
-  const does = { show: () => (config().home ? win.toggleMain() : win.openSetup()), mini: win.toggleMini, mute: () => mute() }
+  const does = { show: () => (config().home ? win.toggleMain() : win.openSetup()), mini: win.toggleMini, mute: () => mute(), shelf: win.toggleShelf }
   for (const [name, run] of Object.entries(does)) {
     const key = config().keys[name]
     if (key) try { if (!globalShortcut.register(key, run)) taken[name] = true } catch { taken[name] = true }
+  }
+  for (const key of config().notes.keys) {
+    let ok = false
+    try { ok = globalShortcut.register(key, note) } catch { /* not a key Windows knows */ }
+    if (ok) continue
+    taken.note = key
+    if (fromPage) toast({ title: `${key} only works inside VoidSync`, body: 'Another program uses these keys. Pick others in the header of Note Delivery.', to: 'block:delivery', always: true })
   }
   drawTray()
 }

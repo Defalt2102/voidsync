@@ -13,7 +13,13 @@ const DEFAULTS = {
   slim: true,
   /** What the page has for sound and notifications of pings, for when it isn't loaded. */
   pings: {},
-  keys: { show: 'Ctrl+Alt+V', mini: 'Ctrl+Alt+C', mute: 'Ctrl+Alt+S' },
+  keys: { show: 'Ctrl+Alt+V', mini: 'Ctrl+Alt+C', mute: 'Ctrl+Alt+S', shelf: 'Ctrl+Alt+B' },
+  /** From the Note Delivery block: its keys, and what the dark screen looks like. */
+  notes: { keys: [], hue: '', calm: false },
+  /** The clipboard shelf watches what's copied. Nobody gets that without asking for it. */
+  shelf: false,
+  /** Blocks in windows of their own, by id. They come back with the program. */
+  widgets: [],
   /** Loads and installs new versions by itself. */
   update: true,
   /** How often a version was tried, and how the program was used before the last update. */
