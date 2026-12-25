@@ -1,7 +1,7 @@
 {
   "name": "voidsync-desktop",
   "productName": "VoidSync",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "VoidSync as a Windows program",
   "author": "VoidSync",
   "private": true,
@@ -22,11 +22,35 @@
     "productName": "VoidSync",
     "publish": null,
     "artifactName": "VoidSync-Setup-${version}.${ext}",
-    "directories": { "output": "out", "buildResources": "art" },
-    "files": ["src/**", "pages/**", "built/**", "art/*.png", "package.json"],
-    "electronLanguages": ["en-US", "en-GB", "de"],
-    "win": { "target": ["nsis"], "icon": "art/icon.png" },
-    "nsis": { "oneClick": true, "perMachine": false, "deleteAppDataOnUninstall": false, "shortcutName": "VoidSync", "differentialPackage": false },
+    "directories": {
+      "output": "out",
+      "buildResources": "art"
+    },
+    "files": [
+      "src/**",
+      "pages/**",
+      "built/**",
+      "art/*.png",
+      "package.json"
+    ],
+    "electronLanguages": [
+      "en-US",
+      "en-GB",
+      "de"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "art/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false,
+      "shortcutName": "VoidSync",
+      "differentialPackage": false
+    },
     "electronFuses": {
       "runAsNode": false,
       "enableCookieEncryption": true,

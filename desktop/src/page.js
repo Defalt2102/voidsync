@@ -45,32 +45,35 @@ if (!api.mini) {
       return c.toDataURL()
     } catch { return '' }
   }
-  const wanted = () => { try { return JSON.parse(localStorage.getItem('voidsync-pings') ?? '{}').popup !== false } catch { return true } }
-  const said = m => m.body.replace(/<a?:(\w{2,32}):\d{5,25}>/g, ':$1:').slice(0, 200) || ({ gif: 'Sent a GIF', video: 'Sent a video', poll: 'Sent a poll', image: 'Sent a picture' }[m.attachment?.kind] ?? `Sent an invitation${m.attachment?.title ? `: ${m.attachment.title}` : ''}`)
-  const TOLD = { request: n => `${n} wants to be friends`, friend: n => `You and ${n} are friends now`, group: (n, what) => `${n} added you to ${what}` }
+  const pings = () => { try { return JSON.parse(localStorage.getItem('voidsync-pings') ?? '{}') } catch { return {} } }
   async function heard(e) {
     if (typeof e.data !== 'string') return
     const kind = e.data.slice(0, 20).match(/^\{"t":"([\w-]+)"/)?.[1]
     if (kind === 'social' || kind === 'muted' || kind === 'me') mine = null
-    if ((kind !== 'message' && kind !== 'notice') || (!document.hidden && document.hasFocus()) || !wanted()) return
-    const d = JSON.parse(e.data), who = d.from ?? d.notice?.user
-    if (!who) return
+    if ((kind !== 'message' && kind !== 'notice') || (!document.hidden && document.hasFocus()) || pings().popup === false) return
+    const d = JSON.parse(e.data)
     let [me, social] = await known()
-    if (!me || me.mode === 'dnd' || who.id === me.id) return
-    const name = social?.notes?.[who.id]?.nick || who.displayName
-    let title, body, to
-    if (kind === 'message') {
-      let chat = social?.conversations.find(c => c.id === d.message.conversationId)
-      // Someone's very first message makes a new chat.
-      if (!chat) { mine = null; [me, social] = await known(); chat = social?.conversations.find(c => c.id === d.message.conversationId) }
-      if (chat?.type !== 'dm' || chat.muted !== 'no' || d.message.mentions.includes(me.id)) return
-      title = name; body = said(d.message); to = `chat:${chat.id}`
-    } else {
-      if (!TOLD[d.notice.kind]) return
-      title = TOLD[d.notice.kind](name, d.notice.what); body = d.notice.text; to = d.notice.go
-    }
-    api.toast({ title, body, to, icon: who.avatar ? await picture(who.avatar) : '' })
+    // Someone's very first message makes a new chat.
+    if (social && kind === 'message' && ![...social.conversations, ...social.deskChats ?? []].some(c => c.id === d.message.conversationId)) { mine = null; [me, social] = await known() }
+    const t = me && social && tell(d, me, social)
+    // Pings are the page's own business.
+    if (t && !t.ping) api.toast({ title: t.title, body: t.body, to: t.to, icon: t.who.avatar ? await picture(t.who.avatar) : '' })
   }
   const Socket = WebSocket
   window.WebSocket = class extends Socket { constructor(...a) { super(...a); this.addEventListener('message', e => void heard(e).catch(() => {})) } }
+
+  /*
+   * Closed to the tray, the page is let go unless something still needs it: the radio, a stream or shared sound of this
+   * person, a file on its way up, or one that waits in a chat to be sent. What's typed there is kept by the page itself.
+   */
+  const live = new Set(), take = s => { for (const t of s.getTracks()) live.add(t); return s }
+  const m = navigator.mediaDevices
+  for (const name of ['getDisplayMedia', 'getUserMedia']) if (m?.[name]) { const f = m[name].bind(m); m[name] = (...a) => f(...a).then(take) }
+  let sending = 0
+  const send = XMLHttpRequest.prototype.send
+  XMLHttpRequest.prototype.send = function (body) { if (body) { sending++; this.addEventListener('loadend', () => { sending-- }, { once: true }) } return send.call(this, body) }
+  api.onAsk(() => {
+    const radio = document.querySelector('.tuner'), on = !!radio && !radio.querySelector('[aria-label="Play for everyone"]')
+    return { busy: on || sending > 0 || [...live].some(t => t.readyState === 'live') || !!document.querySelector('.strip, .pending > li, .going-up'), pings: pings() }
+  })
 }

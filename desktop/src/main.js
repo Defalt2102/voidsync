@@ -1,7 +1,8 @@
 /** VoidSync as a Windows program: the page comes from your own server, everything else a browser and the companion do is here. */
-import { app, BrowserWindow, Menu, Notification, Tray, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, session, shell } from 'electron'
+import { app, BrowserWindow, Menu, Notification, Tray, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, powerMonitor, session, shell } from 'electron'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { background } from './background.js'
 import { change, config } from './config.js'
 import { companion } from './companion.js'
 import { findServer } from './find.js'
@@ -20,10 +21,13 @@ app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|VoidSync|voids
 // A server in the home network without https. Browsers hold back videos and copying there, though the person typed in that address.
 if (/^http:\/\/(?!localhost|127\.)/.test(config().home)) app.commandLine.appendSwitch('unsafely-treat-insecure-origin-as-secure', config().home)
 
+// Pictures and pages of all sites, kept on the disk so they don't load again.
+app.commandLine.appendSwitch('disk-cache-size', String(256 * 1048576))
+
 if (!app.requestSingleInstanceLock()) app.quit()
 else void app.whenReady().then(start)
 app.on('second-instance', () => (config().home ? win.front() : win.openSetup()))
-app.on('before-quit', win.quitting)
+app.on('before-quit', () => { win.quitting(); forget() })
 app.on('window-all-closed', () => { if (!config().tray || !config().home) app.quit() })
 
 let helper = null, tray = null, muted = false, unread = 0
@@ -51,13 +55,17 @@ function start() {
   win.rules(helper.menu)
   helper.start()
   messages()
+  sleeping()
   for (const n of ['tray', 'tray-new', 'icon']) icons[n] = nativeImage.createFromPath(win.art(`${n}.png`))
   tray = new Tray(icons.tray)
   tray.on('click', win.front)
   drawTray()
   shortcuts()
-  if (config().home) watchMain(win.openMain({ hidden: process.argv.includes('--hidden') }))
-  else win.openSetup()
+  win.on.opened = opened
+  powerMonitor.on('resume', () => ear?.fresh())
+  if (!config().home) win.openSetup()
+  else if (process.argv.includes('--hidden') && config().slim) void listen()
+  else win.openMain({ hidden: process.argv.includes('--hidden') })
 }
 
 /* ---------- What pages may do ---------- */
@@ -107,7 +115,7 @@ function messages() {
   ipcMain.handle('own:get', own(settings))
   ipcMain.handle('own:set', own(what => {
     if ('start' in what) app.setLoginItemSettings({ openAtLogin: !!what.start, args: ['--hidden'] })
-    for (const k of ['tray', 'toasts']) if (k in what) change({ [k]: !!what[k] })
+    for (const k of ['tray', 'toasts', 'slim']) if (k in what) change({ [k]: !!what[k] })
     if (what.keys) { const keys = {}; for (const k of ['show', 'mini', 'mute']) keys[k] = String(what.keys[k] ?? config().keys[k]).slice(0, 60); change({ keys }); shortcuts() }
     drawTray()
     return settings()
@@ -119,7 +127,7 @@ function messages() {
     if (before !== found.home) change({ home: found.home, reminders: {} })
     // This one is only read when the program starts.
     if (before !== found.home && /^http:\/\/(?!localhost|127\.)/.test(found.home) && app.isPackaged) { app.relaunch(); win.quitting(); setTimeout(() => app.quit(), 100); return found }
-    setTimeout(() => { win.reload(); watchMain(win.mainWindow()); helper.start(); win.closeSetup(); drawTray() }, 50)
+    setTimeout(() => { forget(); win.reload(); helper.start(); win.closeSetup(); drawTray() }, 50)
     return found
   }))
   ipcMain.handle('own:setup', own(() => win.openSetup()))
@@ -128,6 +136,93 @@ function messages() {
     for (const c of await s.cookies.get({})) if (c.domain.replace(/^\./, '') !== host) await s.cookies.remove(`https://${c.domain.replace(/^\./, '')}${c.path}`, c.name).catch(() => {})
     await s.cookies.flushStore()
   }))
+}
+
+/* ---------- Less memory: sleeping websites, and no page while VoidSync is closed ---------- */
+
+/** What src/sleep.js has to know before it lets a website sleep. */
+function sleeping() {
+  const page = f => async (e, ...a) => (e.senderFrame && e.senderFrame === e.sender.mainFrame && win.isOurs(e.sender.id) && win.isHome(e.senderFrame.url) ? f(e.sender, ...a) : null)
+  ipcMain.handle('state', page(c => ({ rest: config().slim, audible: c.isCurrentlyAudible(), muted: c.isAudioMuted(), idle: powerMonitor.getSystemIdleTime() })))
+  ipcMain.handle('picture', page(async (c, r) => {
+    const z = c.getZoomFactor(), at = Object.fromEntries(['x', 'y', 'width', 'height'].map(k => [k, Math.round(Number(r?.[k]) * z)]))
+    if (Object.values(at).some(n => !(n >= 0)) || !at.width || !at.height) return ''
+    const p = await c.capturePage(at), { width } = p.getSize()
+    return p.isEmpty() ? '' : `data:image/jpeg;base64,${(width > 900 ? p.resize({ width: 900, quality: 'good' }) : p).toJPEG(72).toString('base64')}`
+  }))
+}
+/** Pictures of all frames that aren't shown right now. They're still on the disk. */
+function slim(w) { if (!w.isDestroyed()) for (const f of w.webContents.mainFrame.framesInSubtree) try { f.send('slim') } catch { /* it just went */ } }
+
+/** Hears of messages while there's no page. */
+let ear = null, letting = 0
+const soonest = { closed: 20_000, hidden: 5 * 60_000, busy: 30_000, failed: 10 * 60_000 }
+if (process.env.VOIDSYNC_QUICK) for (const k in soonest) soonest[k] /= 10
+const forget = () => { clearTimeout(letting); ear?.stop(); ear = null }
+function listen() {
+  const { home } = config(), s = session.defaultSession, ask = fetchWith(s)
+  ear ??= background({
+    home, cookies: s.cookies, ask: path => ask(home + path, { credentials: 'include', signal: AbortSignal.timeout(20_000) }),
+    count: n => { unread = n; drawTray() },
+    told: t => void told(t, path => ask(home + path, { credentials: 'include' })),
+    // Then it's as it was before: the page stays loaded.
+    lost: () => { ear = null; if (!win.mainWindow()) { win.openMain({ hidden: true }); letGo(soonest.failed) } },
+  })
+  return ear.start()
+}
+function letGo(wait) {
+  clearTimeout(letting)
+  if (config().slim && config().tray) letting = setTimeout(() => void rest(), wait)
+}
+async function rest() {
+  const w = win.mainWindow()
+  if (!w) return
+  if (win.busy()) return w.isVisible() ? undefined : letGo(soonest.busy)
+  const now = await new Promise(done => {
+    const t = setTimeout(done, 3000, {}), got = (e, a) => { if (e.sender === w.webContents) { clearTimeout(t); ipcMain.off('busy', got); done(a ?? {}) } }
+    ipcMain.on('busy', got)
+    w.webContents.send('busy')
+    setTimeout(() => ipcMain.off('busy', got), 3100)
+  })
+  if (now.pings) change({ pings: { sound: now.pings.sound !== false, popup: now.pings.popup !== false } })
+  if (w.isDestroyed() || win.busy()) return
+  if (now.busy || w.webContents.isCurrentlyAudible()) return letGo(soonest.busy)
+  const heard = await listen()
+  if (w.isDestroyed() || win.busy()) return forget()
+  if (heard === 'no') { forget(); return letGo(soonest.failed) }
+  win.unload()
+}
+/** A window with the page again. What listened until now stops once the page does it. */
+function opened(w, hidden) {
+  clearTimeout(letting)
+  watchMain(w)
+  w.webContents.on('did-finish-load', () => { if (win.isHome(w.webContents.getURL())) setTimeout(() => { if (!w.isDestroyed()) { ear?.stop(); ear = null } }, 3000) })
+  w.on('minimize', () => setTimeout(() => { if (!w.isDestroyed() && w.isMinimized()) slim(w) }, 10_000))
+  w.on('tucked', closed => letGo(closed ? soonest.closed : soonest.hidden))
+  w.on('show', () => clearTimeout(letting))
+  if (hidden) letGo(soonest.closed)
+}
+
+/** A small window nobody sees, for a few seconds: only pages can play sounds and read all kinds of pictures. */
+let bell = null, over = 0
+function ringing() {
+  if (!bell || bell.w.isDestroyed()) { const w = new BrowserWindow({ show: false, width: 200, height: 200, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false } }); w.webContents.on('will-navigate', e => e.preventDefault()); bell = { w, ready: w.loadFile(join(here, 'pages', 'ring.html')) } }
+  clearTimeout(over)
+  over = setTimeout(() => { bell?.w.destroy(); bell = null }, 8000)
+  const { w, ready } = bell
+  return ready.then(() => w.webContents)
+}
+async function told(t, ask) {
+  const { pings, toasts } = config(), sound = pings.sound !== false && !muted && (t.ping || t.private) && !win.homes().length
+  if (sound) void ringing().then(c => c.executeJavaScript('ring()')).catch(() => {})
+  // The one switch is in the profile, the other in the settings of the program and only for what isn't a ping.
+  if (pings.popup === false || (!t.ping && !toasts)) return
+  let icon = ''
+  if (/^\/api\/files\/[0-9a-f]{32}$/.test(t.who.avatar ?? '')) try {
+    const r = await ask(t.who.avatar), type = r.headers.get('content-type') ?? ''
+    if (r.ok && /^image\/[\w.+-]+$/.test(type)) { const url = `data:${type};base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}`; icon = await (await ringing()).executeJavaScript(`face(${JSON.stringify(url)})`) }
+  } catch { /* without the face, then */ }
+  toast({ title: t.title, body: t.body, to: t.to, icon })
 }
 
 /* ---------- Notifications ---------- */

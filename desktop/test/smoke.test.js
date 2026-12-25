@@ -16,7 +16,7 @@ const here = join(dirname(fileURLToPath(import.meta.url)), '..'), PORT = 3377, H
 const exe = process.env.VOIDSYNC_EXE, shots = process.env.SHOTS
 const shot = async (page, name) => { if (shots) { mkdirSync(shots, { recursive: true }); writeFileSync(join(shots, `${exe ? 'installed' : 'files'}-${name}.png`), await page.picture()) } }
 
-test('asks for the server, then is VoidSync with a companion inside', { timeout: 120_000 }, async () => {
+test('asks for the server, then is VoidSync with a companion inside', { timeout: 180_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'voidsync-')), prof = join(dir, 'program')
   const server = spawn(process.execPath, ['server/index.ts'], { cwd: join(here, '..'), env: { ...process.env, PORT: String(PORT), DATA_DIR: join(dir, 'server'), DEMO: '1' }, stdio: 'ignore' })
   const args = [...(exe ? [] : [here]), `--user-data-dir=${prof}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])]
@@ -60,9 +60,16 @@ test('asks for the server, then is VoidSync with a companion inside', { timeout:
     await app.stop()
     assert.equal(JSON.parse(readFileSync(join(prof, 'voidsync.json'), 'utf8')).home, HOME)
     app = open(['--hidden'])
+    await pause(6000)
+    assert.deepEqual((await app.targets()).filter(t => t.url.startsWith(HOME)), [])
+    // Opened a second time, it shows the window.
+    const second = open([])
     const again = await app.page(HOME)
     await again.see('.empty')
-    assert.equal(await again.run(() => document.hidden), true)
+    assert.equal(second.kid.exitCode ?? 0, 0)
+    // Closed, the page goes after a while.
+    await again.run(() => { window.close() })
+    await until('the page is let go', async () => !(await app.targets()).some(t => t.url.startsWith(HOME)), 60_000)
   } catch (e) { e.message += `\n${app.said().slice(-3000)}`; throw e } finally {
     await app.stop(); server.kill(); await pause(500)
     try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }) } catch { /* Windows still holds a file */ }

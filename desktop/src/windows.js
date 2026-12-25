@@ -13,6 +13,8 @@ export const isOwn = url => url.startsWith(PAGES)
 const originOf = url => { try { return new URL(url).origin } catch { return '' } }
 export const isHome = url => !!config().home && originOf(url) === config().home
 
+/** Set by main.js, for every new main window. */
+export const on = { opened: () => {} }
 let main = null, mini = null, settings = null, leaving = false, dark = '#0c0716'
 export const quitting = () => { leaving = true }
 export const mainWindow = () => main
@@ -87,7 +89,7 @@ function watch(win) {
   })
 }
 
-export function openMain({ hidden = false } = {}) {
+export function openMain({ hidden = false, path = '/' } = {}) {
   if (main && !main.isDestroyed()) { if (!hidden) front(); return main }
   main = new BrowserWindow({ ...base(), ...place('main', 1440, 900), minWidth: 380, minHeight: 480, title: 'VoidSync', paintWhenInitiallyHidden: !hidden, webPreferences: withPage(false) })
   main.setMenuBarVisibility(false)
@@ -98,11 +100,21 @@ export function openMain({ hidden = false } = {}) {
     if (leaving || !config().tray) return
     e.preventDefault()
     main.hide()
-    main.emit('tucked')
+    main.emit('tucked', true)
   })
   main.on('closed', () => { main = null; if (!config().tray) app.quit() })
-  load(main)
+  on.opened(main, hidden)
+  load(main, path)
   return main
+}
+/** Windows filled by the page, such as the chat of a watchroom. They go when it does. */
+const filled = new Set()
+export const busy = () => [...filled].some(w => !w.isDestroyed()) || homes().some(w => w.isVisible())
+/** Closed to the tray: the page goes, and `front` makes a new one. */
+export function unload() {
+  const old = homes()
+  main = mini = null
+  for (const w of old) { w.removeAllListeners('close'); w.removeAllListeners('closed'); w.destroy() }
 }
 /** Brings VoidSync to the front, wherever it is. */
 export function front() {
@@ -113,8 +125,11 @@ export function front() {
   main.focus()
   return main
 }
-export const toggleMain = () => { if (main?.isVisible() && main.isFocused()) main.hide(); else front() }
-export function goTo(to) { front().webContents.send('go', to) }
+export const toggleMain = () => { if (main?.isVisible() && main.isFocused()) { main.hide(); main.emit('tucked', false) } else front() }
+export function goTo(to) {
+  if (!main || main.isDestroyed()) return openMain({ path: `/?go=${encodeURIComponent(to)}` })
+  front().webContents.send('go', to)
+}
 
 /** The layout for phones, in a small window above everything else. */
 export function toggleMini() {
@@ -225,7 +240,7 @@ export function rules(send) {
       // Sites that open a window to sign in need to hear back from it.
       return { action: 'allow', overrideBrowserWindowOptions: plain }
     })
-    c.on('did-create-window', (w, { url }) => { if (/^https?:/.test(url)) outside(w); else { w.setMenuBarVisibility(false); w.webContents.setWindowOpenHandler(d => { if (/^https?:/.test(d.url)) outside(popup(d.url, d.features)); return { action: 'deny' } }) } })
+    c.on('did-create-window', (w, { url }) => { if (/^https?:/.test(url)) outside(w); else { filled.add(w); w.on('closed', () => filled.delete(w)); w.setMenuBarVisibility(false); w.webContents.setWindowOpenHandler(d => { if (/^https?:/.test(d.url)) outside(popup(d.url, d.features)); return { action: 'deny' } }) } })
   })
 }
 /** Which sound to share, as Windows has no list like a browser's. Resolves to a window, `all`, or null. */

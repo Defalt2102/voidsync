@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id)
 function show(s) {
   $('home').textContent = s.home || 'None yet'
-  for (const k of ['start', 'tray', 'toasts']) $(k).checked = s[k]
+  for (const k of ['start', 'tray', 'toasts', 'slim']) $(k).checked = s[k]
   $('start').disabled = !s.packaged
   for (const k of ['show', 'mini', 'mute']) {
     $(k).value = s.keys[k].replace('CommandOrControl', 'Ctrl') || 'Off'
@@ -13,7 +13,7 @@ function show(s) {
 }
 const set = what => program.set(what).then(show)
 void program.get().then(show)
-for (const k of ['start', 'tray', 'toasts']) $(k).addEventListener('change', e => set({ [k]: e.target.checked }))
+for (const k of ['start', 'tray', 'toasts', 'slim']) $(k).addEventListener('change', e => set({ [k]: e.target.checked }))
 
 /** What Electron calls a key, or null for those that can't stand at the end. */
 function named(e) {

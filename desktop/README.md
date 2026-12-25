@@ -22,7 +22,16 @@ To update, install the newer one over it. To remove it, use Windows' “Installe
 | Headers for Pixiv, Danbooru, Gelbooru; X in a block and its cookies | `src/sites.js` |
 | What's put into the pages (companion scripts, X in blocks) | `src/preload.js`, filled in by `scripts/prepare.js` |
 | Notifications, badge and so on, inside the VoidSync page | `src/page.js` |
+| Websites in blocks that rest: when, the still picture, waking / what each of them says about itself | `src/sleep.js` / the end of `src/preload.js` |
+| Closed to the tray: when the page is let go / what listens for messages then / which ones are told / its sound | `rest`, `listen`, `opened` in `src/main.js` (what keeps the page: `onAsk` in `src/page.js`) / `src/background.js` / `src/told.js` / `pages/ring.js` |
+| Picture cache: its limit on the disk, emptied from memory when minimised | `disk-cache-size` and `slim` in `src/main.js` |
 | Address, settings, "can't be reached" | `pages/`, `src/own.cjs`, `src/find.js`, `src/config.js` |
+
+## Memory
+
+Every other website in a block is a process of its own, and stays one: site isolation and the graphics card stay on. So
+what isn't seen is let go instead. Never let go of something that makes sound, and ask before unloading anything
+else that would be lost. `VOIDSYNC_QUICK=1` shortens the waiting for trying it out.
 
 ## Working on it
 

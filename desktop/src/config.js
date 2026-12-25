@@ -9,6 +9,10 @@ const DEFAULTS = {
   /** Closing the window keeps VoidSync running next to the clock. */
   tray: true,
   toasts: true,
+  /** Websites in blocks sleep when nobody sees them, and the page is let go next to the clock. */
+  slim: true,
+  /** What the page has for sound and notifications of pings, for when it isn't loaded. */
+  pings: {},
   keys: { show: 'Ctrl+Alt+V', mini: 'Ctrl+Alt+C', mute: 'Ctrl+Alt+S' },
   windows: {}, told: false, reminders: {},
 }
