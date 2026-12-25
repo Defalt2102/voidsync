@@ -192,9 +192,9 @@ The version in `package.json` decides. Run `npm version patch|minor|major --no-g
 **Patch notes come in editions, like Discord's, not one per release.** `CHANGELOG.md` is what users see in the app.
 
 - A small release (a fix, a tweak, one more setting) gets no section and no popup. Write its line under `## Next` at the top, in the topic it belongs to. The app doesn't show `Next`; the release on GitHub does.
-- Once there's something worth a popup, such as a new block or a handful of lines, turn `Next` into `## <version> (<Month day, year>)`. That version has to be the one being released.
+- Once there's something worth a popup, such as a new block or a handful of lines, turn `Next` into `## <version> (<Month day, year>)`. That version has to be the one being released. Right under it goes `<!-- tags: Media buttons, Steam, … -->`: one to three words each (20 characters at most), the most interesting first, as the popup for updates shows five.
 - Topics are `###` headings by area: New blocks, Chat, Canvas, Radio, Everything else, and `Fixed` at the end. Never one per feature. Three to six for an edition.
-- One line per change, starting with its bold gist, which also stands in the popup for updates. No points below points, no lists of details. Fixes are plain lines saying what was wrong.
+- One line per change, starting with its bold gist. No points below points, no lists of details. Fixes are plain lines saying what was wrong.
 - Leave something out only when the owner wants it kept out of the notes. Only `**bold**` and code marks work.
 
 Give each `###` part of an edition its demos in `web/src/components/showcase/which.ts` (existing ones, or a new one in `changes.tsx`): the Patch notes block shows them, and `npm test` fails without.

@@ -1,6 +1,12 @@
 # Patch notes
 
+## Next
+
+### Everything else
+- **The popup for a new version names what’s in it in a few words**, instead of whole sentences
+
 ## 1.80.0 (December 25, 2026)
+<!-- tags: Media buttons, Gallery stars, Radio fallback, Steam, Free games, Gacha events, Episode times -->
 
 ### Chat
 - **All buttons for pictures, videos and posts stand under them now**, beside the reactions: star, artist’s works, reply and more. In a message with several pictures, each keeps its own star
@@ -23,6 +29,7 @@
 - **Patch notes come in editions now**, sorted by topic, instead of one entry for every small change
 
 ## 1.75.0 (December 25, 2026)
+<!-- tags: Note Delivery, Finance Planner, Gacha dailies, GitHub, Calendars, Guest links, Own windows -->
 
 ### New blocks
 - **Note Delivery:** press Alt+N anywhere, write down a thought, and a black hole takes it to the block. Drag it out onto the board or into a chat
