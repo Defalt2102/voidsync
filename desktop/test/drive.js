@@ -38,7 +38,7 @@ export function start(file, args, port, env = {}) {
   const targets = async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter(t => t.type === 'page')
   return {
     kid, targets, said: () => said,
-    page: match => until(`a page with ${match}`, async () => { const t = (await targets()).find(t => t.url.includes(match)); return t && connect(t) }, 30_000),
+    page: match => until(`a page with ${match}`, async () => { const t = (await targets()).find(t => t.url.includes(match)), p = t && await connect(t); /* A window that was only just made can't answer yet. */ try { await p?.run('1') } catch (e) { p.close(); throw e } return p }, 30_000),
     /** Asks it to quit, as ending it at once on Windows would lose what isn't on the disk yet, such as a new sign-in. */
     stop: async () => {
       if (kid.exitCode !== null) return
