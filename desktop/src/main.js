@@ -1,6 +1,7 @@
 /** VoidSync as a Windows program: the page comes from your own server, everything else a browser and the companion do is here. */
 import { app, BrowserWindow, Menu, Notification, Tray, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, powerMonitor, session, shell } from 'electron'
 import { dirname, join } from 'node:path'
+import tls from 'node:tls'
 import { fileURLToPath } from 'node:url'
 import { background } from './background.js'
 import { change, config } from './config.js'
@@ -23,6 +24,10 @@ if (/^http:\/\/(?!localhost|127\.)/.test(config().home)) app.commandLine.appendS
 
 // Pictures and pages of all sites, kept on the disk so they don't load again.
 app.commandLine.appendSwitch('disk-cache-size', String(256 * 1048576))
+// An empty process that waits for the next website. Every website still gets one of its own, only a moment later.
+app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess')
+// What src/background.js connects with only knows the certificates it came with. Windows may know more, such as your own.
+try { tls.setDefaultCACertificates([...tls.getCACertificates('default'), ...tls.getCACertificates('system')]) } catch { /* then those have to do */ }
 
 if (!app.requestSingleInstanceLock()) app.quit()
 else void app.whenReady().then(start)
@@ -95,7 +100,7 @@ function permissions(s) {
 
 /* ---------- What pages say to the program ---------- */
 
-const settings = () => ({ ...config(), version: app.getVersion(), companion: helper.version, start: app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin, packaged: app.isPackaged, taken })
+const settings = () => ({ ...config(), kept, version: app.getVersion(), companion: helper.version, start: app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin, packaged: app.isPackaged, taken })
 function messages() {
   ipcMain.handle('companion', (e, m) => {
     const f = e.senderFrame
@@ -152,11 +157,30 @@ function sleeping() {
   }))
 }
 /** Pictures of all frames that aren't shown right now. They're still on the disk. */
-function slim(w) { if (!w.isDestroyed()) for (const f of w.webContents.mainFrame.framesInSubtree) try { f.send('slim') } catch { /* it just went */ } }
+function slim(w) {
+  if (w.isDestroyed()) return
+  for (const f of w.webContents.mainFrame.framesInSubtree) try { f.send('slim') } catch { /* it just went */ }
+  // As if the computer ran out of memory: everything that can be made again is thrown away.
+  const d = w.webContents.debugger
+  if (d.isAttached() || w.webContents.isDevToolsOpened()) return
+  try { d.attach(); void d.sendCommand('Memory.simulatePressureNotification', { level: 'critical' }).catch(() => {}).finally(() => { try { d.detach() } catch { /* gone with the page */ } }) } catch { /* not now, then */ }
+}
+/**
+ * What draws holds on to over 100 MB, even with nothing left to draw. Ended without any window, it starts over small, and
+ * with the graphics card like before. Electron gives up on the card after several ends within an hour, so only one in 90 minutes.
+ */
+let fresh = -Infinity
+function redraw() {
+  if (BrowserWindow.getAllWindows().length || performance.now() - fresh < 90 * 60_000) return
+  const g = app.getAppMetrics().find(m => m.type === 'GPU')
+  if (!g) return
+  fresh = performance.now()
+  try { process.kill(g.pid) } catch { /* it ended by itself */ }
+}
 
 /** Hears of messages while there's no page. */
-let ear = null, letting = 0
-const soonest = { closed: 20_000, hidden: 5 * 60_000, busy: 30_000, failed: 10 * 60_000 }
+let ear = null, letting = 0, kept = ''
+const soonest = { closed: 8000, hidden: 5 * 60_000, busy: 30_000, failed: 10 * 60_000 }
 if (process.env.VOIDSYNC_QUICK) for (const k in soonest) soonest[k] /= 10
 const forget = () => { clearTimeout(letting); ear?.stop(); ear = null }
 function listen() {
@@ -177,7 +201,7 @@ function letGo(wait) {
 async function rest() {
   const w = win.mainWindow()
   if (!w) return
-  if (win.busy()) return w.isVisible() ? undefined : letGo(soonest.busy)
+  if (win.busy()) { kept = 'another window of VoidSync is open'; return w.isVisible() ? undefined : letGo(soonest.busy) }
   const now = await new Promise(done => {
     const t = setTimeout(done, 3000, {}), got = (e, a) => { if (e.sender === w.webContents) { clearTimeout(t); ipcMain.off('busy', got); done(a ?? {}) } }
     ipcMain.on('busy', got)
@@ -186,11 +210,13 @@ async function rest() {
   })
   if (now.pings) change({ pings: { sound: now.pings.sound !== false, popup: now.pings.popup !== false } })
   if (w.isDestroyed() || win.busy()) return
-  if (now.busy || w.webContents.isCurrentlyAudible()) return letGo(soonest.busy)
+  if (now.busy || w.webContents.isCurrentlyAudible()) { kept = now.busy || 'something is playing'; return letGo(soonest.busy) }
   const heard = await listen()
   if (w.isDestroyed() || win.busy()) return forget()
-  if (heard === 'no') { forget(); return letGo(soonest.failed) }
+  if (heard === 'no') { kept = 'the program couldn’t listen for messages by itself'; forget(); return letGo(soonest.failed) }
+  kept = ''
   win.unload()
+  setTimeout(redraw, 2000)
 }
 /** A window with the page again. What listened until now stops once the page does it. */
 function opened(w, hidden) {

@@ -73,7 +73,10 @@ if (!api.mini) {
   const send = XMLHttpRequest.prototype.send
   XMLHttpRequest.prototype.send = function (body) { if (body) { sending++; this.addEventListener('loadend', () => { sending-- }, { once: true }) } return send.call(this, body) }
   api.onAsk(() => {
-    const radio = document.querySelector('.tuner'), on = !!radio && !radio.querySelector('[aria-label="Play for everyone"]')
-    return { busy: on || sending > 0 || [...live].some(t => t.readyState === 'live') || !!document.querySelector('.strip, .pending > li, .going-up'), pings: pings() }
+    // Someone's shared sound has no button for it.
+    const radio = document.querySelector('.tuner'), key = radio?.querySelector('[aria-label="Pause for everyone"], [aria-label="Play for everyone"]')
+    const busy = radio && (!key || (key.ariaLabel === 'Pause for everyone' && !key.disabled)) ? 'the radio is on' : [...live].some(t => t.readyState === 'live') ? 'you’re sharing sound or a picture'
+      : sending > 0 || document.querySelector('.going-up') ? 'a file is on its way up' : document.querySelector('.pending > li') ? 'a file waits in a chat to be sent' : document.querySelector('[role=status].strip') ? 'you’re live, on a tour or trying on a theme' : ''
+    return { busy, pings: pings() }
   })
 }

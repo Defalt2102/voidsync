@@ -2,6 +2,7 @@ const $ = id => document.getElementById(id)
 function show(s) {
   $('home').textContent = s.home || 'None yet'
   for (const k of ['start', 'tray', 'toasts', 'slim']) $(k).checked = s[k]
+  $('kept').textContent = s.kept ? `Last time it stayed loaded, because ${s.kept}.` : ''
   $('start').disabled = !s.packaged
   for (const k of ['show', 'mini', 'mute']) {
     $(k).value = s.keys[k].replace('CommandOrControl', 'Ctrl') || 'Off'
