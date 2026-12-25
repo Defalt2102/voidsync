@@ -74,7 +74,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Pinned chats: place, dragging, staying above fullscreen | `web/src/lib/pins.ts` (used by `BlockFrame.tsx`), `web/src/lib/overlay.ts` (dialogs beside them) |
 | Pinned chats over a player in fullscreen: look, see-through slider | `.cinema` in `web/src/styles/canvas.css`, `web/src/components/Glass.tsx` |
 | Posts from X in a chat | `web/src/lib/posts.ts` (finding links), `web/src/components/XPost.tsx` (X's embed, or its real page for what guests don't see; also in the viewer), `chat/PostCard.tsx`, `Composer.tsx` (dropping), `web/src/lib/carry.ts` (also carries pictures out of a gallery's free layout) with `extension/x-frame.js` (out of the real X: browsers block drags from other sites' frames) |
-| One message: replies, reactions, deleting | `web/src/blocks/chat/Message.tsx`, `Thread.tsx` (jumping to a reply), `server/social.ts` |
+| One message: replies, reactions, deleting, the row of buttons under media (`MediaActions` in `Attachment.tsx`) | `web/src/blocks/chat/Message.tsx`, `Thread.tsx` (jumping to a reply), `server/social.ts` |
 | Several pictures in one message (`stack`): server / how they're tiled | `server/stack.ts` / `chat/Stack.tsx` |
 | Times and days in chats / who reacted / the small cards while pointing at something (`hinting`, use it instead of `title` where it matters) | `chat/When.tsx` / `chat/Reacted.tsx` / `web/src/components/Hint.tsx` |
 | Editing, polls / search and shared media / pins, new-messages line / muting | `chat/Composer.tsx`, `chat/Poll.tsx` / `chat/Finder.tsx` / `chat/Thread.tsx` / `chat/mute.ts`, `loud` in `web/src/state/social.ts` |
@@ -187,8 +187,14 @@ Check with `npm run typecheck`, `npm test`, `npm run build`. `npm run demo` runs
 
 ## Releasing
 
-The version in `package.json` decides. Run `npm version patch|minor|major --no-git-tag-version`, add a `## <version>` section at the top of `CHANGELOG.md` (users see it in the app, see below), and push to `main`. Leave the section out only when the owner wants a change kept out of the notes; nothing pops up then. `.github/workflows/release.yml` runs the checks, then tags and publishes. A push without a new version only runs the checks.
+The version in `package.json` decides. Run `npm version patch|minor|major --no-git-tag-version` and push to `main`. `.github/workflows/release.yml` runs the checks, then tags and publishes. A push without a new version only runs the checks.
 
-Give each new `###` part a demo in `web/src/components/showcase/which.ts` (an existing one, or a new one in `changes.tsx`): the Patch notes block shows it, and `npm test` fails without.
+**Patch notes come in editions, like Discord's, not one per release.** `CHANGELOG.md` is what users see in the app.
 
-Release notes are for skimming. Topics are `###` headings with `---` between them. A point starts with its bold gist and fits one line; details go below it, indented two spaces, one short thing each. Only `**bold**` and code marks work.
+- A small release (a fix, a tweak, one more setting) gets no section and no popup. Write its line under `## Next` at the top, in the topic it belongs to. The app doesn't show `Next`; the release on GitHub does.
+- Once there's something worth a popup, such as a new block or a handful of lines, turn `Next` into `## <version> (<Month day, year>)`. That version has to be the one being released.
+- Topics are `###` headings by area: New blocks, Chat, Canvas, Radio, Everything else, and `Fixed` at the end. Never one per feature. Three to six for an edition.
+- One line per change, starting with its bold gist, which also stands in the popup for updates. No points below points, no lists of details. Fixes are plain lines saying what was wrong.
+- Leave something out only when the owner wants it kept out of the notes. Only `**bold**` and code marks work.
+
+Give each `###` part of an edition its demos in `web/src/components/showcase/which.ts` (existing ones, or a new one in `changes.tsx`): the Patch notes block shows them, and `npm test` fails without.
