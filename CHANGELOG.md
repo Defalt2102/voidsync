@@ -1,5 +1,25 @@
 # Release notes
 
+## 1.77.0
+
+### Steam
+- **See which friends are playing, and what.** Friends in the same game stand together
+- **Your wishlist and Steam's sales**, with prices for your country and how long they last
+- **No sign-in.** Paste your profile's address once
+  - Friends and wishlist need a public profile on Steam. VoidSync sees only what your profile shows everyone
+
+---
+
+### Free games
+- **What Epic, GOG, Steam and smaller shops give away**, and what comes next at Epic
+- **Tick off what you've got**, and it moves to the end
+
+---
+
+### Gacha dailies
+- **Banners and events fill in by themselves** for Genshin Impact, Honkai: Star Rail and Zenless Zone Zero
+  - Their times come from one server, so on others they can be off by some hours
+
 ## 1.76.0
 
 ### Suggestions

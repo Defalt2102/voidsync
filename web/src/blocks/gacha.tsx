@@ -4,6 +4,8 @@ import { AnimatePresence, motion } from 'motion/react'
 import { CalendarClock, Check, ChevronDown, Plus, Search, X, Zap } from 'lucide-react'
 import { IconButton, Segmented, spring } from '../components/ui.tsx'
 import { dayEnds, energy, GAMES, isDone, listOf, open, resetAt, tasks, weekEnds, type Mine } from '../lib/gacha.ts'
+import { HOYO, hoyo } from '../lib/games.ts'
+import { usePolled } from '../lib/polled.ts'
 import { askToRemind, useReminded } from '../lib/reminders.ts'
 import { useNow } from '../lib/time.ts'
 import type { BlockProps } from './registry.ts'
@@ -17,14 +19,15 @@ type Part = Pick<BlockProps, 'config' | 'setConfig'>
 export function View({ config, setConfig }: BlockProps) {
   const mine = listOf(config), now = useNow(), [picking, pick] = useState(!mine.length), [shown, show] = useState<string | null>(null)
   const change = (id: string, patch: Partial<Mine>) => setConfig({ mine: listOf(config).map(m => (m.id === id ? { ...m, ...patch } : m)) })
-  if (picking || !mine.length) return <Picker config={config} setConfig={setConfig} onDone={mine.length ? () => pick(false) : undefined} />
   const order = [...mine].sort((a, b) => Number(!open(a, now).length) - Number(!open(b, now).length) || dayEnds(a, now) - dayEnds(b, now)), todo = mine.reduce((n, m) => n + open(m, now).length, 0)
-  const ending = mine.flatMap(m => (m.events ?? []).map(e => ({ ...e, game: m.id }))).filter(e => e.end > now).sort((a, b) => a.end - b.end)
+  const known = HOYO.filter(g => mine.some(m => m.id === g)), outside = usePolled(known.length ? `hoyo:${known}` : null, 60 * 60_000, () => hoyo(known))
+  if (picking || !mine.length) return <Picker config={config} setConfig={setConfig} onDone={mine.length ? () => pick(false) : undefined} />
+  const ending: Ending[] = mine.flatMap(m => [...(m.events ?? []).map(e => ({ ...e, game: m.id })), ...(outside.value?.[m.id] ?? []).filter(e => !m.skip?.includes(e.id)).map(e => ({ ...e, game: m.id, auto: true }))]).filter(e => e.end > now).sort((a, b) => a.end - b.end)
   return (
     <div className="gacha">
       <Segmented<'games' | 'events'> label="Page" value={config.tab === 'events' ? 'events' : 'games'} onChange={tab => setConfig({ tab })} options={[['games', todo ? `${todo} left today` : 'All done'], ['events', 'Events']]} />
       <div className="page scroll">
-        {config.tab === 'events' ? <Events mine={mine} list={ending} now={now} change={change} /> : <>
+        {config.tab === 'events' ? <Events mine={mine} list={ending} error={outside.error} now={now} change={change} /> : <>
           <AnimatePresence initial={false}>{order.map(m => <GameCard key={m.id} m={m} now={now} wide={shown === m.id} onWide={() => show(shown === m.id ? null : m.id)} change={p => change(m.id, p)} />)}</AnimatePresence>
           <button className="add-game" onClick={() => pick(true)}><Plus size={16} />Add or remove games</button></>}
       </div>
@@ -63,7 +66,8 @@ function Clock({ m, change }: { m: Mine; change: (p: Partial<Mine>) => void }) {
   </div>
 }
 
-function Events({ mine, list, now, change }: { mine: Mine[]; list: { id: string; name: string; end: number; game: string }[]; now: number; change: (id: string, p: Partial<Mine>) => void }) {
+interface Ending { id: string; name: string; start?: number; end: number; game: string; banner?: boolean; /** From outside, see lib/games.ts. */ auto?: true }
+function Events({ mine, list, error, now, change }: { mine: Mine[]; error?: string; list: Ending[]; now: number; change: (id: string, p: Partial<Mine>) => void }) {
   const [adding, add] = useState(false), [name, setName] = useState(''), [game, setGame] = useState(mine[0].id), [day, setDay] = useState('')
   function save(e: FormEvent) {
     e.preventDefault()
@@ -73,13 +77,15 @@ function Events({ mine, list, now, change }: { mine: Mine[]; list: { id: string;
     add(false); setName('')
   }
   return <>
+    {error && !list.length && <p className="none dim">{error}</p>}
     {!list.length && !adding && <p className="none dim">Write down banners and events you don’t want to miss. The ones ending first are on top.</p>}
-    <ul className="events">{list.map(e => <li key={`${e.game}${e.id}`} className={e.end - now < 2 * 86_400_000 ? 'soon' : ''}><Badge id={e.game} /><span><b>{e.name}</b><small>{left(e.end - now)} left</small></span>
-      <IconButton label="Remove" onClick={() => change(e.game, { events: mine.find(m => m.id === e.game)!.events!.filter(x => x.id !== e.id) })}><X size={14} /></IconButton></li>)}</ul>
+    <ul className="events">{list.map(e => <li key={`${e.game}${e.id}`} className={e.end - now < 2 * 86_400_000 ? 'soon' : ''}><Badge id={e.game} /><span><b>{e.name}</b><small>{e.banner ? 'Banner, ' : ''}{e.start && e.start > now ? `begins in ${left(e.start - now)}` : e.auto ? `${e.end - now > 86_400_000 ? `${Math.floor((e.end - now) / 86_400_000)} d` : 'less than a day'} left` : `${left(e.end - now)} left`}</small></span>
+      <IconButton label={e.auto ? 'Hide' : 'Remove'} onClick={() => change(e.game, e.auto ? { skip: [...(mine.find(m => m.id === e.game)!.skip ?? []).slice(-60), e.id] } : { events: mine.find(m => m.id === e.game)!.events!.filter(x => x.id !== e.id) })}><X size={14} /></IconButton></li>)}</ul>
     {adding ? <form className="new-event" onSubmit={save}><input autoFocus maxLength={80} placeholder="A banner or event" aria-label="Name" value={name} onChange={e => setName(e.target.value)} />
       <select aria-label="Game" value={game} onChange={e => setGame(e.target.value)}>{mine.map(m => <option key={m.id} value={m.id}>{GAMES[m.id].name}</option>)}</select>
       <label>Ends on<input type="date" required max="9999-12-31" value={day} onChange={e => setDay(e.target.value)} /></label><div className="row"><button className="btn primary">Add</button><button type="button" className="btn" onClick={() => add(false)}>Cancel</button></div></form>
       : <button className="add-game" onClick={() => add(true)}><CalendarClock size={16} />Add a banner or event</button>}
+    {list.some(e => e.auto) && <p className="none dim">Genshin, Star Rail and Zenless fill in by themselves, with help from the fan project <a href="https://github.com/torikushiii/hoyoverse-api" target="_blank" rel="noreferrer">api.ennead.cc</a>. Others you add yourself.</p>}
   </>
 }
 function Picker({ config, setConfig, onDone }: Part & { onDone?: () => void }) {

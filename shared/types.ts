@@ -34,6 +34,11 @@ export interface Pages extends Pick<ReleaseInfo, 'version' | 'news'> { people: n
 /** The newest Windows program. `proof` is GitHub's word that it built it. */
 export interface Program { version: string; sha256: string; size: number; proof: string }
 export interface DesktopView { /** There's a token for GitHub. */ on: boolean; version: string | null; /** Why it couldn't look for a new one. */ trouble: string | null }
+/** `day`: only the day of its end is known. `from` lies ahead for what's coming up. */
+export interface FreeGame { id: string; title: string; store: string; image: string | null; worth: string | null; from: number; until: number | null; url: string; day?: true }
+export interface SteamMe { id: string; name: string; avatar: string; /** Whether the profile is public. */ open: boolean }
+export interface SteamFriend { id: string; name: string; avatar: string; state: 'in-game' | 'online' | 'offline'; game: string | null }
+export interface Deal { id: number; name: string; image: string | null; off: number; price: string | null; was: string | null; until: number | null; /** When it comes out, if it hasn't. */ soon: string | null; adult: boolean }
 /** Whether suggestions become issues, see server/issues.ts. */
 export interface IssuesView { on: boolean; slug: string | null; repo: string; trouble: string | null }
 export interface AdminView { issues: IssuesView; desktop: DesktopView; users: AdminUser[]; /** What people see while VoidSync is closed. Null while it's open. */ maintenance: string | null; /** The client ID of the owner's Spotify app. */ spotify: string | null; /** Whether a YouTube key was entered. */ youtube: boolean; /** Whether the owner's Discord app may read friends lists. Null without one. */ discordFriends: boolean | null }
@@ -87,7 +92,7 @@ export interface Follow { source: FollowSource; value: string; label: string }
 export type BlockType =
   | 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist' | 'room'
   | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess' | 'gallery' | 'frame'
-  | 'character' | 'tiers' | 'duel' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'season' | 'suggest' | 'patchnotes' | 'delivery' | 'finance' | 'gacha' | 'github' | 'gcal' | 'applecal' | 'outlookcal'
+  | 'character' | 'tiers' | 'duel' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'season' | 'suggest' | 'patchnotes' | 'delivery' | 'finance' | 'gacha' | 'github' | 'steam' | 'free' | 'gcal' | 'applecal' | 'outlookcal'
   /** Only on shared boards: the one chat everyone there has. */
   | 'deskchat'
   /** Only for admins, and never on a shared board. */

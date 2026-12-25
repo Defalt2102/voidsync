@@ -1,6 +1,6 @@
 /** Block type → icon and lazily loaded UI. To add a block: a file here, an entry here, an entry in meta.ts. */
 import { lazy, type ComponentType } from 'react'
-import { Activity, Bookmark, Bot, Boxes, Cake, CalendarDays, CalendarRange, Clock, Dices, Drama, Frame, GalleryThumbnails, Hourglass, Image, Images, Inbox, Library, Lightbulb, ListChecks, ListOrdered, MessageSquareText, MessagesSquare, MonitorPlay, Newspaper, Palette, PencilLine, Pipette, Presentation, Radio, RadioTower, StickyNote, Swords, TvMinimalPlay, type LucideIcon, IdCard, ScreenShare, ScrollText, Wallet, FolderGit2, Gem, CalendarHeart } from 'lucide-react'
+import { Activity, Bookmark, Bot, Boxes, Cake, CalendarDays, CalendarRange, Clock, Dices, Drama, Frame, GalleryThumbnails, Hourglass, Image, Images, Inbox, Library, Lightbulb, ListChecks, ListOrdered, MessageSquareText, MessagesSquare, MonitorPlay, Newspaper, Palette, PencilLine, Pipette, Presentation, Radio, RadioTower, StickyNote, Swords, TvMinimalPlay, type LucideIcon, IdCard, ScreenShare, ScrollText, Wallet, FolderGit2, Gem, CalendarHeart, Gamepad, Gift } from 'lucide-react'
 import type { Block, BlockType } from '../../../shared/types.ts'
 import { part } from '../lib/fresh.ts'
 import { XLogo } from './XLogo.tsx'
@@ -30,6 +30,8 @@ export const registry: Record<ViewType, ReturnType<typeof load>> & { group: { ic
   note: load(StickyNote, () => import('./note.tsx')),
   delivery: load(Inbox, () => import('./delivery.tsx'), true),
   finance: load(Wallet, () => import('./finance.tsx'), true),
+  steam: load(Gamepad, () => import('./steam.tsx')),
+  free: load(Gift, () => import('./free.tsx')),
   gacha: load(Gem, () => import('./gacha.tsx')),
   github: load(FolderGit2, () => import('./github.tsx')),
   gcal: load(CalendarDays, () => import('./gcal.tsx')),

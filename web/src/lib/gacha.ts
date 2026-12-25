@@ -47,6 +47,8 @@ export const GAMES: Record<string, Game> = {
 
 /** One game on someone's list. Everything here is only about them. */
 export interface Mine {
+  /** Events from outside that shouldn't show up, by id. */
+  skip?: string[]
   id: string; server: string
   /** The reset as minutes of the UTC day, once somebody changed or confirmed it. */
   at?: number

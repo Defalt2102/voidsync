@@ -16,6 +16,8 @@ export const meta: Record<BlockType, Meta> = {
   note: { name: 'Note', blurb: 'A scrap of paper in space', w: 288, h: 240, minW: 168, minH: 120, config: { text: '' } },
   delivery: { name: 'Note Delivery', blurb: 'Press a key, write a thought, it lands here', w: 336, h: 432, minW: 264, minH: 216, config: {} },
   finance: { name: 'Finance Planner', blurb: 'Bills, spending and what’s left', w: 408, h: 648, minW: 300, minH: 336, config: {} },
+  steam: { name: 'Steam', blurb: 'Who’s playing, your wishlist and sales', w: 384, h: 552, minW: 288, minH: 264, config: {} },
+  free: { name: 'Free games', blurb: 'What Epic, GOG and Steam give away', w: 480, h: 552, minW: 264, minH: 264, config: {} },
   gacha: { name: 'Gacha dailies', blurb: 'What’s left today in every game', w: 384, h: 552, minW: 288, minH: 264, config: { mine: [] } },
   github: { name: 'GitHub', blurb: 'Issues, releases and activity of projects', w: 408, h: 528, minW: 300, minH: 264, config: { repos: [] } },
   gcal: { name: 'Google Calendar', blurb: 'What’s coming up, from Google', w: 384, h: 552, minW: 288, minH: 264, config: { cals: [] } },
@@ -55,7 +57,7 @@ export const shelves: { name: string; types: BlockType[] }[] = [
   { name: 'With friends', types: ['chat', 'deskchat', 'activity', 'birthdays', 'guess', 'duel'] },
   { name: 'Every day', types: ['twitter', 'news', 'note', 'delivery', 'checklist', 'finance', 'countdown', 'clock'] },
   { name: 'Calendars', types: ['gcal', 'applecal', 'outlookcal'] },
-  { name: 'Games and code', types: ['gacha', 'github'] },
+  { name: 'Games and code', types: ['steam', 'free', 'gacha', 'github'] },
   { name: 'VoidSync', types: ['group', 'suggest', 'patchnotes', 'bot'] },
 ]
 export const blockOrder = shelves.flatMap(s => s.types)

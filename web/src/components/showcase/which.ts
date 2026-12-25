@@ -1,11 +1,12 @@
 /** Which small moving pictures belong to which part of the release notes, by version and title. What they look like: changes.tsx. */
-export type DemoId = 'cals' | 'guest' | 'gacha' | 'github' | 'finance' | 'popout' | 'delivery' | 'light' | 'slim' | 'rest' | 'tiers' | 'duel' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'season' | 'suggest' | 'note' | 'saved' | 'guess'
+export type DemoId = 'steam' | 'free' | 'cals' | 'guest' | 'gacha' | 'github' | 'finance' | 'popout' | 'delivery' | 'light' | 'slim' | 'rest' | 'tiers' | 'duel' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'season' | 'suggest' | 'note' | 'saved' | 'guess'
   | 'canvas' | 'swipe' | 'void' | 'arrange' | 'friends' | 'boards' | 'menu' | 'keys' | 'star' | 'drag' | 'arrow' | 'pin' | 'look' | 'companion'
   | 'notes' | 'wire' | 'belt' | 'connections' | 'sheet' | 'stickers' | 'guide' | 'backdrop' | 'snap' | 'lock' | 'live' | 'renew' | 'app' | 'push' | 'bell' | 'send' | 'skins' | 'crowd' | 'radio' | 'songs' | 'sound' | 'everyone' | 'sfw' | 'bot' | 'arrows'
   | 'room' | 'tag' | 'frame' | 'sort' | 'xpost' | 'gallery' | 'corners' | 'answers' | 'clip' | 'templates' | 'accent' | 'sketch' | 'activity' | 'countdown' | 'calendar' | 'poll' | 'find' | 'undo' | 'card' | 'veil' | 'clock' | 'list' | 'group' | 'crop' | 'zoom' | 'fix' | 'news' | 'trending' | 'discord' | 'pick' | 'gif' | 'react' | 'key'
 
 /** Without a title, the part stands right under its version. */
 export const which: Record<string, DemoId[]> = {
+  '1.77.0/Steam': ['steam'], '1.77.0/Free games': ['free'], '1.77.0/Gacha dailies': ['gacha'],
   '1.76.0/Suggestions': ['suggest'],
   '1.75.0/Google, Apple and Outlook calendars': ['cals'],
   '1.74.0/Guest link': ['guest'],
