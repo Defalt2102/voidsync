@@ -62,7 +62,7 @@ const Note = memo(function Note({ n, room, from, mine, can, lead }: { n: RoomNot
       <div>
         {lead && <small><b>{from ? called(from) : who.displayName}</b><Clock t={n.createdAt} /></small>}
         {n.body && <p className={onlyEmotes(n.body) ? 'big' : ''}>{linkify(n.body, [], 0)}</p>}
-        {n.attachment && <><Attachment a={n.attachment} mine={mine} onShow={() => look(n => n + 1)} />{(n.attachment.kind === 'art' || n.attachment.kind === 'gif') && <div className="reactions"><span className="acts"><MediaActions a={n.attachment} mine={mine} /></span></div>}</>}
+        {n.attachment && <><Attachment a={n.attachment} mine={mine} onShow={() => look(n => n + 1)} />{(n.attachment.kind === 'art' || n.attachment.kind === 'image' || n.attachment.kind === 'gif') && <div className="reactions"><span className="acts"><MediaActions a={n.attachment} mine={mine} /></span></div>}</>}
       </div>
       {can && <IconButton className="bin" label="Delete message" onClick={() => void deleteNote(room, n.id)}><Trash2 size={14} /></IconButton>}
     </div>

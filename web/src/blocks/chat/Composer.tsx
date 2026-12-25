@@ -17,7 +17,7 @@ import { sendLive } from '../../lib/live.ts'
 import type { Spot } from '../../lib/popover.ts'
 import { imageUrl } from '../../lib/remoteImage.ts'
 import { picture } from '../../lib/save.ts'
-import { filesIn, prepare, smallCopy, upload } from '../../lib/upload.ts'
+import { asPng, filesIn, prepare, smallCopy, upload } from '../../lib/upload.ts'
 import { useSession } from '../../state/session.ts'
 import { editMessage, gist, sendMessage } from '../../state/social.ts'
 import { isStacked, useBoard } from '../../state/board.ts'
@@ -69,12 +69,14 @@ export function Composer({ chatId, people, everyone, focus, reply, replyName, ed
   async function add(files: File[], explicit?: boolean) {
     if (files.length + live.current.length > 10) toast('You can share up to 10 files at once.')
     await Promise.all(files.slice(0, 10 - live.current.length).map(async f => {
+      // They stay in the order they were chosen in, whichever is ready first.
+      const key = ++keys
       try {
-        const r = await prepare(f)
+        const r = await prepare(f).then(r => asPng(r, max))
         if (r.blob.size > max) { URL.revokeObjectURL(r.preview); throw new Error(`“${f.name}” is too big. The limit is ${Math.floor(max / 1048576)} MB.`) }
         if (r.video && !r.preview) toast(`Your browser can’t play “${f.name}”. You can still share it, and others can download it.`)
-        const key = ++keys, stop = new AbortController()
-        setItems(all => [...all, { key, preview: r.preview, video: r.video, part: 0, explicit, stop }])
+        const stop = new AbortController()
+        setItems(all => [...all, { key, preview: r.preview, video: r.video, part: 0, explicit, stop }].sort((x, y) => x.key - y.key))
         try {
           const send = (b: Blob, w: number, h: number, part?: (n: number) => void) => upload<{ id: string }>('POST', `/${room ? 'rooms' : 'conversations'}/${chatId}/files?w=${w}&h=${h}`, b, part, stop.signal)
           const { id } = await send(r.blob, r.w, r.h, part => patch(key, { part })), small = r.video ? null : await smallCopy(r)

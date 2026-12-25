@@ -2,9 +2,13 @@
 
 ## Next
 
+### Chat
+- **Pictures you send can be copied**, with the button under them, by right-click or in the large view. They’re sent as PNG now, so other programs take them
+
 ### Bugfixes
 - Pictures dragged from a gallery into a chat arrived as a bare link
 - The popup for a new version had whole sentences on its tags
+- Several pictures sent at once arrived in a different order than chosen
 - Links to VoidSync have a proper preview in Discord and other chats
 
 ## 1.80.0 (December 25, 2026)

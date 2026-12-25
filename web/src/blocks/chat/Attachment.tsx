@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Drama, EyeOff, Film, Footprints, Wallpaper, FolderDown, FolderHeart, GalleryThumbnails, Hourglass, Images, ListChecks, ListOrdered, Maximize2, PencilLine, Play, RadioTower, Swords, TvMinimalPlay, UsersRound, type LucideIcon } from 'lucide-react'
+import { Copy, Drama, EyeOff, Film, Footprints, Wallpaper, FolderDown, FolderHeart, GalleryThumbnails, Hourglass, Images, ListChecks, ListOrdered, Maximize2, PencilLine, Play, RadioTower, Swords, TvMinimalPlay, UsersRound, type LucideIcon } from 'lucide-react'
 import type { Art, Attachment as Shared, Joint, Piece } from '../../../../shared/types.ts'
 import { SaveButton } from '../../components/SaveButton.tsx'
 import { errorText } from '../../lib/api.ts'
@@ -18,16 +18,18 @@ import { dragArt, dragPic } from '../../lib/drag.ts'
 import { artItems, copyItem, offer, openOne, type Section } from '../../lib/menu.ts'
 import { useThumb } from '../../lib/thumb.ts'
 import { wearing } from '../../lib/background.ts'
-import { picture, savePicture } from '../../lib/save.ts'
+import { canCopyPictures, copyPicture, picture, savePicture } from '../../lib/save.ts'
 import { show } from '../../lib/inside.ts'
 import { FavoriteGif } from './GifPicker.tsx'
 import { Sent, stickerItem } from './Stickers.tsx'
 import { Stack } from './Stack.tsx'
 
+const copied = (src: string) => void copyPicture(src).then(() => toast('Picture copied.'), e => toast(errorText(e)))
 /** What a right-click on a shared file offers. */
 /** Where a picture opens. Some stay on their website. */
 export const placeOf = (a: { src: string }) => (a.src.startsWith('/') ? `${location.origin}${a.src}` : a.src)
 export const fileItems = (a: Extract<Piece, { kind: 'image' | 'video' }>, view: () => void): Section => !a.src.startsWith('/') ? [{ label: 'View picture', icon: Maximize2, run: view }, copyItem('Copy link', a.src)] : [a.kind === 'image' && { label: 'View picture', icon: Maximize2, run: view },
+  a.kind === 'image' && canCopyPictures() && { label: 'Copy picture', icon: Copy, run: () => copied(a.src) },
   { label: a.kind === 'video' ? 'Download video' : 'Download picture', icon: FolderDown, run: () => void savePicture(a.src, `VoidSync ${a.kind}`).catch(() => {}) },
   a.kind === 'image' && stickerItem(a.src, a.title), a.kind === 'image' && !isStacked() && { label: 'Use as background', icon: Wallpaper, run: () => wearing(picture(a.src)) }]
 const widthOf = (a: { w: number; h: number }) => Math.max(90, Math.min(300, a.w, (320 * a.w) / a.h))
@@ -47,6 +49,7 @@ export function MediaActions({ a, mine }: { a: Shared; mine: boolean }) {
   const open = useSession(s => !!s.me?.explicit)
   if ('explicit' in a && a.explicit && !open && !mine && !uncovered.has((a as { src: string }).src)) return null
   if (a.kind === 'gif') return <FavoriteGif gif={a} />
+  if (a.kind === 'image' && a.src.startsWith('/') && canCopyPictures()) return <button type="button" aria-label="Copy picture" title="Copy picture" onMouseDown={e => e.preventDefault()} onClick={() => copied(a.src)}><Copy size={15} /></button>
   if (a.kind !== 'art' || !a.art) return null
   const { art } = a
   return <><SaveButton art={art} />{art.artistKey && <button type="button" className="works" aria-label="Check artist’s other works" title={`Check ${art.artist}’s other works`} onClick={() => showArtist(art)}><Images size={15} />Artist’s works</button>}</>

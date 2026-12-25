@@ -36,6 +36,7 @@ export async function savePicture(url: string, title: string) {
 export const canCopyPictures = () => !!navigator.clipboard && 'ClipboardItem' in window
 export async function copyPicture(url: string) {
   const png = picture(url).then(async b => {
+    if (b.type === 'image/png') return b
     const src = URL.createObjectURL(b), img = new Image()
     img.src = src
     try { await img.decode() } finally { URL.revokeObjectURL(src) }

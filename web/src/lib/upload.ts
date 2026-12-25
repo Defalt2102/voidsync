@@ -109,6 +109,19 @@ export async function prepare(file: File): Promise<Ready> {
   return { blob, w: Math.min(w, 20_000), h: Math.min(h, 20_000), video: false, preview: URL.createObjectURL(blob) }
 }
 
+/** Pictures in chats are PNGs, which every program takes. What moves stays as it is, and so does what would get too big. */
+export async function asPng(r: Ready, max: number): Promise<Ready> {
+  if (r.video || /^image\/(png|gif)$/.test(r.blob.type) || !canDraw() || await moves(r.blob)) return r
+  const seen = await look(r.blob)
+  if (!seen) return r
+  try {
+    const blob = await canvasBlob(draw(seen.img, seen.w, seen.h), 'image/png', 1)
+    if (blob.size > max || blob.type !== 'image/png') return r
+    URL.revokeObjectURL(r.preview)
+    return { ...r, blob, preview: URL.createObjectURL(blob) }
+  } catch { return r } finally { URL.revokeObjectURL(seen.src) }
+}
+
 export const MAX_AVATAR = 4_000_000
 export function cutAvatar(img: ImageBitmap, cut: Cut): Promise<Blob> {
   const c = document.createElement('canvas')

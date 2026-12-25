@@ -23,6 +23,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Where a notification or shortcut leads (`chat:5`, `block:watchlist`, `/?go=`) | `web/src/lib/go.ts` |
 | "Send to VoidSync": the menu in the companion / what arrives, also from Android's "Share" / choosing where it goes | `menus`, `parcel` in `extension/background.js` / `web/src/state/parcel.ts` / `web/src/components/SendTo.tsx` |
 | Which files can be shared, told by their content; cleaning JPEGs | `shared/media.ts` |
+| Pictures sent in chats become PNG / copying a picture | `asPng` in `web/src/lib/upload.ts` / `copyPicture` in `web/src/lib/save.ts` |
 | Overlay for articles, posts, videos | `web/src/lib/inside.ts`, `web/src/components/Viewer.tsx`, `web/src/lib/article.ts` |
 | What chats show for a link to VoidSync: text / full addresses / the picture (`web/public/preview.png` is a screenshot of it) | `web/index.html` / `server/page.ts` / `scripts/preview.html` |
 | Files gone after an update of the server, when a page was open | `web/src/lib/fresh.ts` (wrap every lazy `import()` in `part`), `web/src/components/Boundary.tsx` |
