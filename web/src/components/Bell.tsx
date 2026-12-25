@@ -1,7 +1,7 @@
 /** What you missed, in the panel on the right: pings, friend requests, invitations, reminders. */
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { AtSign, BellRing, CakeSlice, Clapperboard, Hourglass, Mail, Radio, UserRoundCheck, UserRoundPlus, UsersRound, X, type LucideIcon } from 'lucide-react'
+import { AtSign, BellRing, CakeSlice, Clapperboard, Hourglass, Mail, Radio, UserRoundCheck, UserRoundPlus, UsersRound, X, type LucideIcon, ScreenShare } from 'lucide-react'
 import type { Notice } from '../../../shared/types.ts'
 import { api, errorText } from '../lib/api.ts'
 import { go } from '../lib/go.ts'
@@ -12,7 +12,7 @@ import { toast } from '../state/ui.ts'
 import { Avatar, IconButton, spring } from './ui.tsx'
 import './bell.css'
 
-const icons: Record<Exclude<Notice['kind'], 'remind'>, LucideIcon> = { ping: AtSign, request: UserRoundPlus, friend: UserRoundCheck, group: UsersRound, invite: Mail }
+const icons: Record<Exclude<Notice['kind'], 'remind'>, LucideIcon> = { ping: AtSign, request: UserRoundPlus, friend: UserRoundCheck, group: UsersRound, invite: Mail, live: ScreenShare }
 const iconOf = (n: Notice) => (n.kind !== 'remind' ? icons[n.kind] : n.go.startsWith('watch:') ? Radio : n.go === 'block:watchlist' ? Clapperboard : n.go === 'block:birthdays' ? CakeSlice : Hourglass)
 
 function Answer({ n }: { n: Notice }) {

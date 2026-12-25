@@ -5,9 +5,10 @@
 import { create } from 'zustand'
 import type { SyntheticEvent } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { Copy, ExternalLink, Folder, ShieldCheck, FolderDown, FolderHeart, FolderMinus, FolderPlus, Forward, Images, Link2, Maximize2, Star, StarOff, UserMinus, UserPlus } from 'lucide-react'
+import { Copy, ExternalLink, Folder, ShieldCheck, FolderDown, FolderHeart, FolderMinus, FolderPlus, Forward, Images, Link2, Maximize2, Wallpaper, Star, StarOff, UserMinus, UserPlus } from 'lucide-react'
 import type { Art, FollowSource, Outgoing } from '../../../shared/types.ts'
 import { addAllToAlbum, useAlbums } from '../state/albums.ts'
+import { PHONE } from '../state/board.ts'
 import { freeName, newFolder, putInFolder, toggleFollow, toggleSave, useLibrary } from '../state/library.ts'
 import { useSession } from '../state/session.ts'
 import { sendMessage, recent, titleOf, useSocial, writable } from '../state/social.ts'
@@ -17,7 +18,8 @@ import { readable } from './clips.ts'
 import { useCompanion } from './companion.ts'
 import { complete } from './details.ts'
 import { openInside, openWindow } from './inside.ts'
-import { canCopyPictures, copyPicture, copyText, savePicture } from './save.ts'
+import { wearing } from './background.ts'
+import { canCopyPictures, copyPicture, copyText, picture, savePicture } from './save.ts'
 
 export interface Item { label: string; icon?: LucideIcon; run?: () => unknown; more?: Item[]; danger?: boolean }
 export type Section = (Item | false | undefined | null)[]
@@ -69,6 +71,7 @@ export function artItems(art: Art, open?: () => void): Section[] {
     [film && { label: 'Download video', icon: FolderDown, run: doing(() => complete(art).then(a => savePicture(a.video!, `${a.title} by ${a.artist}`))) },
       reachable && !art.video && { label: 'Download picture', icon: FolderDown, run: doing(() => complete(art).then(a => savePicture(a.full, `${a.title} by ${a.artist}`))) },
       reachable && canCopyPictures() && { label: 'Copy picture', icon: Images, run: doing(() => complete(art).then(a => copyPicture(a.full)), 'Picture copied.') },
+      reachable && !art.video && !matchMedia(PHONE).matches && { label: 'Use as background', icon: Wallpaper, run: () => wearing(complete(art).then(a => picture(a.full))) },
       copyItem('Copy link', art.url), windowItem(art.url)],
   ]
 }

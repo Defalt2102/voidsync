@@ -45,6 +45,8 @@ export const getText = async (name: string, url: string | URL, headers?: Record<
 
 interface Entry { at: number; value?: unknown; pending?: Promise<unknown> }
 const store = new Map<string, Entry>()
+/** A browser asks for itself only, and doesn't need as much. */
+const MOST = 'document' in globalThis ? 200 : 600
 const STALE_OK = 6 * 3600_000
 /** Remembers answers across page loads, for sites that count every request. */
 interface Keeper { get: (key: string) => Entry | null; set: (key: string, e: Entry) => void }
@@ -65,7 +67,7 @@ export function cached<T>(key: string, ttlMs: number, load: () => Promise<T>, ke
       store.delete(key)
       store.set(key, { at: Date.now(), value })
       if (keep) keeper?.set(key, { at: Date.now(), value })
-      if (store.size > 600) store.delete(store.keys().next().value!)
+      if (store.size > MOST) store.delete(store.keys().next().value!)
       return value
     },
     error => {

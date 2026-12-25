@@ -1,15 +1,20 @@
 /** The arrows between blocks, the dots they're pulled from, and their settings. */
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, Trash2 } from 'lucide-react'
+import { Cable, Check, Trash2 } from 'lucide-react'
+import { wiresFor } from '../../../shared/wires.ts'
 import { meta } from '../blocks/meta.ts'
 import { arrowsOn, BELT, MAX_LABEL, routes, THICK, type Arrow, type Link } from '../lib/arrows.ts'
 import { calm, nodeOf } from '../lib/motions.ts'
+import { loadBelts } from '../lib/freight.ts'
 import { layer, usePopover } from '../lib/popover.ts'
 import { useBoard, type Rect } from '../state/board.ts'
 import { DRAFT, draft, draftLink, drawn, keepStep, lastStyle, pullArrow, readArrow, redraw, removeArrow, useArrows, writeArrow } from '../state/arrows.ts'
+import { deskId } from '../state/desks.ts'
+import { chatFor, useChats } from '../state/wires.ts'
+import { useUI } from '../state/ui.ts'
 import { accents } from './BlockFrame.tsx'
-import { Segmented } from './ui.tsx'
+import { Segmented, Toggle } from './ui.tsx'
 import './arrows.css'
 
 /** On the sides of a block or group. */
@@ -68,6 +73,7 @@ export function Arrows() {
         if (!r) continue
         reach.setAttribute('d', r.d + r.tips.join('')); line.setAttribute('d', r.d); tips.setAttribute('d', r.tips.join(''))
         for (const p of belt?.children ?? []) p.setAttribute('d', r.d)
+        if (belt) box.current.querySelector<HTMLElement>(`[data-freight="${id}"]`)?.style.setProperty('--way', `path("${r.d}")`)
         if (label) label.style.translate = `${r.mid.x}px ${r.mid.y}px`
       }
       return moved
@@ -100,6 +106,8 @@ export function Arrows() {
     seen.current = { board, ids: focus ? before.ids : ids }
   }, [list, board, focus, follow])
 
+  const belts = list.some(a => a.line === 'belt' && a.ends !== 'none' && !a.empty)
+  useEffect(() => (belts ? loadBelts(box.current!) : undefined), [belts])
   const show = (a: Link, x: number, y: number) => useArrows.setState({ open: { from: a.from, id: a.id, x, y } })
   const shown = open && list.find(a => a.id === open.id && a.from === open.from), next = lastStyle()
   return (
@@ -115,6 +123,7 @@ export function Arrows() {
         ))}
         <g data-arrow={DRAFT} className={`arrow draft ${kind(next)}`} style={{ display: 'none', ...hueOf(next.color) }}><path className="reach" /><path className="line" style={inks(next)} /><path className="tips" />{next.line === 'belt' && <Belt width={next.width} ends={next.ends} />}</g>
       </svg>
+      {list.map(a => a.line === 'belt' && a.ends !== 'none' && !a.empty && <div key={a.id} className="freight" data-freight={a.id} data-from={a.ends === 'start' ? a.to : a.from} data-back={a.ends === 'start' || undefined} data-width={BELT[a.width]} />)}
       {list.map(a => a.label && <button key={a.id} type="button" tabIndex={-1} data-arrow={a.id} className={`arrow ${kind(a)}`} style={hueOf(a.color)} onClick={e => show(a, e.clientX, e.clientY)} onContextMenu={e => { e.preventDefault(); e.stopPropagation(); show(a, e.clientX, e.clientY) }}>{a.label}</button>)}
       {open && shown && createPortal(<Settings key={open.id} {...open} arrow={shown} />, layer())}
     </div>
@@ -140,9 +149,11 @@ function Settings({ from, id, x, y, arrow }: { from: string; id: string; x: numb
     <div ref={el} className="tie-settings" role="dialog" aria-label="Arrow" popover="manual" tabIndex={-1} onContextMenu={e => e.stopPropagation()}
       onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape' || (e.key === 'Enter' && e.target === input.current)) { e.preventDefault(); close() } }}>
       <input ref={input} defaultValue={arrow.label ?? ''} maxLength={MAX_LABEL} placeholder="Add a label" aria-label="Label" onChange={e => set({ label: e.target.value.trim() || undefined })} />
+      <Does from={from} arrow={arrow} set={set} />
       {/* A belt runs one way, so both ways and no direction become forwards. */}
       <Segmented label="Skin" value={belt ? 'belt' : 'line'} onChange={v => (v === 'belt') !== belt && set(v === 'belt' ? { line: 'belt', ends: arrow.ends === 'start' ? 'start' : 'end' } : { line: 'solid' })} options={[['line', 'Line'], ['belt', 'Conveyor belt']]} />
       <Segmented label="Shape" value={arrow.shape} onChange={shape => set({ shape })} options={[['curve', <Look name="Curved" d="M3 14C15 14 15 4 27 4" />], ['straight', <Look name="Straight" d="M3 14L27 4" />], ['angle', <Look name="Angled" d="M3 14H12Q15 14 15 11V7Q15 4 18 4H27" />]]} />
+      {belt && arrow.ends !== 'none' && <Toggle label="Carry pictures" on={!arrow.empty} onChange={on => set({ empty: on ? undefined : true })} />}
       {!belt && <Segmented label="Line" value={arrow.line} onChange={line => set({ line })} options={[['solid', <Look name="Solid" />], ['dashed', <Look name="Dashed" strokeDasharray="5 4.5" />], ['dotted', <Look name="Dotted" strokeDasharray="0 4.8" />]]} />}
       <Segmented label="Thickness" value={arrow.width} onChange={width => set({ width })} options={[['thin', <Look name="Thin" strokeWidth={1.5} />], ['medium', <Look name="Medium" strokeWidth={3} />], ['thick', <Look name="Thick" strokeWidth={5} />]]} />
       <Segmented label="Direction" value={arrow.ends} onChange={ends => set({ ends })} options={belt ? [['end', <Look name="Forwards">{right}</Look>], ['start', <Look name="Backwards">{left}</Look>], ['none', <Look name="Standing still" d="M11 4V14M19 4V14" />]] : [['end', <Look name="Forwards">{right}</Look>], ['start', <Look name="Backwards">{left}</Look>], ['both', <Look name="Both ways">{left}{right}</Look>], ['none', <Look name="Just a line" />]]} />
@@ -152,5 +163,21 @@ function Settings({ from, id, x, y, arrow }: { from: string; id: string; x: numb
       </div>
       <button type="button" className="btn ghost danger" onClick={() => removeArrow(from, id)}><Trash2 size={15} />Remove</button>
     </div>
+  )
+}
+/** What it does besides looking good. */
+function Does({ from, arrow, set }: { from: string; arrow: Link; set: (p: Partial<Arrow>) => void }) {
+  const a = useBoard(s => s.blocks[from]), b = useBoard(s => s.blocks[arrow.to]), chats = useChats()
+  if (!a || !b) return null
+  const able = wiresFor(a.type, b.type, !!deskId(a.board))
+  return (
+    <section className="does">
+      {able.map(w => w.always ? <p key={w.id}><b>{w.name}</b><small>{w.text}</small></p> : <Fragment key={w.id}>
+        <Toggle label={w.name} hint={w.text} on={arrow.does === w.id} onChange={on => set({ does: on ? w.id : undefined, ...(on && w.chat && !arrow.chat && { chat: chatFor(a, b) }) })} />
+        {arrow.does === w.id && w.chat && [a.type, b.type].includes('chat') && (chats.length ? <select aria-label="Chat" value={arrow.chat ?? ''} onChange={e => set({ chat: +e.target.value })}>
+          {!chats.some(c => c.id === arrow.chat) && <option value={arrow.chat ?? ''} disabled>Pick a chat</option>}{chats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select> : <small>You have no chats yet.</small>)}
+      </Fragment>)}
+      <button type="button" className="as-link" onClick={() => { useArrows.setState({ open: null }); useUI.setState({ wires: from }) }}><Cable size={14} />{able.length ? 'What else can arrows do?' : 'Only for show. What can arrows do?'}</button>
+    </section>
   )
 }

@@ -25,16 +25,19 @@ export const meta: Record<BlockType, Meta> = {
   calendar: { name: 'Stream calendar', blurb: 'What your channels have planned', w: 384, h: 528, minW: 264, minH: 240, config: { remind: {}, ahead: '10' } },
   pick: { name: 'Random pick', blurb: 'A surprise picture, now and then', w: 408, h: 504, minW: 240, minH: 240, config: { from: 'tags', tags: ['scenery'], hide: [], timer: false, every: 5, unit: 'm' } },
   activity: { name: 'Friend activity', blurb: 'What friends saved and watched', w: 384, h: 528, minW: 264, minH: 240, config: {} },
+  stream: { name: 'Stream', blurb: 'Show your screen, live', w: 624, h: 432, minW: 288, minH: 240, config: {} },
   bot: { name: 'Discord Bot Connection', blurb: 'Posts your collection to a channel', w: 384, h: 528, minW: 288, minH: 240, config: {} },
   tiers: { name: 'Tier list', blurb: 'From S to F, alone or together', w: 624, h: 576, minW: 312, minH: 288, config: { id: null, size: 'm' } },
   duel: { name: 'Art duel', blurb: 'Which one is better? For up to 5', w: 648, h: 576, minW: 312, minH: 384, config: { id: null } },
   slides: { name: 'Slideshow', blurb: 'A folder or tag, passing by calmly', w: 528, h: 408, minW: 240, minH: 192, config: { from: 'saved', tags: ['scenery'], hide: [], every: 12, motion: 'drift' } },
+  character: { name: 'Character sheet', blurb: 'Your own character, with looks and story', w: 480, h: 624, minW: 288, minH: 312, config: {} },
   palette: { name: 'Palette', blurb: 'The colours of a picture', w: 360, h: 456, minW: 240, minH: 240, config: {} },
   watchlist: { name: 'Watchlist', blurb: 'Your shows and when episodes air', w: 408, h: 576, minW: 288, minH: 264, config: {} },
   birthdays: { name: 'Birthdays', blurb: 'When your friends celebrate', w: 360, h: 528, minW: 264, minH: 264, config: {} },
   season: { name: 'Season chart', blurb: 'Every anime of a season', w: 648, h: 600, minW: 288, minH: 288, config: { sort: 'popular', kind: 'all' } },
+  patchnotes: { name: 'Patch notes', blurb: 'Everything that changed, with little demos', w: 456, h: 648, minW: 288, minH: 336, config: {} },
   suggest: { name: 'Suggestions', blurb: 'What should VoidSync get next?', w: 384, h: 504, minW: 288, minH: 336, config: {} },
   group: { name: 'Group', blurb: 'A mat to keep blocks together', w: 720, h: 528, minW: 240, minH: 144, config: {} },
   clock: { name: 'Clock', blurb: 'Your time and other cities', w: 312, h: 168, minW: 216, minH: 144, config: { zones: ['Asia/Tokyo'] } },
 }
-export const blockOrder: BlockType[] = ['danbooru', 'gelbooru', 'pixiv', 'twitter', 'streams', 'calendar', 'season', 'watchlist', 'news', 'video', 'room', 'radio', 'chat', 'deskchat', 'activity', 'saved', 'gallery', 'frame', 'slides', 'palette', 'pick', 'tiers', 'duel', 'draw', 'guess', 'checklist', 'countdown', 'birthdays', 'note', 'clock', 'suggest', 'bot', 'group']
+export const blockOrder: BlockType[] = ['danbooru', 'gelbooru', 'pixiv', 'twitter', 'streams', 'calendar', 'season', 'watchlist', 'news', 'video', 'room', 'radio', 'chat', 'deskchat', 'activity', 'stream', 'saved', 'gallery', 'frame', 'slides', 'palette', 'character', 'pick', 'tiers', 'duel', 'draw', 'guess', 'checklist', 'countdown', 'birthdays', 'note', 'clock', 'suggest', 'patchnotes', 'bot', 'group']

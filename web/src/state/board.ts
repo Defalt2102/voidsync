@@ -1,4 +1,5 @@
 /** The canvas: blocks, camera, and syncing both with everything else. */
+import { withLine } from '../../../shared/merge.ts'
 import { calm } from '../lib/calm.ts'
 import { create } from 'zustand'
 import type { Art, Block, BoardInfo, BoardPatch, BlockType } from '../../../shared/types.ts'
@@ -127,6 +128,15 @@ export async function loadBoard() {
 }
 onLive(e => {
   if (e.t === 'boards') return setBoards(e.boards)
+  if (e.t === 'note-line') {
+    const all = everything(), b = all[e.block]
+    if (!b) return
+    const text = withLine(String(b.config.text ?? ''), e.line)
+    all[b.id] = { ...b, config: { ...b.config, text } }
+    // Something typed here isn't there yet, or is on its way without the line.
+    if (text !== e.text) { dirty.add(b.id); schedule() }
+    return spreadOut(all)
+  }
   if (e.t !== 'board' || e.origin === clientId) return
   const blocks = everything()
   for (const b of e.patch.upsert) if (!dirty.has(b.id) && meta[b.type]) { blocks[b.id] = b; home.set(b.id, 'mine') }
@@ -161,8 +171,8 @@ export function updateAnywhere(id: string, config: Record<string, unknown>) {
   dirty.add(id); spreadOut(all); schedule()
 }
 
-/** Blocks that can be added here. The Discord bot is for admins, on their own boards. A Shared-Chat is for shared ones. */
-export const offered = () => { const shared = !!deskId(useBoard.getState().board), admin = !!useSession.getState().me?.admin; return blockOrder.filter(t => (t === 'bot' ? admin && !shared : t !== 'deskchat' || shared)) }
+/** Blocks that can be added here. The Discord bot is for admins, on their own boards. Streams are placed by admins, too. A Shared-Chat is for shared ones. */
+export const offered = () => { const shared = !!deskId(useBoard.getState().board), admin = !!useSession.getState().me?.admin; return blockOrder.filter(t => (t === 'bot' ? admin && !shared : t === 'stream' ? admin : t !== 'deskchat' || shared)) }
 const topZ = () => Math.max(0, ...Object.values(useBoard.getState().blocks).map(b => b.z))
 export function raise(id: string) {
   // Nothing lies on top of each other there.
@@ -341,6 +351,7 @@ export function duplicateBlock(id: string) {
   while (Object.values(blocks).some(o => o !== mat && hits({ x, y: b.y, w: b.w, h: b.h }, o))) x += GRID
   const copy: Block = { ...structuredClone(b), id: newId(), x, z: topZ() + 1 }
   copy.config = retied(copy.config)
+  delete copy.config.lock
   if (copy.config.pin) copy.config.pin = null
   insert([copy])
   if (mat) change({ [mat.id]: around(mat, [copy]) }, true)
@@ -357,6 +368,8 @@ export function playVideo(url: string) {
 export const showArtist = ({ source, artistKey, artist }: Art) => showWorks(source, { key: artistKey, name: source === 'pixiv' ? artist : artistKey.replace(/_/g, ' ') })
 /** The same for everything with a tag. */
 export const showTag = (source: Art['source'], tag: string) => showWorks(source, { key: tag, name: source === 'pixiv' ? tag : tag.replace(/_/g, ' '), tag: true })
+/** Set by state/wires.ts: a block now shows everything with a tag, so blocks it's connected to may follow. */
+export const tagShown = { then: (_block: Block, _tag: string) => {} }
 /** In the block used last, unless one shows it already. */
 function showWorks(source: Art['source'], by: { key: string; name: string; tag?: true }) {
   const all = Object.values(useBoard.getState().blocks).filter(b => b.type === source).sort((a, b) => b.z - a.z)
@@ -364,6 +377,7 @@ function showWorks(source: Art['source'], by: { key: string; name: string; tag?:
   if (!block) return void addBlock(source, { artist: by })
   updateConfig(block.id, { artist: by })
   flyTo(block)
+  if (by.tag) tagShown.then(block, by.key)
 }
 /** With `open`, that conversation is shown in it. */
 export function showChat(open?: number) {
@@ -385,18 +399,19 @@ export function showDeskChat(desk: number) {
   setTimeout(() => flyTo(b), 60)
 }
 
-/** Lays rectangles out without gaps, starting at 0, 0. */
-export function pack(list: { w: number; h: number }[]): Rect[] {
+/** Lays rectangles out without gaps, starting at 0, 0, and around those in `held`. */
+export function pack(list: { w: number; h: number }[], held: Rect[] = []): Rect[] {
   const area = list.reduce((n, b) => n + (b.w + GAP) * (b.h + GAP), 0)
   const width = Math.max(snap(Math.sqrt(area * 1.25 * innerWidth / innerHeight)), ...list.map(b => b.w))
   const placed: Rect[] = []
   for (const b of list) {
     let best: Rect | null = null
-    const xs = [0, ...placed.map(p => p.x + p.w + GAP)].filter(x => x + b.w <= width)
-    for (const x of xs) for (const y of [0, ...placed.map(p => p.y + p.h + GAP)]) {
+    const there = [...placed, ...held], from = (all: number[]) => [0, ...all.filter(n => n >= 0)]
+    const xs = from(there.map(p => p.x + p.w + GAP)).filter(x => x === 0 || x + b.w <= width)
+    for (const x of xs) for (const y of from(there.map(p => p.y + p.h + GAP))) {
       if (best && (y > best.y || (y === best.y && x >= best.x))) continue
       const r: Rect = { x, y, w: b.w, h: b.h }
-      if (!placed.some(p => hits(r, p))) best = r
+      if (!there.some(p => hits(r, p))) best = r
     }
     placed.push(best!)
   }
@@ -405,10 +420,10 @@ export function pack(list: { w: number; h: number }[]): Rect[] {
 /** Packs everything into a gapless layout, keeping the rough reading order. A group moves as a whole. */
 export function tidy() {
   const { blocks } = useBoard.getState()
-  const list = Object.values(blocks).filter(b => (b.type === 'group' || !blocks[b.group ?? '']) && !b.config.pin).sort(byPlace)
+  const list = Object.values(blocks).filter(b => (b.type === 'group' || !blocks[b.group ?? '']) && !b.config.pin && !b.config.lock).sort(byPlace)
   if (!list.length) return
   const patches: Record<string, Partial<Block>> = {}
-  pack(list).forEach((r, i) => {
+  pack(list, Object.values(blocks).filter(b => b.config.lock && !b.config.pin && !blocks[b.group ?? ''])).forEach((r, i) => {
     const b = list[i], dx = r.x - b.x, dy = r.y - b.y
     for (const m of [b, ...(b.type === 'group' ? membersOf(blocks, b.id) : [])]) patches[m.id] = { x: m.x + dx, y: m.y + dy }
   })
@@ -427,6 +442,9 @@ const keepCamera = (board: string) => { try { localStorage.setItem(cameraKey(boa
 export const camera: Camera = savedCamera(shown()) ?? { x: 0, y: 0, s: 1 }
 const cameraListeners = new Set<() => void>()
 export const onCamera = (fn: () => void) => { cameraListeners.add(fn); fn(); return () => { cameraListeners.delete(fn) } }
+/** Hears when the person moves the view themselves. */
+const steering = new Set<() => void>()
+export const onSteer = (fn: () => void) => { steering.add(fn); return () => { steering.delete(fn) } }
 let saveCamera = 0
 let flight = 0
 
@@ -434,7 +452,7 @@ let flight = 0
 export function setCamera(c: Partial<Camera>, sure = false) {
   const { focus } = useBoard.getState()
   if (!sure && focus) return
-  if (!sure) cancelAnimationFrame(flight)
+  if (!sure) { cancelAnimationFrame(flight); if (Object.keys(c).length) steering.forEach(f => f()) }
   Object.assign(camera, c)
   cameraListeners.forEach(f => f())
   clearTimeout(saveCamera)

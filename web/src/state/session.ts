@@ -9,22 +9,30 @@ import { pictureWaits, wantPicture } from '../lib/discord.ts'
 import { welcome, welcomeWaits } from '../lib/welcome.ts'
 import { openProfile, toast, useUI } from './ui.ts'
 
-interface Session { me: Me | null; ready: boolean; error?: string; features: Features; theme: Theme; /** The hue of the accent colour. */ accent: number; look: Look; /** Why VoidSync is closed right now. */ closed: string | null }
+interface Session { me: Me | null; ready: boolean; error?: string; features: Features; theme: Theme; /** The hue of the accent colour. */ accent: number; look: Look; /** Light mode, on this device only: see `worn`. */ light: boolean; /** Why VoidSync is closed right now. */ closed: string | null }
 export const useSession = create<Session>(() => ({
   me: null, ready: false, closed: null, features: { demo: false, serverFeeds: false, holodex: false, discord: false, klipyKey: null, maxUpload: 50 * 1048576, relay: false, maintenance: false, spotify: null, songs: false, discordFriends: false },
   theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
   accent: Number(document.documentElement.style.getPropertyValue('--hue') || ACCENT),
-  look: readLook(remembered()),
+  look: readLook(remembered()), light: 'light' in document.documentElement.dataset,
 }))
 
 function remembered() { try { return localStorage.getItem('voidsync-look') } catch { return null } }
-/** Also done by theme.js, before anything is on the screen. */
+/** What's really on: the look someone chose stays as it is while light mode is on, so it's all back afterwards. */
+export const worn = (s: Pick<Session, 'look' | 'light'>): Look => (s.light ? { ...s.look, back: 'plain', calm: true } : s.look)
+export function setLight(light: boolean) {
+  try { if (light) localStorage.setItem('voidsync-light', '1'); else localStorage.removeItem('voidsync-light') } catch { /* private mode */ }
+  useSession.setState({ light })
+  paintLook(useSession.getState().look)
+}
 /** The bar around the page: the title of the app's window, and the top of phones. */
 const paintBar = () => document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor)
+/** Also done by theme.js, before anything is on the screen. */
 export function paintLook(it: Look) {
-  const look = toLook(it), { style, dataset } = document.documentElement
+  const look = toLook(it), { light } = useSession.getState(), { style, dataset } = document.documentElement
   for (const [k, v] of [['--round', look.round], ['--type', look.text], ['--airy', `${look.clear}%`]] as const) style.setProperty(k, String(v))
-  if (look.calm) dataset.calm = ''; else delete dataset.calm
+  if (look.calm || light) dataset.calm = ''; else delete dataset.calm
+  if (light) dataset.light = ''; else delete dataset.light
   if (look.tint) { dataset.tint = ''; style.setProperty('--th', String(look.tint[0])); style.setProperty('--tc', String(look.tint[1])) } else delete dataset.tint
   try { localStorage.setItem('voidsync-look', JSON.stringify(look)) } catch { /* private mode */ }
   useSession.setState({ look })
@@ -111,11 +119,11 @@ export function toggleTheme(from: DOMRect) {
 }
 
 /** A whole theme at once, spreading out like the one above. What has to do with reading, such as the text size, stays. */
-export function wear(t: { theme: Theme; accent: number; look: Look }, from: DOMRect) {
+export function wear(t: { theme: Theme; accent: number; look: Look }, from: DOMRect, keep = true) {
   const { style } = document.documentElement, apply = () => flushSync(() => { paint(t.theme); paintAccent(t.accent); paintLook(t.look) })
   style.setProperty('--tx', `${from.x + from.width / 2}px`); style.setProperty('--ty', `${from.y + from.height / 2}px`)
   if (document.startViewTransition && !calm()) document.startViewTransition(apply); else apply()
-  void updateMe(t)
+  if (keep) void updateMe(t)
 }
 
 onLive(e => {

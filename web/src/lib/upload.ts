@@ -77,8 +77,15 @@ export async function smallCopy(r: Ready): Promise<{ blob: Blob; w: number; h: n
   try { return { blob: await canvasBlob(draw(seen.img, w, h), 'image/webp', 0.82), w, h } } catch { return null } finally { URL.revokeObjectURL(seen.src) }
 }
 /** WebP, PNG and AVIF can be animations too. They say so near the start. */
-const moves = async (b: Blob) => /ANIM|acTL|ftypavis/.test(new TextDecoder('latin1').decode(await b.slice(0, 4096).arrayBuffer()))
+export const moves = async (b: Blob) => /ANIM|acTL|ftypavis/.test(new TextDecoder('latin1').decode(await b.slice(0, 4096).arrayBuffer()))
 
+/** No bigger than this on its longer side, and small to send. Something that moves stops doing so. */
+export async function shrunk(b: Blob, most: number, type = 'image/webp', quality = 0.86): Promise<Blob> {
+  const seen = canDraw() ? await look(b) : null
+  if (!seen) return b
+  const s = Math.min(1, most / Math.max(seen.w, seen.h))
+  try { const small = await canvasBlob(draw(seen.img, Math.max(1, Math.round(seen.w * s)), Math.max(1, Math.round(seen.h * s))), type, quality); return s < 1 || small.size < b.size ? small : b } catch { return b } finally { URL.revokeObjectURL(seen.src) }
+}
 const MAX_SIDE = 3000
 /** Measures a file. Photos lose what the camera noted, such as the place, and very big ones are made smaller. */
 export async function prepare(file: File): Promise<Ready> {

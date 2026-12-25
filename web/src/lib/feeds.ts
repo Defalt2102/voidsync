@@ -82,7 +82,7 @@ useCompanion.subscribe((c, p) => { if (c.version !== p.version && useSession.get
 // A block was found or lifted: what failed before loads anew.
 useBlocked.subscribe(() => { if (useSession.getState().me && !onServer()) void sourcesChanged(() => {}) })
 
-export const findTags = async (q: string, site: 'danbooru' | 'gelbooru') => (onServer() ? get<{ value: string; count: number; kind: string }[]>(`/${site}/tags?q=${encodeURIComponent(q)}`)
+export const findTags = async (q: string, site: 'danbooru' | 'gelbooru') => (onServer() ? get<{ value: string; count: number; kind: string; also?: string }[]>(`/${site}/tags?q=${encodeURIComponent(q)}`)
   : (await local())[site].autocomplete(q.trim().toLowerCase().replace(/ /g, '_')))
 export const pixivArtist = async (id: string) => (onServer() ? (await get<{ name: string }>(`/pixiv/artist/${id}`)).name : (await local()).pixiv.artistName(id))
 /** What a character looks like. */

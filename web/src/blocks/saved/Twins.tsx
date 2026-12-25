@@ -4,11 +4,11 @@ import { Check, Trash2, Undo2 } from 'lucide-react'
 import type { Art } from '../../../../shared/types.ts'
 import { findTwins, setApart, type Twins as Set_ } from '../../lib/alike.ts'
 import { openOne } from '../../lib/menu.ts'
-import { useRemoteImage } from '../../lib/remoteImage.ts'
+import { useThumb } from '../../lib/thumb.ts'
 import { putInFolder, removeSaves, useLibrary } from '../../state/library.ts'
 
 const SITES = { danbooru: 'Danbooru', gelbooru: 'Gelbooru', pixiv: 'Pixiv' }
-const Picture = ({ art }: { art: Art }) => { const { src, onError } = useRemoteImage(art.thumb); return <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} onError={onError} /> }
+const Picture = ({ art }: { art: Art }) => { const { ref, src, onError } = useThumb(art.thumb, 180); return <img ref={ref} src={src} style={{ aspectRatio: `${art.w}/${art.h}` }} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} onError={onError} /> }
 export function Twins({ onDone }: { onDone: () => void }) {
   const saves = useLibrary(s => s.saves), saved = useLibrary(s => s.saved), folders = useLibrary(s => s.folders), places = useLibrary(s => s.places)
   const [sets, setSets] = useState<Set_[] | null>(null), [step, setStep] = useState({ done: 0, of: 0, failed: 0 }), [apart, setAparts] = useState<Set<string>>(new Set())

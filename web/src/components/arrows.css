@@ -48,7 +48,7 @@ body.tying, body.tying * { cursor: crosshair !important }
 @media (hover: none) { .tie { display: none } }
 @media (max-width: 720px), (max-height: 480px) and (pointer: coarse) { .arrows, .tie { display: none } }
 
-.tie-settings { position: fixed; inset: auto; margin: 0; width: 256px; max-height: calc(100dvh - 16px); overflow-y: auto; padding: 12px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); outline: none; animation: menu .32s var(--spring) }
+.tie-settings { position: fixed; inset: auto; margin: 0; width: 272px; max-height: calc(100dvh - 16px); overflow-y: auto; padding: 12px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); outline: none; animation: menu .32s var(--spring) }
 .tie-settings:popover-open { display: grid; gap: 9px }
 .tie-settings input { width: 100% }
 .tie-settings .segmented { display: flex }
@@ -58,3 +58,17 @@ body.tying, body.tying * { cursor: crosshair !important }
 .tie-settings .swatches { justify-content: space-between; gap: 0; padding: 4px 3px }
 .tie-settings .swatches button { width: 24px; height: 24px }
 .tie-settings .danger { justify-content: center }
+
+/* What a belt carries. The way is set along with the belt. */
+.arrows .freight { position: absolute; left: 0; top: 0; pointer-events: none }
+.arrows .freight img { position: absolute; left: 0; top: 0; max-width: none; object-fit: cover; border: 1.5px solid #171614; border-radius: 6px; background: #45433e; box-shadow: 0 3px 8px rgb(0 0 0 / .45); offset-path: var(--way); offset-rotate: 0deg }
+
+/* While drawing: where it would do something, and what. */
+[data-wire]::after { content: attr(data-wire); position: absolute; z-index: 9; left: 50%; top: 0; translate: -50% -50%; width: max-content; max-width: 100%; padding: 4px 12px; border-radius: 14px; background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 600; line-height: 1.35; pointer-events: none; animation: pop .3s var(--spring) }
+.block[data-wire]:not([data-tied]) .shell { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 65%, transparent) }
+.tie-settings .does { display: grid; gap: 7px; padding: 9px 11px; border-radius: 13px; background: var(--raised) }
+.tie-settings .does .toggle { padding: 0 }
+.tie-settings .does small { display: block; color: var(--dim); font-size: 12.5px; line-height: 1.4; font-weight: 400 }
+.tie-settings .does select { width: 100% }
+.tie-settings .does .as-link { color: var(--accent); display: flex; align-items: center; gap: 6px; font-size: 12.5px; text-align: left }
+.tie-settings .does .as-link svg { flex: none }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { demosOf, which } from '../web/src/components/showcase/which.ts'
 import { newer, parseNotes, unseen } from '../web/src/lib/notes.ts'
 
 test('release notes: only what came after the version last seen', () => {
@@ -16,4 +17,11 @@ test('the release notes can be read, and are never ahead of the version', () => 
   const version = JSON.parse(readFileSync('package.json', 'utf8')).version, all = parseNotes(readFileSync('CHANGELOG.md', 'utf8'))
   assert.ok(all.every(r => r.parts.length))
   assert.equal(newer(all[0].version, version), false)
+})
+test('every part of the notes has a demo, and every demo is there', () => {
+  const all = parseNotes(readFileSync('CHANGELOG.md', 'utf8')), parts = all.flatMap(r => r.parts.map(p => (p.title ? `${r.version}/${p.title}` : r.version)))
+  assert.deepEqual(Object.keys(which).filter(k => !parts.includes(k)), [], 'no such part')
+  assert.deepEqual(all.flatMap(r => r.parts.filter(p => !demosOf(r.version, p.title).length).map(p => `${r.version}/${p.title}`)), [], 'add them to web/src/components/showcase/which.ts')
+  const made = ['changes', 'basics', 'scenes'].map(f => readFileSync(`web/src/components/showcase/${f}.tsx`, 'utf8')).join('\n')
+  for (const id of new Set(Object.values(which).flat())) assert.ok(new RegExp(`(^  ${id}: \\{ name|\\{ id: '${id}')`, 'm').test(made), id)
 })

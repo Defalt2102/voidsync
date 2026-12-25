@@ -24,7 +24,7 @@ export interface RadioKit {
   /** Whoever isn't in it anymore stops counting as listening. */
   dropped: (id: number, user: number) => void
   castOf: (id: number) => Cast | null
-  files: { keepSound: (id: string, user: number, room: number) => void; release: (src: string) => void }
+  files: { keepSound: (id: string, user: number, room: number) => void; release: (a: { src: string }) => void }
 }
 export const rulesOf = (row: JointRow): RadioRules => ({ skip: 'anyone', then: 'again', ...(row.rules && JSON.parse(row.rules)) })
 export const stationsOf = (row: JointRow): RoomVideo[] => JSON.parse(row.stations ?? '[]')
@@ -184,7 +184,7 @@ export function radio(db: DB, hub: Hub, k: RadioKit) {
     res.status(201).json({ id: it.id })
   })
   /** A song was taken off the playlist. */
-  const removed = (v?: RoomVideo) => { if (v?.url.startsWith('/api/files/')) k.files.release(v.url) }
+  const removed = (v?: RoomVideo) => { if (v?.url.startsWith('/api/files/')) k.files.release({ src: v.url }) }
 
   /* ---------- The sound of someone's tab goes from browser to browser. This only introduces them to each other. ---------- */
 

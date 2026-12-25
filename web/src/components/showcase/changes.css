@@ -1,0 +1,96 @@
+/* Pieces and small pictures of changes.tsx. What they share comes from showcase.css and basics.css. */
+.k-pop { animation: sc-out .6s var(--d, 0s) var(--spring) backwards }
+.k-up { animation: sc-up .5s var(--d, 0s) var(--ease) backwards }
+.k-in { animation: fade .5s var(--d, 0s) backwards }
+.k-grow { animation: k-grow .9s var(--d, 0s) var(--ease) backwards }
+@keyframes k-grow { from { width: 0 } }
+.k-fly { animation: k-fly .9s var(--d, 0s) cubic-bezier(.25, 1.1, .4, 1) backwards }
+@keyframes k-fly { from { translate: var(--fx) var(--fy); opacity: 0; scale: .8 } 25% { opacity: 1 } }
+.k-gone { opacity: 0; animation: k-gone .4s var(--d, 0s) var(--ease) backwards }
+@keyframes k-gone { from { opacity: 1; scale: 1; translate: 0 } to { opacity: 0; scale: .8; translate: -70px 0 } }
+.k .shot > .pic { width: 100%; height: 100% }
+.k .shot { border-radius: 11px }
+.k-tag { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 99px; background: var(--raised); box-shadow: 0 0 0 1px var(--line); font-size: 12.5px; font-weight: 600; white-space: nowrap }
+.k-tag.on { background: var(--accent); color: var(--accent-ink); box-shadow: none }
+.k-said { display: flex; align-items: end; gap: 7px } .k-said q { quotes: none; padding: 8px 13px; border-radius: 15px 15px 15px 5px; background: var(--raised); font-size: 13.5px }
+.k-at { color: var(--accent) }
+.k-panel { border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 14px 34px -18px #000c; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px } .k-panel > .k-tag { align-self: flex-start }
+.k-panel small, .k-dim { color: var(--dim); font-size: 12px }
+.k-mid { align-items: center; justify-content: center; text-align: center } .k-mid > svg { color: var(--accent) } .k-panel.k-mid > .k-tag { align-self: center }
+.k-flow { display: flex; flex-direction: row; align-items: center; gap: 9px } .k-flow svg { color: var(--accent); flex: none } .k-tag.on svg { color: inherit }
+.k-slim { padding: 0 14px }
+.k-row { display: flex; align-items: center; gap: 10px; padding: 7px 11px 7px 8px; border-radius: 12px; background: var(--raised); font-size: 13px; box-shadow: 0 0 0 1px var(--line) }
+.k-row > i { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: hsl(var(--h) 65% 55%); color: #fff } .k-row > span { flex: 1; min-width: 0; display: grid } .k-row b { font-weight: 600 } .k-row small { color: var(--dim); font-size: 11.5px }
+.k-row > em { display: flex; align-items: center; gap: 4px; color: var(--accent); font-weight: 650; font-size: 12.5px } .k-row.on { box-shadow: 0 0 0 1.5px var(--accent) }
+.k-row u { width: 10px; height: 10px; border-radius: 50%; background: var(--line) } .k-row u.on { background: #35b674 }
+.k-line { padding: 4px 0; font-size: 13px; color: var(--accent); border-bottom: 1px solid var(--line) }
+.k-dot { display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--accent-ink); box-shadow: 0 6px 18px -6px #000a } .k-big { border-radius: 28px }
+.k-svg { position: absolute; inset: 0; width: 420px; height: 256px; fill: none; stroke: var(--accent); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; overflow: visible; pointer-events: none }
+.k-draw { stroke-dasharray: 1; animation: w-draw .9s var(--d, 0s) var(--ease) backwards } .k-warm { stroke: var(--ember) } .k-dash { stroke-width: 2; stroke-dasharray: .02 .018; animation: fade .4s var(--d, 0s) backwards }
+.k-screen { border-radius: 16px; background: color-mix(in srgb, var(--void) 80%, var(--surface)); box-shadow: 0 0 0 3px var(--line); overflow: hidden; padding: 14px }
+.k-screen > .line { margin-bottom: 7px }
+.k-phone { border-radius: 24px; padding: 0 }
+.k-app { display: grid; place-items: center; padding: 9px; border-radius: 17px; background: #160b26 } .k .hole { margin: 0 } .k-app .hole { width: 36px; height: 36px }
+.k .k-screen > .k-flow { justify-content: center } .k .k-screen > .k-flow .hole { width: 24px; height: 24px }
+.k-typed { display: inline-block; overflow: hidden; white-space: nowrap; max-width: 14ch; animation: k-typed .8s .4s steps(8) backwards } @keyframes k-typed { from { max-width: 0 } to { max-width: 8ch } }
+.k-slide { display: block; position: relative; height: 6px; border-radius: 9px; background: linear-gradient(90deg, var(--accent) 70%, var(--line) 0); flex: 1 0 auto; max-height: 6px; min-width: 60px; margin: 5px 0 } .k-slide::after { content: ''; position: absolute; left: 70%; top: -5px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px #0007; animation: k-knob 1.6s .7s var(--ease) backwards }
+@keyframes k-knob { from { left: 0 } } .k-slide.run::after { animation: k-knob 5s linear } .k-slide.two::after { animation-delay: 1.4s }
+.k-bars { display: flex; align-items: center; gap: 3px; height: 34px } .k-bars i { flex: 1; min-width: 4px; height: var(--n); border-radius: 9px; background: var(--accent); animation: k-bar .5s var(--d) ease-in-out 9 alternate } @keyframes k-bar { from { height: 14% } }
+.k-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px } .k-grid.three { grid-template-columns: repeat(3, 1fr) } .k-grid .shot { height: 76px } .k-grid.three .shot { height: 88px }
+
+.k-scroll { display: grid; gap: 12px; animation: k-scroll 5s .6s var(--ease) both } .k-scroll section { display: grid; gap: 6px } .k-scroll .pic { height: 74px } @keyframes k-scroll { 35%, 45% { translate: 0 -126px } to { translate: 0 -254px } }
+.k-belt { position: absolute; left: 80px; top: 107px; width: 260px; height: 36px; border: solid #8f8b80; border-width: 4px 0; background: repeating-linear-gradient(90deg, #45433e 0 24px, #e6b422 24px 30px, #45433e 30px 44px); animation: k-belt 1.2s linear 6 } @keyframes k-belt { to { background-position: 44px 0 } }
+.k-ride { animation: k-ride 2s linear 3 } .k-ride .pic { border: 2px solid #171614 } @keyframes k-ride { from { translate: 0 } to { translate: 66px 0 } }
+.w-belt .mini, .k .k-belt ~ .mini { z-index: 2 }
+.k-sheet { display: grid; grid-template-columns: 112px 1fr; gap: 12px } .k-sheet .shot { height: 158px } .k-sheet h5 { font: 400 19px/1.2 var(--display); margin-bottom: 7px } .k-fact { display: grid; grid-template-columns: 62px 1fr; padding: 4px 9px; margin-bottom: 4px; border-radius: 8px; background: var(--raised); font-size: 12px } .k-fact b { font-weight: 600 }
+.k-dyes { display: flex; gap: 5px } .k-dyes i { flex: 1; height: 26px; border-radius: 8px }
+.k-cut .pic { border-radius: 50% !important; box-shadow: 0 0 0 4px #fff, 0 5px 14px #0007 } .k-panel > .k-cut { width: 46px; height: 46px; margin: 0 9px } .k-panel > .hit { animation: k-hit .5s 1.7s } @keyframes k-hit { 50% { scale: 1.25 } }
+.k-to { left: 92px; top: 214px; animation: k-to 1.2s .5s var(--ease) backwards } @keyframes k-to { from { translate: 160px 40px; opacity: 0 } }
+.k-pan { display: grid; grid-template-columns: repeat(3, 170px); gap: 12px; height: 132px; animation: k-pan 5s .5s var(--ease) both } .k-pan .pic { height: 100% } @keyframes k-pan { 30%, 45% { translate: -182px } 80%, to { translate: -364px } }
+.k-screen > small { position: absolute; left: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px; padding-right: 10px; border-radius: 99px; background: #0c0716c9; color: #fff; font-size: 12px; font-weight: 600 }
+.k-back { border-radius: 14px; overflow: hidden } .k-far { position: absolute; inset: -14px; animation: k-far 2.6s .7s var(--ease) both } .k-far .pic { height: 100%; border-radius: 0 } @keyframes k-far { from { filter: none } to { filter: blur(5px) brightness(.6) } }
+.k-back .mini, .k-back .k-panel { background: color-mix(in srgb, var(--surface) 78%, transparent) }
+.k-fill > .mini { box-shadow: 0 0 0 2px var(--accent) }
+.k-shake { animation: k-shake .6s 1.5s 2 } @keyframes k-shake { 25% { translate: 7px } 75% { translate: -5px } } .k-tug { left: 210px; top: 60px; animation: k-to 1.1s .3s var(--ease) backwards }
+.k .k-live { background: #e5484d !important; color: #fff !important }
+.k-ring { position: absolute; left: 210px; top: 125px; width: 280px; height: 280px; margin: -140px; border-radius: 50%; border: 5px solid var(--accent); opacity: 0; animation: k-ring 1.3s .1s ease-out } .k-ring.two { border-color: var(--ember); animation-delay: .4s } @keyframes k-ring { from { scale: 0; opacity: 1 } to { scale: 1.6; opacity: 0 } }
+.k-time { display: block; width: 100%; text-align: center; font: 400 25px/1 var(--display) }
+.k-ringing { animation: k-shake .4s .7s 2 } .k-ringing em { position: absolute; right: -5px; top: -6px; min-width: 19px; padding: 0 5px; border-radius: 99px; background: var(--ember); color: #1b1024; font-size: 12px; font-weight: 750; text-align: center }
+.k-skin { padding: 7px; border-radius: 13px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); overflow: hidden } .k-skin .pic { height: 66px; border-radius: 8px } .k-skin small { display: block; margin-top: 4px; text-align: center; font-size: 11.5px; color: inherit; font-weight: 600 }
+.k-skin.glass { background: linear-gradient(140deg, #ffffff40, #ffffff12); box-shadow: inset 0 0 0 1px #ffffff55 } .k-skin.neon { box-shadow: 0 0 0 2px var(--accent), 0 0 20px var(--accent) } .k-skin.polaroid { background: #faf7f0; color: #2a2330; border-radius: 3px; rotate: -3deg } .k-skin.crt { background: #07140c; color: #6bff9c; border-radius: 20px } .k-skin.crt::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(#0000 0 2px, #0006 2px 4px) } .k-skin.paper { background: #f3e6c8; color: #3b2f1c; border-radius: 1px }
+.k-disc { width: 82px; height: 82px; border-radius: 50%; overflow: hidden; animation: k-spin 6s linear } .k-disc .pic { height: 100% } @keyframes k-spin { to { rotate: 360deg } } .k-round { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--accent) } .k-round svg { color: var(--accent-ink) } .k-beat { animation: k-hit .5s 1.4s 2 }
+.k-wave { position: absolute; left: 160px; top: 78px; width: 100px; height: 100px; border-radius: 34px; border: 3px solid var(--accent); opacity: 0; animation: k-wave 1.6s .5s ease-out 2 } .k-wave.two { animation-delay: .9s } .k-wave.three { animation-delay: 1.3s } @keyframes k-wave { from { opacity: .9 } to { opacity: 0; scale: 2.6 } }
+.k .k-pinged .who { width: 46px; height: 46px; font-size: 18px } .k-pinged em { position: absolute; left: 32px; top: -5px; display: grid; place-items: center; width: 21px; height: 21px; border-radius: 50%; background: var(--ember); color: #1b1024 }
+.k-into { opacity: 0; animation: k-into 1.1s var(--d) var(--ease) backwards } @keyframes k-into { from { opacity: 1; translate: var(--fx) var(--fy) } 90% { opacity: 1; translate: 0; scale: .7 } to { opacity: 0; scale: .3 } }
+.k-bounce { animation: k-bounce 1.3s 1.7s var(--ease) } @keyframes k-bounce { 45% { translate: 88px -26px } 55% { translate: 84px -26px; rotate: 5deg } } .k-bounce .shot { width: 100%; height: 100% } .k-bounce > svg { position: absolute; right: -9px; top: -9px; color: #ff6b6b; background: var(--surface); border-radius: 50%; animation: sc-out .4s 2.4s var(--spring) backwards } .k-blur .pic { filter: blur(7px) }
+.k-post { flex: 1; min-height: 0 }
+.k-glow { position: absolute; left: 30px; top: 20px; width: 242px; height: 160px; border-radius: 40px; background: hsl(210 80% 55%); filter: blur(34px); animation: k-glow 2s ease-in-out 3 alternate } @keyframes k-glow { from { opacity: .3 } to { opacity: .75 } }
+.k-press { animation: k-hit .4s 1.2s } .k-tap { left: 196px; top: 118px; animation: k-to .9s .3s var(--ease) backwards }
+.k-neon > .pic { box-shadow: 0 0 0 3px var(--accent), 0 0 34px color-mix(in srgb, var(--accent) 70%, transparent) }
+.k-panel > em { color: var(--accent); font-weight: 700 }
+.k-x { justify-content: flex-start } .k-x .pic { flex: 1; min-height: 0 } .k-carry { left: 300px; top: 170px; animation: k-carry .9s .6s cubic-bezier(.25, 1.1, .4, 1) backwards } @keyframes k-carry { from { translate: -226px -50px } }
+.k-round-off { animation: k-round-off 1.6s .7s var(--ease) backwards; border-radius: 34px !important } .k-round-off .pic { border-radius: 24px !important; animation: k-round-off 1.6s .7s var(--ease) backwards } @keyframes k-round-off { from { border-radius: 0 } } .k-aa { font-size: 38px; line-height: 1.1; animation: k-aa 1.4s 1.3s var(--ease) backwards } @keyframes k-aa { from { font-size: 16px; line-height: 2.6 } }
+.k .k-yes { background: #35b674; color: #fff; box-shadow: none } .k-yes svg { color: inherit } .k .k-no { background: #e5484d; color: #fff; box-shadow: none }
+.k-go { animation: k-go .4s 1s var(--ease) both } @keyframes k-go { 40% { scale: .85 } to { scale: 1.6; opacity: 0 } }
+.k-hues { animation: k-hues 4s .5s steps(1) both } @keyframes k-hues { from { --hue: 285 } 25% { --hue: 335 } 50% { --hue: 20 } 75%, to { --hue: 150 } } .k-swatches i { width: 34px; height: 34px; border-radius: 50%; background: hsl(var(--h) 75% 65%) } .k-hues > * { --accent: oklch(var(--al) var(--ac) var(--hue)) } .k-swatches i:nth-child(4) { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--ink) } .k-switch { width: 40px; height: 23px; border-radius: 99px; background: radial-gradient(circle at 28px 50%, #fff 8px, transparent 9px), var(--accent) }
+.k-sheet-of { border-radius: 14px; background: #fbf9ff; box-shadow: 0 0 0 1px var(--line) } .k-cur { color: #7b3fd6 } .k-cur.two { color: #d9622b } .k-cur small { padding: 1px 7px; margin-left: 3px; border-radius: 8px; background: currentColor; font-size: 11px; font-weight: 700; -webkit-text-fill-color: #fff }
+.k-digits { display: flex; gap: 12px } .k-digits > b { display: grid; font: 400 38px/1.1 var(--display); color: var(--accent) } .k-digits small { font: 500 12px/1.3 'Onest Variable', sans-serif } .k-digits > :last-child { animation: k-hit .4s 1s 3 }
+.k-week { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; flex: 1 } .k-week > span { display: flex; flex-direction: column; gap: 7px; padding: 7px; border-radius: 10px; background: var(--raised) } .k-week .k-pop { padding: 10px 0; border-radius: 8px; background: hsl(var(--h) 60% 45%); color: #fff; font-size: 11.5px; font-weight: 650; text-align: center }
+.k-vote { position: relative; display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-radius: 12px; background: var(--raised); overflow: hidden } .k-vote > * { position: relative } .k-vote i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent) 38%, transparent) }
+.k-found q { animation: k-found .4s 1.5s both } @keyframes k-found { to { box-shadow: 0 0 0 2px var(--accent) } }
+.k-back-again { animation: k-back-again 2.6s .5s var(--ease) backwards } @keyframes k-back-again { from { translate: 0; scale: 1; opacity: 1 } 30%, 55% { translate: 0 90px; scale: 0; opacity: 0 } }
+.k kbd { padding: 6px 13px; border-radius: 9px; background: var(--raised); border: 1px solid var(--line); border-bottom-width: 4px; font: 650 14px/1.2 'Onest Variable', sans-serif }
+.k-card { padding: 0; overflow: hidden; align-items: center; text-align: center } .k-card > i { width: 100%; height: 82px } .k-card > i .pic { height: 100%; border-radius: 0 } .k-card > span .who { width: 64px; height: 64px; margin-top: -40px; font-size: 26px; box-shadow: 0 0 0 5px var(--surface); position: relative } .k-card > b { font-size: 17px }
+.k-veiled .pic { animation: k-veiled .9s 2s var(--ease) both } @keyframes k-veiled { from { filter: blur(20px) saturate(.5) } to { filter: none } } .k-veiled { overflow: hidden } .k-warn { display: grid; justify-items: center; color: #fff; text-align: center; opacity: 0; animation: k-gone .5s 1.9s backwards }
+.k-big-n { font: 400 27px/1.1 var(--display) }
+.k-todo { display: flex; align-items: center; gap: 9px; padding: 6px 4px; font-size: 13.5px } .k-todo i { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 6px; border: 2px solid var(--accent); color: transparent } .k-todo.done { color: var(--dim); text-decoration: line-through; animation: sc-tick .3s var(--d) backwards } .k-todo.done i { background: var(--accent); color: var(--accent-ink); animation: sc-tick .3s var(--d) backwards }
+.k-mat { border: 2px dashed color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 20px; background: color-mix(in srgb, var(--accent) 12%, transparent); padding: 8px 16px; font-weight: 650; font-size: 13.5px }
+.k-crop { overflow: hidden; border-radius: 16px } .k-crop .pic { height: 100%; animation: k-crop 1.9s .5s var(--ease) both } @keyframes k-crop { to { scale: 1.45; rotate: -8deg } } .k-crop > i { position: absolute; inset: 14px; border-radius: 50%; box-shadow: 0 0 0 200px #0c0716a6, inset 0 0 0 3px #fff } .k-face { display: block; width: 72px; height: 72px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px var(--accent) } .k-face .pic { height: 100%; scale: 1.45 }
+.k-clip { overflow: hidden } .k-zoom { position: absolute; inset: 0; animation: k-zoom 3.4s .5s var(--ease) both } @keyframes k-zoom { 45%, 55% { scale: 1.8 } to { scale: 1 } } .k-wheel { width: 30px; height: 46px; border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 2px var(--dim) } .k-wheel i { display: block; width: 5px; height: 12px; margin: 9px auto; border-radius: 9px; background: var(--accent); animation: k-wheel .5s .5s 6 alternate } @keyframes k-wheel { to { translate: 0 9px } }
+.k-broken { animation: k-shake .3s .4s 2 } .k-broken .pic { flex: 1; --h: 265 !important } .k-broken svg { position: absolute; inset: 0; fill: none; stroke: var(--void); stroke-width: 7; opacity: 0; animation: k-crack 1.5s .3s } @keyframes k-crack { from, 70% { opacity: 1 } }
+.k-item { display: grid; grid-template-columns: 38px 1fr; gap: 7px } .k-item .pic { height: 34px } .k-item .line:last-child { grid-column: 2 } .k-read .pic { flex: 1; min-height: 0 } .k-read b { font: 400 17px/1.25 var(--display) }
+.k-wiggle { animation: sc-up .5s 1.6s var(--ease) backwards, k-shake .5s 2.2s 4 }
+.k-emoji { padding: 5px 9px; border-radius: 99px; background: var(--raised); box-shadow: 0 0 0 1px var(--line); font-size: 14px } .k-emoji b { margin-left: 4px; font-size: 12px } .k-float { font-size: 24px; opacity: 0; animation: k-float 1.6s var(--d) ease-out } @keyframes k-float { from { opacity: 1 } to { opacity: 0; translate: 0 -120px } }
+.k .mini:has(.k-scroll) header { position: relative; z-index: 1; background: var(--surface) }
+.k-unload { animation: k-unload 1s 1.1s var(--ease) both } @keyframes k-unload { to { opacity: 0 } } .k-spread { justify-content: space-between }
+.k .k-gauge { gap: 5px; padding-block: 9px } .k .k-gauge > i { flex: none; width: 100%; height: 9px; border-radius: 9px; background: var(--accent); opacity: 1; transform-origin: 0 50%; scale: .4 1; animation: k-gauge 1.6s 1s var(--ease) backwards } @keyframes k-gauge { from { scale: 1 1 } }

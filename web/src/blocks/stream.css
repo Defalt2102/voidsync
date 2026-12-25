@@ -1,0 +1,36 @@
+.live-block { position: relative; height: 100%; padding: 8px }
+.live-empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 16px }
+.live-empty > svg { color: var(--accent) }
+.live-tiles { height: 100%; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); grid-auto-rows: minmax(0, 1fr) }
+.live-tiles.one-big { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); grid-template-rows: minmax(0, 4fr); grid-auto-rows: minmax(0, 1fr) }
+.live-tiles.one-big .live-tile.big { grid-column: 1 / -1 }
+.live-tiles.one-big .live-tile:not(.big) :is(.live-buttons > :not(:last-child), .live-badge small) { display: none }
+.live-tile { position: relative; min-height: 0; border-radius: 13px; overflow: hidden; background: #0b0910; color: #fff; display: grid; place-items: center }
+.live-tile > :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
+.live-tile:fullscreen { border-radius: 0 }
+.live-tile.idle:fullscreen { cursor: none }
+.live-tile.preview > img { object-fit: cover; filter: blur(3px) brightness(.55); scale: 1.03 }
+.live-tile.preview > .btn { position: relative }
+.live-badge { position: absolute; left: 9px; top: 9px; display: flex; align-items: center; gap: 6px; font-size: 11.5px }
+.live-badge b { padding: 2px 7px; border-radius: 6px; background: #d92f45; letter-spacing: .04em; font-size: 11px }
+.live-badge small { padding: 2px 7px; border-radius: 6px; background: #000a; font-size: 11px }
+.live-note { position: relative; display: grid; justify-items: center; gap: 10px; max-width: 88%; padding: 10px 14px; border-radius: 12px; background: #000b; font-size: 13.5px; text-align: center }
+.live-tile footer { position: absolute; inset: auto 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 26px 10px 8px; background: linear-gradient(transparent, #000c); transition: opacity .25s }
+.live-tile.idle footer, .live-tile.idle .live-badge { opacity: 0 }
+.live-tile.idle:focus-within footer { opacity: 1 }
+.live-who { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 90px }
+.live-who > span:last-child { display: grid; min-width: 0; line-height: 1.25 }
+.live-who :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px }
+.live-who small { font-size: 11.5px; color: #ffffffb8 }
+.live-eyes { display: flex; align-items: center; gap: 4px; font-size: 12.5px }
+.live-buttons { display: flex; align-items: center; gap: 2px }
+.live-buttons .icon-btn { width: 32px; height: 32px; color: #fff }
+.live-buttons .icon-btn:hover { background: #ffffff26 }
+.live-buttons .btn { min-height: 30px; padding: 0 12px; margin: 0 4px }
+.live-volume { display: flex; align-items: center }
+.live-volume input { width: 0; opacity: 0; transition: width .25s var(--ease), opacity .2s }
+.live-volume:is(:hover, :focus-within) input { width: 76px; opacity: 1 }
+@media (hover: none) { .live-volume input { width: 60px; opacity: 1 } }
+.go-live { position: absolute; right: 16px; top: 16px }
+.live-form { height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; padding: 10px }
+.live-form > .row { margin-top: auto; justify-content: end }

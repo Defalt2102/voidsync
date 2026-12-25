@@ -4,7 +4,7 @@ import { Film, Search, X } from 'lucide-react'
 import type { Attachment, Message, User } from '../../../../shared/types.ts'
 import { IconButton } from '../../components/ui.tsx'
 import { errorText } from '../../lib/api.ts'
-import { useRemoteImage } from '../../lib/remoteImage.ts'
+import { useThumb } from '../../lib/thumb.ts'
 import { relative, useNow } from '../../lib/time.ts'
 import { useSession } from '../../state/session.ts'
 import { find, gist } from '../../state/social.ts'
@@ -51,11 +51,11 @@ export function Finder({ chatId, people, onJump, onClose }: { chatId: number; pe
 }
 type Shown = Extract<Attachment, { kind: 'image' | 'video' | 'gif' | 'art' }>
 function Tile({ a, mine, onOpen }: { a: Shown; mine: boolean; onOpen: () => void }) {
-  const small = a.kind === 'gif' ? a.thumb : a.src, { src, failed, onError } = useRemoteImage(small), open = useSession(s => !!s.me?.explicit)
+  const small = (a.kind !== 'video' && a.kind !== 'art' && a.thumb) || a.src, { ref, src, failed, onError } = useThumb(small, 140), open = useSession(s => !!s.me?.explicit)
   const veil = 'explicit' in a && a.explicit && !open && !mine
   return (
     <button type="button" className={`tile ${veil ? 'blurred' : ''}`} aria-label={`Go to ${veil ? 'an explicit picture' : a.title || 'this picture'}`} title={veil ? 'Explicit' : a.title || undefined} onClick={onOpen}>
-      {failed ? <small>Gone</small> : a.kind === 'video' ? <><video src={a.src} muted preload="metadata" /><Film size={15} /></> : <img src={src} alt="" loading="lazy" draggable={false} referrerPolicy="no-referrer" onError={onError} />}
+      {failed ? <small>Gone</small> : a.kind === 'video' ? <><video src={a.src} muted preload="metadata" /><Film size={15} /></> : <img ref={ref} src={src} alt="" loading="lazy" draggable={false} referrerPolicy="no-referrer" onError={onError} />}
     </button>
   )
 }

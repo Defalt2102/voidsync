@@ -1,5 +1,102 @@
 # Release notes
 
+## 1.65.0
+
+### Lighter on your computer
+- **Pictures load as small as they’re shown**, and in full once you open them
+  - Zoom in and the sharper one comes by itself
+  - Pictures you send in chats get a small copy too, from now on
+- **What’s far off the screen is let go**, and back before you see it
+- **Long feeds get shorter again** when you return to the top. Older posts load as you scroll
+
+---
+
+### Light mode
+- **A switch for slower computers**, in your profile under Appearance
+  - Plain background, calm animations, and belts without pictures
+  - Only on this device. Your own look is back when you turn it off
+- **The switch between bright and dark** now says light and dark theme
+
+## 1.64.0
+
+### Patch notes, a new block
+- **Everything that ever changed**, to scroll through on your board
+  - Search it, or jump to a version
+- **Small demos show the changes**, and play when you get to them
+  - Click one to see it again, or turn them off in the block’s settings
+
+## 1.63.0
+
+### Arrows that do something
+- **Connect two blocks and they work together**
+  - Drag a dot on the edge of a block to another one. Blocks it can work with light up and say what happens
+  - Arrows you already have stay as they are. Click one to turn it on
+- **Danbooru, Gelbooru, Pixiv**: a tag you click is searched in the other block too, translated for Pixiv
+- **Random pick to an art block**: more by the artist of each new picture
+- **Season chart to an art block**: click a show’s name to see art of it
+- **Chat to Gallery**: every picture sent is collected, also while you’re away
+- **Radio to Note**: writes down every song played, with a link
+- **Suggestions to Checklist**: ideas of yours that get planned become to-dos
+
+---
+
+### Finding and changing them
+- **“What arrows can do”** lists every connection and connects blocks right there
+  - Right-click a block, click any arrow, or search for it with Ctrl+K
+- **Conveyor belts carry pictures** from the block they start at
+  - Click a belt to turn that off. Explicit pictures never ride along
+
+---
+
+### Fixed
+- **Writing at the end of a note** no longer jumps when someone adds a line below
+
+## 1.62.1
+
+### Character sheet, reworked
+- **Age, pronouns, species, height, birthday** and a field of your own are always there now
+  - Each has its own box, filled in or not. Add up to 13 more of your own
+  - What you had already written moves into them by itself
+- **Three dots on each picture** make it the portrait, take its colours or remove it
+- **Fixed**: the empty portrait slid out of view, and narrow sheets hid the portrait and the values
+- **Fixed**: long names and values were cut off
+- **Fixed**: on shared boards, two people filling in facts at once overwrote each other
+
+## 1.62.0
+
+### Chat
+- **Your own stickers**: turn any picture into one and keep them in packs
+  - Under “Stickers” next to the GIFs, or right-click a picture in a chat
+  - Click a sticker someone sent to keep its whole pack
+- **Give a tour of a shared board**: whoever follows sees what you see
+  - Press the plus in any chat. Your friends get a card to join in
+  - Moving the board yourself lets go of the guide
+  - Works on computers, as phones show boards differently
+
+---
+
+### Your look
+- **Your own background**: any picture, or a folder whose pictures take turns
+  - With sliders for blur and dim, in your profile under “Background”
+  - Right-click any artwork and pick “Use as background”
+- **Save your look as a theme** and share it with a code
+  - Try on your friends’ themes before you keep them
+
+---
+
+### Canvas
+- **Blocks click into place**: lines show when they line up with others
+  - Hold Alt to move freely, or right-click the canvas to turn it off
+- **Lock blocks and groups**, so nothing moves or removes them by accident
+
+---
+
+### Blocks
+- **Character sheets**: portrait, facts, colours, story and reference pictures
+  - On a shared board, everyone can write on them
+- **Live streams on shared boards**: a “Stream” block an admin placed shows their screen
+  - It goes straight from browser to browser. Very strict networks can block that
+
 ## 1.61.0
 
 ### Updates

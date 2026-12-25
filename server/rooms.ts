@@ -17,7 +17,7 @@ const MAX_QUEUE = 300, MAX_TRACKS = 300
 const EMPTY = 12_000
 const JAM = 12 * 3600_000
 
-export function rooms(db: DB, hub: Hub, files: { keepSound: (id: string, user: number, room: number) => void; release: (src: string) => void }, empty = EMPTY) {
+export function rooms(db: DB, hub: Hub, files: { keepSound: (id: string, user: number, room: number) => void; release: (a: { src: string }) => void }, empty = EMPTY) {
   /** Which rooms each connection has open. */
   const open = new Map<WebSocket, { user: number; ids: Set<number>; cast?: { room: number; peer: string } }>()
   const leaving = new Map<number, NodeJS.Timeout>()
@@ -55,7 +55,7 @@ export function rooms(db: DB, hub: Hub, files: { keepSound: (id: string, user: n
     return { ...s, now: Date.now() }
   }
   const saveQueue = (id: number, queue: RoomVideo[]) => db.prepare('UPDATE rooms SET queue = ? WHERE id = ?').run(JSON.stringify(queue), id)
-  const start = (row: JointRow, video: RoomVideo | null, by: number | null, auto?: boolean) => { if (row.radio) noted(row.id, video); return save(row.id, stateOf(row), { video, playing: !!video, pos: 0, rate: 1, auto: auto || undefined }, by) }
+  const start = (row: JointRow, video: RoomVideo | null, by: number | null, auto?: boolean) => { if (row.radio) { noted(row.id, video); hub.played(row.id) } return save(row.id, stateOf(row), { video, playing: !!video, pos: 0, rate: 1, auto: auto || undefined }, by) }
   function dropped(id: number, user: number) { for (const o of open.values()) if (o.user === user) { o.ids.delete(id); if (o.cast?.room === id) o.cast = undefined } here(id); tellFriends(user) }
   const { router: radios, next: after, maySkip, votesOf, count, noted, ownerOf, removed } = radio(db, hub, { stateOf, queueOf, saveQueue, start, hereIn, changed: id => void changed(id), limit: k => limit(k), newId, dropped, castOf, files })
   r.use(radios)
@@ -240,6 +240,7 @@ export function rooms(db: DB, hub: Hub, files: { keepSound: (id: string, user: n
       url: z.string().max(200).regex(/^https:\/\/open\.spotify\.com\/(track|episode)\/\w+$/), pos: seconds, duration: seconds, playing: z.boolean() }).nullable() }), req.body)
     limit(String(req.user.id))
     if (jam?.by !== req.user.id) throw new HttpError(403, 'Only the host of a Jam knows what it plays.')
+    if (now?.playing && now.url !== jamming.get(row.id)?.url) hub.played(row.id, { title: `${now.title}${now.artist ? ` – ${now.artist}` : ''}`, url: now.url })
     jamming.set(row.id, now && { ...now, at: Date.now() })
     jamChanged(row.id, jamOf(row))
     res.status(204).end()

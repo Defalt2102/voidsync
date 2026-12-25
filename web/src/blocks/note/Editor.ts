@@ -22,7 +22,7 @@ export class Editor {
   /** How the next letter looks, if not like the one before it. */
   private next: { at: Spot; style: Omit<Run, 't'> } | null = null
   private past: Step[] = []; private future: Step[] = []
-  private composing = false; private late: string | null = null
+  private composing = false; private late: { was: string; text: string } | null = null
   private off: (() => void)[] = []
 
   constructor(root: HTMLElement) {
@@ -30,7 +30,7 @@ export class Editor {
     const on = <K extends keyof HTMLElementEventMap>(what: K, fn: (e: HTMLElementEventMap[K]) => void) => { root.addEventListener(what, fn); this.off.push(() => root.removeEventListener(what, fn)) }
     on('beforeinput', e => this.beforeInput(e as InputEvent)); on('input', () => { if (!this.composing) this.read() }); on('keydown', e => this.key(e)); on('paste', e => this.paste(e))
     on('compositionstart', () => { const [a, b] = this.range(); if (a.line !== b.line) this.apply(remove(this.lines, a, b)); this.composing = true })
-    on('compositionend', () => { this.composing = false; this.read(); if (this.late !== null) { const t = this.late; this.late = null; this.setText(t) } })
+    on('compositionend', () => { this.composing = false; this.read(); const l = this.late; this.late = null; if (l) { const t = merge(l.was, this.text(), l.text); this.setText(t); if (t !== l.text) this.onText(t) } })
     on('copy', e => this.copy(e)); on('cut', e => { if (this.copy(e)) { const [a, b] = this.range(); this.apply(remove(this.lines, a, b)) } })
     on('dragstart', e => { if (!(e.target as Element).closest?.('.pic')) e.preventDefault() })
     on('mousedown', e => this.press(e)); on('blur', () => this.onStyle(null))
@@ -172,11 +172,12 @@ export class Editor {
 
   /** Someone else's version, or one from another tab. The caret stays with the words around it. */
   setText(text: string) {
-    if (this.composing) { this.late = text; return }
+    if (this.composing) { this.late = { was: this.late?.was ?? this.text(), text }; return }
     const was = this.text()
     if (text === was) return
     let [a, b] = this.last.map(s => offsetOf(this.lines, s))
-    const follow = (o: number) => { let by = 0; for (const s of splices(was, text)) { if (s.end <= o) by += s.put.length - (s.end - s.at); else if (s.at < o) return s.at + by } return o + by }
+    // A new line below the one being written stays below it.
+    const follow = (o: number) => { let by = 0; for (const s of splices(was, text)) { if (s.at === o && s.end === o && s.put.startsWith('\n')) break; if (s.end <= o) by += s.put.length - (s.end - s.at); else if (s.at < o) return s.at + by } return o + by }
     a = follow(a); b = follow(b)
     const here = this.focused()
     this.draw(parse(text))

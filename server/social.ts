@@ -25,7 +25,7 @@ const MUTED: Muted[] = ['no', 'pings', 'all']
 const MAX_PINS = 50
 const outgoing = z.object({
   body: words.default(''),
-  attachment: z.union([z.object({ file: z.string().max(40), explicit: z.boolean().optional() }), z.object({ gif }), z.object({ art: sharedArt }), z.object({ list: z.number().int().positive() }), z.object({ room: z.number().int().positive() }), z.object({ album: z.number().int().positive() }), z.object({ drawing: z.number().int().positive() }), z.object({ countdown: z.number().int().positive() }), z.object({ game: z.number().int().positive() }), z.object({ tier: z.number().int().positive() }), z.object({ duel: z.number().int().positive() }), z.object({ desk: z.number().int().positive() }), z.object({ poll })]).optional(),
+  attachment: z.union([z.object({ file: z.string().max(40), thumb: z.string().max(40).optional(), explicit: z.boolean().optional() }), z.object({ gif }), z.object({ art: sharedArt }), z.object({ list: z.number().int().positive() }), z.object({ room: z.number().int().positive() }), z.object({ album: z.number().int().positive() }), z.object({ drawing: z.number().int().positive() }), z.object({ countdown: z.number().int().positive() }), z.object({ game: z.number().int().positive() }), z.object({ tier: z.number().int().positive() }), z.object({ duel: z.number().int().positive() }), z.object({ desk: z.number().int().positive() }), z.object({ poll }), z.object({ sticker: z.string().max(40) }), z.object({ tour: z.number().int().positive() })]).optional(),
   replyTo: z.number().int().positive().optional(),
 }).refine(m => m.body || m.attachment, 'Write something first.')
 const oneEmoji = new RegExp('^\\p{RGI_Emoji}$', 'v')
@@ -52,7 +52,7 @@ function toMessages(db: DB, rows: any[]): Message[] {
   }))
 }
 
-export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: number, conversationId: number) => Attachment; release: (src: string) => void }, discordFriends: () => boolean) {
+export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: number, conversationId: number, thumb?: string) => Attachment; release: (a: { src: string; thumb?: string }) => void }, discordFriends: () => boolean) {
   const r = Router()
   const limitMessages = rateLimiter(15, 10_000, 'You’re sending messages very fast. Take a breath and try again.')
   const limitRequests = rateLimiter(30, 3600_000, 'That’s a lot of friend requests. Try again in an hour.')
@@ -308,7 +308,10 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     const members = memberIds(db, c.id)
     requireWritable(c, me, members)
     if (replyTo && !messageIn(c.id, replyTo)) throw new HttpError(404, 'The message you’re replying to is gone.')
-    const attachment: Attachment | null = !a ? null : 'file' in a ? { ...files.claim(a.file, me, c.id), ...(a.explicit && { explicit: true }) } : 'gif' in a ? { kind: 'gif', ...a.gif } : 'list' in a ? invite('list', a.list, me) : 'room' in a ? invite('room', a.room, me) : 'album' in a ? invite('album', a.album, me) : 'drawing' in a ? invite('drawing', a.drawing, me) : 'countdown' in a ? invite('countdown', a.countdown, me) : 'game' in a ? invite('game', a.game, me) : 'tier' in a ? invite('tier', a.tier, me) : 'duel' in a ? invite('duel', a.duel, me) : 'desk' in a ? invite('desk', a.desk, me) : 'poll' in a ? { kind: 'poll', ...a.poll } : { kind: 'art', src: a.art.thumb, link: a.art.url, w: a.art.w, h: a.art.h, title: `${a.art.title} by ${a.art.artist}`.slice(0, 300), art: a.art, ...(a.art.explicit && { explicit: true }) }
+    const attachment: Attachment | null = !a ? null : 'file' in a ? { ...files.claim(a.file, me, c.id, a.thumb), ...(a.explicit && { explicit: true }) } : 'gif' in a ? { kind: 'gif', ...a.gif } : 'list' in a ? invite('list', a.list, me) : 'room' in a ? invite('room', a.room, me) : 'album' in a ? invite('album', a.album, me) : 'drawing' in a ? invite('drawing', a.drawing, me) : 'countdown' in a ? invite('countdown', a.countdown, me) : 'game' in a ? invite('game', a.game, me) : 'tier' in a ? invite('tier', a.tier, me) : 'duel' in a ? invite('duel', a.duel, me) : 'desk' in a ? invite('desk', a.desk, me) : 'poll' in a ? { kind: 'poll', ...a.poll } : 'sticker' in a ? hub.sticker(a.sticker, me) : 'tour' in a ? { ...invite('desk', a.tour, me), kind: 'tour', title: hub.startTour(a.tour, me) } as Attachment : { kind: 'art', src: a.art.thumb, link: a.art.url, w: a.art.w, h: a.art.h, title: `${a.art.title} by ${a.art.artist}`.slice(0, 300), art: a.art, ...(a.art.explicit && { explicit: true }) }
+    res.status(201).json(put(c, me, members, body, attachment, replyTo))
+  })
+  function put(c: any, me: number, members: number[], body: string, attachment: Attachment | null = null, replyTo?: number): Message {
     const to = pings(c, body, me, members)
     const [message] = toMessages(db, [db.prepare('INSERT INTO messages (conversation_id, user_id, body, attachment, reply_to, mentions, everyone, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *')
       .get(c.id, me, body, attachment && JSON.stringify(attachment), replyTo ?? null, to.ids, to.everyone, Date.now())])
@@ -316,12 +319,14 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     const from = toUser(findUser(db, me))
     hub.send(members, { t: 'message', message, from })
     tell(c, message, from)
-    res.status(201).json(message)
-  })
+    hub.sent(c, message)
+    return message
+  }
+  hub.say = (id, me, body) => { const c = membership(id, me), members = memberIds(db, c.id); requireWritable(c, me, members); put(c, me, members, body) }
   /** Tells those who may not be looking: a line under the bell for pings and invitations, and a notification for pings and private messages. */
   function tell(c: any, m: Message, from: User) {
     const go = c.desk_id ? `desk:${c.desk_id}` : `chat:${c.id}`, a = m.attachment, thing = a && a.kind in NOUN ? (a as { kind: JointKind; title: string }) : null
-    const text = inWords(m.body).slice(0, 200) || (a ? `Sent ${thing ? `an invitation: ${thing.title}` : a.kind === 'poll' ? 'a poll' : a.kind === 'gif' ? 'a GIF' : a.kind === 'video' ? 'a video' : 'a picture'}` : '')
+    const text = inWords(m.body).slice(0, 200) || (a ? `Sent ${thing ? `an invitation: ${thing.title}` : a.kind === 'poll' ? 'a poll' : a.kind === 'gif' ? 'a GIF' : a.kind === 'video' ? 'a video' : a.kind === 'sticker' ? 'a sticker' : a.kind === 'tour' ? `an invitation to a tour: ${a.title}` : 'a picture'}` : '')
     const what = c.type === 'dm' ? '' : c.desk_id ? (db.prepare('SELECT name FROM desks WHERE id = ?').get(c.desk_id) as any)?.name ?? '' : c.name
     for (const { id, muted } of db.prepare('SELECT user_id id, muted FROM members WHERE conversation_id = ?1 AND user_id != ?2 AND user_id NOT IN (SELECT user_id FROM barred WHERE other = ?2)').all(c.id, from.id) as any[]) {
       if (MUTED[muted] === 'all') continue
@@ -399,7 +404,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
       db.prepare('UPDATE messages SET reply_to = NULL WHERE reply_to = ?').run(row.id)
     })
     const a = row.attachment && JSON.parse(row.attachment) as Attachment
-    if (a && (a.kind === 'image' || a.kind === 'video')) files.release(a.src)
+    if (a && (a.kind === 'image' || a.kind === 'video')) files.release(a)
     hub.send(memberIds(db, c.id), { t: 'message-gone', conversationId: c.id, messageId: row.id })
     // The bell shouldn't keep what it said.
     for (const id of JSON.parse(row.mentions ?? '[]')) hub.unnotify(id, `chat:${c.id}`)

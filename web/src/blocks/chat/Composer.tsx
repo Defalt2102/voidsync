@@ -2,7 +2,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { BarChart3, EyeOff, Film, Image, Pencil, Plus, Reply, SendHorizontal, Smile, X } from 'lucide-react'
+import { BarChart3, EyeOff, Film, Image, Pencil, Plus, Reply, SendHorizontal, Smile, Footprints, Sticker, X } from 'lucide-react'
 import { EVERYONE } from '../../../../shared/mentions.ts'
 import type { Gif, Message, Outgoing, Pic, User } from '../../../../shared/types.ts'
 import { EmojiPicker } from '../../components/EmojiPicker.tsx'
@@ -15,16 +15,19 @@ import { sendLive } from '../../lib/live.ts'
 import type { Spot } from '../../lib/popover.ts'
 import { imageUrl } from '../../lib/remoteImage.ts'
 import { picture } from '../../lib/save.ts'
-import { filesIn, prepare, upload } from '../../lib/upload.ts'
+import { filesIn, prepare, smallCopy, upload } from '../../lib/upload.ts'
 import { useSession } from '../../state/session.ts'
 import { editMessage, gist, sendMessage } from '../../state/social.ts'
+import { isStacked, useBoard } from '../../state/board.ts'
+import { deskId, desks } from '../../state/desks.ts'
+import { startTour } from '../../state/tours.ts'
 import { sendNote } from '../../state/notes.ts'
 import { toast } from '../../state/ui.ts'
 import { encode, findEmotes, typed } from '../../state/emotes.ts'
 import { matching, Mentions, typing, type Choice } from './Mentions.tsx'
 import { postIn, type XPost } from '../../lib/posts.ts'
 import { XLogo } from '../XLogo.tsx'
-import { GifPicker } from './GifPicker.tsx'
+import { GifPicker, type Tab } from './GifPicker.tsx'
 import { PollForm } from './Poll.tsx'
 import { openMenu } from '../../lib/menu.ts'
 import { inWords } from '../../../../shared/emotes.ts'
@@ -40,7 +43,7 @@ export function Composer({ chatId, people, everyone, focus, reply, replyName, ed
   const [emoji, setEmoji] = useState<Spot | null>(null)
   const [text, setText] = useDraft(`${room ? 'room' : 'chat'}-${chatId}`)
   const [items, setItems] = useState<Item[]>([])
-  const [gifs, setGifs] = useState(false), [poll, setPoll] = useState(false)
+  const [gifs, setGifs] = useState<Tab | boolean>(false), [poll, setPoll] = useState(false)
   const [sending, setSending] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null), file = useRef<HTMLInputElement>(null)
   const live = useRef(items)
@@ -71,8 +74,11 @@ export function Composer({ chatId, people, everyone, focus, reply, replyName, ed
         const key = ++keys, stop = new AbortController()
         setItems(all => [...all, { key, preview: r.preview, video: r.video, part: 0, explicit, stop }])
         try {
-          const { id } = await upload<{ id: string }>('POST', `/${room ? 'rooms' : 'conversations'}/${chatId}/files?w=${r.w}&h=${r.h}`, r.blob, part => patch(key, { part }), stop.signal)
-          patch(key, { part: 1, out: { file: id } })
+          const send = (b: Blob, w: number, h: number, part?: (n: number) => void) => upload<{ id: string }>('POST', `/${room ? 'rooms' : 'conversations'}/${chatId}/files?w=${w}&h=${h}`, b, part, stop.signal)
+          const { id } = await send(r.blob, r.w, r.h, part => patch(key, { part })), small = r.video ? null : await smallCopy(r)
+          // Without one, the picture itself is shown.
+          const thumb = small && await send(small.blob, small.w, small.h).then(f => f.id, () => undefined)
+          patch(key, { part: 1, out: { file: id, ...(thumb && { thumb }) } })
         } catch (e) { if (!stop.signal.aborted) { remove(key); throw e } }
       } catch (e) { toast(errorText(e)) }
     }))
@@ -145,6 +151,17 @@ export function Composer({ chatId, people, everyone, focus, reply, replyName, ed
     const { id, title, src, thumb, w, h } = g
     post(chatId, '', { gif: { id, title, src, thumb, w, h } }, to?.id).then(() => gifSent(g, q), e => { onReply(to); toast(errorText(e)) })
   }
+  function sendSticker(id: string) {
+    const to = reply
+    onReply(null); setGifs(false); focusBox(); onSent()
+    post(chatId, '', { sticker: id }, to?.id).catch(e => { onReply(to); toast(errorText(e)) })
+  }
+  /** Everything behind the plus. Tours need a shared board, and room to move on it. */
+  function plus(by: Element) {
+    const all = Object.values(desks.use.getState().all), now = all.find(d => d.id === deskId(useBoard.getState().board)), tour = (d: number) => startTour(chatId, d).then(onSent, e => toast(errorText(e)))
+    openMenu(by, [{ label: 'Image or video', icon: Image, run: () => file.current!.click() }, { label: 'Sticker', icon: Sticker, run: () => { setPoll(false); setGifs('stickers') } }, { label: 'Poll', icon: BarChart3, run: () => { setGifs(false); setPoll(true) } }],
+      isStacked() || !all.length ? [] : [{ label: now ? `Give a tour of ${now.name}` : 'Give a tour of a board', icon: Footprints, ...(now ? { run: () => tour(now.id) } : { more: all.map(d => ({ label: d.name, icon: Footprints, run: () => tour(d.id) })) }) }])
+  }
   function insert(picked: string) {
     const e = typed(picked)
     const el = box.current!, at = el.selectionStart + e.length
@@ -154,7 +171,7 @@ export function Composer({ chatId, people, everyone, focus, reply, replyName, ed
 
   return (
     <div className="compose">
-      <AnimatePresence>{gifs && <GifPicker key="gifs" onPick={sendGif} onClose={() => { setGifs(false); focusBox() }} />}</AnimatePresence>
+      <AnimatePresence>{gifs && <GifPicker key={String(gifs)} first={gifs === true ? undefined : gifs} onPick={sendGif} onSticker={sendSticker} onClose={() => { setGifs(false); focusBox() }} />}</AnimatePresence>
       {poll && <PollForm onClose={() => { setPoll(false); focusBox() }} onSend={p => {
         setPoll(false); focusBox(); onSent()
         const to = reply
@@ -175,8 +192,8 @@ export function Composer({ chatId, people, everyone, focus, reply, replyName, ed
         </motion.li>))}</AnimatePresence></ul>}
       <form className="composer" onSubmit={e => { e.preventDefault(); void send() }}>
         {room ? <IconButton label="Add a picture or video" onClick={() => file.current!.click()}><Image size={18} /></IconButton>
-          : <IconButton label="Add something" disabled={!!editing} onClick={e => openMenu(e.currentTarget, [{ label: 'Image or video', icon: Image, run: () => file.current!.click() }, { label: 'Poll', icon: BarChart3, run: () => { setGifs(false); setPoll(true) } }])}><Plus size={19} /></IconButton>}
-        <button disabled={!!editing} type="button" className={`gif-btn ${gifs ? 'on' : ''}`} aria-expanded={gifs} onClick={() => { setPoll(false); setGifs(!gifs) }}>GIF</button>
+          : <IconButton label="Add something" disabled={!!editing} onClick={e => plus(e.currentTarget)}><Plus size={19} /></IconButton>}
+        <button disabled={!!editing} type="button" className={`gif-btn ${gifs ? 'on' : ''}`} aria-expanded={!!gifs} onClick={() => { setPoll(false); setGifs(!gifs) }}>GIF</button>
         <IconButton label="Add an emoji" aria-expanded={!!emoji} onMouseDown={e => { e.preventDefault(); focusBox() }} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setEmoji(emoji ? null : { x: r.x, y: r.y - 380, by: e.currentTarget }) }}><Smile size={18} /></IconButton>
         <input ref={file} type="file" hidden multiple accept="image/png,image/jpeg,image/gif,image/webp,image/avif,video/*,.mp4,.m4v,.mov,.webm,.mkv,.avi" onChange={e => { void add([...e.target.files!]); e.target.value = ''; focusBox() }} />
         <textarea ref={box} rows={1} value={text} maxLength={most} placeholder={editing ? 'Edit your message' : room ? 'Message the room' : 'Message'} aria-label="Message" aria-controls={names.length ? 'mentions' : undefined} aria-activedescendant={names.length ? `mention-${active}` : undefined}

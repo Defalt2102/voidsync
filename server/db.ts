@@ -231,6 +231,22 @@ export function openDb(path: string): DB {
       name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, data TEXT NOT NULL, created INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS templates_user ON templates(user_id);
+    CREATE TABLE IF NOT EXISTS themes (
+      id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, data TEXT NOT NULL, open INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS sticker_packs (
+      id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL, created INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS stickers (
+      id TEXT PRIMARY KEY, pack_id INTEGER NOT NULL REFERENCES sticker_packs(id) ON DELETE CASCADE,
+      name TEXT NOT NULL, w INTEGER NOT NULL, h INTEGER NOT NULL, gone INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS sticker_keeps (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, pack_id INTEGER NOT NULL REFERENCES sticker_packs(id) ON DELETE CASCADE,
+      created INTEGER NOT NULL, PRIMARY KEY (user_id, pack_id)
+    );
     CREATE TABLE IF NOT EXISTS strokes (
       n INTEGER PRIMARY KEY AUTOINCREMENT,
       drawing_id INTEGER NOT NULL REFERENCES drawings(id) ON DELETE CASCADE,
@@ -296,7 +312,7 @@ export function openDb(path: string): DB {
   // The chat of a shared board. Its people are always those on the board, see desks.ts.
   // `closed` groups: only the owner adds people. `code` lets others join.
   add('conversations', { desk_id: 'INTEGER REFERENCES desks(id) ON DELETE CASCADE', code: 'TEXT', closed: 'INTEGER NOT NULL DEFAULT 0' })
-  add('files', { gallery_id: 'INTEGER REFERENCES gallerys(id) ON DELETE CASCADE', room_id: 'INTEGER REFERENCES rooms(id) ON DELETE CASCADE' })
+  add('files', { gallery_id: 'INTEGER REFERENCES gallerys(id) ON DELETE CASCADE', room_id: 'INTEGER REFERENCES rooms(id) ON DELETE CASCADE', /* `back` for a background, `sticker` for a sticker. */ role: 'TEXT' })
   add('games', { state: 'TEXT' })
   add('tiers', { rows: 'TEXT' })
   add('duels', { state: 'TEXT' })

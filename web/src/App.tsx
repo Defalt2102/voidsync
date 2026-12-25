@@ -13,11 +13,15 @@ import { ProfileCard } from './components/ProfileCard.tsx'
 import { QuickSearch } from './components/QuickSearch.tsx'
 import { Renew } from './components/Renew.tsx'
 import { SendTo } from './components/SendTo.tsx'
+import { Connections } from './components/Connections.tsx'
 import { SidePanel } from './components/SidePanel.tsx'
 import { Sky } from './components/Sky.tsx'
 import { useLooking } from './components/Shared.tsx'
 import { Templates } from './components/Templates.tsx'
 import { Toasts } from './components/Toasts.tsx'
+import { TryingOn } from './components/Themes.tsx'
+import { TourStrip } from './components/TourStrip.tsx'
+import { LiveStrip } from './components/LiveStrip.tsx'
 import { TopBar } from './components/TopBar.tsx'
 import { Viewer } from './components/Viewer.tsx'
 import { VoidDock } from './components/VoidDock.tsx'
@@ -35,7 +39,7 @@ import { loadGifs } from './state/gifs.ts'
 import { loadLibrary } from './state/library.ts'
 import { loadNotices, useNotices } from './state/notices.ts'
 import { useRadio } from './state/radio.ts'
-import { boot, useSession } from './state/session.ts'
+import { boot, useSession, worn } from './state/session.ts'
 import { loadSocial, useDeskUnread, useUnread } from './state/social.ts'
 import { toast } from './state/ui.ts'
 
@@ -60,7 +64,7 @@ export function App() {
     for (const load of [loadBoard, loadLibrary, loadSocial, loadAlbums, loadGifs, loadEmotes, loadNotices]) load().catch(e => toast(errorText(e)))
   }, [id])
 
-  const still = useSession(s => s.look.calm)
+  const still = useSession(s => worn(s).calm)
   // A file dropped beside a chat shouldn't replace the page.
   useEffect(() => {
     const keep = (e: DragEvent) => { if (!e.defaultPrevented && e.dataTransfer?.types.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'none' } }
@@ -70,7 +74,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion={still ? 'always' : 'user'}>
-      {id ? <><Canvas /><TopBar /><VoidDock /><Places /><Tuner /><Templates /><QuickSearch /><SidePanel /><Lightbox /><Viewer /><WhatsNew /><Welcome /><SendTo /><Renew /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
+      {id ? <><Canvas /><TopBar /><VoidDock /><div className="strips"><TryingOn /><TourStrip /><LiveStrip /></div><Places /><Tuner /><Templates /><QuickSearch /><SidePanel /><Lightbox /><Viewer /><WhatsNew /><Welcome /><SendTo /><Connections /><Renew /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
         <main className="offline"><p>{error}</p><button className="btn primary" onClick={() => void boot()}>Try again</button></main>
       )}
       <Toasts />

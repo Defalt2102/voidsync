@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { discordReady } from './discord.ts'
 import { maxUpload } from './files.ts'
 import { HttpError, parse } from './http.ts'
-import { autocomplete } from '../sources/danbooru.ts'
+import { autocomplete, otherNames } from '../sources/danbooru.ts'
 import { looks } from '../sources/looks.ts'
 import { autocomplete as onGelbooru } from '../sources/gelbooru.ts'
 import { danbooruImage, gelbooruImage, pixivImage, passOn } from './image.ts'
@@ -35,6 +35,7 @@ export function feedRoutes(feeds: Feeds | null, isDemo: boolean, closed: () => b
     res.json(isDemo ? demo.tagHits(q) : await find(q))
   })
 
+  r.get('/danbooru/names', async (req, res) => { const tag = parse(z.string().trim().min(1).max(200), req.query.tag); res.json(isDemo ? [] : await otherNames(tag)) })
   // For guessing characters.
   r.get('/danbooru/looks', async (req, res) => {
     const text = z.string().trim().max(300), many = z.preprocess(v => (v === undefined ? [] : Array.isArray(v) ? v : [v]), z.array(text).max(8))

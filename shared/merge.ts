@@ -31,7 +31,9 @@ export function splices(a: string, b: string): Splice[] {
 export function merge(base: string, mine: string, theirs: string): string {
   if (mine === base || mine === theirs) return theirs
   if (theirs === base) return mine
-  const a = splices(base, theirs), same = (s: Splice) => a.some(t => t.at === s.at && t.end === s.end && t.put === s.put), all = [...a, ...splices(base, mine).filter(s => !same(s))].sort((s, t) => s.at - t.at)
+  const a = splices(base, theirs), same = (s: Splice) => a.some(t => t.at === s.at && t.end === s.end && t.put === s.put), below = (s: Splice) => Number(s.put.startsWith('\n'))
+  // In the same spot, what's added to the line comes before new lines below it.
+  const all = [...a, ...splices(base, mine).filter(s => !same(s))].sort((s, t) => s.at - t.at || below(s) - below(t))
   let out = '', pos = 0
   for (const s of all) {
     if (s.at > pos) { out += base.slice(pos, s.at); pos = s.at }
@@ -40,3 +42,5 @@ export function merge(base: string, mine: string, theirs: string): string {
   }
   return out + base.slice(pos)
 }
+/** One more line at the end. Whoever is writing there goes on where they are, so an empty line stays the last one. The same line isn't added twice in a row. */
+export const withLine = (text: string, line: string) => (text.trimEnd().split('\n').at(-1) === line ? text : !text || text.endsWith('\n') ? `${text}${line}\n` : `${text}\n${line}`)

@@ -9,7 +9,7 @@ const coord = z.number().finite().min(-1e6).max(1e6)
 export const block = z.object({
   id: z.string().min(1).max(40),
   // Pages opened before 1.57 still send the release tracker, which the watchlist took in.
-  type: z.preprocess(t => (t === 'releases' ? 'watchlist' : t), z.enum(['danbooru', 'gelbooru', 'pixiv', 'twitter', 'news', 'streams', 'video', 'chat', 'deskchat', 'saved', 'note', 'clock', 'checklist', 'room', 'group', 'activity', 'draw', 'calendar', 'radio', 'countdown', 'pick', 'guess', 'gallery', 'frame', 'bot', 'tiers', 'duel', 'slides', 'palette', 'watchlist', 'birthdays', 'season', 'suggest'])),
+  type: z.preprocess(t => (t === 'releases' ? 'watchlist' : t), z.enum(['danbooru', 'gelbooru', 'pixiv', 'twitter', 'news', 'streams', 'video', 'chat', 'deskchat', 'saved', 'note', 'clock', 'checklist', 'room', 'group', 'activity', 'draw', 'calendar', 'radio', 'countdown', 'pick', 'guess', 'gallery', 'frame', 'bot', 'tiers', 'duel', 'slides', 'palette', 'watchlist', 'birthdays', 'season', 'suggest', 'character', 'stream', 'patchnotes'])),
   x: coord, y: coord, w: z.number().min(100).max(20000), h: z.number().min(80).max(20000), z: z.number().int(),
   title: z.string().max(60).optional(),
   accent: z.string().max(20).optional(),
@@ -49,13 +49,13 @@ export function board(db: DB, hub: Hub) {
   const r = Router()
 
   r.get('/board', (req, res) => {
-    res.json((db.prepare('SELECT data FROM blocks WHERE user_id = ?').all(req.user.id) as any[]).map(b => JSON.parse(b.data)).filter(b => b.type !== 'bot' || req.user.admin))
+    res.json((db.prepare('SELECT data FROM blocks WHERE user_id = ?').all(req.user.id) as any[]).map(b => JSON.parse(b.data)).filter(b => (b.type !== 'bot' && b.type !== 'stream') || req.user.admin))
   })
   // Per-block patches, so two devices editing different blocks never overwrite each other.
   r.patch('/board', (req, res) => {
     const patch = parse(z.object({ upsert: z.array(block).max(MAX_AT_ONCE), remove: z.array(z.string().max(40)).max(MAX_AT_ONCE) }), req.body)
     const me = req.user.id
-    if (!req.user.admin && patch.upsert.some(b => b.type === 'bot')) throw new HttpError(403, 'Only admins can use this block.')
+    if (!req.user.admin && patch.upsert.some(b => b.type === 'bot' || b.type === 'stream')) throw new HttpError(403, 'Only admins can use this block.')
     if (patch.upsert.some(b => b.type === 'deskchat')) throw new HttpError(400, 'A Shared-Chat only works on a shared board.')
     tx(db, () => {
       const del = db.prepare('DELETE FROM blocks WHERE user_id = ? AND id = ?')

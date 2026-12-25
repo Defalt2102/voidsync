@@ -10,6 +10,11 @@ body:is(.moving, .grabbed) iframe { pointer-events: none }
 
 #ghost { position: absolute; border-radius: 18px; border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); opacity: 0; z-index: 1; transition: transform .22s var(--ease), width .22s var(--ease), height .22s var(--ease), opacity .2s; pointer-events: none }
 #ghost.on { opacity: .8 }
+#guides { position: absolute; z-index: 99999; pointer-events: none }
+#guides i { position: absolute; border-radius: 9px; background: var(--accent); box-shadow: 0 0 8px var(--accent) }
+:is(.block, .mat).locked > .grip { display: none }
+:is(.block, .mat).locked :is(.block-head, .mat-head) { cursor: default }
+:is(.block-head, .mat-head) .lock { color: var(--accent); opacity: .8 }
 .frame-coming { position: absolute; display: grid; place-content: center; padding: 20px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); animation: fade .3s; pointer-events: none }
 .frame-coming progress { width: 120px }
 
