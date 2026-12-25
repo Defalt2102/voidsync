@@ -1,5 +1,18 @@
 # Release notes
 
+## 1.68.0
+
+### The void, sorted
+- **Blocks stand on six shelves**, by what you’re after: art, making, watching, friends, every day, VoidSync
+  - Only icons and names. Point at one, and the line below says what it’s for
+- **Just start typing** to find a block, then press Enter to add it
+- **On phones, one shelf at a time**, with a tab for each
+
+---
+
+### Fixed
+- **On phones, the bar with your blocks** had a stray border, and notices like “Trying on” lay on top of it
+
 ## 1.67.0
 
 ### The Windows program

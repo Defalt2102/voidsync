@@ -36,7 +36,7 @@ function Strip() {
   }, [ids])
   useEffect(() => { document.querySelector('.viewport')!.scrollTo({ left: 0, behavior: 'instant' }) }, [board])
   useEffect(() => { const b = bar.current?.querySelector<HTMLElement>('[aria-current=true]'); if (b) bar.current!.scrollTo({ left: b.offsetLeft - (bar.current!.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }) }, [at])
-  return <nav className="strip" aria-label="Blocks on this board" ref={bar}>{list.map(b => { const { icon: Icon } = registry[b.type]; return (
+  return <nav className="block-strip" aria-label="Blocks on this board" ref={bar}>{list.map(b => { const { icon: Icon } = registry[b.type]; return (
     <button key={b.id} type="button" aria-current={b.id === at} onClick={() => document.querySelector(`[data-block="${b.id}"]`)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })}><Icon size={15} />{b.title || meta[b.type].name}</button>) })}</nav>
 }
 

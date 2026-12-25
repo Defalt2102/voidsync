@@ -54,7 +54,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Phones: pages, bottom bar, chat (`PHONE` in `board.ts` and the same query in the CSS) | `web/src/components/Phone.tsx`, `web/src/styles/phone.css` |
 | Undo and redo | `web/src/state/history.ts` |
 | Quick search (Ctrl+K) | `web/src/components/QuickSearch.tsx` |
-| Block menu, dragging out of it | `web/src/components/VoidDock.tsx` |
+| Block menu, dragging out of it / which block stands on which shelf | `web/src/components/VoidDock.tsx`, `void-menu.css` / `shelves` in `web/src/blocks/meta.ts` |
 | Background of the canvas (dots, grid, stars), ripples | `web/src/lib/dots.ts` |
 | Sign-in screen and its sky | `web/src/components/AuthScreen.tsx`, `web/src/lib/starfield.ts` |
 | Scroll wheel zoom | `web/src/lib/wheelZoom.ts` |
@@ -148,7 +148,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | The Windows program (Electron), on the branch `desktop` only: never merge it into `main` | `desktop/README.md` says where things are, `.github/workflows/desktop.yml` builds it |
 | Accounts, cookies | `server/auth.ts`, `web/src/state/session.ts` |
 
-**New block:** add the type to `shared/types.ts` and `server/board.ts`, an entry in `blocks/meta.ts` and `blocks/registry.ts`, and one file in `blocks/`.
+**New block:** add the type to `shared/types.ts` and `server/board.ts`, an entry in `blocks/meta.ts` (also on one of its `shelves`) and `blocks/registry.ts`, and one file in `blocks/`.
 **New thing an arrow does:** an entry in `shared/wires.ts` puts it into the settings, the help, its search and the highlights. Then make it happen: in `server/wires.ts` with `find('<id>', people)`, or in `web/src/state/wires.ts` with `onward(block, '<id>')`. Arrows that exist already never start by themselves.
 **New source:** add the kind to `FeedKind`, a module in `sources/`, an entry in `sources/index.ts`, a sample in `server/demo.ts`, and its address in `extension/background.js` and `manifest.json`. Live updates then work by themselves.
 
