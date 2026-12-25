@@ -131,6 +131,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Stored files, avatars / favourite GIFs / sending big files in pieces (`PIECE`, proxies refuse more than 1 MB) | `server/files.ts` / `server/gifs.ts` / `/uploads` in `server/files.ts`, `inPieces` in `web/src/lib/upload.ts` |
 | Emotes from Discord servers (server / client) | `server/emotes.ts` (bot connection), `shared/emotes.ts` (how they're written) / `web/src/state/emotes.ts`, `web/src/components/Emote.tsx` |
 | Discord Bot Connection (`bot`): posting, schedule, token / the arrow's `folder`, which is what it posts from / the block | `server/discordbot.ts` (`voidsync.png` is the icon in the embed) / `shared/bots.ts`, `connect` in `web/src/state/arrows.ts` / `web/src/blocks/bot.tsx`, `web/src/state/bots.ts` |
+| The Windows program's new versions: getting them from GitHub with an admin's token, handing them out, telling the programs (`desktop` event) / the admin's part / downloading it | `server/desktop.ts` / `WindowsProgram` in `web/src/components/Admin.tsx` / `ForWindows` in `web/src/components/GetApp.tsx` |
 | Which blocks someone may add here | `offered` in `web/src/state/board.ts` |
 | Discord linking / its benefits, shown once per account / using the Discord picture | `server/discord.ts`, `web/src/components/Accounts.tsx` / `web/src/components/DiscordOffer.tsx` / `web/src/lib/discord.ts`, `ProfilePicture.tsx` |
 | What others see of a user | `server/users.ts` |
@@ -167,7 +168,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 - The server runs TypeScript without a build step: no enums, no parameter properties, `.ts` in imports, `import type` for types.
 - Danbooru answers 403 to pictures inside other sites unless the referer is its own. Only the companion can set that, so without it `useWalled` (`remoteImage.ts`) explains instead of showing holes.
 - KLIPY is called from the browser only, never through the server or a cache. Its terms require it.
-- The server never fetches an address supplied by a user, except images and videos on `i.pximg.net`, `cdn.donmai.us` and `img*.gelbooru.com` (`server/image.ts`), the few fixed addresses in `server/relay.ts`, the browser makers' push services (`SERVICES` in `server/push.ts`), and Discord's API. Bot tokens stay in the database and never reach a browser. The relay never gets a key, cookie or sign-in.
+- The server never fetches an address supplied by a user, except images and videos on `i.pximg.net`, `cdn.donmai.us` and `img*.gelbooru.com` (`server/image.ts`), the few fixed addresses in `server/relay.ts`, the browser makers' push services (`SERVICES` in `server/push.ts`), Discord's API, and this project's own releases at `api.github.com` (`server/desktop.ts`). Bot tokens and the one for GitHub stay in the database and never reach a browser. The relay never gets a key, cookie or sign-in.
 
 Check with `npm run typecheck`, `npm test`, `npm run build`. `npm run demo` runs without outside sources.
 
