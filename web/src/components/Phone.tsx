@@ -3,7 +3,7 @@
  * Nothing about the layout is saved, so the canvas on a computer stays as it was arranged. The looks are in styles/phone.css.
  */
 import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { LayoutDashboard, LayoutTemplate, MessageCircle, MoreHorizontal, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { DoorOpen, LayoutDashboard, LayoutTemplate, MessageCircle, MoreHorizontal, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { meta } from '../blocks/meta.ts'
 import { registry, type ViewType } from '../blocks/registry.ts'
 import type { Block } from '../../../shared/types.ts'
@@ -48,7 +48,7 @@ function Places() {
         <ul className="desks">{boards.map((b, i) => <li key={b.id}>{naming === b.id
           ? <input autoFocus defaultValue={b.name} maxLength={30} aria-label="Name of the board" onBlur={e => { if (e.target.value.trim()) renameBoard(b.id, e.target.value.trim()); setNaming(null) }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
           : <><button type="button" className="btn ghost" aria-current={b.id === now} onClick={() => { switchBoard(b.id); close() }}><LayoutDashboard size={16} /><span>{b.name}</span></button>
-            <IconButton label={`More about ${b.name}`} onClick={e => openMenu(e.currentTarget, [{ label: 'Rename board', icon: Pencil, run: () => setNaming(b.id) }, i > 0 && { label: 'Delete board', icon: Trash2, more: [{ label: 'Delete it with its blocks', icon: Trash2, danger: true, run: () => removeBoard(b.id) }] }])}><MoreHorizontal size={18} /></IconButton></>}</li>)}</ul>
+            <IconButton label={`More about ${b.name}`} onClick={e => openMenu(e.currentTarget, [{ label: 'Rename board', icon: Pencil, run: () => setNaming(b.id) }, { label: 'Let a guest look', icon: DoorOpen, run: () => useUI.setState({ guests: b.id, places: false }) }, i > 0 && { label: 'Delete board', icon: Trash2, more: [{ label: 'Delete it with its blocks', icon: Trash2, danger: true, run: () => removeBoard(b.id) }] }])}><MoreHorizontal size={18} /></IconButton></>}</li>)}</ul>
         <div className="row"><button type="button" className="btn" onClick={() => { if (addBoard()) close() }}><Plus size={16} />New board</button><button type="button" className="btn" onClick={() => useUI.setState({ templates: true, places: false })}><LayoutTemplate size={16} />Templates</button></div>
         <h3>Shared boards</h3><SharedList />
       </div></section>

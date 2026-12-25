@@ -166,6 +166,11 @@ export interface Friend extends User { online: boolean }
 export interface Suggested extends User { mutual: number }
 /** A watchroom a friend is in. */
 export interface Watching { id: number; name: string; radio?: boolean }
+export interface GuestLink { board: string; token: string; until: number; by: number; watching: number }
+export interface GuestPic { src: string; thumb?: string; w: number; h: number; title: string; video?: true }
+/** A block as a guest gets it. `shows` is null for what isn't for guests. */
+export interface GuestBlock extends Pick<Block, 'id' | 'type' | 'x' | 'y' | 'w' | 'h' | 'z' | 'title' | 'accent'> { shows: { pics?: GuestPic[]; [part: string]: unknown } | null }
+export interface GuestView { name: string; by: string; until: number; blocks: GuestBlock[] }
 /** What money goes to in the Finance Planner. */
 export const MONEY_GROUPS = ['home', 'food', 'transport', 'subs', 'fun', 'health', 'shopping', 'other'] as const
 export type MoneyGroup = (typeof MONEY_GROUPS)[number]
@@ -422,6 +427,8 @@ export type ServerEvent =
   | { t: 'places'; keys: string[]; folder: number | null }
   /** The Finance Planner, only to whom it belongs. */
   | { t: 'finance'; id: string; item: MoneyItem | null }
+  /** A link that lets guests look at a board, see server/guests.ts. */
+  | { t: 'guests'; board: string; link: GuestLink | null }
   /** Note Delivery, see server/captures.ts. */
   | { t: 'capture'; capture: Capture } | { t: 'capture-gone'; id: number }
   | { t: 'gif'; id: string; gif: Gif | null }

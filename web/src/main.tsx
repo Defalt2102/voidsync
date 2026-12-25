@@ -7,13 +7,17 @@ import './styles/void.css'
 import './styles/auth.css'
 import './styles/overlays.css'
 import './styles/phone.css'
+import { lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import './lib/app.ts'
+import { part } from './lib/fresh.ts'
+import { GUEST } from './lib/guest.ts'
 import './lib/go.ts'
 import './lib/rest.ts'
 import './state/keys.ts'
 import { boot } from './state/session.ts'
 
-void boot()
-createRoot(document.getElementById('root')!).render(<App />)
+const root = createRoot(document.getElementById('root')!)
+if (GUEST) { const Guest = lazy(() => part(() => import('./components/Guest.tsx').then(m => ({ default: m.Guest })))); root.render(<Suspense><Guest /></Suspense>) }
+else { void boot(); root.render(<App />) }

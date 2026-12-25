@@ -1,5 +1,15 @@
 # Release notes
 
+## 1.74.0
+
+### Guest link
+- **Show a board to someone without an account.** The door beside your boards makes a link for one day
+  - They can only look. What you change shows up for them within seconds
+- **Notes, pictures, checklists, countdowns, tier lists, drawings and videos** are open to guests
+- **Everything else stays closed.** Chats, finances, names of members and pictures marked explicit never leave the server
+- **See how many are looking**, and end the link whenever you like
+  - On a shared board only its owner can make one, and everyone on it can see that it's there
+
 ## 1.73.0
 
 ### Gacha dailies, a new block

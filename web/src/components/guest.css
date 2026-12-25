@@ -1,0 +1,75 @@
+.guest-dialog { width: min(480px, calc(100vw - 24px)) }
+.guest-door { display: grid; gap: 14px; padding: 0 22px 22px }
+.guest-door header { margin: 0 -22px; padding-bottom: 0 }
+.guest-door .row { display: flex; gap: 8px }
+.guest-door .row input { flex: 1; min-width: 0; font-size: 13.5px }
+.guest-door .now { display: flex; align-items: center; gap: 8px; color: var(--dim) }
+.guest-dialog .guest-door ul { grid-template-columns: none; display: grid; gap: 7px; color: var(--dim); font-size: 14px }
+.guest-door li b { color: var(--ink); font-weight: 600 }
+.guest-door > .btn { justify-self: start }
+.guest { position: fixed; inset: 0; overflow: hidden; background: radial-gradient(circle at 1px 1px, var(--dot) 1.2px, transparent 1.6px) 0 0 / 24px 24px, var(--void) }
+.guest .g-view { position: absolute; inset: 0; cursor: grab; touch-action: none }
+.guest .g-view.panning { cursor: grabbing; user-select: none }
+.guest .g-world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0 }
+.guest .mat { transition: none }
+.guest .g-block { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden }
+.guest .g-block > header { flex: none; display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 15px; border-bottom: 1px solid var(--line) }
+.guest .g-block > header svg { color: var(--accent) }
+.guest .g-block h2 { font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.guest .closed { background: color-mix(in srgb, var(--surface) 55%, transparent); box-shadow: none; border-style: dashed }
+.guest .g-closed { height: 100%; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--dim); font-size: 14px }
+.guest .g-body { flex: 1; min-height: 0; cursor: auto }
+.guest .g-body > :is(iframe, video) { width: 100%; height: 100%; border: 0; display: block; background: #000 }
+.guest .g-note { padding: 14px 18px 20px; display: grid; align-content: start; gap: 3px; line-height: 1.55; overflow-wrap: anywhere }
+.guest .g-note h3 { font-size: 16px; margin-bottom: 6px }
+.guest .g-note .h1 { font: 400 23px/1.3 var(--display) }
+.guest .g-note .h2 { font-size: 19px; font-weight: 700 }
+.guest .g-note .h3 { font-size: 16px; font-weight: 700 }
+.guest .g-note .quote { padding-left: 13px; border-left: 3px solid var(--accent); color: var(--dim) }
+.guest .g-note a { color: var(--accent); text-decoration: underline }
+.guest .g-note code { padding: 1px 5px; border-radius: 6px; background: var(--raised); font-size: .92em }
+.guest .g-note hr { border: 0; border-top: 1px solid var(--line); margin: 9px 0; width: 100% }
+.guest .g-note img { width: 100%; height: auto; border-radius: 12px; margin: 5px 0 }
+.guest .g-note img.s { width: 34% }
+.guest .g-note img.m { width: 62% }
+.guest .g-note .li { display: block; padding-left: calc(27px + var(--in, 0) * 22px); position: relative }
+.guest .g-note .li > i { position: absolute; left: calc(var(--in, 0) * 22px); font-style: normal; color: var(--accent); min-width: 18px }
+.guest .g-note .todo > i { top: 4px; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 6px; border: 1.5px solid var(--dim) }
+.guest .g-note .todo.done { color: var(--dim); text-decoration: line-through }
+.guest .g-note .todo.done > i { background: var(--accent); border-color: transparent; color: var(--void) }
+.guest .g-wall { columns: 150px; column-gap: 8px; padding: 10px }
+.guest .g-wall :is(img, video) { width: 100%; height: auto; border-radius: 12px; margin-bottom: 8px; display: block; background: var(--raised) }
+.guest .g-frame { height: 100% }
+.guest .g-frame :is(img, video) { width: 100%; height: 100%; object-fit: contain; display: block }
+.guest .g-count, .guest .g-clock { height: 100%; display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center }
+.guest .g-count > div { display: flex; gap: 18px }
+.guest .g-count span, .guest .g-clock div { display: grid; justify-items: center }
+.guest :is(.g-count, .g-clock) b { font: 400 30px/1.2 var(--display); font-variant-numeric: tabular-nums }
+.guest :is(.g-count, .g-clock) small { color: var(--dim); font-size: 13px }
+.guest .g-clock { grid-template-columns: repeat(auto-fit, minmax(110px, auto)); gap: 16px }
+.guest .g-paper { width: 100%; height: 100%; object-fit: contain; display: block }
+.guest .g-tiers { display: grid; gap: 6px; padding: 10px }
+.guest .g-tiers > div { display: flex; gap: 6px; min-height: 64px; border-radius: 12px; background: var(--raised); overflow: hidden }
+.guest .g-tiers b { flex: none; width: 56px; display: grid; place-items: center; font: 400 18px/1 var(--display); color: var(--void); background: oklch(.78 .13 var(--h)) }
+.guest .g-tiers span { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; padding: 6px }
+.guest .g-tiers figure { width: 72px; font-size: 11.5px; line-height: 1.25; color: var(--dim) }
+.guest .g-tiers img { width: 72px; height: 72px; object-fit: cover; border-radius: 9px; display: block }
+.guest .g-tiers figcaption { max-height: 2.5em; overflow: hidden }
+.guest .g-shades { height: 100%; display: flex }
+.guest .g-shades i { flex: 1; display: grid; place-items: end center; padding-bottom: 12px; font-style: normal }
+.guest .g-shades span { padding: 3px 8px; border-radius: 99px; background: #000a; color: #fff; font-size: 12px }
+.guest .g-top { position: absolute; left: 50%; top: 16px; translate: -50% 0; display: flex; align-items: baseline; gap: 12px; padding: 11px 18px; max-width: calc(100vw - 24px) }
+.guest .g-top span { color: var(--dim); font-size: 13.5px }
+.guest .g-top em { color: var(--ember); font-style: normal; font-size: 13.5px }
+.guest .g-zoom { position: absolute; right: 16px; bottom: 16px; display: flex; padding: 5px }
+.guest .g-over { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; padding: 24px; pointer-events: none }
+.guest .g-over > * { pointer-events: auto }
+.guest .g-over h1 { font: 400 26px/1.2 var(--display) }
+.guest .g-over p, .guest .g-over svg { color: var(--dim) }
+@media (max-width: 720px) {
+  .guest .g-view { overflow-y: auto; touch-action: pan-y; padding: 92px 12px 24px }
+  .guest .g-world { position: static; width: auto; height: auto; transform: none !important; display: grid; gap: 12px }
+  .guest .g-block { position: static; translate: none !important; width: auto !important; max-height: 78vh }
+  .guest .mat, .guest .g-zoom { display: none }
+  .guest .g-top { flex-direction: column; gap: 0; align-items: center; white-space: nowrap }
+}
