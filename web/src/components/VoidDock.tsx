@@ -1,12 +1,64 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent as Key, type PointerEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { meta } from '../blocks/meta.ts'
+import { meta, shelves } from '../blocks/meta.ts'
+import { Seek } from '../blocks/chat/Seek.tsx'
 import { registry } from '../blocks/registry.ts'
+import { fits } from '../lib/crowd.ts'
 import type { BlockType } from '../../../shared/types.ts'
 import { ghost } from '../lib/ghost.ts'
 import { addBlock, isStacked, offered, spotAt, toWorld } from '../state/board.ts'
 import { useUI } from '../state/ui.ts'
 import { Void } from './Void.tsx'
+import './void-menu.css'
+
+/** The shelf shown last where only one fits. */
+let last = 0
+
+/** Everything at a glance, on shelves. What a block is for stands below, for the one being pointed at. Small screens show one shelf at a time. */
+function Menu({ carrying, carry, pick }: { carrying: boolean; carry: (e: PointerEvent, type: BlockType) => void; pick: (type: BlockType) => void }) {
+  const root = useRef<HTMLDivElement>(null), [q, setQ] = useState(''), [shelf, setShelf] = useState(last), [at, setAt] = useState<BlockType | null>(null)
+  const may = offered().filter(t => !isStacked() || (t !== 'group' && t !== 'chat')), seeking = !!q.trim()
+  const hit = (t: BlockType) => fits(q, meta[t].name, meta[t].blurb), named = (t: BlockType) => fits(q, meta[t].name)
+  const hits = seeking ? may.filter(hit).sort((a, b) => Number(named(b)) - Number(named(a))) : [], first = hits[0], told = at ?? first
+  // Typing finds a block right away. On a touchscreen that would only bring up the keyboard.
+  useEffect(() => { if (!matchMedia('(pointer: coarse)').matches) root.current?.querySelector('input')?.focus({ preventScroll: true }) }, [])
+  function keys(e: Key) {
+    const inField = e.target instanceof HTMLInputElement
+    if (e.key === 'Enter' && inField && first) return pick(first)
+    const down = e.key === 'ArrowDown', side = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!down && e.key !== 'ArrowUp' && !(side && !inField)) return
+    const rows = [...root.current!.querySelectorAll('section')].map(s => [...s.querySelectorAll<HTMLElement>('button:not(.out)')].filter(b => b.offsetParent)).filter(r => r.length)
+    const x = rows.findIndex(r => r.includes(e.target as HTMLElement)), y = rows[x]?.indexOf(e.target as HTMLElement) ?? -1, all = rows.flat()
+    e.preventDefault()
+    if (side) { const next = rows[x + side]; return next?.[Math.min(y, next.length - 1)].focus() }
+    const to = x < 0 ? (down ? 0 : -1) : all.indexOf(e.target as HTMLElement) + (down ? 1 : -1)
+    if (to < 0) root.current!.querySelector('input')!.focus(); else all[to]?.focus()
+  }
+  return (
+    <motion.div ref={root} className={`void-menu ${carrying ? 'carrying' : ''} ${seeking ? 'seeking' : ''}`} role="dialog" aria-label="Add a block" onKeyDown={keys} initial="hide" animate="show" exit="hide"
+      variants={{ show: { opacity: 1, scale: 1, y: 0, transition: { type: 'spring', stiffness: 380, damping: 28, staggerChildren: 0.03 } }, hide: { opacity: 0, scale: 0.3, y: 120, transition: { duration: 0.2 } } }}>
+      <Seek value={q} onChange={setQ} label="Find a block" />
+      <div className="tabs">{shelves.map((s, i) => <button key={s.name} type="button" aria-pressed={shelf === i} onClick={() => { last = i; setShelf(i); setQ('') }}>{s.name}</button>)}</div>
+      <div className="shelves" onPointerLeave={() => setAt(null)}>
+        {shelves.map((s, i) => (
+          <motion.section key={s.name} className={shelf === i ? 'on' : ''} aria-label={s.name} variants={{ show: { opacity: 1, y: 0 }, hide: { opacity: 0, y: 40, transition: { duration: 0.2 } } }}>
+            <h3>{s.name}</h3>
+            {s.types.filter(t => may.includes(t)).map(type => {
+              const { icon: Icon } = registry[type]
+              return (
+                <button key={type} type="button" className={seeking && !hit(type) ? 'out' : type === first ? 'first' : ''} aria-describedby={`about-${type}`}
+                  onPointerDown={e => carry(e, type)} onPointerEnter={() => setAt(type)} onFocus={() => setAt(type)} onBlur={() => setAt(null)} onClick={() => pick(type)}>
+                  <Icon size={18} /><b>{meta[type].name}</b><small id={`about-${type}`}>{meta[type].blurb}</small>
+                </button>
+              )
+            })}
+          </motion.section>
+        ))}
+      </div>
+      <p className="about" aria-live="polite">{seeking && !first ? 'No block fits that' : told ? <><b>{meta[told].name}</b> {meta[told].blurb}</> : 'Click a block to add it, or drag it to where you want it'}</p>
+    </motion.div>
+  )
+}
 
 /** Blocks come out of the void, and go back into it. */
 export function VoidDock() {
@@ -44,19 +96,7 @@ export function VoidDock() {
     <div className={`dock ${open ? 'open' : ''} ${drag ? 'hungry' : ''} ${drag?.over ? 'feeding' : ''}`}>
       <AnimatePresence>
         {open && (
-          <motion.div className={`palette ${carrying ? 'carrying' : ''}`} role="menu" aria-label="Add a block" initial="hide" animate="show" exit="hide"
-            variants={{ show: { opacity: 1, scale: 1, y: 0, transition: { type: 'spring', stiffness: 380, damping: 28, staggerChildren: 0.022 } }, hide: { opacity: 0, scale: 0.3, y: 120, transition: { duration: 0.2 } } }}>
-            {offered().filter(t => !isStacked() || (t !== 'group' && t !== 'chat')).map(type => {
-              const { icon: Icon } = registry[type]
-              return (
-                <motion.button key={type} role="menuitem" variants={{ show: { opacity: 1, y: 0, scale: 1 }, hide: { opacity: 0, y: 50, scale: 0.5 } }}
-                  onPointerDown={e => carry(e, type)}
-                  onClick={() => { if (carried.current) return; const { spot } = useUI.getState(); set(false); addBlock(type, {}, spot) }}>
-                  <Icon size={21} /><b>{meta[type].name}</b><small>{meta[type].blurb}</small>
-                </motion.button>
-              )
-            })}
-          </motion.div>
+          <Menu carrying={!!carrying} carry={carry} pick={type => { if (carried.current) return; const { spot } = useUI.getState(); set(false); addBlock(type, {}, spot) }} />
         )}
       </AnimatePresence>
       <button id="void" className="void-btn" aria-expanded={open} aria-label={open ? 'Close the block menu' : 'Add a block'} onClick={() => { useUI.setState({ places: false, chat: null }); set(!open) }}><Void /></button>

@@ -6,6 +6,7 @@ export type DemoId = 'light' | 'slim' | 'rest' | 'tiers' | 'duel' | 'slides' | '
 
 /** Without a title, the part stands right under its version. */
 export const which: Record<string, DemoId[]> = {
+  '1.68.0/The void, sorted': ['void'], '1.68.0/Fixed': ['fix'],
   '1.67.0/The Windows program': ['app'],
   '1.66.0/Calmer when you’re not looking': ['rest'],
   '1.65.0/Lighter on your computer': ['slim'], '1.65.0/Light mode': ['light'],

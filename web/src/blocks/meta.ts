@@ -40,4 +40,13 @@ export const meta: Record<BlockType, Meta> = {
   group: { name: 'Group', blurb: 'A mat to keep blocks together', w: 720, h: 528, minW: 240, minH: 144, config: {} },
   clock: { name: 'Clock', blurb: 'Your time and other cities', w: 312, h: 168, minW: 216, minH: 144, config: { zones: ['Asia/Tokyo'] } },
 }
-export const blockOrder: BlockType[] = ['danbooru', 'gelbooru', 'pixiv', 'twitter', 'streams', 'calendar', 'season', 'watchlist', 'news', 'video', 'room', 'radio', 'chat', 'deskchat', 'activity', 'stream', 'saved', 'gallery', 'frame', 'slides', 'palette', 'character', 'pick', 'tiers', 'duel', 'draw', 'guess', 'checklist', 'countdown', 'birthdays', 'note', 'clock', 'suggest', 'patchnotes', 'bot', 'group']
+/** The block menu, sorted by what someone is after. Every block stands in one of these, and all other lists of blocks follow this order. */
+export const shelves: { name: string; types: BlockType[] }[] = [
+  { name: 'Find art', types: ['danbooru', 'gelbooru', 'pixiv', 'saved', 'pick', 'slides'] },
+  { name: 'Make and show', types: ['gallery', 'frame', 'draw', 'character', 'palette', 'tiers'] },
+  { name: 'Watch and listen', types: ['streams', 'calendar', 'video', 'room', 'radio', 'watchlist', 'season', 'stream'] },
+  { name: 'With friends', types: ['chat', 'deskchat', 'activity', 'birthdays', 'guess', 'duel'] },
+  { name: 'Every day', types: ['twitter', 'news', 'note', 'checklist', 'countdown', 'clock'] },
+  { name: 'VoidSync', types: ['group', 'suggest', 'patchnotes', 'bot'] },
+]
+export const blockOrder = shelves.flatMap(s => s.types)
