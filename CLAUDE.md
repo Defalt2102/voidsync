@@ -109,7 +109,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Art duels, lobby for five (server / client) | `server/duels.ts` / `web/src/state/duels.ts`, `web/src/blocks/duel.tsx` |
 | Slideshow, in step on shared boards (`run`, `show`, `by` in its config) | `web/src/blocks/slides.tsx`, `web/src/lib/clock.ts` (the server's clock) |
 | Moodboard palette: the block, Windows theme / finding colours | `web/src/blocks/palette.tsx` (root class `.shades`) / `web/src/lib/colour.ts` |
-| Character sheets: each field is a config key of its own, pictures lie in a gallery like a note's | `web/src/blocks/character.tsx` |
+| Character sheets: each field is a config key of its own (the ones everyone has: `FIXED`; own ones: `own:<id>`), pictures lie in a gallery like a note's | `web/src/blocks/character.tsx` |
 | Watchlist (server / client) / adding shows / shows watched together on a shared board (`shows` in its config, progress stays each person's own) / turning old release trackers into it | `server/watchlist.ts` / `web/src/state/watchlist.ts`, `web/src/blocks/watchlist.tsx` / `watchlist/Add.tsx` / `watchlist.tsx` / `server/onelist.ts` |
 | Birthdays: entering, the block, reminders | `web/src/components/You.tsx`, `/birthdays` in `server/people.ts` / `web/src/state/birthdays.ts`, `web/src/blocks/birthdays.tsx` / `web/src/lib/reminders.ts` |
 | Season chart | `web/src/blocks/season.tsx`, `web/src/lib/releases.ts` |

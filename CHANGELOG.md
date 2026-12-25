@@ -1,5 +1,16 @@
 # Release notes
 
+## 1.62.1
+
+### Character sheet, reworked
+- **Age, pronouns, species, height, birthday** and a field of your own are always there now
+  - Each has its own box, filled in or not. Add up to 13 more of your own
+  - What you had already written moves into them by itself
+- **Three dots on each picture** make it the portrait, take its colours or remove it
+- **Fixed**: the empty portrait slid out of view, and narrow sheets hid the portrait and the values
+- **Fixed**: long names and values were cut off
+- **Fixed**: on shared boards, two people filling in facts at once overwrote each other
+
 ## 1.62.0
 
 ### Chat
