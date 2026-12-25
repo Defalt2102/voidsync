@@ -1,11 +1,12 @@
 /** Which small moving pictures belong to which part of the release notes, by version and title. What they look like: changes.tsx. */
-export type DemoId = 'light' | 'slim' | 'tiers' | 'duel' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'season' | 'suggest' | 'note' | 'saved' | 'guess'
+export type DemoId = 'light' | 'slim' | 'rest' | 'tiers' | 'duel' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'season' | 'suggest' | 'note' | 'saved' | 'guess'
   | 'canvas' | 'swipe' | 'void' | 'arrange' | 'friends' | 'boards' | 'menu' | 'keys' | 'star' | 'drag' | 'arrow' | 'pin' | 'look' | 'companion'
   | 'notes' | 'wire' | 'belt' | 'connections' | 'sheet' | 'stickers' | 'guide' | 'backdrop' | 'snap' | 'lock' | 'live' | 'renew' | 'app' | 'push' | 'bell' | 'send' | 'skins' | 'crowd' | 'radio' | 'songs' | 'sound' | 'everyone' | 'sfw' | 'bot' | 'arrows'
   | 'room' | 'tag' | 'frame' | 'sort' | 'xpost' | 'gallery' | 'corners' | 'answers' | 'clip' | 'templates' | 'accent' | 'sketch' | 'activity' | 'countdown' | 'calendar' | 'poll' | 'find' | 'undo' | 'card' | 'veil' | 'clock' | 'list' | 'group' | 'crop' | 'zoom' | 'fix' | 'news' | 'trending' | 'discord' | 'pick' | 'gif' | 'react' | 'key'
 
 /** Without a title, the part stands right under its version. */
 export const which: Record<string, DemoId[]> = {
+  '1.66.0/Calmer when you’re not looking': ['rest'],
   '1.65.0/Lighter on your computer': ['slim'], '1.65.0/Light mode': ['light'],
   '1.64.0/Patch notes, a new block': ['notes'],
   '1.63.0/Arrows that do something': ['wire', 'tag'], '1.63.0/Finding and changing them': ['connections', 'belt'], '1.63.0/Fixed': ['fix'],

@@ -42,6 +42,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Arrows between blocks: what they are, where they go (arithmetic) / drawing, undo / lines, conveyor belts, dots, settings | `web/src/lib/arrows.ts` (kept in the config of the block they start at, as `arrow:<id>`, with their sides `out` and `in`) / `web/src/state/arrows.ts` / `web/src/components/Arrows.tsx` |
 | What arrows do (`does` in an arrow, `chat` if it's about one): the list everything reads, also the help / on the server, also while nobody's here / in the browser of whoever clicks / the help with its connecting | `shared/wires.ts` / `server/wires.ts` (hears of things through `hub.sent`, `played`, `planned`, `live`; tested in `test/wires.test.ts`) / `web/src/state/wires.ts` / `web/src/components/Connections.tsx`, `Does` in `Arrows.tsx` |
 | A tag or show on another site, translated | `web/src/lib/tagnames.ts`, `tagwords.ts` (text only, tested) |
+| Decoration that holds still while nobody looks (`data-rest`, `useRest`): add endless animations there | `web/src/lib/rest.ts`, `web/src/styles/void.css` |
 | Pictures riding on conveyor belts | `web/src/lib/freight.ts` (takes whatever pictures a block shows; mark explicit ones with `data-explicit`) |
 | Groups: joining, moving, focus | `web/src/state/groups.ts`, `web/src/components/Mat.tsx`, `web/src/lib/mats.ts` (arithmetic) |
 | Camera, tidy, board sync | `web/src/state/board.ts` |

@@ -1,5 +1,6 @@
 /** Pictures that ride along the conveyor belts: whatever the block a belt starts at shows right now. Drawn straight into the page, a few at a time. */
 import { calm, nodeOf } from './motions.ts'
+import { useRest } from './rest.ts'
 
 const EVERY = 700, MOST = 7
 /** Not what's explicit or covered, and nothing small such as faces and icons. */
@@ -12,7 +13,11 @@ function picturesOf(id: string) {
 export function loadBelts(box: HTMLElement) {
   const last = new WeakMap<Element, { at: number; src: string }>()
   const tick = () => {
-    if (document.hidden) return
+    if (document.hidden || useRest.getState().on) return
+    for (const g of box.querySelectorAll('.arrow.belt[data-arrow]')) {
+      const r = g.querySelector('.line')?.getBoundingClientRect()
+      g.toggleAttribute('data-far', !!r && (r.right < -40 || r.bottom < -40 || r.left > innerWidth + 40 || r.top > innerHeight + 40))
+    }
     const still = calm()
     for (const lane of box.querySelectorAll<HTMLElement>('[data-freight]')) {
       const path = box.querySelector<SVGPathElement>(`g[data-arrow="${lane.dataset.freight}"] > .line`), long = path?.getAttribute('d') ? path.getTotalLength() : 0
@@ -41,5 +46,12 @@ export function loadBelts(box: HTMLElement) {
   }
   tick()
   const t = setInterval(tick, EVERY)
-  return () => { clearInterval(t); for (const lane of box.querySelectorAll('[data-freight]')) lane.replaceChildren() }
+  // They stop where they are, and go on from there.
+  let since = 0
+  const stop = useRest.subscribe(({ on }) => {
+    for (const a of box.querySelectorAll('[data-freight] img')) for (const go of a.getAnimations()) if (on) go.pause(); else go.play()
+    if (on) since = Date.now()
+    else { for (const lane of box.querySelectorAll('[data-freight]')) { const was = last.get(lane); if (was) was.at += Date.now() - since } tick() }
+  })
+  return () => { clearInterval(t); stop(); for (const lane of box.querySelectorAll('[data-freight]')) lane.replaceChildren() }
 }

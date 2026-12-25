@@ -1,6 +1,6 @@
 /** Small moving pictures for the Patch notes block, one for about everything that ever changed. They're put together from a few pieces; which goes where: which.ts. Each plays once and ends on what explains it. */
 import type { CSSProperties, ReactNode } from 'react'
-import { Activity, AtSign, Ban, BarChart3, Bell, Bot, CalendarDays, Check, ChevronRight, CircleHelp, Clapperboard, CloudOff, Clock, Dices, Download, EyeOff, Flame, Folder, Gift, Heart, Hourglass, IdCard, Image, KeyRound, ListChecks, Lock, MessageCircle, Newspaper, PencilLine, Pause, Pin, Play, Plus, Radio, RadioTower, Rocket, ScreenShare, ScrollText, Search, Send, ShieldCheck, SkipForward, Star, StickyNote, Undo2, Volume2, type LucideIcon } from 'lucide-react'
+import { Activity, AtSign, Ban, BarChart3, Bell, Bot, CalendarDays, Check, ChevronRight, CircleHelp, Clapperboard, CloudOff, Clock, Dices, Disc3, Download, EyeOff, Flame, Folder, Gift, Heart, Hourglass, IdCard, Image, KeyRound, ListChecks, Lock, MessageCircle, Newspaper, PencilLine, Pause, Pin, Play, Plus, Radio, RadioTower, Rocket, ScreenShare, ScrollText, Search, Send, ShieldCheck, SkipForward, Star, StickyNote, Undo2, Volume2, type LucideIcon } from 'lucide-react'
 import { basics, Hand, Hole, Lines, Mini, Pic, Who } from './basics.tsx'
 import { scenes } from './scenes.tsx'
 import type { DemoId } from './which.ts'
@@ -28,6 +28,7 @@ const old = Object.fromEntries([...scenes.map(s => [s.id, { name: s.name, play: 
 
 const fresh = {
   light: { name: 'Light mode', play: <Box className="k-back"><i className="k-far k-unload"><Pic h={265} /></i><Mini at={[28, 34, 150, 150]} icon={Image} name="Art"><Pic h={20} /></Mini><At at={[214, 72, 186, 74]} className="k-panel k-flow k-spread"><b>Light mode</b><i className="k-switch" /></At></Box> },
+  rest: { name: 'It rests with you', play: <Box><Mini at={[34, 40, 158, 158]} icon={Clock} name="You’re away"><At at={[56, 40, 46, 46]} className="k-halts"><Disc3 size={46} /></At></Mini><At at={[222, 72, 178, 88]} className="k-panel k-gauge"><small>Processor</small><i /></At></Box> },
   slim: { name: 'Less memory', play: <Box><At at={[60, 6, 300, 170]} className="k-panel"><div className="k-grid three">{[265, 20, 190, 330, 45, 150].map((h, i) => <Shot key={h} h={h} how={i < 3 ? undefined : 'gone'} d={.8 + i * .2} />)}</div></At><At at={[60, 192, 300, 54]} className="k-panel k-gauge"><small>Memory</small><i /></At></Box> },
   notes: { name: 'Patch notes', play: <Box><Mini at={[90, 4, 240, 248]} icon={ScrollText} name="Patch notes"><div className="k-scroll">{[265, 20, 190, 330].map((h, i) => <section key={h}><b>1.{64 - i}.0</b><Pic h={h} /><Lines /></section>)}</div></Mini></Box> },
   wire: { name: 'Songs into a note', play: <Box><Mini at={[10, 44, 150, 160]} icon={RadioTower} name="Radio"><Pic h={330} /><Bars n={14} /></Mini><Mini at={[262, 34, 150, 184]} icon={StickyNote} name="Heard today">{['Blue light', 'Harbour', 'Slow orbit'].map((s, i) => <At key={s} how="up" d={1.6 + i * .7} className="k-line">{s}</At>)}</Mini><Path d="M164 124C206 124 212 126 254 126M244 118L255 126L244 134" at={.4} /><Tag at={[170, 88]} how="pop" d={1.2} on icon={Check}>On</Tag></Box> },
