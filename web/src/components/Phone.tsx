@@ -58,7 +58,7 @@ function Places() {
 const ME: Block = { id: 'phone-chat', type: 'chat', x: 0, y: 0, w: 0, h: 0, z: 0, config: {} }
 function Chat() {
   const chat = useUI(s => s.chat)!, { View } = registry[ME.type as ViewType]
-  return <section className="phone-sheet talk block-chat" aria-label="Chats"><Boundary><Suspense fallback={null}><View block={ME} config={chat} setConfig={c => useUI.setState(s => ({ chat: { ...s.chat, open: null, ...c } }))} /></Suspense></Boundary></section>
+  return <section className="phone-sheet block-chat" aria-label="Chats"><Boundary><Suspense fallback={null}><View block={ME} config={chat} setConfig={c => useUI.setState(s => ({ chat: { ...s.chat, open: null, ...c } }))} /></Suspense></Boundary></section>
 }
 
 export function Phone() {
