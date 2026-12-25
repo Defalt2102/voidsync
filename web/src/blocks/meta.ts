@@ -35,8 +35,9 @@ export const meta: Record<BlockType, Meta> = {
   watchlist: { name: 'Watchlist', blurb: 'Your shows and when episodes air', w: 408, h: 576, minW: 288, minH: 264, config: {} },
   birthdays: { name: 'Birthdays', blurb: 'When your friends celebrate', w: 360, h: 528, minW: 264, minH: 264, config: {} },
   season: { name: 'Season chart', blurb: 'Every anime of a season', w: 648, h: 600, minW: 288, minH: 288, config: { sort: 'popular', kind: 'all' } },
+  patchnotes: { name: 'Patch notes', blurb: 'Everything that changed, with little demos', w: 456, h: 648, minW: 288, minH: 336, config: {} },
   suggest: { name: 'Suggestions', blurb: 'What should VoidSync get next?', w: 384, h: 504, minW: 288, minH: 336, config: {} },
   group: { name: 'Group', blurb: 'A mat to keep blocks together', w: 720, h: 528, minW: 240, minH: 144, config: {} },
   clock: { name: 'Clock', blurb: 'Your time and other cities', w: 312, h: 168, minW: 216, minH: 144, config: { zones: ['Asia/Tokyo'] } },
 }
-export const blockOrder: BlockType[] = ['danbooru', 'gelbooru', 'pixiv', 'twitter', 'streams', 'calendar', 'season', 'watchlist', 'news', 'video', 'room', 'radio', 'chat', 'deskchat', 'activity', 'stream', 'saved', 'gallery', 'frame', 'slides', 'palette', 'character', 'pick', 'tiers', 'duel', 'draw', 'guess', 'checklist', 'countdown', 'birthdays', 'note', 'clock', 'suggest', 'bot', 'group']
+export const blockOrder: BlockType[] = ['danbooru', 'gelbooru', 'pixiv', 'twitter', 'streams', 'calendar', 'season', 'watchlist', 'news', 'video', 'room', 'radio', 'chat', 'deskchat', 'activity', 'stream', 'saved', 'gallery', 'frame', 'slides', 'palette', 'character', 'pick', 'tiers', 'duel', 'draw', 'guess', 'checklist', 'countdown', 'birthdays', 'note', 'clock', 'suggest', 'patchnotes', 'bot', 'group']

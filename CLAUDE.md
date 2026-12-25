@@ -26,6 +26,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Asking people with an old page to reload after an update: which build a page is from (`dist/release.json`) / who's behind, asking (server) / the popup and its animation / the admin's button | `scripts/stamp.ts` / `server/release.ts`, `pagesBesides` in `server/hub.ts` / `web/src/state/renew.ts`, `web/src/components/Renew.tsx`, `renew.css` / `NewVersion` in `web/src/components/Admin.tsx` |
 | Text someone was typing in a chat, kept through a reload | `web/src/lib/drafts.ts` |
 | What's new after an update | `web/src/components/WhatsNew.tsx`, `web/src/lib/notes.ts` (reads `CHANGELOG.md`) |
+| Patch notes block / which demo belongs to which part of the notes (a test wants one for each) / the demos, put together from small pieces | `web/src/blocks/patchnotes.tsx` / `web/src/components/showcase/which.ts` / `web/src/components/showcase/changes.tsx`, `changes.css`, also uses `basics.tsx`, `scenes.tsx` |
 | First steps for new people: pages and pictures / who sees them / the window every tour uses | `web/src/components/showcase/basics.tsx`, `basics.css` / `web/src/lib/welcome.ts`, `web/src/components/Welcome.tsx`, `Steps.tsx` / `web/src/components/Tour.tsx` |
 | The tour of a big release (`TOUR` in `WhatsNew.tsx` says which) / its moving pictures | `web/src/components/Showcase.tsx` / `web/src/components/showcase/scenes.tsx`, `showcase.css` |
 | Guide for adding the companion, its download | `web/src/components/CompanionGuide.tsx`, `web/src/lib/pack.ts` |
@@ -170,5 +171,7 @@ Check with `npm run typecheck`, `npm test`, `npm run build`. `npm run demo` runs
 ## Releasing
 
 The version in `package.json` decides. Run `npm version patch|minor|major --no-git-tag-version`, add a `## <version>` section at the top of `CHANGELOG.md` (users see it in the app, see below), and push to `main`. Leave the section out only when the owner wants a change kept out of the notes; nothing pops up then. `.github/workflows/release.yml` runs the checks, then tags and publishes. A push without a new version only runs the checks.
+
+Give each new `###` part a demo in `web/src/components/showcase/which.ts` (an existing one, or a new one in `changes.tsx`): the Patch notes block shows it, and `npm test` fails without.
 
 Release notes are for skimming. Topics are `###` headings with `---` between them. A point starts with its bold gist and fits one line; details go below it, indented two spaces, one short thing each. Only `**bold**` and code marks work.

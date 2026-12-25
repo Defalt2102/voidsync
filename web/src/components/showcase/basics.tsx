@@ -7,13 +7,13 @@ import './basics.css'
 /** `on`: only on computers, or only on phones. */
 export interface Step extends Page { on?: 'desk' | 'phone' }
 const v = (o: Record<string, string | number>) => o as CSSProperties
-const Pic = ({ h, className = '' }: { h: number; className?: string }) => <i className={`pic ${className}`} style={v({ '--h': h })} />
-const Who = ({ n, h }: { n: string; h: number }) => <b className="who" style={v({ '--h': h })}>{n}</b>
-const Mini = ({ at: [x, y, w, h], className = '', icon: Icon, name, children }: { at: [number, number, number, number]; className?: string; icon: typeof Star; name: string; children?: ReactNode }) => (
+export const Pic = ({ h, className = '' }: { h: number; className?: string }) => <i className={`pic ${className}`} style={v({ '--h': h })} />
+export const Who = ({ n, h }: { n: string; h: number }) => <b className="who" style={v({ '--h': h })}>{n}</b>
+export const Mini = ({ at: [x, y, w, h], className = '', icon: Icon, name, children }: { at: [number, number, number, number]; className?: string; icon: typeof Star; name: string; children?: ReactNode }) => (
   <section className={`mini ${className}`} style={v({ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` })}><header><Icon size={11} />{name}</header><div>{children}</div></section>)
-const Lines = ({ n = 3 }) => <>{Array.from({ length: n }, (_, i) => <i key={i} className="line" style={v({ width: `${[88, 64, 76, 50][i % 4]}%` })} />)}</>
-const Hand = ({ className = '' }) => <MousePointer2 className={`hand ${className}`} size={24} />
-const Hole = () => <i className="hole" />
+export const Lines = ({ n = 3 }) => <>{Array.from({ length: n }, (_, i) => <i key={i} className="line" style={v({ width: `${[88, 64, 76, 50][i % 4]}%` })} />)}</>
+export const Hand = ({ className = '' }) => <MousePointer2 className={`hand ${className}`} size={24} />
+export const Hole = () => <i className="hole" />
 
 const Move = <div className="w w-canvas"><div className="land"><Mini at={[20, 30, 130, 120]} icon={Image} name="Art"><Pic h={265} /></Mini><Mini at={[165, 20, 110, 90]} icon={StickyNote} name="Note"><Lines /></Mini><Mini at={[165, 122, 110, 100]} icon={MessageCircle} name="Chat"><Lines n={4} /></Mini><Mini at={[290, 50, 110, 140]} icon={Tv} name="Streams"><Pic h={20} /><Pic h={190} /></Mini></div><Hand /></div>
 const Added = (phone: boolean) => <div className="w w-add"><Mini at={[60, 26, 130, 110]} className="born" icon={Image} name="Art"><Pic h={265} /></Mini><Mini at={[240, 26, 120, 100]} className="gone" icon={StickyNote} name="Note"><Lines /></Mini><Hole />{!phone && <><small className="say one">Click, or drag one out</small><small className="say two">Drop one in to remove it</small></>}</div>

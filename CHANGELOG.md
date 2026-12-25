@@ -1,5 +1,13 @@
 # Release notes
 
+## 1.64.0
+
+### Patch notes, a new block
+- **Everything that ever changed**, to scroll through on your board
+  - Search it, or jump to a version
+- **Small demos show the changes**, and play when you get to them
+  - Click one to see it again, or turn them off in the block’s settings
+
 ## 1.63.0
 
 ### Arrows that do something

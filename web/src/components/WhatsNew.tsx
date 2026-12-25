@@ -15,7 +15,7 @@ const STEPS = '1.59.0'
 const Showcase = lazy(() => part(() => import('./Showcase.tsx')))
 
 /** The changelog's bold and code marks. */
-const marked = (s: string) => s.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((p, i) => (p.startsWith('**') ? <b key={i}>{p.slice(2, -2)}</b> : p.startsWith('`') ? <code key={i}>{p.slice(1, -1)}</code> : p))
+export const marked = (s: string) => s.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((p, i) => (p.startsWith('**') ? <b key={i}>{p.slice(2, -2)}</b> : p.startsWith('`') ? <code key={i}>{p.slice(1, -1)}</code> : p))
 
 /** Only the newest is unfolded. The others say in a line what they were about. */
 function Notes({ r, open, onTour, onSteps }: { r: Release; open: boolean; onTour: () => void; onSteps: () => void }) {
