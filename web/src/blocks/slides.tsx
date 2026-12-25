@@ -120,7 +120,7 @@ function Slide({ art, veil, onIn, onBroken }: { art: Art; veil: boolean; onIn: (
   useEffect(() => { if (!ready && !failed) return; const t = setTimeout(onIn, 2100, art.key); return () => clearTimeout(t) }, [ready, failed])
   const covered = veil && !bare
   return (
-    <div className={`slide s${side} ${ready || failed ? 'in' : ''}`}>
+    <div className={`slide s${side} ${ready || failed ? 'in' : ''}`} data-explicit={art.explicit || undefined}>
       {failed ? <span className="dim">This picture didn’t load</span> : <><img className="haze" src={src} alt="" aria-hidden draggable={false} referrerPolicy="no-referrer" /><img className={`main ${covered ? 'veiled' : ''}`} src={src} alt={`${art.title} by ${art.artist}`} draggable={false} referrerPolicy="no-referrer" onError={onError} onLoad={() => setReady(true)} /></>}
       {covered && !failed && <button type="button" className="uncover" onClick={() => setBare(true)}><EyeOff size={17} />Explicit. Click to see it</button>}
     </div>

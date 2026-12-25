@@ -19,6 +19,12 @@ export function lists(db: DB, hub: Hub) {
   const pos = z.number().finite().min(-1e9).max(1e9)
   const itemId = z.string().regex(/^[\w-]{8,40}$/)
   const send = (list: number, id: string, item: ListItem | null) => hub.send(people(list), { t: 'list-item', list, id, item })
+  /** From an arrow. The same one only gets there once. */
+  hub.addEntry = (list, id, said) => {
+    const { n, last } = db.prepare('SELECT count(*) n, coalesce(max(pos), 0) last FROM list_items WHERE list_id = ?').get(list) as any
+    if (n >= MAX_ITEMS || !db.prepare('INSERT OR IGNORE INTO list_items (list_id, id, text, pos) VALUES (?, ?, ?, ?)').run(list, id, said.length > 300 ? `${said.slice(0, 299)}…` : said, Math.floor(last) + 1).changes) return
+    send(list, id, toItem(db.prepare('SELECT * FROM list_items WHERE list_id = ? AND id = ?').get(list, id)))
+  }
   r.post('/lists/:id/items', (req, res) => {
     const l = jointFor(db, 'list', idOf(req.params.id), req.user.id)
     const i = parse(z.object({ id: itemId, text, pos }), req.body)

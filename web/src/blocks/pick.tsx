@@ -14,6 +14,7 @@ import { useRemoteImage, useWalled } from '../lib/remoteImage.ts'
 import { suggest } from '../lib/tags.ts'
 import { address } from '../lib/useFeed.ts'
 import { NeedsCompanion } from './FeedShell.tsx'
+import { artistGoesOn } from '../state/wires.ts'
 import type { BlockProps } from './registry.ts'
 import './pick.css'
 
@@ -21,14 +22,14 @@ const UNITS = { s: 1, m: 60, h: 3600 }
 type Unit = keyof typeof UNITS
 const everyOf = (c: Record<string, any>) => (c.timer ? Math.max(5, (Number(c.every) || 5) * UNITS[(c.unit ?? 'm') as Unit]) : 0)
 
-export function View({ config, setConfig }: BlockProps) {
+export function View({ block, config, setConfig }: BlockProps) {
   const saved = config.from === 'saved', pool = usePool(config.folder, saved), epoch = useEpoch(e => e.n), walled = useWalled(s => s['cdn.donmai.us'])
   const [art, setArt] = useState<Art | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false), [turn, setTurn] = useState(0)
   const waiting = useRef<Art[]>([]), run = useRef(0), now = useRef<Art | null>(null)
   now.current = art
   const wish = JSON.stringify(saved ? ['saved', config.folder] : [config.tags, config.hide, config.sensitive, config.explicit])
-  const draw = useCallback(async () => {
-    const mine = ++run.current, show = (a?: Art) => { if (mine !== run.current) return; setBusy(false); setError(''); setArt(a ?? null); setTurn(t => t + 1) }
+  const draw = useCallback(async (asked = false) => {
+    const mine = ++run.current, show = (a?: Art) => { if (mine !== run.current) return; if (a) artistGoesOn(block.id, a, asked); setBusy(false); setError(''); setArt(a ?? null); setTurn(t => t + 1) }
     if (saved) {
       if (!pool) return
       const others = pool.filter(a => a.key !== now.current?.key), from = others.length ? others : pool
@@ -42,7 +43,7 @@ export function View({ config, setConfig }: BlockProps) {
       waiting.current = page.items.filter(a => a.key !== now.current?.key)
       show(waiting.current.pop())
     } catch (e) { if (mine === run.current) { setBusy(false); setError(errorText(e)); setTurn(t => t + 1) } }
-  }, [wish, pool])
+  }, [wish, pool, block.id])
   const latest = useRef(draw)
   latest.current = draw
   // Something else to draw from. A picture saved in the meantime is no reason for a new one.
@@ -68,10 +69,10 @@ export function View({ config, setConfig }: BlockProps) {
   if (walled && !saved) return <NeedsCompanion>Danbooru stopped showing its pictures inside other websites. With the VoidSync companion, they work.</NeedsCompanion>
   if (error === NEEDS_COMPANION) return <NeedsCompanion>Drawing from Danbooru takes the VoidSync companion.</NeedsCompanion>
   return (
-    <div className="random" onContextMenu={e => offer(e, [{ label: 'New picture', icon: Dices, run: () => draw() }], ...(art ? artItems(art, openOne(art)) : []))}>
+    <div className="random" onContextMenu={e => offer(e, [{ label: 'New picture', icon: Dices, run: () => draw(true) }], ...(art ? artItems(art, openOne(art)) : []))}>
       {art ? <Picture key={art.key} art={art} /> : <div className="state">{error ? <p className="error">{error}</p> : !busy && (!saved || pool) && <p className="dim">{saved ? 'Nothing is saved here yet. Save artworks, or draw from tags in the block settings.' : 'Nothing matches these tags. Change them in the block settings.'}</p>}</div>}
       <div className="random-bar">
-        <button type="button" className="btn primary" disabled={busy} onClick={() => void draw()}><Dices size={16} />New picture</button>
+        <button type="button" className="btn primary" disabled={busy} onClick={() => void draw(true)}><Dices size={16} />New picture</button>
         {every > 0 && <><IconButton label={config.paused ? 'Go on by itself' : 'Stay on this one'} onClick={() => setConfig({ paused: !config.paused })}>{config.paused ? <Play size={15} /> : <Pause size={15} />}</IconButton><small>{config.paused ? 'Paused' : left > 90 ? `${Math.round(left / 60)} min` : `${left} s`}</small></>}
         {art && <span className="about"><b>{art.title}</b><small>{art.artist}</small></span>}
       </div>
@@ -81,7 +82,7 @@ export function View({ config, setConfig }: BlockProps) {
 function Picture({ art }: { art: Art }) {
   const { src, failed, onError } = useRemoteImage(art.full), [ready, setReady] = useState(false)
   return (
-    <div className={`random-pic ${ready ? 'in' : ''}`} draggable onDragStart={e => dragArt(e, art)}>
+    <div className={`random-pic ${ready ? 'in' : ''}`} data-explicit={art.explicit || undefined} draggable onDragStart={e => dragArt(e, art)}>
       <button type="button" aria-label={`${art.title} by ${art.artist}`} onClick={openOne(art)}>{failed ? <span className="dim">The picture didn’t load</span> : <img src={src} alt="" draggable={false} referrerPolicy="no-referrer" onError={onError} onLoad={() => setReady(true)} />}</button>
       {art.video && <span className="clip-mark"><Play size={13} /></span>}
       <SaveButton art={art} />

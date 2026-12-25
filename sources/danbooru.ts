@@ -99,10 +99,14 @@ export async function posts({ trend, queries, hide, sensitive, explicit, page }:
   }
 }
 
-export interface TagHit { value: string; count: number; kind: string }
+export interface TagHit { value: string; count: number; kind: string; /** The other name it was found by, such as the Japanese one. */ also?: string }
 const KINDS: Record<number, string> = { 0: 'tag', 1: 'artist', 3: 'series', 4: 'character', 5: 'meta' }
 
+/** What a tag is called in other languages, from its page in Danbooru's wiki. */
+export const otherNames = (tag: string) => cached(`danbooru-names:${tag}`, 24 * 3600_000, async (): Promise<string[]> => {
+  try { return (await getJson('Danbooru', endpoint(`/wiki_pages/${encodeURIComponent(tag)}.json`, { only: 'other_names' }))).other_names ?? [] } catch (e: any) { if (e?.status === 404) return []; throw e }
+})
 export const autocomplete = (q: string) => cached(`danbooru-ac:${q}`, 3600_000, async (): Promise<TagHit[]> => {
   const raw = await getJson('Danbooru', endpoint('/autocomplete.json', { 'search[query]': q, 'search[type]': 'tag_query', limit: '8' }))
-  return raw.map((r: any) => ({ value: r.value, count: r.post_count ?? r.tag?.post_count ?? 0, kind: KINDS[r.category ?? r.tag?.category] ?? 'tag' }))
+  return raw.map((r: any) => ({ value: r.value, count: r.post_count ?? r.tag?.post_count ?? 0, kind: KINDS[r.category ?? r.tag?.category] ?? 'tag', ...(r.antecedent && { also: r.antecedent }) }))
 })

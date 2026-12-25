@@ -11,6 +11,8 @@ export const common = (b: Block): Block => ({ ...b, config: without(b.config, OW
 /** Only the layout and what the blocks are set to. What's written in notes is left out unless asked for. */
 export const bare = (b: Block, notes = false): Block => {
   const { board: _, ...rest } = b, config = without(b.config, [...OWN, ...TIED, ...(notes ? [] : ['text'])])
+  // The same goes for the chat an arrow is about.
+  for (const [k, v] of Object.entries(config)) if (k.startsWith('arrow:') && v && typeof v === 'object') config[k] = without(v as any, ['chat'])
   // Everything in it is about one character.
   if (b.type === 'character') return { ...rest, config: b.config.skin ? { skin: b.config.skin } : {} }
   return { ...rest, config: b.type === 'note' ? { text: '', ...config, ...(notes && { text: String(config.text ?? '').split('\n').filter(l => !/^!\[[^\]]*\]\(pic:/.test(l)).join('\n') }) } : config }

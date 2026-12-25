@@ -119,6 +119,17 @@ export function galleries(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof file
     if (added) send(g.id, id, it)
     res.status(201).json(it)
   })
+  /** From an arrow, such as what's sent in a chat. Pictures are copied, so they stay when the message goes. */
+  hub.addPicture = (owner, block, desk, id, by, a) => {
+    const g = at(owner, block.id, desk) ?? bind(owner, block.id, desk, Number(block.config.id) || null)
+    const { n, last } = db.prepare('SELECT count(*) n, coalesce(max(pos), 0) last FROM gallery_pics WHERE gallery_id = ?').get(g.id) as any
+    if (n >= MAX_PICS || find(g.id, id)) return
+    const file = fileOf(a.src), copy = file && uploads.again(file, g.id, owner)
+    if (file ? !copy : a.kind !== 'art') return
+    const data = { src: copy ? `/api/files/${copy}` : a.kind === 'art' ? a.art?.full ?? a.src : a.src, w: a.w, h: a.h, title: a.title.slice(0, 300), ...(a.explicit && { explicit: true }), ...(a.kind === 'art' && { link: a.link, ...(a.art && { art: a.art, explicit: a.art.explicit ?? a.explicit }) }) }
+    db.prepare('INSERT INTO gallery_pics (gallery_id, id, data, by, pos) VALUES (?, ?, ?, ?, ?)').run(g.id, id, JSON.stringify(data), by, Math.floor(last) + 1)
+    send(g.id, id, toPic(find(g.id, id)))
+  }
   r.patch('/gallerys/:id/pics/:pic', (req, res) => {
     const g = jointFor(db, 'gallery', idOf(req.params.id), req.user.id), p = parse(z.object({ pos, explicit: z.boolean() }).partial(), req.body)
     limit(String(req.user.id))

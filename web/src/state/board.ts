@@ -1,4 +1,5 @@
 /** The canvas: blocks, camera, and syncing both with everything else. */
+import { withLine } from '../../../shared/merge.ts'
 import { calm } from '../lib/calm.ts'
 import { create } from 'zustand'
 import type { Art, Block, BoardInfo, BoardPatch, BlockType } from '../../../shared/types.ts'
@@ -127,6 +128,15 @@ export async function loadBoard() {
 }
 onLive(e => {
   if (e.t === 'boards') return setBoards(e.boards)
+  if (e.t === 'note-line') {
+    const all = everything(), b = all[e.block]
+    if (!b) return
+    const text = withLine(String(b.config.text ?? ''), e.line)
+    all[b.id] = { ...b, config: { ...b.config, text } }
+    // Something typed here isn't there yet, or is on its way without the line.
+    if (text !== e.text) { dirty.add(b.id); schedule() }
+    return spreadOut(all)
+  }
   if (e.t !== 'board' || e.origin === clientId) return
   const blocks = everything()
   for (const b of e.patch.upsert) if (!dirty.has(b.id) && meta[b.type]) { blocks[b.id] = b; home.set(b.id, 'mine') }
@@ -358,6 +368,8 @@ export function playVideo(url: string) {
 export const showArtist = ({ source, artistKey, artist }: Art) => showWorks(source, { key: artistKey, name: source === 'pixiv' ? artist : artistKey.replace(/_/g, ' ') })
 /** The same for everything with a tag. */
 export const showTag = (source: Art['source'], tag: string) => showWorks(source, { key: tag, name: source === 'pixiv' ? tag : tag.replace(/_/g, ' '), tag: true })
+/** Set by state/wires.ts: a block now shows everything with a tag, so blocks it's connected to may follow. */
+export const tagShown = { then: (_block: Block, _tag: string) => {} }
 /** In the block used last, unless one shows it already. */
 function showWorks(source: Art['source'], by: { key: string; name: string; tag?: true }) {
   const all = Object.values(useBoard.getState().blocks).filter(b => b.type === source).sort((a, b) => b.z - a.z)
@@ -365,6 +377,7 @@ function showWorks(source: Art['source'], by: { key: string; name: string; tag?:
   if (!block) return void addBlock(source, { artist: by })
   updateConfig(block.id, { artist: by })
   flyTo(block)
+  if (by.tag) tagShown.then(block, by.key)
 }
 /** With `open`, that conversation is shown in it. */
 export function showChat(open?: number) {

@@ -71,7 +71,7 @@ function Media({ it, pic: p, onReplace }: { it: Gallery; pic: Pic; onReplace: ()
     [{ label: 'Replace', icon: RefreshCw, run: onReplace }, { label: p.explicit ? 'Not explicit' : 'Mark as explicit', icon: EyeOff, run: () => { setBare(false); changePic(it.id, p.id, { explicit: !p.explicit }) } }],
   ]
   return (
-    <div className={`media ${hidden ? 'covered' : ''}`} onContextMenu={e => offer(e, ...menu())} onDoubleClick={e => { if (!p.video && !hidden && !playing && !(e.target as Element).closest('button')) setOpen(p.id) }}>
+    <div className={`media ${hidden ? 'covered' : ''}`} data-explicit={p.explicit || undefined} onContextMenu={e => offer(e, ...menu())} onDoubleClick={e => { if (!p.video && !hidden && !playing && !(e.target as Element).closest('button')) setOpen(p.id) }}>
       {failed || gone ? <p className="dim">{p.video ? 'This browser can’t play this video. Right-click to download it.' : 'This picture isn’t there anymore.'}</p>
         : playing && p.art?.video && !hidden ? <ArtVideo art={p.art} />
         : p.video ? <video src={p.src} controls={!hidden} loop playsInline preload="metadata" aria-label={p.title} onLoadedMetadata={e => { if (!e.currentTarget.videoWidth) setGone(true) }} onError={() => setGone(true)} />

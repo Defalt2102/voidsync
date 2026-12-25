@@ -34,6 +34,8 @@ interface UI {
   guide: boolean
   /** What linking Discord is good for, before leaving for it. */
   discord: boolean
+  /** What arrows can do: all of it, or first what fits a block. */
+  wires: true | string | null
   /** Templates for boards. */
   templates: boolean
   /** The list of shared boards, bottom left. */
@@ -45,7 +47,7 @@ interface UI {
   /** On a phone: the list of boards. */
   places: boolean
 }
-export const useUI = create<UI>(() => ({ online: true, toasts: [], panel: null, section: null, voidOpen: false, spot: null, drag: null, lightbox: null, viewer: null, notes: false, welcome: false, search: false, guide: false, discord: false, templates: false, shared: false, chat: null, friends: false, places: false }))
+export const useUI = create<UI>(() => ({ online: true, toasts: [], panel: null, section: null, voidOpen: false, spot: null, drag: null, lightbox: null, viewer: null, notes: false, wires: null, welcome: false, search: false, guide: false, discord: false, templates: false, shared: false, chat: null, friends: false, places: false }))
 export const openProfile = (section: Section | null = null) => useUI.setState({ panel: 'profile', section })
 whenStatus(online => useUI.setState({ online }))
 

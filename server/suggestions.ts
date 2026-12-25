@@ -43,8 +43,10 @@ export function suggestions(db: DB, hub: Hub, file: string) {
   r.get('/admin/suggestions', (_req, res) => { res.json(read().reverse()) })
   r.put('/admin/suggestions/:id', (req, res) => {
     const { state } = parse(z.object({ state: z.enum(['new', 'planned', 'done', 'declined']) }), req.body), { all, s } = find(req.params.id)
+    const planned = state === 'planned' && s.state !== state
     s.state = state
     write(all)
+    if (planned) hub.planned(s, req.user.id)
     tell(s.by)
     res.status(204).end()
   })

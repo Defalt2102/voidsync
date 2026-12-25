@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Search } from 'lucide-react'
 import { Chips, SuggestInput, type Suggestion } from '../components/ui.tsx'
 import { toast } from '../state/ui.ts'
+import { tagGoesOn } from '../state/wires.ts'
 import type { BlockProps } from './registry.ts'
 
 type Part = Pick<BlockProps, 'config' | 'setConfig'>
@@ -11,7 +12,7 @@ export function TagSearch({ block, config, setConfig, clean, suggest, hint }: Bl
   const add = (raw: string) => {
     const tag = clean(raw)
     if (typeof tag !== 'string') { toast(tag.error); return false }
-    if (tag) setConfig({ mode: 'tags', artist: null, tags: config.tags.includes(tag) ? config.tags : [...config.tags, tag] })
+    if (tag) { setConfig({ mode: 'tags', artist: null, tags: config.tags.includes(tag) ? config.tags : [...config.tags, tag] }); void tagGoesOn(block, tag) }
     return true
   }
   // A narrow block has no room for its name beside it.

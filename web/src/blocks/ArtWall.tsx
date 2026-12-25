@@ -53,7 +53,7 @@ export function ArtWall({ items, size, scroller, onEnd, veil, more, onLook, pick
   return (
     <div className="wall" style={{ height: layout.height }}>
       {layout.tiles.map((t, i) => t.y + t.h > view.top - 500 && t.y < view.top + view.height + 700 && (
-        <div className={`tile ${hidden(t.art) ? 'veil' : ''} ${pick?.keys?.has(t.art.key) ? 'picked' : ''}`} key={t.art.key} style={{ transform: `translate(${t.x}px,${t.y}px)`, width: t.w, height: t.h }}
+        <div className={`tile ${hidden(t.art) ? 'veil' : ''} ${pick?.keys?.has(t.art.key) ? 'picked' : ''}`} key={t.art.key} data-explicit={t.art.explicit || undefined} style={{ transform: `translate(${t.x}px,${t.y}px)`, width: t.w, height: t.h }}
           onPointerEnter={() => look(t.art)} onPointerLeave={() => clearTimeout(pointing.current)} draggable onDragStart={e => dragArt(e, t.art, pick?.along(t.art))} onContextMenu={e => offer(e, ...(pick?.menu(t.art) ?? [...(more ? [more(t.art)] : []), ...artItems(t.art, hidden(t.art) ? undefined : () => open(i))]))}>
           <button aria-pressed={pick?.keys ? pick.keys.has(t.art.key) : undefined} onClick={e => (pick && (pick.keys || e.ctrlKey || e.metaKey || e.shiftKey) ? pick.toggle(t.art, e.shiftKey) : hidden(t.art) ? uncover(new Set(bare).add(t.art.key)) : open(i))} aria-label={hidden(t.art) ? 'Explicit picture. Show it' : t.art.artist ? `${t.art.title} by ${t.art.artist}` : t.art.title}>
             <Thumb url={t.art.thumb} />{t.art.video && !hidden(t.art) && <span className="clip-mark" title="Video"><Play size={13} /></span>}{hidden(t.art) && <span className="cover"><EyeOff size={18} />Explicit</span>}

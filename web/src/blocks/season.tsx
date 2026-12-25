@@ -1,6 +1,6 @@
 /** Season chart: every anime of a season. One click puts a show on the watchlist. */
 import { useEffect, useMemo, useState } from 'react'
-import { Bell, BellRing, Bookmark, ChevronLeft, ChevronRight, Clapperboard, ExternalLink, Search, Star } from 'lucide-react'
+import { Bell, BellRing, Bookmark, ChevronLeft, ChevronRight, Clapperboard, ExternalLink, Images, Search, Star } from 'lucide-react'
 import { IconButton } from '../components/ui.tsx'
 import { errorText } from '../lib/api.ts'
 import { openWindow } from '../lib/inside.ts'
@@ -8,6 +8,7 @@ import { copyItem, offer, type Item } from '../lib/menu.ts'
 import { seasonAt, seasonShows, type Airing } from '../lib/releases.ts'
 import { relative, useNow } from '../lib/time.ts'
 import { addBlock, flyTo, seek } from '../state/board.ts'
+import { showGoesOn, useWired } from '../state/wires.ts'
 import { toast } from '../state/ui.ts'
 import { dropWatched, needWatchlist, setWatched, useWatchlist } from '../state/watchlist.ts'
 import type { BlockProps } from './registry.ts'
@@ -21,7 +22,8 @@ function follow(s: Airing) {
   setWatched(s, { state: 'watching' })
   toast(`“${s.title}” is on your watchlist.`, { label: 'Show', run: () => { const b = seek(b => b.type === 'watchlist'); if (b) flyTo(b); else addBlock('watchlist') } })
 }
-export function View({ config, setConfig }: BlockProps) {
+export function View({ block, config, setConfig }: BlockProps) {
+  const wired = useWired(block.id, 'show')
   const [off, setOff] = useState(0), [state, set] = useState<{ off: number; list: Airing[]; done: boolean } | null>(null), [error, setError] = useState(''), [q, setQ] = useState(''), [again, setAgain] = useState(0), now = useNow(), season = seasonAt(now, off), key = `${season.name} ${season.year}`
   const watch = useWatchlist(s => s.items)
   useEffect(needWatchlist, [])
@@ -38,10 +40,10 @@ export function View({ config, setConfig }: BlockProps) {
   const card = (s: Airing) => {
     const saved = watch[s.id], tracked = saved?.state === 'watching', planned = saved?.state === 'planned', toggle = () => (tracked ? dropWatched(saved) : follow(s)), where: Item[] = s.watch.map(w => ({ label: w.site, run: () => openWindow(w.url) }))
     return (
-      <article key={s.id} className={tracked ? 'on' : ''} onContextMenu={e => offer(e, [{ label: tracked ? 'Take off the watchlist' : 'Watch it', icon: Bell, run: toggle }, where.length > 0 && { label: 'Watch on', icon: ExternalLink, more: where }, { label: 'Open on AniList', icon: ExternalLink, run: () => openWindow(`https://anilist.co/anime/${s.id}`) }, copyItem('Copy the title', s.title)])}>
+      <article key={s.id} className={tracked ? 'on' : ''} onContextMenu={e => offer(e, [wired && { label: 'Show art of it', icon: Images, run: () => showGoesOn(block.id, s) }, { label: tracked ? 'Take off the watchlist' : 'Watch it', icon: Bell, run: toggle }, where.length > 0 && { label: 'Watch on', icon: ExternalLink, more: where }, { label: 'Open on AniList', icon: ExternalLink, run: () => openWindow(`https://anilist.co/anime/${s.id}`) }, copyItem('Copy the title', s.title)])}>
         <button type="button" className="cover" aria-pressed={tracked} aria-label={`${tracked ? 'Stop watching' : 'Watch'} ${s.title}`} title={tracked ? 'You’re watching this. Click to take it off your watchlist' : 'Put it under Watching on your watchlist'} onClick={toggle}>
           {s.cover ? <img src={s.cover} alt="" loading="lazy" draggable={false} /> : <Clapperboard size={22} />}<span className="bell">{tracked ? <BellRing size={17} /> : <Bell size={17} />}</span>{s.score > 0 && <span className="score"><Star size={11} fill="currentColor" />{(s.score / 10).toFixed(1)}</span>}</button>
-        <div><b title={s.title}>{s.title}</b><small>{s.next ? <em>Ep. {s.next.episode} {relative(s.next.at, now)}</em> : s.state === 'finished' ? 'Finished' : s.starts || 'No date yet'}</small><small title={s.genres.join(', ')}>{[FORMATS[s.format], s.studio || s.genres[0]].filter(Boolean).join(', ')}</small></div>
+        <div>{wired ? <button type="button" className="name" title={`Show art of ${s.title}`} onClick={() => void showGoesOn(block.id, s)}>{s.title}</button> : <b title={s.title}>{s.title}</b>}<small>{s.next ? <em>Ep. {s.next.episode} {relative(s.next.at, now)}</em> : s.state === 'finished' ? 'Finished' : s.starts || 'No date yet'}</small><small title={s.genres.join(', ')}>{[FORMATS[s.format], s.studio || s.genres[0]].filter(Boolean).join(', ')}</small></div>
         <IconButton label={planned ? 'Take off the watchlist' : 'Plan it for later'} aria-pressed={planned} onClick={() => (planned ? dropWatched(saved) : setWatched(s, { state: 'planned' }))}><Bookmark size={16} fill={planned ? 'currentColor' : 'none'} /></IconButton>
       </article>)
   }

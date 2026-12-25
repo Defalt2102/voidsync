@@ -1,7 +1,7 @@
 /** Ctrl+K: jumps to any block, chat, friend or board, adds blocks, and does what the menus do. */
 import { words } from '../lib/note.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AppWindow, Bell, Heart, LayoutGrid, LayoutDashboard, LayoutTemplate, Maximize, Moon, Plus, Search, Sparkles, Sun, Undo2, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
+import { AppWindow, Bell, Cable, Heart, LayoutGrid, LayoutDashboard, LayoutTemplate, Maximize, Moon, Plus, Search, Sparkles, Sun, Undo2, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
 import { meta } from '../blocks/meta.ts'
 import { registry } from '../blocks/registry.ts'
 import type { Block } from '../../../shared/types.ts'
@@ -49,7 +49,7 @@ function hits(): Hit[] {
     ...friends.filter(f => !conversations.some(c => c.type === 'dm' && c.members.some(m => m.id === f.id))).map((f): Hit => ({ id: `f${f.id}`, kind: 'Friends', label: f.displayName, also: f.username, face: f, run: () => openDm(f.id).then(showChat, e => toast(errorText(e))) })),
     ...(boards.length > 1 ? boards.filter(b => b.id !== board).map((b): Hit => ({ id: `b${b.id}`, kind: 'Boards', label: b.name, icon: LayoutDashboard, run: () => switchBoard(b.id) })) : []),
     ...offered().filter(t => !isStacked() || (t !== 'group' && t !== 'chat')).map((t): Hit => ({ id: `n${t}`, kind: 'Add a block', label: meta[t].name, detail: meta[t].blurb, also: 'new add', icon: Plus, run: () => addBlock(t) })),
-    ...([['Tidy up', LayoutGrid, tidy], ['Show everything', Maximize, fit], ['Undo', Undo2, undo], ['Templates', LayoutTemplate, ui({ templates: true })], [dark ? 'Use light mode' : 'Use dark mode', dark ? Sun : Moon, () => toggleTheme(new DOMRect(innerWidth / 2, 120))], ['Following', Heart, ui({ panel: 'follows' })], ['First steps', Sparkles, ui({ welcome: true })], ['What you missed', Bell, ui({ panel: 'bell' })], ['Get VoidSync as an app', AppWindow, () => openProfile('app')], ['Your profile', UserRound, ui({ panel: 'profile' })], ['What’s new', Sparkles, ui({ notes: true })]] as const)
+    ...([['Tidy up', LayoutGrid, tidy], ['Show everything', Maximize, fit], ['Undo', Undo2, undo], ['Templates', LayoutTemplate, ui({ templates: true })], ['What arrows can do', Cable, ui({ wires: true })], [dark ? 'Use light mode' : 'Use dark mode', dark ? Sun : Moon, () => toggleTheme(new DOMRect(innerWidth / 2, 120))], ['Following', Heart, ui({ panel: 'follows' })], ['First steps', Sparkles, ui({ welcome: true })], ['What you missed', Bell, ui({ panel: 'bell' })], ['Get VoidSync as an app', AppWindow, () => openProfile('app')], ['Your profile', UserRound, ui({ panel: 'profile' })], ['What’s new', Sparkles, ui({ notes: true })]] as const)
       .map(([label, icon, run]): Hit => ({ id: label, kind: 'Actions', label, icon, run })),
   ]
 }

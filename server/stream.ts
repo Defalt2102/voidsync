@@ -55,6 +55,7 @@ export function streams(db: DB, hub: Hub) {
     all.set(id, { ...live, stage: s, peer: id, by: user, since: Date.now(), watching: new Map(), ws, shot: null, shots: 0 })
     tell(s)
     const d = deskOf(s), name = d ? (db.prepare('SELECT name FROM desks WHERE id = ?').get(d) as any)?.name : 'VoidSync'
+    hub.live(user, s, name, live.title)
     hub.notify(audience(s).filter(u => u !== user), { key: `live:${s}`, kind: 'live', by: user, what: name, text: live.title, go: d ? `stream:${d}` : 'block:stream' })
   }
   hub.onStreamSignal = (ws, user, m) => {

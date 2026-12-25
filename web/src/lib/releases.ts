@@ -4,13 +4,13 @@ import { useSession } from '../state/session.ts'
 import { ask } from './anilist.ts'
 import { errorText } from './api.ts'
 
-export interface Show { id: number; title: string; cover: string; /** How many there will be, if known. */ total: number | null; state: 'airing' | 'finished' | 'soon' | 'paused'; starts: string
+export interface Show { id: number; title: string; /** What else it's called: the Japanese title first. */ names?: string[]; cover: string; /** How many there will be, if known. */ total: number | null; state: 'airing' | 'finished' | 'soon' | 'paused'; starts: string
   next: { episode: number; at: number } | null; /** The newest one that has aired. `at` only if it was in the last weeks. */ last: { episode: number; at: number | null } | null; watch: { site: string; url: string }[] }
 /** What a block keeps of each show, so there's something to see before AniList answers. */
 export interface Pick { id: number; title: string; cover: string }
 
 const EVERY = 30 * 60_000, WEEKS = 21 * 86400
-const ABOUT = 'id title{english romaji} coverImage{large} status episodes startDate{year month} nextAiringEpisode{episode airingAt} externalLinks{site url type}'
+const ABOUT = 'id title{english romaji native} coverImage{large} status episodes startDate{year month} nextAiringEpisode{episode airingAt} externalLinks{site url type}'
 export const useShows = create<{ shows: Record<number, Show>; error: string | null }>(() => ({ shows: {}, error: null }))
 
 const STATES: Record<string, Show['state']> = { RELEASING: 'airing', FINISHED: 'finished', NOT_YET_RELEASED: 'soon', HIATUS: 'paused', CANCELLED: 'finished' }
@@ -20,7 +20,7 @@ export function toShow(m: any, recent: { mediaId: number; episode: number; airin
   const aired = recent.filter(r => r.mediaId === m.id).sort((a, b) => b.episode - a.episode)[0], sites = new Set<string>()
   const count = Math.max(aired?.episode ?? 0, next ? next.episode - 1 : m.status === 'FINISHED' ? m.episodes ?? 0 : 0)
   return {
-    id: m.id, title: String(m.title?.english || m.title?.romaji || 'Untitled').slice(0, 200), cover: /^https:\/\/s4\.anilist\.co\//.test(m.coverImage?.large ?? '') ? m.coverImage.large : '', total: m.episodes ?? null, state: STATES[m.status] ?? 'soon', starts: when(m.startDate), next,
+    id: m.id, title: String(m.title?.english || m.title?.romaji || 'Untitled').slice(0, 200), names: [m.title?.native, m.title?.romaji, m.title?.english].filter(Boolean), cover: /^https:\/\/s4\.anilist\.co\//.test(m.coverImage?.large ?? '') ? m.coverImage.large : '', total: m.episodes ?? null, state: STATES[m.status] ?? 'soon', starts: when(m.startDate), next,
     last: count ? { episode: count, at: aired?.episode === count ? aired.airingAt * 1000 : null } : null,
     watch: (m.externalLinks ?? []).filter((l: any) => l.type === 'STREAMING' && /^https?:\/\//.test(l.url) && !sites.has(l.site) && sites.add(l.site)).slice(0, 6).map((l: any) => ({ site: String(l.site), url: l.url.replace(/^http:/, 'https:') })),
   }

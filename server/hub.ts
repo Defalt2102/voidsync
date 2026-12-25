@@ -1,7 +1,7 @@
 /** WebSocket hub: every live update to a browser goes through here. */
 import type { IncomingMessage, Server } from 'node:http'
 import { WebSocketServer, type WebSocket } from 'ws'
-import type { Activity, Attachment, ClientEvent, ServerEvent, Share, Watching } from '../shared/types.ts'
+import type { Activity, Attachment, Block, ClientEvent, Message, ServerEvent, Share, Suggestion, Watching } from '../shared/types.ts'
 import { sessionFrom } from './auth.ts'
 import type { DB } from './db.ts'
 import { sameOrigin } from './http.ts'
@@ -44,6 +44,15 @@ export class Hub {
   onStreamSignal: (ws: WebSocket, userId: number, m: unknown) => void = () => {}
   onLeft: (ws: WebSocket) => void = () => {}
   stageChanged: (desk: number) => void = () => {}
+  /** Set by wires.ts. Arrows between blocks that do something hear of these: a message, a song in a radio (`jam` for one from a Jam), a suggestion that's planned, someone going live. */
+  sent: (conversation: { id: number; desk_id: number | null }, message: Message) => void = () => {}
+  played: (room: number, jam?: { title: string; url: string }) => void = () => {}
+  planned: (s: Suggestion, by: number) => void = () => {}
+  live: (userId: number, stage: string, name: string, title: string) => void = () => {}
+  /** What they do then. Set by social.ts, galleries.ts and lists.ts: a message from someone, a picture in the gallery of a block, an entry on a checklist. */
+  say: (conversation: number, userId: number, body: string) => void = () => {}
+  addPicture: (owner: number, block: Block, desk: number | null, id: string, by: number, a: Extract<Attachment, { kind: 'image' | 'video' | 'art' }>) => void = () => {}
+  addEntry: (list: number, id: string, text: string) => void = () => {}
   /** Set by seeing.ts. Who has something shared in view. */
   lookers: (key: string) => number[] = () => []
   /** Set by joint.ts. Puts someone on a checklist, watchroom and so on. */

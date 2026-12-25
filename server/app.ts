@@ -11,6 +11,7 @@ import { countdowns } from './countdowns.ts'
 import { desks } from './desks.ts'
 import { duels } from './duels.ts'
 import { suggestions } from './suggestions.ts'
+import { wires } from './wires.ts'
 import { templates } from './templates.ts'
 import { drawings } from './drawings.ts'
 import { galleries } from './galleries.ts'
@@ -50,7 +51,7 @@ import { songs } from './songs.ts'
 import { Watcher } from '../sources/watcher.ts'
 import type { Me } from '../shared/types.ts'
 
-export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: boolean; serverFeeds?: boolean; discordGateway?: string; discordApi?: string; youtubeApi?: string; pushService?: RegExp; /** What the build left behind, see release.ts. */ release?: string }) {
+export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: boolean; serverFeeds?: boolean; discordGateway?: string; discordApi?: string; /** How long a song has to play before arrows write it down, see wires.ts. */ listened?: number; youtubeApi?: string; pushService?: RegExp; /** What the build left behind, see release.ts. */ release?: string }) {
   const db = openDb(o.dbPath)
   // Browsers load feeds themselves, unless this server was told to.
   const feeds = o.demo ? createFeeds(samples) : o.serverFeeds ? createFeeds() : null
@@ -102,6 +103,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   const finder = songs(db, boss.youtube, o.youtubeApi)
   boss.hooks.works = finder.works
   const emoji = emotes(hub, process.env.DISCORD_BOT_TOKEN, o.discordGateway)
+  wires(db, hub, o.listened)
   const bots = discordBots(db, hub, { token: process.env.DISCORD_BOT_TOKEN, demo: o.demo, api: o.discordApi })
   const pushes = push(db, { service: o.pushService }), bell = notices(db, hub, pushes)
   const guides = tours(db, hub)

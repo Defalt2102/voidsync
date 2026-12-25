@@ -1,5 +1,31 @@
 # Release notes
 
+## 1.63.0
+
+### Arrows that do something
+- **Connect two blocks and they work together**
+  - Drag a dot on the edge of a block to another one. Blocks it can work with light up and say what happens
+  - Arrows you already have stay as they are. Click one to turn it on
+- **Danbooru, Gelbooru, Pixiv**: a tag you click is searched in the other block too, translated for Pixiv
+- **Random pick to an art block**: more by the artist of each new picture
+- **Season chart to an art block**: click a show’s name to see art of it
+- **Chat to Gallery**: every picture sent is collected, also while you’re away
+- **Radio to Note**: writes down every song played, with a link
+- **Suggestions to Checklist**: ideas of yours that get planned become to-dos
+
+---
+
+### Finding and changing them
+- **“What arrows can do”** lists every connection and connects blocks right there
+  - Right-click a block, click any arrow, or search for it with Ctrl+K
+- **Conveyor belts carry pictures** from the block they start at
+  - Click a belt to turn that off. Explicit pictures never ride along
+
+---
+
+### Fixed
+- **Writing at the end of a note** no longer jumps when someone adds a line below
+
 ## 1.62.1
 
 ### Character sheet, reworked

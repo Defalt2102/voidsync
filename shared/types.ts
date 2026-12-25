@@ -389,6 +389,8 @@ export type ServerEvent =
   | { t: 'typing'; conversationId: number; userId: number }
   | { t: 'board'; patch: BoardPatch; origin: string }
   | { t: 'boards'; boards: BoardInfo[] }
+  /** An arrow added a line to a note on someone's own board. `text` is all of it, as the server has it. */
+  | { t: 'note-line'; block: string; line: string; text: string }
   | { t: 'follow'; follow: Follow; on: boolean }
   | { t: 'save'; key: string; art: Art | null }
   | { t: 'emotes'; servers: EmoteServer[] }
