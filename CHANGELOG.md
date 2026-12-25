@@ -1,5 +1,14 @@
 # Release notes
 
+## 1.71.0
+
+### Blocks in their own window
+- **Right-click a block, then “Open in its own window”**
+  - It stays the same block: what you change there is on your board too
+  - Close the window, or press “Bring it back”, and it returns
+- **In the Windows program, these windows stay on top**, and you can drag a block out of VoidSync onto your desktop
+  - For that, the program needs 1.3, which comes by itself
+
 ## 1.70.0
 
 ### Note Delivery, a new block

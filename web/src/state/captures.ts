@@ -83,6 +83,17 @@ addEventListener('keydown', e => {
   e.preventDefault(); e.stopPropagation()
   capture()
 }, true)
+/** The Windows program listens for the same keys everywhere, and shows the same dark screen in the same colour. */
+declare global { interface Window { voidsyncDesk?: (know: { notes: string[]; hue: string; calm: boolean }) => void } }
+let known = ''
+function tellProgram() {
+  if (!window.voidsyncDesk || !useBoard.getState().loaded) return
+  const know = { notes: [...new Set(deliveries().map(keyOf).filter(Boolean))], hue: getComputedStyle(document.documentElement).getPropertyValue('--hue').trim(), calm: calm() }, now = JSON.stringify(know)
+  if (now !== known) { known = now; window.voidsyncDesk(know) }
+}
+useBoard.subscribe((s, p) => { if (s.blocks !== p.blocks || s.loaded !== p.loaded) tellProgram() })
+useSession.subscribe(() => setTimeout(tellProgram, 100))
+addEventListener('voidsync-write', () => { if (useSession.getState().me) capture() })
 onLive(e => {
   if (e.t === 'capture') useCaptures.setState(s => (s.held && !s.list.some(c => c.id === e.capture.id) ? { held: [...s.held, e.capture] } : { list: put(s.list, e.capture) }))
   if (e.t === 'capture-gone') useCaptures.setState(s => ({ list: s.list.filter(c => c.id !== e.id) }))

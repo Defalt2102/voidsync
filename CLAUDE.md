@@ -124,6 +124,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Season chart | `web/src/blocks/season.tsx`, `web/src/lib/releases.ts` |
 | Suggestions: kept in `DATA_DIR/suggestions.jsonl` / the block / the admins' list, copy and download | `server/suggestions.ts` / `web/src/blocks/suggest.tsx`, `web/src/state/suggestions.ts` / `web/src/components/Admin.tsx` |
 | Note Delivery (`delivery`): notes written with a key (server / client, the key, dragging away) / the dark screen with the black hole, free of React and imports as the Windows program copies it / which keys someone may pick / the block | `server/captures.ts` / `web/src/state/captures.ts` / `web/src/lib/capture/scene.ts`, `scene.css` / `web/src/lib/capture/keys.ts` / `web/src/blocks/delivery.tsx` |
+| One block in its own window (`/?widget=<id>`), which stays on top in the Windows program: which are out, opening / the page of such a window / the empty place on the board | `web/src/lib/widget.ts` / `web/src/components/Widget.tsx` / `out` in `BlockFrame.tsx` |
 | Checklists (server / client) | `server/lists.ts` / `web/src/state/lists.ts`, `web/src/blocks/checklist.tsx` |
 | Emoji picker, floating things | `web/src/components/EmojiPicker.tsx`, `web/src/lib/emoji.json` (names from emojibase, MIT), `web/src/lib/popover.ts` |
 | Message box, uploads, GIF picker | `web/src/blocks/chat/Composer.tsx`, `GifPicker.tsx`, `web/src/lib/upload.ts`, `klipy.ts` |

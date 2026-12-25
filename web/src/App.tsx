@@ -27,6 +27,7 @@ import { TopBar } from './components/TopBar.tsx'
 import { Viewer } from './components/Viewer.tsx'
 import { VoidDock } from './components/VoidDock.tsx'
 import { Welcome } from './components/Welcome.tsx'
+import { Widget } from './components/Widget.tsx'
 import { WhatsNew } from './components/WhatsNew.tsx'
 import './lib/reminders.ts'
 import './state/captures.ts'
@@ -34,6 +35,7 @@ import './state/history.ts'
 import './state/spotify.ts'
 import { errorText } from './lib/api.ts'
 import { part } from './lib/fresh.ts'
+import { WIDGET } from './lib/widget.ts'
 import { loadAlbums } from './state/albums.ts'
 import { loadBoard } from './state/board.ts'
 import { loadEmotes } from './state/emotes.ts'
@@ -59,7 +61,7 @@ export function App() {
   // Requests and pings in chats are counted already. The icon of the app shows it all.
   const waiting = unread + useNotices(s => s.list.filter(n => !n.seen && !['request', 'ping'].includes(n.kind)).length)
   useEffect(() => { void (waiting && id ? navigator.setAppBadge?.(waiting) : navigator.clearAppBadge?.())?.catch(() => {}) }, [waiting, id])
-  useEffect(() => { document.title = unread ? `(${unread}) VoidSync` : 'VoidSync' }, [unread])
+  useEffect(() => { if (!WIDGET) document.title = unread ? `(${unread}) VoidSync` : 'VoidSync' }, [unread])
   useEffect(() => {
     if (!id) return
     // Blocks can show up before the library and chats have arrived.
@@ -76,7 +78,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion={still ? 'always' : 'user'}>
-      {id ? <><Canvas /><TopBar /><VoidDock /><div className="strips"><TryingOn /><TourStrip /><LiveStrip /></div><Places /><Tuner /><Templates /><QuickSearch /><SidePanel /><Hints /><Lightbox /><Viewer /><WhatsNew /><Welcome /><SendTo /><Connections /><Renew /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
+      {id && WIDGET ? <><Widget /><Tuner /><SidePanel /><Hints /><Lightbox /><Viewer /><SendTo /><Renew /><ContextMenu /><ProfileCard /></> : id ? <><Canvas /><TopBar /><VoidDock /><div className="strips"><TryingOn /><TourStrip /><LiveStrip /></div><Places /><Tuner /><Templates /><QuickSearch /><SidePanel /><Hints /><Lightbox /><Viewer /><WhatsNew /><Welcome /><SendTo /><Connections /><Renew /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
         <main className="offline"><p>{error}</p><button className="btn primary" onClick={() => void boot()}>Try again</button></main>
       )}
       <Toasts />

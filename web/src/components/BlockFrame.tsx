@@ -1,6 +1,6 @@
 import { memo, Suspense, useCallback, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { Boxes, Cable, CopyPlus, Focus, Lock, LockOpen, Spline, LayoutDashboard, Plus, Settings2, Trash2, Pin, PinOff, Ungroup } from 'lucide-react'
+import { AppWindow, Boxes, Cable, CopyPlus, Focus, Lock, LockOpen, Spline, LayoutDashboard, Plus, Settings2, Trash2, Pin, PinOff, Ungroup } from 'lucide-react'
 import { meta } from '../blocks/meta.ts'
 import { registry, type ViewType } from '../blocks/registry.ts'
 import { ripple } from '../lib/dots.ts'
@@ -10,6 +10,7 @@ import { offer, type Item } from '../lib/menu.ts'
 import { canPin, inCinema, isChat, grabPin, nudgePin, togglePin, useLift, usePinned } from '../lib/pins.ts'
 import { ghost, place } from '../lib/ghost.ts'
 import { align, drawLines, guiding, type Aligned } from '../lib/guides.ts'
+import { bringBack, canPopOut, popOut, useWidgets } from '../lib/widget.ts'
 import { calm, fall, land, voidCenter } from '../lib/motions.ts'
 import { carrying } from '../lib/cursors.ts'
 import { allBoards, camera, duplicateBlock, edgePan, flyTo, GRID, isStacked, moveToBoard, raise, removeBlock, snap, toWorld, updateConfig, useBoard, viewRect, type Rect } from '../state/board.ts'
@@ -71,7 +72,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
   /** Where it's shown while it or its group is in focus. */
   const spot = useBoard(s => s.focus?.rects[id]), dim = useBoard(s => !!s.focus && !s.focus.rects[id])
   const pinned = usePinned(block), phone = usePhone()
-  const locked = !!block?.config.lock
+  const locked = !!block?.config.lock, out = useWidgets(s => s.out.includes(id))
   const el = useRef<HTMLElement>(null)
   const stop = useRef<(() => void) | null>(null)
 
@@ -182,6 +183,11 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
       // Continue from where the shrunken block is seen.
       if (over) return swallow({ ...now, x: now.x + (hold.x - b.w / 2) * 0.65, y: now.y + (hold.y - b.h / 2) * 0.65 }, 0.35)
       if (tab && !edges) { node.style.transform = place(b.x, b.y); return moveToBoard(id, tab) }
+      // Pulled out of the Windows program, onto the desktop.
+      if (!edges && 'voidsyncDesk' in window && (pointer.x < -24 || pointer.y < -40 || pointer.x > innerWidth + 24 || pointer.y > innerHeight + 24)) {
+        node.style.transform = place(b.x, b.y)
+        return popOut(b, { x: screenX + pointer.x - Math.min(hold.x * camera.s, b.w - 30), y: screenY + pointer.y - 20 })
+      }
       const done = landed()
       // Written directly too: React skips the DOM when the block lands where it started.
       const f = { ...b, ...done }
@@ -229,6 +235,7 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
       onPointerDownCapture={() => raise(id)}
       onContextMenu={e => offer(e, [
         !(pinned && inCinema()) && { label: 'Block settings', icon: Settings2, run: () => useBoard.setState({ settings: id }) }, pin, !spot && !pinned && { label: 'Zoom to this block', icon: Focus, run: () => flyTo(block) },
+        !isStacked() && !pinned && !out && canPopOut() && { label: 'Open in its own window', icon: AppWindow, run: () => popOut(block) },
         block.type !== 'deskchat' && { label: 'Duplicate block', icon: CopyPlus, run: () => duplicateBlock(id) }, !pinned && !isStacked() && lockItem(block), !pinned && arrowItem(block, e), !pinned && !isStacked() && wiresItem(block), !pinned && !locked && groupItem(block), !pinned && !spot && !locked && boardItem(block), !locked && { label: 'Remove block', icon: Trash2, danger: true, run: () => swallow(shown) }])}>
       <div className="shell">
         <header className="block-head" tabIndex={0} onPointerDown={e => grab(e, null)} onKeyDown={keys}
@@ -236,14 +243,14 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
           aria-label={`${title}. Arrow keys move, Shift and arrow keys resize, Delete removes.`}>
           {pinned && isChat(block) && <Glass block={block} />}
           <Icon size={16} /><h2>{title}</h2>
-          {Head && <Suspense fallback={null}><Head block={block} config={block.config} setConfig={setConfig} /></Suspense>}
+          {Head && !out && <Suspense fallback={null}><Head block={block} config={block.config} setConfig={setConfig} /></Suspense>}
           {locked && !pinned && <IconButton className="lock" label="Locked. Click to unlock" onClick={() => updateConfig(id, { lock: undefined })}><Lock size={15} /></IconButton>}
           {pin && <IconButton className="pin" label={pin.label} aria-pressed={!!pinned} onClick={pin.run}><pin.icon size={16} /></IconButton>}
           <IconButton label={settings ? 'Close settings' : 'Block settings'} aria-expanded={settings} onClick={() => useBoard.setState({ settings: settings ? null : id })}><Settings2 size={16} /></IconButton>
         </header>
         <div className="block-body" onPointerDown={block.type === 'frame' ? e => grab(e, null) : undefined}>
           <Boundary>
-            <Suspense fallback={null}><View block={block} config={block.config} setConfig={setConfig} /></Suspense>
+            {out ? <div className="is-out"><AppWindow size={26} /><p>In its own window</p><button className="btn" onClick={() => bringBack(id)}>Bring it back</button></div> : <Suspense fallback={null}><View block={block} config={block.config} setConfig={setConfig} /></Suspense>}
             <AnimatePresence>{settings && <BlockSettings key="s" block={block} setConfig={setConfig} onRemove={() => swallow(shown)} />}</AnimatePresence>
           </Boundary>
         </div>
