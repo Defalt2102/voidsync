@@ -25,6 +25,8 @@
 .arrows .run { animation: belt 1s steps(24) infinite }
 .arrows .run.back { animation-direction: reverse }
 .arrows .run.still { animation: none }
+/* Nobody is looking, or it's off the screen: lib/rest.ts, lib/freight.ts. */
+[data-rest] .arrows .run, .arrows [data-far] .run { animation-play-state: paused !important }
 @keyframes belt { to { stroke-dashoffset: var(--gap) } }
 .arrows button.belt { border-color: var(--belt) }
 .tie-settings .belt .site { background: var(--belt) }

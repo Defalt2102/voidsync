@@ -11,6 +11,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import './lib/app.ts'
 import './lib/go.ts'
+import './lib/rest.ts'
 import './state/keys.ts'
 import { boot } from './state/session.ts'
 

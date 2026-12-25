@@ -94,3 +94,4 @@
 .k .mini:has(.k-scroll) header { position: relative; z-index: 1; background: var(--surface) }
 .k-unload { animation: k-unload 1s 1.1s var(--ease) both } @keyframes k-unload { to { opacity: 0 } } .k-spread { justify-content: space-between }
 .k .k-gauge { gap: 5px; padding-block: 9px } .k .k-gauge > i { flex: none; width: 100%; height: 9px; border-radius: 9px; background: var(--accent); opacity: 1; transform-origin: 0 50%; scale: .4 1; animation: k-gauge 1.6s 1s var(--ease) backwards } @keyframes k-gauge { from { scale: 1 1 } }
+.k-halts svg { display: block; color: var(--accent); animation: k-halts 2.4s .3s cubic-bezier(.2, .6, .3, 1) both } @keyframes k-halts { from { rotate: 0turn } to { rotate: 2turn } }

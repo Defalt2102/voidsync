@@ -1,5 +1,14 @@
 # Release notes
 
+## 1.66.0
+
+### Calmer when you’re not looking
+- **Moving decoration holds still while you’re away**, and goes on when you’re back
+  - The black hole, moving backgrounds, conveyor belts and the turning record
+  - After 30 seconds without input, or as soon as you use another window
+  - Videos, music and everything live just go on
+- **Belts off the screen don’t run anymore**
+
 ## 1.65.0
 
 ### Lighter on your computer
