@@ -8,7 +8,7 @@ import { discordReady } from './discord.ts'
 import { HttpError, parse } from './http.ts'
 import type { Hub } from './hub.ts'
 import { findUser, toMe, toUser } from './users.ts'
-import type { AdminView, DesktopView } from '../shared/types.ts'
+import type { AdminView, DesktopView, IssuesView } from '../shared/types.ts'
 
 const DEFAULT = 'VoidSync is being worked on. It’ll be back soon.'
 // Without letters that look alike.
@@ -20,7 +20,7 @@ export function admin(db: DB, hub: Hub) {
   /** The message people see while VoidSync is closed, or null. */
   let closed: string | null = saved?.value ?? null
   /** Set by app.ts: whether YouTube takes a key. Null if it can't be reached. */
-  const hooks = { works: async (_key: string): Promise<boolean | null> => null, /** See desktop.ts. */ desktop: (): DesktopView => ({ on: false, version: null, trouble: null }) }
+  const hooks = { works: async (_key: string): Promise<boolean | null> => null, /** See desktop.ts. */ desktop: (): DesktopView => ({ on: false, version: null, trouble: null }), /** See issues.ts. */ issues: (): IssuesView => ({ on: false, slug: null, repo: '', trouble: null }) }
   /** Finds songs for people without the companion, see songs.ts. Only the server ever uses it. */
   let youtube: string | null = (db.prepare("SELECT value FROM settings WHERE key = 'youtube'").get() as any)?.value ?? null
   let spotify: string | null = (db.prepare("SELECT value FROM settings WHERE key = 'spotify'").get() as any)?.value ?? null
@@ -58,7 +58,7 @@ export function admin(db: DB, hub: Hub) {
 
   router.get('/admin', (_req, res) => {
     const users = (db.prepare('SELECT * FROM users ORDER BY display_name COLLATE NOCASE').all() as any[]).map(r => ({ ...toUser(r), created: r.created, admin: !!r.admin, locked: !!r.locked, waiting: !!r.must_change }))
-    res.json({ users, maintenance: closed, spotify, youtube: !!youtube, desktop: hooks.desktop(), discordFriends: discordReady() ? discordFriends : null } satisfies AdminView)
+    res.json({ users, maintenance: closed, spotify, youtube: !!youtube, desktop: hooks.desktop(), issues: hooks.issues(), discordFriends: discordReady() ? discordFriends : null } satisfies AdminView)
   })
   router.post('/admin/users/:id/password', async (req, res) => {
     const { id } = target(req), password = temporary(), pass = await hashPassword(password)

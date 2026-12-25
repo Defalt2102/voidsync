@@ -6,6 +6,7 @@ export type DemoId = 'cals' | 'guest' | 'gacha' | 'github' | 'finance' | 'popout
 
 /** Without a title, the part stands right under its version. */
 export const which: Record<string, DemoId[]> = {
+  '1.76.0/Suggestions': ['suggest'],
   '1.75.0/Google, Apple and Outlook calendars': ['cals'],
   '1.74.0/Guest link': ['guest'],
   '1.73.0/Gacha dailies, a new block': ['gacha'],

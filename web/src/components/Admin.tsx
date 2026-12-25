@@ -1,9 +1,9 @@
 /** The admin panel. Only admins get here, and the server checks every step again. */
 import { useEffect, useState } from 'react'
 import { Copy, Download, KeyRound, Lock, LockOpen } from 'lucide-react'
-import type { AdminUser, DesktopView, SuggestionState } from '../../../shared/types.ts'
+import type { AdminUser, DesktopView, IssuesView, SuggestionState } from '../../../shared/types.ts'
 import { errorText } from '../lib/api.ts'
-import { askToReload, loadAdmin, loadPages, lock, maintain, resetPassword, setDiscordFriends, setGithub, setSpotify, setYoutube, useAdmin, usePages } from '../state/admin.ts'
+import { askToReload, checkIssues, dropIssues, loadAdmin, loadPages, lock, maintain, makeIssues, resetPassword, sendOlder, setDiscordFriends, setGithub, setSpotify, setYoutube, useAdmin, usePages } from '../state/admin.ts'
 import { useRenew } from '../state/renew.ts'
 import { spotifyRedirect } from '../state/spotify.ts'
 import { asText, KINDS, loadSuggestions, mark, STATES, takeBack, useSuggestions } from '../state/suggestions.ts'
@@ -125,6 +125,20 @@ function DiscordFriends({ on }: { on: boolean }) {
   )
 }
 
+/** Suggestions as issues, written by a GitHub App of the owner's, see server/issues.ts. */
+function Issues({ v }: { v: IssuesView }) {
+  const [busy, setBusy] = useState(false), older = useSuggestions(s => s.all?.filter(x => x.issue === undefined && !x.wanted && (x.state === 'new' || x.state === 'planned')).length ?? 0)
+  const go = (job: Promise<unknown>) => { setBusy(true); void run(job).finally(() => setBusy(false)) }
+  if (v.on) return <section className="admin-part"><h3>Suggestions on GitHub</h3>
+    <p>Each suggestion becomes an issue in {v.repo}, without the name of who sent it. Marking it as built or not planned closes the issue.</p>
+    {v.trouble && <><p className="error" role="alert">{v.trouble}</p><div className="row"><a className="btn" href={`https://github.com/apps/${v.slug}/installations/new`}>Install the app</a><button className="btn" disabled={busy} onClick={() => go(checkIssues())}>Check again</button></div></>}
+    {older > 0 && !v.trouble && <button className="btn" disabled={busy} onClick={() => go(sendOlder())}>Send {older} older {older === 1 ? 'one' : 'ones'} too</button>}
+    <button className="btn" disabled={busy} onClick={() => go(dropIssues())}>Turn off and delete the key</button></section>
+  return <section className="admin-part"><h3>Suggestions on GitHub</h3>
+    <p className="dim">Optional. Turns each suggestion into an issue. A small GitHub App of your own writes them, which can do nothing but handle issues in this one repository.</p>
+    <ol><li>GitHub opens with everything filled in. Press “Create GitHub App”.</li><li>Pick “Only select repositories”, choose VoidSync and press “Install”. You come back here by yourself.</li></ol>
+    <button className="btn primary" disabled={busy} onClick={() => go(makeIssues())}>Set up on GitHub</button></section>
+}
 /** From everyone's Suggestions block. The server keeps them in a file, see server/suggestions.ts. */
 function Suggestions() {
   const all = useSuggestions(s => s.all), [only, setOnly] = useState<SuggestionState | 'all'>('new')
@@ -135,7 +149,7 @@ function Suggestions() {
     <section className="admin-part"><h3>Suggestions</h3>
       <select aria-label="Which suggestions" value={only} onChange={e => setOnly(e.target.value as typeof only)}><option value="all">All ({all.length})</option>{(Object.keys(STATES) as SuggestionState[]).map(k => <option key={k} value={k}>{STATES[k]} ({all.filter(s => s.state === k).length})</option>)}</select>
       {list.length > 0 && <div className="row"><button className="btn" onClick={() => void run(copyText(asText(list)).then(() => toast('Copied.')))}><Copy size={15} />Copy these</button><button className="btn" onClick={() => save(new Blob([asText(list)], { type: 'text/markdown' }), 'voidsync-suggestions.md')}><Download size={15} />Download</button></div>}
-      <ul className="people suggested">{list.map(s => <li key={s.id}><small>{[KINDS[s.kind], s.about, s.name, new Date(s.at).toLocaleDateString('en', { month: 'short', day: 'numeric' }), s.version].filter(Boolean).join(', ')}</small><p>{s.text}</p>
+      <ul className="people suggested">{list.map(s => <li key={s.id}><small>{[KINDS[s.kind], s.about, s.name, new Date(s.at).toLocaleDateString('en', { month: 'short', day: 'numeric' }), s.version].filter(Boolean).join(', ')}{s.issue !== undefined && <>, <a href={`https://github.com/defalt2102/voidsync/issues/${s.issue}`} target="_blank" rel="noreferrer">issue #{s.issue}</a></>}</small><p>{s.text}</p>
         <div className="row"><select aria-label="State" value={s.state} onChange={e => void run(mark(s.id, e.target.value as SuggestionState))}>{Object.entries(STATES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select><button className="btn" onClick={() => void run(takeBack(s.id))}>Delete</button></div></li>)}</ul>
       {!list.length && <p className="dim">{all.length ? 'None of these.' : 'Nobody suggested anything yet.'}</p>}
       <p className="dim">They’re in <code>suggestions.jsonl</code> in the data folder of the server, one per line.</p>
@@ -177,6 +191,7 @@ export function Admin() {
       <NewVersion />
       <Maintenance message={view.maintenance} />
       <Suggestions />
+      <Issues v={view.issues} />
       {view.discordFriends !== null && <DiscordFriends on={view.discordFriends} />}
       <WindowsProgram d={view.desktop} />
       <SongSearch on={view.youtube} />

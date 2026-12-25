@@ -34,7 +34,9 @@ export interface Pages extends Pick<ReleaseInfo, 'version' | 'news'> { people: n
 /** The newest Windows program. `proof` is GitHub's word that it built it. */
 export interface Program { version: string; sha256: string; size: number; proof: string }
 export interface DesktopView { /** There's a token for GitHub. */ on: boolean; version: string | null; /** Why it couldn't look for a new one. */ trouble: string | null }
-export interface AdminView { desktop: DesktopView; users: AdminUser[]; /** What people see while VoidSync is closed. Null while it's open. */ maintenance: string | null; /** The client ID of the owner's Spotify app. */ spotify: string | null; /** Whether a YouTube key was entered. */ youtube: boolean; /** Whether the owner's Discord app may read friends lists. Null without one. */ discordFriends: boolean | null }
+/** Whether suggestions become issues, see server/issues.ts. */
+export interface IssuesView { on: boolean; slug: string | null; repo: string; trouble: string | null }
+export interface AdminView { issues: IssuesView; desktop: DesktopView; users: AdminUser[]; /** What people see while VoidSync is closed. Null while it's open. */ maintenance: string | null; /** The client ID of the owner's Spotify app. */ spotify: string | null; /** Whether a YouTube key was entered. */ youtube: boolean; /** Whether the owner's Discord app may read friends lists. Null without one. */ discordFriends: boolean | null }
 /** What the server can do, and the limits the browser should know. */
 export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean; maintenance: boolean; /** The client ID accounts link Spotify with. */ spotify: string | null; /** Songs can be searched through the server. */ songs: boolean; /** Linking Discord also asks for the friends list. */ discordFriends: boolean }
 
@@ -274,7 +276,7 @@ export interface FriendWatched { user: number; show: number; episode: number; st
 export interface Birthday { user: User; day: string }
 
 export type SuggestionState = 'new' | 'planned' | 'done' | 'declined'
-export interface Suggestion { id: string; at: number; by: number; name: string; kind: 'idea' | 'change' | 'bug'; /** The block it's about, if any. */ about: string; text: string; state: SuggestionState; version: string }
+export interface Suggestion { id: string; at: number; by: number; name: string; kind: 'idea' | 'change' | 'bug'; /** The block it's about, if any. */ about: string; text: string; state: SuggestionState; version: string; /** Meant for GitHub, see server/issues.ts. */ wanted?: true; /** Its issue's number there, and how that was left. */ issue?: number; issueState?: string }
 
 /** One of a user's canvases. The first is always `main`. */
 export interface BoardInfo { id: string; name: string }

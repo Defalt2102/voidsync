@@ -68,6 +68,8 @@ const outcomes: Record<string, string> = {
   expired: 'That took too long. Try linking Discord again.', failed: 'Discord didn’t confirm the link. Try again in a moment.',
 }
 function returned() {
+  const made = new URLSearchParams(location.search).get('issues')
+  if (made) { history.replaceState(null, '', '/'); toast(made === 'ready' ? 'Suggestions become issues from now on.' : 'That didn’t work out yet. See “Suggestions on GitHub”.'); useUI.setState({ panel: 'admin' }); return }
   const result = new URLSearchParams(location.search).get('discord')
   if (!result) return
   history.replaceState(null, '', '/')

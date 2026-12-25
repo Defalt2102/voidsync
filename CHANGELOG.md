@@ -1,5 +1,11 @@
 # Release notes
 
+## 1.76.0
+
+### Suggestions
+- **Suggestions can become issues on GitHub**, once whoever runs VoidSync has set it up
+  - They carry what you wrote and the version, but not your name
+
 ## 1.75.0
 
 ### Google, Apple and Outlook calendars
