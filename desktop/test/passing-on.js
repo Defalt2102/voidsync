@@ -39,7 +39,7 @@ try {
   spawnSync('taskkill', ['/PID', String(app.kid.pid)], { stdio: 'inherit' })
   await until('the old one ended', () => app.kid.exitCode !== null, 60_000)
   await until('the new one is installed and runs', () => installed().startsWith(version) && running() && saved().after === null, 90_000)
-  await until('it cleaned up', () => !readdirSync(join(own, 'updates')).length, 20_000)
+  await until('it cleaned up', () => !readdirSync(join(own, 'updates')).length, 60_000)
   console.log(`Became ${installed()} by itself.`)
 } catch (e) {
   failed = true

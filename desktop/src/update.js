@@ -19,12 +19,22 @@ const good = p => p && /^\d+\.\d+\.\d+$/.test(p.version) && /^[0-9a-f]{64}$/.tes
  * `ask(path)` gets from the server, signed in. `keys()` are GitHub's public keys. `install(file)` ends the program and starts it
  * again as the new one. `tried` remembers how often a version was started. `ready(version)` is called once one lies there.
  */
-export function updater({ version, dir, ask, keys, install, tried, ready = () => {}, changed = () => {}, wanted = () => true, later = ms => ms }) {
+export function updater({ version, dir, ask, keys, install, tried, ready = () => {}, changed = () => {}, wanted = () => true, later = ms => ms, again = 5000 }) {
   let state = { phase: 'none' }, job = null, timer = 0, stopped = false
   const card = join(dir, 'ready.json'), file = v => join(dir, `VoidSync-Setup-${v}.exe`)
   const set = s => { state = s; changed(s) }
   const often = v => (tried.get()?.version === v ? tried.get().n : 0)
-  const clean = keep => { try { for (const f of readdirSync(dir)) if (!keep.includes(f)) rmSync(join(dir, f), { force: true }) } catch { /* nothing there */ } }
+  /** Whether nothing is left. */
+  const clean = () => {
+    let all = true
+    for (const f of existsSync(dir) ? readdirSync(dir) : []) try { rmSync(join(dir, f), { force: true }) } catch { all = false }
+    return all
+  }
+  /** The installer that just started this version is still ending, and Windows keeps a running program from being deleted. */
+  const tidy = (tries = 24) => {
+    if (stopped || !['none', 'stuck'].includes(state.phase) || clean() || !tries) return
+    setTimeout(() => tidy(tries - 1), again).unref()
+  }
 
   async function whole(p) {
     const hash = createHash('sha256')
@@ -40,7 +50,7 @@ export function updater({ version, dir, ask, keys, install, tried, ready = () =>
   }
   async function load(p, onPart) {
     if (!proven(p, await keys())) throw new Error('GitHub didn’t build this one')
-    mkdirSync(dir, { recursive: true }); clean([])
+    mkdirSync(dir, { recursive: true }); clean()
     const r = await ask('/desktop/setup', AbortSignal.timeout(HOUR))
     if (!r.ok || !r.body) throw new Error(`The server answered with ${r.status}`)
     const hash = createHash('sha256'), part = join(dir, 'new.part')
@@ -80,14 +90,14 @@ export function updater({ version, dir, ask, keys, install, tried, ready = () =>
     async left() {
       let p = null
       try { p = JSON.parse(readFileSync(card, 'utf8')) } catch { /* none */ }
-      if (!good(p) || !newer(p.version, version) || often(p.version) >= TRIES || !existsSync(file(p.version)) || !await whole(p)) { clean([]); return false }
+      if (!good(p) || !newer(p.version, version) || often(p.version) >= TRIES || !existsSync(file(p.version)) || !await whole(p)) { tidy(); return false }
       set({ phase: 'ready', version: p.version })
       return true
     },
     async install() {
       if (state.phase !== 'ready') return false
       const v = state.version, p = JSON.parse(readFileSync(card, 'utf8'))
-      if (!await whole(p)) { clean([]); set({ phase: 'none' }); return false }
+      if (!await whole(p)) { clean(); set({ phase: 'none' }); return false }
       tried.set({ version: v, n: often(v) + 1 })
       set({ phase: 'installing', version: v })
       install(file(v))

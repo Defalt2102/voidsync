@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash, createSign, generateKeyPairSync, randomBytes } from 'node:crypto'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -50,6 +50,14 @@ test('loads, waits, and installs after the next start', async () => {
   const three = make(); assert.equal(await three.left(), true); await three.install(); three.stop()
   const four = make(); assert.equal(await four.left(), false); assert.deepEqual(await four.check(), { phase: 'stuck', version: '1.3.0' }); four.stop()
   assert.deepEqual([got.installed.length, got.loads, readdirSync(dir)], [2, 1, []])
+})
+test('throws the used installer away as soon as Windows lets go of it', async () => {
+  const { dir, make } = rig({ again: 20 }), used = join(dir, 'VoidSync-Setup-1.2.0.exe'), u = make()
+  // A folder can't be deleted like a file either.
+  mkdirSync(used); writeFileSync(join(dir, 'ready.json'), '{}')
+  assert.equal(await u.left(), false); assert.deepEqual(readdirSync(dir), ['VoidSync-Setup-1.2.0.exe'])
+  rmdirSync(used); writeFileSync(used, 'x')
+  await new Promise(r => setTimeout(r, 200)); assert.deepEqual(readdirSync(dir), []); u.stop()
 })
 test('keeps nothing that is wrong', async () => {
   const { dir, got, box, make } = rig(), u = make(), quiet = console.error
