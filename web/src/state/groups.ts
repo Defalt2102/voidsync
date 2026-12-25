@@ -65,6 +65,7 @@ export function tidyGroup(id: string) {
     [id]: { w: Math.max(meta.group.minW, ...whole.map(r => r.x + r.w + PAD * 2)), h: Math.max(...whole.map(r => r.y + r.h)) + HEAD + PAD },
     ...Object.fromEntries(on.map((b, i) => [b.id, { x: mat.x + PAD + at[i].x, y: mat.y + HEAD + at[i].y }])),
   }, true)
+  toast(`${nameOf(mat)} is tidy.`, { label: 'Undo', run: undoLast() }, 10_000)
 }
 /** Without `blocks`, they stay where they are. They keep its name, so undoing puts them back on. */
 export function removeGroup(id: string, blocks: boolean) {

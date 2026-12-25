@@ -75,6 +75,8 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Pinned chats over a player in fullscreen: look, see-through slider | `.cinema` in `web/src/styles/canvas.css`, `web/src/components/Glass.tsx` |
 | Posts from X in a chat | `web/src/lib/posts.ts` (finding links), `web/src/components/XPost.tsx` (X's embed, or its real page for what guests don't see; also in the viewer), `chat/PostCard.tsx`, `Composer.tsx` (dropping), `web/src/lib/carry.ts` (also carries pictures out of a gallery's free layout) with `extension/x-frame.js` (out of the real X: browsers block drags from other sites' frames) |
 | One message: replies, reactions, deleting | `web/src/blocks/chat/Message.tsx`, `Thread.tsx` (jumping to a reply), `server/social.ts` |
+| Several pictures in one message (`stack`): server / how they're tiled | `server/stack.ts` / `chat/Stack.tsx` |
+| Times and days in chats / who reacted / the small cards while pointing at something (`hinting`, use it instead of `title` where it matters) | `chat/When.tsx` / `chat/Reacted.tsx` / `web/src/components/Hint.tsx` |
 | Editing, polls / search and shared media / pins, new-messages line / muting | `chat/Composer.tsx`, `chat/Poll.tsx` / `chat/Finder.tsx` / `chat/Thread.tsx` / `chat/mute.ts`, `loud` in `web/src/state/social.ts` |
 | The star on artworks, holding it to pick a folder | `web/src/components/SaveButton.tsx`, `folderItem` in `web/src/lib/menu.ts` |
 | Collection and its folders (server / client) | `server/board.ts` / `web/src/state/library.ts`, `web/src/blocks/saved.tsx` |
@@ -121,6 +123,8 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Birthdays: entering, the block, reminders | `web/src/components/You.tsx`, `/birthdays` in `server/people.ts` / `web/src/state/birthdays.ts`, `web/src/blocks/birthdays.tsx` / `web/src/lib/reminders.ts` |
 | Season chart | `web/src/blocks/season.tsx`, `web/src/lib/releases.ts` |
 | Suggestions: kept in `DATA_DIR/suggestions.jsonl` / the block / the admins' list, copy and download | `server/suggestions.ts` / `web/src/blocks/suggest.tsx`, `web/src/state/suggestions.ts` / `web/src/components/Admin.tsx` |
+| Note Delivery (`delivery`): notes written with a key (server / client, the key, dragging away) / the dark screen with the black hole, free of React and imports as the Windows program copies it / which keys someone may pick / the block | `server/captures.ts` / `web/src/state/captures.ts` / `web/src/lib/capture/scene.ts`, `scene.css` / `web/src/lib/capture/keys.ts` / `web/src/blocks/delivery.tsx` |
+| One block in its own window (`/?widget=<id>`), which stays on top in the Windows program: which are out, opening / the page of such a window / the empty place on the board | `web/src/lib/widget.ts` / `web/src/components/Widget.tsx` / `out` in `BlockFrame.tsx` |
 | Checklists (server / client) | `server/lists.ts` / `web/src/state/lists.ts`, `web/src/blocks/checklist.tsx` |
 | Emoji picker, floating things | `web/src/components/EmojiPicker.tsx`, `web/src/lib/emoji.json` (names from emojibase, MIT), `web/src/lib/popover.ts` |
 | Message box, uploads, GIF picker | `web/src/blocks/chat/Composer.tsx`, `GifPicker.tsx`, `web/src/lib/upload.ts`, `klipy.ts` |

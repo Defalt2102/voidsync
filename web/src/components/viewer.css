@@ -27,3 +27,6 @@
 .lines i:nth-child(3n) { width: 72% }
 @keyframes breathe { to { opacity: .45 } }
 @media (max-width: 760px) { .reader { padding: 64px 18px 60px } .reader h1 { font-size: 24px } }
+.viewer .step { position: absolute; left: 14px; top: 50%; translate: 0 -50%; width: 46px; height: 46px; border-radius: 50%; background: var(--surface); border: 1px solid var(--line) }
+.viewer .step.next { left: auto; right: 14px }
+.viewer .count { align-self: center; padding: 0 8px; color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums }

@@ -85,7 +85,7 @@ export interface Follow { source: FollowSource; value: string; label: string }
 export type BlockType =
   | 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist' | 'room'
   | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess' | 'gallery' | 'frame'
-  | 'character' | 'tiers' | 'duel' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'season' | 'suggest' | 'patchnotes'
+  | 'character' | 'tiers' | 'duel' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'season' | 'suggest' | 'patchnotes' | 'delivery'
   /** Only on shared boards: the one chat everyone there has. */
   | 'deskchat'
   /** Only for admins, and never on a shared board. */
@@ -109,6 +109,8 @@ export type Attachment =
   /** `art` is the whole post. Messages from before 1.7 don't have it. */
   | { kind: 'art'; src: string; w: number; h: number; title: string; link: string; art?: Art; explicit?: boolean }
   | ({ kind: 'gif' } & Gif)
+  /** Several in one message. */
+  | { kind: 'stack'; items: Piece[] }
   /** An invitation to a checklist. */
   | { kind: 'list'; list: number; code: string; title: string }
   /** An invitation to a watchroom, or to a radio. */
@@ -130,7 +132,11 @@ export type Attachment =
   /** An invitation to follow someone around a shared board. `code` lets those join who aren't on it. */
   | { kind: 'tour'; desk: number; code: string; title: string }
 /** What the browser sends: an upload by its id, or a GIF or artwork as it is. */
-export type Outgoing = { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { tier: number } | { duel: number } | { desk: number } | { poll: { title: string; options: string[]; multi: boolean } } | { sticker: string } | { tour: number }
+/** What can stand beside others in one message. */
+export type Piece = Extract<Attachment, { kind: 'image' | 'video' | 'art' }>
+/** How many of them. */
+export const MAX_STACK = 10
+export type Outgoing = { stack: Outgoing[] } | { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { tier: number } | { duel: number } | { desk: number } | { poll: { title: string; options: string[]; multi: boolean } } | { sticker: string } | { tour: number }
 export interface Reaction { emoji: string; users: number[] }
 /** The message a reply answers, shortened. `kind` tells what was attached. */
 export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null }
@@ -160,6 +166,8 @@ export interface Friend extends User { online: boolean }
 export interface Suggested extends User { mutual: number }
 /** A watchroom a friend is in. */
 export interface Watching { id: number; name: string; radio?: boolean }
+/** A note written down in passing, waiting in Note Delivery. */
+export interface Capture { id: number; text: string; at: number }
 export interface Social { blocked: User[]; /** Names and notes only you see, by user. */ notes: Record<number, { nick: string; note: string }>; /** Friends in a watchroom who share that. */ watching: Record<number, Watching>; /** Friends and people in your groups who are here right now. */ online: number[]; suggested: Suggested[]; /** Linked to Discord before friends lists could be read, so linking again would find friends. */ askDiscord: boolean; friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[]; /** Those of shared boards. They’re kept apart so they never show up among your chats. */ deskChats: Conversation[] }
 
 /** What people own together, and join with a code. */
@@ -402,6 +410,8 @@ export type ServerEvent =
   | { t: 'folders'; folders: Folder[] }
   | { t: 'place'; key: string; folder: number | null }
   | { t: 'places'; keys: string[]; folder: number | null }
+  /** Note Delivery, see server/captures.ts. */
+  | { t: 'capture'; capture: Capture } | { t: 'capture-gone'; id: number }
   | { t: 'gif'; id: string; gif: Gif | null }
   | { t: 'me'; me: Me }
   | { t: 'feed'; feed: string; page: Page<any> }

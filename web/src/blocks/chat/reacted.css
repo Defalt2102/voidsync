@@ -1,0 +1,7 @@
+.reacted { display: flex; align-items: center; gap: 14px }
+.reacted .emoji { flex: none; font-size: 34px; line-height: 1.15 }
+.reacted .emoji .emote { height: 38px }
+.reacted ul { min-width: 0; display: grid; gap: 5px; list-style: none }
+.reacted li { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 550 }
+.reacted li > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.reacted .rest { color: var(--dim); font-weight: 450 }

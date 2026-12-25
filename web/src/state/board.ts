@@ -1,4 +1,5 @@
 /** The canvas: blocks, camera, and syncing both with everything else. */
+import { onBoard, WIDGET } from '../lib/widget.ts'
 import { withLine } from '../../../shared/merge.ts'
 import { calm } from '../lib/calm.ts'
 import { create } from 'zustand'
@@ -124,7 +125,13 @@ export async function loadBoard() {
   const all = [...list, ...shared].filter(b => meta[b.type])
   for (const b of all) home.set(b.id, placeOf(b))
   spreadOut(Object.fromEntries(all.map(b => [b.id, b])))
+  if (WIDGET) showBoardOf(WIDGET)
   useBoard.setState({ loaded: true })
+}
+/** A window with one block works on the board of that block, without changing which one is open elsewhere. */
+export function showBoardOf(id: string) {
+  const all = everything()
+  if (all[id]) { useBoard.setState({ board: boardOf(all[id]) }); spreadOut(all) }
 }
 onLive(e => {
   if (e.t === 'boards') return setBoards(e.boards)
@@ -230,6 +237,7 @@ export function restore(before: Before): Before {
 export function switchBoard(id: string) {
   const { board, focus } = useBoard.getState()
   if (id === board) return
+  if (WIDGET) return onBoard(`board:${id}`)
   const all = everything()
   clearTimeout(saveCamera); cancelAnimationFrame(flight)
   if (!focus) keepCamera(board)
@@ -381,6 +389,7 @@ function showWorks(source: Art['source'], by: { key: string; name: string; tag?:
 }
 /** With `open`, that conversation is shown in it. */
 export function showChat(open?: number) {
+  if (WIDGET) return onBoard(open ? `chat:${open}` : 'chats')
   // On a phone it's one tap away, over whatever is there.
   if (isStacked()) return useUI.setState(s => ({ chat: { open: open ?? s.chat?.open ?? null }, voidOpen: false, panel: null }))
   const all = Object.values(useBoard.getState().blocks).filter(b => b.type === 'chat')
@@ -427,8 +436,13 @@ export function tidy() {
     const b = list[i], dx = r.x - b.x, dy = r.y - b.y
     for (const m of [b, ...(b.type === 'group' ? membersOf(blocks, b.id) : [])]) patches[m.id] = { x: m.x + dx, y: m.y + dy }
   })
+  const moved = Object.entries(patches).some(([id, p]) => p.x !== blocks[id].x || p.y !== blocks[id].y), board = shown(), view = { ...camera }
   change(patches, true)
   fit()
+  if (!moved) return
+  const back = undoLast()
+  // Also looks at it from where you were.
+  toast('Tidied up.', { label: 'Undo', run: () => { back(); if (shown() === board) fly(view) } }, 10_000)
 }
 
 /* ---------- Camera. Kept outside React: it moves every frame. ---------- */
@@ -438,7 +452,7 @@ function savedCamera(board: string): Camera | null {
   try { const c = JSON.parse(localStorage.getItem(cameraKey(board)) ?? ''); if (Number.isFinite(c.x + c.y + c.s) && c.s > 0) return c } catch { /* first visit */ }
   return null
 }
-const keepCamera = (board: string) => { try { localStorage.setItem(cameraKey(board), JSON.stringify(camera)) } catch { /* private mode */ } }
+const keepCamera = (board: string) => { if (WIDGET) return; try { localStorage.setItem(cameraKey(board), JSON.stringify(camera)) } catch { /* private mode */ } }
 export const camera: Camera = savedCamera(shown()) ?? { x: 0, y: 0, s: 1 }
 const cameraListeners = new Set<() => void>()
 export const onCamera = (fn: () => void) => { cameraListeners.add(fn); fn(); return () => { cameraListeners.delete(fn) } }
@@ -492,7 +506,8 @@ function frame(r: Rect, maxScale: number) {
 }
 /** Phones, upright or on their side. The same in the CSS. */
 export const PHONE = '(max-width: 720px), (max-height: 480px) and (pointer: coarse)'
-export const isStacked = () => matchMedia(PHONE).matches
+/** Also in a window with one block, as there's no canvas to fly over. */
+export const isStacked = () => !!WIDGET || matchMedia(PHONE).matches
 export function flyTo(b: Block) {
   if (b.config.pin && !isStacked()) return void document.querySelector(`[data-block="${b.id}"] .shell`)?.animate({ scale: [1, 1.05, 1] }, { duration: 380, easing: 'ease-out' })
   const { focus } = useBoard.getState()

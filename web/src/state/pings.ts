@@ -5,6 +5,7 @@ import { inWords } from '../../../shared/emotes.ts'
 import file from '../sounds/message.wav'
 import { announceHere } from '../lib/live.ts'
 import { worker } from '../lib/worker.ts'
+import { WIDGET } from '../lib/widget.ts'
 import { usePush } from './push.ts'
 import { toast } from './ui.ts'
 
@@ -101,9 +102,12 @@ async function mySay(id: number | string, first: boolean) {
 }
 /** A message without a ping. Only tabs that may make sound take part, and only while nobody is in VoidSync. */
 export async function knock(m: Message) {
+  if (WIDGET) return
   if (usePings.getState().sound && canPlay() && !(await inAnyTab()) && await mySay(`${m.id}-sound`, true)) chime()
 }
 export async function ping(m: Message, from: User, chat: Conversation | undefined, seen: boolean, open: () => void) {
+  // The board or the Windows program does that.
+  if (WIDGET) return
   // The tab someone is in goes first, or else one that may make sound.
   const busy = await inAnyTab()
   if (!(await mySay(m.id, here() || (!busy && canPlay()))) || seen) return

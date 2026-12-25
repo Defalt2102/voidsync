@@ -1,7 +1,7 @@
 /** Arrows that do something, also while nobody's here. What each does, and between which blocks: shared/wires.ts. */
 import { boardOfBlock } from '../shared/bots.ts'
 import { doing } from '../shared/wires.ts'
-import type { Block, RoomState, RoomVideo } from '../shared/types.ts'
+import type { Block, RoomState, RoomVideo, Piece } from '../shared/types.ts'
 import type { DB } from './db.ts'
 import type { Hub } from './hub.ts'
 import { jointPeople } from './joint.ts'
@@ -39,10 +39,11 @@ export function wires(db: DB, hub: Hub, listened = LISTENED) {
 
   hub.sent = (c, m) => {
     const a = m.attachment
-    if (a?.kind !== 'image' && a?.kind !== 'art') return
+    const pics = (a?.kind === 'stack' ? a.items : a ? [a] : []).filter((p): p is Piece => p.kind === 'image' || p.kind === 'art')
+    if (!pics.length) return
     each(find('collect', c.desk_id ? [] : jointMembers(c.id)), f => {
       if (c.desk_id ? f.desk !== c.desk_id || f.from.type !== 'deskchat' : f.arrow.chat !== c.id || f.from.type !== 'chat') return
-      hub.addPicture(f.owner ?? m.userId, f.to, f.desk, `msg-${String(m.id).padStart(8, '0')}`, m.userId, a)
+      pics.forEach((p, i) => hub.addPicture(f.owner ?? m.userId, f.to, f.desk, `msg-${String(m.id).padStart(8, '0')}${a!.kind === 'stack' ? `-${i}` : ''}`, m.userId, p))
     })
   }
   const jointMembers = (id: number) => (db.prepare('SELECT user_id FROM members WHERE conversation_id = ?').all(id) as any[]).map(x => x.user_id as number)

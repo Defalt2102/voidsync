@@ -9,7 +9,7 @@ const coord = z.number().finite().min(-1e6).max(1e6)
 export const block = z.object({
   id: z.string().min(1).max(40),
   // Pages opened before 1.57 still send the release tracker, which the watchlist took in.
-  type: z.preprocess(t => (t === 'releases' ? 'watchlist' : t), z.enum(['danbooru', 'gelbooru', 'pixiv', 'twitter', 'news', 'streams', 'video', 'chat', 'deskchat', 'saved', 'note', 'clock', 'checklist', 'room', 'group', 'activity', 'draw', 'calendar', 'radio', 'countdown', 'pick', 'guess', 'gallery', 'frame', 'bot', 'tiers', 'duel', 'slides', 'palette', 'watchlist', 'birthdays', 'season', 'suggest', 'character', 'stream', 'patchnotes'])),
+  type: z.preprocess(t => (t === 'releases' ? 'watchlist' : t), z.enum(['danbooru', 'gelbooru', 'pixiv', 'twitter', 'news', 'streams', 'video', 'chat', 'deskchat', 'saved', 'note', 'clock', 'checklist', 'room', 'group', 'activity', 'draw', 'calendar', 'radio', 'countdown', 'pick', 'guess', 'gallery', 'frame', 'bot', 'tiers', 'duel', 'slides', 'palette', 'watchlist', 'birthdays', 'season', 'suggest', 'character', 'stream', 'patchnotes', 'delivery'])),
   x: coord, y: coord, w: z.number().min(100).max(20000), h: z.number().min(80).max(20000), z: z.number().int(),
   title: z.string().max(60).optional(),
   accent: z.string().max(20).optional(),

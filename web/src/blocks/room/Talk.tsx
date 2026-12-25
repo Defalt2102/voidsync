@@ -13,13 +13,13 @@ import { onlyEmotes } from '../../state/emotes.ts'
 import { deleteNote, seeNotes, useNotes } from '../../state/notes.ts'
 import { useSession } from '../../state/session.ts'
 import { called, useSocial } from '../../state/social.ts'
+import { Clock } from '../chat/When.tsx'
 import { Attachment } from '../chat/Attachment.tsx'
 import { Composer, type Handle } from '../chat/Composer.tsx'
 import { linkify } from '../chat/Message.tsx'
 
 const none: RoomNote[] = [], former = { displayName: 'Former member', hue: 0, avatar: null }
 const accepts = (e: DragEvent) => ['Files', ART, PIC].some(t => e.dataTransfer.types.includes(t))
-const timeOf = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
 export function Talk({ room, apart, onApart, onClose }: { room: Room; /** In its own window. */ apart?: boolean; onApart: () => void; onClose: () => void }) {
   const talk = useNotes(s => s[room.id]), me = useSession(s => s.me!.id), notes = talk?.notes ?? none, last = notes.at(-1)?.id
@@ -60,8 +60,8 @@ const Note = memo(function Note({ n, room, from, mine, can, lead }: { n: RoomNot
     <div className={`wr-note ${lead ? 'lead' : ''}`} style={{ '--h': who.hue } as any} onContextMenu={e => offer(e, [!!text && { label: 'Copy message', icon: Copy, run: () => copyText(text) }, can && { label: 'Delete message', icon: Trash2, danger: true, run: () => deleteNote(room, n.id) }])}>
       {lead ? <button type="button" className="face-btn" aria-label={`Profile of ${who.displayName}`} disabled={!from} onClick={e => from && showCard(from, e.currentTarget)}><Avatar user={who} size={28} /></button> : <i />}
       <div>
-        {lead && <small><b>{from ? called(from) : who.displayName}</b><time>{timeOf(n.createdAt)}</time></small>}
-        {n.body && <p className={onlyEmotes(n.body) ? 'big' : ''} title={timeOf(n.createdAt)}>{linkify(n.body, [], 0)}</p>}
+        {lead && <small><b>{from ? called(from) : who.displayName}</b><Clock t={n.createdAt} /></small>}
+        {n.body && <p className={onlyEmotes(n.body) ? 'big' : ''}>{linkify(n.body, [], 0)}</p>}
         {n.attachment && <Attachment a={n.attachment} mine={mine} />}
       </div>
       {can && <IconButton className="bin" label="Delete message" onClick={() => void deleteNote(room, n.id)}><Trash2 size={14} /></IconButton>}

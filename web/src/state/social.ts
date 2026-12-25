@@ -116,7 +116,8 @@ async function rated(o?: Outgoing): Promise<Outgoing | undefined> {
 }
 /** An artwork the way others can see it. */
 export const shareable = async (art: Art) => ((await rated(portable({ art: await complete(art) }))) as { art: Art }).art
-export const attachable = async (o?: Outgoing) => rated(portable(o && 'art' in o ? { art: await complete(o.art) } : o))
+export const attachable = async (o?: Outgoing): Promise<Outgoing | undefined> => (o && 'stack' in o ? { stack: (await Promise.all(o.stack.map(one))) as Outgoing[] } : one(o))
+const one = async (o?: Outgoing) => rated(portable(o && 'art' in o ? { art: await complete(o.art) } : o))
 export async function sendMessage(id: number, body: string, given?: Outgoing, replyTo?: number) {
   const attachment = await attachable(given)
   append(id, [await api<Message>('POST', `/conversations/${id}/messages`, { body, attachment, replyTo })])
@@ -173,7 +174,7 @@ export async function react(m: Message, emoji: string) {
 /** You can only write to people who are still your friends. */
 export const writable = (c: Conversation, me: number, friends: Friend[]) => c.type === 'group' || c.members.some(m => m.id !== me && friends.some(f => f.id === m.id))
 /** One line for the chat list. */
-export const gist = (m: Message | Quote) => inWords(splitPosts(m.body).rest) || (m.body && 'Post on X') || { image: 'Image', video: 'Video', gif: 'GIF', art: 'Artwork', list: 'Checklist', room: 'Watchroom', album: 'Shared folder', drawing: 'Drawing board', countdown: 'Countdown', game: 'Guess the character', tier: 'Tier list', duel: 'Art duel', desk: 'Shared board', gallery: 'Gallery', poll: 'Poll', sticker: 'Sticker', tour: 'Tour of a shared board' }[('kind' in m ? m.kind : m.attachment?.kind) ?? 'image']
+export const gist = (m: Message | Quote) => inWords(splitPosts(m.body).rest) || (m.body && 'Post on X') || ('attachment' in m && m.attachment?.kind === 'stack' && `${m.attachment.items.length} ${m.attachment.items.some(i => i.kind === 'video') ? 'pictures and videos' : 'pictures'}`) || { stack: 'Pictures', image: 'Image', video: 'Video', gif: 'GIF', art: 'Artwork', list: 'Checklist', room: 'Watchroom', album: 'Shared folder', drawing: 'Drawing board', countdown: 'Countdown', game: 'Guess the character', tier: 'Tier list', duel: 'Art duel', desk: 'Shared board', gallery: 'Gallery', poll: 'Poll', sticker: 'Sticker', tour: 'Tour of a shared board' }[('kind' in m ? m.kind : m.attachment?.kind) ?? 'image']
 export async function openDm(userId: number) {
   const { id } = await api<{ id: number }>('POST', '/conversations', { type: 'dm', userId })
   await loadSocial()

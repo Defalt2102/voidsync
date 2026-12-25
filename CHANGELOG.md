@@ -1,5 +1,44 @@
 # Release notes
 
+## 1.71.0
+
+### Blocks in their own window
+- **Right-click a block, then “Open in its own window”**
+  - It stays the same block: what you change there is on your board too
+  - Close the window, or press “Bring it back”, and it returns
+- **In the Windows program, these windows stay on top**, and you can drag a block out of VoidSync onto your desktop
+  - For that, the program needs 1.3, which comes by itself
+
+## 1.70.0
+
+### Note Delivery, a new block
+- **Press Alt+N anywhere in VoidSync** and write down a thought
+  - A black hole takes it and drops it in the block
+  - Pick your own keys in the block's header
+- **Drag a note away** when you need it
+  - Onto the board it becomes a note, in a chat it becomes your message
+- **Only you see what's waiting there**, also on shared boards
+
+## 1.69.0
+
+### Pictures in chats
+- **Several pictures become one message**, neatly tiled, up to 10
+  - Videos and artworks can be in there too
+  - Click one, then go through the rest with the arrow keys
+
+---
+
+### Times and reactions in chats
+- **New timestamps**: the time stands beside the name, and days have their own line
+  - Point at a time to see the full date
+- **Point at a reaction** to see who gave it, with pictures and names
+  - On phones, hold it
+
+---
+
+### Canvas
+- **Undo after “Tidy up”**: a button for 10 seconds puts everything back, your view too
+
 ## 1.68.0
 
 ### The void, sorted

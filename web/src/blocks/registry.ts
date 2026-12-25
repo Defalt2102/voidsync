@@ -1,6 +1,6 @@
 /** Block type → icon and lazily loaded UI. To add a block: a file here, an entry here, an entry in meta.ts. */
 import { lazy, type ComponentType } from 'react'
-import { Activity, Bookmark, Bot, Boxes, Cake, CalendarDays, CalendarRange, Clock, Dices, Drama, Frame, GalleryThumbnails, Hourglass, Image, Images, Library, Lightbulb, ListChecks, ListOrdered, MessageSquareText, MessagesSquare, MonitorPlay, Newspaper, Palette, PencilLine, Pipette, Presentation, Radio, RadioTower, StickyNote, Swords, TvMinimalPlay, type LucideIcon, IdCard, ScreenShare, ScrollText } from 'lucide-react'
+import { Activity, Bookmark, Bot, Boxes, Cake, CalendarDays, CalendarRange, Clock, Dices, Drama, Frame, GalleryThumbnails, Hourglass, Image, Images, Inbox, Library, Lightbulb, ListChecks, ListOrdered, MessageSquareText, MessagesSquare, MonitorPlay, Newspaper, Palette, PencilLine, Pipette, Presentation, Radio, RadioTower, StickyNote, Swords, TvMinimalPlay, type LucideIcon, IdCard, ScreenShare, ScrollText } from 'lucide-react'
 import type { Block, BlockType } from '../../../shared/types.ts'
 import { part } from '../lib/fresh.ts'
 import { XLogo } from './XLogo.tsx'
@@ -28,6 +28,7 @@ export const registry: Record<ViewType, ReturnType<typeof load>> & { group: { ic
   deskchat: load(MessageSquareText, () => import('./deskchat.tsx')),
   saved: load(Library, () => import('./saved.tsx')),
   note: load(StickyNote, () => import('./note.tsx')),
+  delivery: load(Inbox, () => import('./delivery.tsx'), true),
   checklist: load(ListChecks, () => import('./checklist.tsx')),
   room: load(TvMinimalPlay, () => import('./room.tsx')),
   radio: load(RadioTower, () => import('./radio.tsx')),

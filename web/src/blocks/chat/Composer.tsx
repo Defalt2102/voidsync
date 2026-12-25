@@ -133,8 +133,10 @@ export function Composer({ chatId, people, everyone, focus, reply, replyName, ed
     onReply(null); setText(''); setAt(null); setSending(true); focusBox(); onSent()
     let said = false
     try {
-      // One message per file. The text goes with the first.
+      // Pictures and videos share one message, posts from X get one each. The text goes with the first.
       if (!all.length) await post(chatId, body, undefined, to?.id)
+      const outs = all.filter(i => i.out).map(i => ('file' in i.out! ? { ...i.out, explicit: !!i.explicit } : i.out!))
+      if (outs.length) { await post(chatId, body, outs.length > 1 ? { stack: outs } : outs[0], to?.id); said = true; for (const i of all) if (i.out) remove(i.key) }
       for (const i of all) {
         if (i.post) {
           const { url } = i.post, fits = !said && !!body && body.length + url.length < 2000
@@ -142,7 +144,7 @@ export function Composer({ chatId, people, everyone, focus, reply, replyName, ed
           await post(chatId, fits ? `${body}\n${url}` : url, undefined, said ? undefined : to?.id); said = true; remove(i.key)
           continue
         }
-        await post(chatId, said ? '' : body, i.out && 'file' in i.out ? { ...i.out, explicit: !!i.explicit } : i.out, said ? undefined : to?.id); said = true; remove(i.key) }
+      }
     } catch (e) { if (!said) { setText(t => t || typedText); onReply(to) } toast(errorText(e)) } finally { setSending(false) }
   }
   function sendGif(g: Gif, q: string) {

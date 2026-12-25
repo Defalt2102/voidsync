@@ -1,0 +1,7 @@
+/* The window has its own frame, so the block has none. The Windows program moves it by its header. */
+.block.widget { position: fixed; inset: 0; width: 100vw !important; height: 100% !important; padding: 0; transform: none !important }
+.block.widget .shell { border: 0; border-radius: 0; box-shadow: none; rotate: none; background: var(--surface) }
+.block.widget .block-head { border-radius: 0; cursor: default; touch-action: auto; -webkit-app-region: drag; app-region: drag }
+.block.widget .block-head :is(button, input, a, label, select, form) { -webkit-app-region: no-drag; app-region: no-drag }
+.widget ~ .tuner { opacity: 0; pointer-events: none; z-index: -1 }
+.block .is-out { display: grid; place-content: center; justify-items: center; gap: 12px; height: 100%; padding: 16px; text-align: center; color: var(--dim) }
