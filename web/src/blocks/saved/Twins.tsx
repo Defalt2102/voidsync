@@ -7,7 +7,7 @@ import { openOne } from '../../lib/menu.ts'
 import { useThumb } from '../../lib/thumb.ts'
 import { putInFolder, removeSaves, useLibrary } from '../../state/library.ts'
 
-const SITES = { danbooru: 'Danbooru', gelbooru: 'Gelbooru', pixiv: 'Pixiv' }
+const SITES = { danbooru: 'Danbooru', gelbooru: 'Gelbooru', pixiv: 'Pixiv', own: 'Own pictures' }
 const Picture = ({ art }: { art: Art }) => { const { ref, src, onError } = useThumb(art.thumb, 180); return <img ref={ref} src={src} style={{ aspectRatio: `${art.w}/${art.h}` }} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} onError={onError} /> }
 export function Twins({ onDone }: { onDone: () => void }) {
   const saves = useLibrary(s => s.saves), saved = useLibrary(s => s.saved), folders = useLibrary(s => s.folders), places = useLibrary(s => s.places)

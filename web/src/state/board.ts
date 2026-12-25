@@ -3,7 +3,7 @@ import { onBoard, WIDGET } from '../lib/widget.ts'
 import { withLine } from '../../../shared/merge.ts'
 import { calm } from '../lib/calm.ts'
 import { create } from 'zustand'
-import type { Art, Block, BoardInfo, BoardPatch, BlockType } from '../../../shared/types.ts'
+import type { Art, SiteArt, Block, BoardInfo, BoardPatch, BlockType } from '../../../shared/types.ts'
 import { api, clientId, errorText, get } from '../lib/api.ts'
 import { retied } from '../lib/arrows.ts'
 import { around, byPlace, looseIn, matAt, membersOf } from '../lib/mats.ts'
@@ -373,13 +373,13 @@ export function playVideo(url: string) {
   flyTo(player)
 }
 /** Shows an artist's works in a block of the site they're from. Its own settings stay, for when the person goes back. */
-export const showArtist = ({ source, artistKey, artist }: Art) => showWorks(source, { key: artistKey, name: source === 'pixiv' ? artist : artistKey.replace(/_/g, ' ') })
+export function showArtist({ source, artistKey, artist }: Art) { if (source !== 'own') showWorks(source, { key: artistKey, name: source === 'pixiv' ? artist : artistKey.replace(/_/g, ' ') }) }
 /** The same for everything with a tag. */
-export const showTag = (source: Art['source'], tag: string) => showWorks(source, { key: tag, name: source === 'pixiv' ? tag : tag.replace(/_/g, ' '), tag: true })
+export const showTag = (source: SiteArt['source'], tag: string) => showWorks(source, { key: tag, name: source === 'pixiv' ? tag : tag.replace(/_/g, ' '), tag: true })
 /** Set by state/wires.ts: a block now shows everything with a tag, so blocks it's connected to may follow. */
 export const tagShown = { then: (_block: Block, _tag: string) => {} }
 /** In the block used last, unless one shows it already. */
-function showWorks(source: Art['source'], by: { key: string; name: string; tag?: true }) {
+function showWorks(source: SiteArt['source'], by: { key: string; name: string; tag?: true }) {
   const all = Object.values(useBoard.getState().blocks).filter(b => b.type === source).sort((a, b) => b.z - a.z)
   const block = all.find(b => b.config.artist?.key === by.key && !b.config.artist.tag === !by.tag) ?? all[0]
   if (!block) return void addBlock(source, { artist: by })

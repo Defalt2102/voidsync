@@ -52,7 +52,7 @@ function Arena({ d }: { d: Duel }) {
 /* ---------- Lobby ---------- */
 
 function Lobby({ d }: { d: Duel }) {
-  const me = useSession(s => s.me!.id), here = useSeen(`duels:${d.id}`), [folder, setFolder] = useState<PoolFolder>('all'), [busy, setBusy] = useState(false), [over, setOver] = useState(false), [looking, setLooking] = useState(false), pool = usePool(folder)
+  const me = useSession(s => s.me!.id), here = useSeen(`duels:${d.id}`), [folder, setFolder] = useState<PoolFolder>('all'), [busy, setBusy] = useState(false), [over, setOver] = useState(false), [looking, setLooking] = useState(false), pool = usePool(folder, true, true)
   const mine = d.ownerId === me, away = !mine && !!d.ownerId && here.includes(d.ownerId), ready = d.ready.includes(me), others = d.members.filter(m => m.id !== me), few = d.pics.length < 4
   const put = async (arts: Art[]) => { setBusy(true); await putIn(d, arts); setBusy(false) }
   const rule = (p: Partial<Duel['rules']>) => call(d, 'PUT', 'rules', p)

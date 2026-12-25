@@ -5,7 +5,7 @@ import type { Album, Art, Folder } from '../../../shared/types.ts'
 import { Head, Manage, Share, Start, type Kit } from '../components/Joint.tsx'
 import { IconButton, Segmented, Toggle } from '../components/ui.tsx'
 import { api, errorText } from '../lib/api.ts'
-import { ART, artsBehind, PIC } from '../lib/drag.ts'
+import { ART, PIC, starsIn } from '../lib/drag.ts'
 import { folderItem, offer, openMenu } from '../lib/menu.ts'
 import { sift, type Pick } from '../lib/sift.ts'
 import { newFolder, putInFolder, setSfw, useLibrary } from '../state/library.ts'
@@ -40,11 +40,11 @@ function useDrop(take: (arts: Art[]) => void, off = false) {
     onDragOver: (e: DragEvent) => { if ([ART, PIC].some(t => e.dataTransfer.types.includes(t))) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; setOver(true) } },
     onDragLeave: (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) },
     onDrop: (e: DragEvent) => {
-      const { types } = e.dataTransfer, arts = artsBehind(e.dataTransfer)
+      const { types } = e.dataTransfer, arts = starsIn(e.dataTransfer)
       setOver(false)
       if (!arts.length && !types.includes(PIC)) return
       e.preventDefault(); e.stopPropagation()
-      if (!arts.length) return toast('The collection only keeps artworks from Danbooru, Gelbooru and Pixiv. For other pictures, there’s the gallery.')
+      if (!arts.length) return toast('This can’t go into the collection as it is. Put it in a gallery, and it gets a star there.')
       take(arts)
     },
   } }

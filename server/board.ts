@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { BoardInfo, BoardPatch, Folder, Folders } from '../shared/types.ts'
 import { tx, type DB } from './db.ts'
 import { HttpError, parse } from './http.ts'
+import type { files } from './files.ts'
 import type { Hub } from './hub.ts'
 
 const coord = z.number().finite().min(-1e6).max(1e6)
@@ -28,6 +29,12 @@ export const art = z.object({
   thumb: image, full: image, url: https,
   w: z.number(), h: z.number(), createdAt: z.string().max(40), explicit: z.boolean().optional(), video: https.optional(),
 })
+/** Someone's own picture out of a gallery. */
+const link = z.string().max(2000).regex(/^https:\/\/[^\s"'\\<>]+$/), kept = z.union([z.string().regex(/^\/api\/files\/[0-9a-f]{32}$/), link])
+const savedArt = z.discriminatedUnion('source', [art, art.extend({
+  key: z.string().regex(/^own:[\w-]{8,40}$/), source: z.literal('own'), thumb: kept, full: kept, url: z.union([z.literal(''), link]), explicit: z.boolean(), video: z.undefined().optional(),
+})])
+type SavedArt = z.infer<typeof savedArt>
 /** Artwork other people get to see: from the sites the blocks show and from nowhere else. */
 const picture = z.string().max(500).regex(/^(https:\/\/(cdn\.donmai\.us|img\d\.gelbooru\.com|i\.pximg\.net)\/|\/api\/demo\/art\/)[^\s"'\\]*$/, 'That artwork can’t be shared.')
 const film = z.string().max(500).regex(/^https:\/\/(cdn\.donmai\.us|[\w-]+\.gelbooru\.com)\/[^\s"'\\?#]+\.(mp4|webm)$/, 'That video can’t be shared.')
@@ -45,8 +52,19 @@ const follow = z.object({
 export const MAX_BLOCKS = 60
 const MAX_BOARDS = 12, MAX_AT_ONCE = MAX_BLOCKS * MAX_BOARDS
 
-export function board(db: DB, hub: Hub) {
+export function board(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof files>, 'collect' | 'letGo'>) {
   const r = Router()
+  const filesIn = (a: SavedArt) => (a.source === 'own' ? [...new Set([a.full, a.thumb])].flatMap(u => u.match(/^\/api\/files\/(\w+)$/)?.[1] ?? []) : [])
+  /** As it goes into someone's collection: with files of their own. */
+  function adopt(a: SavedArt, me: number): SavedArt {
+    const mine = new Map<string, string>()
+    try {
+      for (const id of filesIn(a)) { const copy = uploads.collect(id, me); if (!copy) throw new HttpError(404, 'This picture isn’t there anymore.'); mine.set(`/api/files/${id}`, `/api/files/${copy}`) }
+    } catch (e) { for (const u of mine.values()) uploads.letGo(u.slice(11)); throw e }
+    return { ...a, full: mine.get(a.full) ?? a.full, thumb: mine.get(a.thumb) ?? a.thumb }
+  }
+  /** Its files stay for another day, so that it can be brought back. */
+  const release = (rows: { data: string }[]) => { for (const x of rows) filesIn(JSON.parse(x.data)).forEach(uploads.letGo) }
 
   r.get('/board', (req, res) => {
     res.json((db.prepare('SELECT data FROM blocks WHERE user_id = ?').all(req.user.id) as any[]).map(b => JSON.parse(b.data)).filter(b => (b.type !== 'bot' && b.type !== 'stream') || req.user.admin))
@@ -123,9 +141,11 @@ export function board(db: DB, hub: Hub) {
     res.json(rows.map(x => JSON.parse(x.data)))
   })
   r.put('/saves', (req, res) => {
-    const a = parse(art, req.body)
+    let a = parse(savedArt, req.body)
+    const had = db.prepare('SELECT data FROM saves WHERE user_id = ? AND key = ?').get(req.user.id, a.key) as any
     const { n } = db.prepare('SELECT count(*) n FROM saves WHERE user_id = ?').get(req.user.id) as any
     if (n >= 2000) throw new HttpError(400, 'Your collection is full (2,000 artworks). Remove some first.')
+    if (a.source === 'own') a = had ? JSON.parse(had.data) as SavedArt : adopt(a, req.user.id)
     if (db.prepare('INSERT OR IGNORE INTO saves (user_id, key, data, created) VALUES (?, ?, ?, ?)').run(req.user.id, a.key, JSON.stringify(a), Date.now()).changes) hub.did(req.user.id, 'saved', a.key, { art: a })
     // Saved before ratings were kept: now it's known.
     if (a.explicit !== undefined) db.prepare("UPDATE saves SET data = json_set(data, '$.explicit', json(?)) WHERE user_id = ? AND key = ? AND json_extract(data, '$.explicit') IS NULL").run(String(a.explicit), req.user.id, a.key)
@@ -140,16 +160,19 @@ export function board(db: DB, hub: Hub) {
   // Many at once. The answer says how to bring them back to where they were.
   r.post('/saves/remove', (req, res) => {
     const me = req.user.id, { keys } = parse(z.object({ keys: z.array(z.string().max(200)).min(1).max(2000) }), req.body)
-    const gone = db.prepare('DELETE FROM saves WHERE user_id = ? AND key IN (SELECT value FROM json_each(?)) RETURNING key, created, folder').all(me, JSON.stringify(keys)) as unknown as { key: string; created: number; folder: number | null }[]
+    const gone = db.prepare('DELETE FROM saves WHERE user_id = ? AND key IN (SELECT value FROM json_each(?)) RETURNING key, created, folder, data').all(me, JSON.stringify(keys)) as unknown as { key: string; created: number; folder: number | null; data: string }[]
+    release(gone)
     for (const g of gone) { hub.undid(me, 'saved', g.key); hub.send([me], { t: 'save', key: g.key, art: null }) }
-    res.json(gone)
+    res.json(gone.map(({ data, ...g }) => g))
   })
   r.post('/saves/restore', (req, res) => {
-    const me = req.user.id, items = parse(z.array(z.object({ art, created: z.number().int().positive().max(Date.now() + 1000), folder: z.number().int().positive().nullable() })).min(1).max(2000), req.body)
+    const me = req.user.id, items = parse(z.array(z.object({ art: savedArt, created: z.number().int().positive().max(Date.now() + 1000), folder: z.number().int().positive().nullable() })).min(1).max(2000), req.body)
     const { n } = db.prepare('SELECT count(*) n FROM saves WHERE user_id = ?').get(me) as any
     if (n + items.length > 2000) throw new HttpError(400, 'Your collection is full (2,000 artworks). Remove some first.')
     const folders = new Map((db.prepare('SELECT id, sfw FROM folders WHERE user_id = ?').all(me) as any[]).map(f => [f.id, f.sfw]))
-    for (const { art: a, created, folder } of items) {
+    for (const { art: given, created, folder } of items) {
+      if (db.prepare('SELECT 1 FROM saves WHERE user_id = ? AND key = ?').get(me, given.key)) continue
+      const a = adopt(given, me)
       // The folder may be gone since then, or stricter.
       const into = folder && folders.has(folder) && (!folders.get(folder) || a.explicit === false) ? folder : null
       if (!db.prepare('INSERT OR IGNORE INTO saves (user_id, key, data, created, folder) VALUES (?, ?, ?, ?, ?)').run(me, a.key, JSON.stringify(a), created, into).changes) continue
@@ -159,7 +182,7 @@ export function board(db: DB, hub: Hub) {
     res.status(204).end()
   })
   r.delete('/saves/:key', (req, res) => {
-    db.prepare('DELETE FROM saves WHERE user_id = ? AND key = ?').run(req.user.id, req.params.key)
+    release(db.prepare('DELETE FROM saves WHERE user_id = ? AND key = ? RETURNING data').all(req.user.id, req.params.key) as any[])
     hub.undid(req.user.id, 'saved', req.params.key)
     hub.send([req.user.id], { t: 'save', key: req.params.key, art: null })
     res.status(204).end()

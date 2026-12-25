@@ -10,7 +10,7 @@ const MOST = 5000
 const day = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/), amount = z.number().int().min(1).max(1e12), name = z.string().trim().min(1, 'Give it a name.').max(80)
 const group = z.enum(MONEY_GROUPS), regular = { name, amount, every: z.enum(['week', 'month', 'quarter', 'year']), day, since: z.string().regex(/^\d{4}-\d{2}$/), paused: z.boolean().optional() }
 const item = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('bill'), ...regular, group, remind: z.boolean() }), z.object({ kind: z.literal('income'), ...regular }),
+  z.object({ kind: z.literal('bill'), ...regular, group, remind: z.boolean(), sub: z.boolean().optional() }), z.object({ kind: z.literal('income'), ...regular }),
   z.object({ kind: z.literal('spent'), name: z.string().trim().max(80), amount, day, group }), z.object({ kind: z.literal('budget'), group, amount }),
   z.object({ kind: z.literal('goal'), name, amount, saved: z.number().int().min(0).max(1e12), day: day.nullable() }), z.object({ kind: z.literal('setup'), currency: z.string().regex(/^[A-Z]{3}$/) }),
 ])

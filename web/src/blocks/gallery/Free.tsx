@@ -12,7 +12,7 @@ import { offer, type Section } from '../../lib/menu.ts'
 import { angle, around, fitting, inRows, missing, pull, zoomed, type Eye } from '../../lib/pinboard.ts'
 import { hold, letGo, placePics, removePic, tellShift, useShifts, type Coming, type Spot } from '../../state/galleries.ts'
 import { called } from '../../state/social.ts'
-import { Tile } from './Tile.tsx'
+import { PicStar, Tile } from './Tile.tsx'
 import './free.css'
 
 /** What the header around it can do. */
@@ -168,6 +168,7 @@ export function Free({ it, waiting, tools, hidden, menu, onOpen, onReveal }: { i
             <li key={p.id} data-pic={p.id} data-by={by && ''} className={`${on ? 'picked' : ''} ${hidden(p) ? 'covered' : ''}`} style={{ ...style(a, by ? 99998 : layers.get(p.id)), aspectRatio: `${p.w}/${p.h}`, '--h': by?.hue } as CSSProperties}
               onPointerDown={e => grab(e, p, 'move')} onFocus={() => setPicked(p.id)} onKeyDown={e => keys(e, p)} onDoubleClick={() => { if (!phone && !hidden(p)) onOpen(p.id) }} onContextMenu={e => { setPicked(p.id); offer(e, ...menu(p)) }}>
               <Tile pic={p} it={it} hidden={hidden(p)} full={a.w * sharp * devicePixelRatio > 860} onOpen={e => press(e, p)} />
+              <PicStar pic={p} hidden={hidden(p)} />
               {by && <small className="who">{called(by)}</small>}
               {on && <div className="frame">{CORNERS.map((c, i) => <i key={i} className={`corner c${i}`} onPointerDown={e => grab(e, p, c)} />)}<i className="turn" title="Turn. Shift goes in steps" onPointerDown={e => grab(e, p, 'turn')}><RotateCw size={13} /></i></div>}
             </li>)

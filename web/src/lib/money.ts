@@ -56,6 +56,9 @@ export const nextDue = (it: { day: string; every: Every }, today: string) => (it
 /** What it comes to in an average month. */
 export const perMonth = (it: { amount: number; every: Every }) => (it.every === 'week' ? it.amount * 52 / 12 : it.amount / STEP[it.every])
 
+/** What subscriptions come to in an average month. Only bills someone marked as one count, whatever kind they are. */
+export const subscribed = (bills: Bill[]) => bills.reduce((n, b) => n + (b.sub && !b.paused ? perMonth(b) : 0), 0)
+
 /** What a regular payment comes to in one month. Months before it was written down stay as they were. */
 const inMonth = (it: Bill | Income, month: string) => (it.paused || month < it.since ? 0 : dues(it, `${month}-01`, lastOf(month)).length * it.amount)
 export interface Month { income: number; bills: number; spent: number; left: number; groups: Map<MoneyGroup, number> }

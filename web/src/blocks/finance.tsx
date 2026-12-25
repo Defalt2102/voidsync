@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { BellRing, ChevronLeft, ChevronRight, Eye, EyeOff, Pause, Play, Plus, Wallet } from 'lucide-react'
 import { MONEY_GROUPS, type MoneyGroup } from '../../../shared/types.ts'
 import { IconButton, Segmented, spring } from '../components/ui.tsx'
-import { addMonths, aside, cents, dateOf, dayOf, daysTo, guess, lastOf, monthly, monthOf, nextDue, perMonth, quick, type Bill, type Goal, type Income, type Spent } from '../lib/money.ts'
+import { addMonths, aside, cents, dateOf, dayOf, daysTo, guess, lastOf, monthly, monthOf, nextDue, perMonth, quick, subscribed, type Bill, type Goal, type Income, type Spent } from '../lib/money.ts'
 import { useNow } from '../lib/time.ts'
 import { CURRENCIES, currencyOf, entryId, forget, GROUPS, keep, needFinance, useFinance, useMoney } from '../state/finance.ts'
 import { toast } from '../state/ui.ts'
@@ -86,14 +86,14 @@ function Budgets({ month }: { month: string }) {
 
 function BillsPage() {
   const { bills, income } = useItems(), money = useMoney(), now = today(), [open, setOpen] = useState<string | null>(null)
-  const on = bills.filter(b => !b.paused), each = on.reduce((n, b) => n + perMonth(b), 0), subs = on.filter(b => b.group === 'subs').reduce((n, b) => n + perMonth(b), 0)
+  const on = bills.filter(b => !b.paused), each = on.reduce((n, b) => n + perMonth(b), 0), subs = subscribed(bills)
   const order = [...bills].sort((a, b) => Number(!!a.paused) - Number(!!b.paused) || nextDue(a, now).localeCompare(nextDue(b, now)))
   const row = (b: Bill | Income) => open === b.id ? <motion.li key={b.id} className="open" {...move}><Entry kind={b.kind} item={b} onDone={() => setOpen(null)} /></motion.li> : (
     <motion.li key={b.id} className={b.paused ? 'paused' : ''} {...move}><Mark g={b.kind === 'bill' ? b.group : 'other'} icon={b.kind === 'income' ? Wallet : undefined} />
-      <button className="line" onClick={() => setOpen(b.id)}><b>{b.name}{b.kind === 'bill' && b.remind && <BellRing size={12} aria-label="Reminds you" />}</b><small>{b.paused ? 'Paused' : `${EVERY[b.every]}, next ${nice(nextDue(b, now))}`}</small></button><Sum>{money(b.amount)}</Sum>
+      <button className="line" onClick={() => setOpen(b.id)}><b>{b.name}{b.kind === 'bill' && b.remind && <BellRing size={12} aria-label="Reminds you" />}</b><small>{b.paused ? 'Paused' : `${EVERY[b.every]}, next ${nice(nextDue(b, now))}`}{b.kind === 'bill' && b.sub && ', subscription'}</small></button><Sum>{money(b.amount)}</Sum>
       <IconButton label={b.paused ? 'Goes on' : 'Pause it'} onClick={() => { const { paused, ...rest } = b; void keep(paused ? rest : { ...rest, paused: true }) }}>{b.paused ? <Play size={14} /> : <Pause size={14} />}</IconButton></motion.li>)
   return <>
-    <div className="total"><small>Every month, on average</small><Sum>{money(Math.round(each))}</Sum><small><Sum>{money(Math.round(each * 12), true)}</Sum> a year{subs > 0 && subs < each && <>, <Sum>{money(Math.round(subs * 12), true)}</Sum> of it for subscriptions</>}</small></div>
+    <div className="total"><small>Every month, on average</small><Sum>{money(Math.round(each))}</Sum><small><Sum>{money(Math.round(each * 12), true)}</Sum> a year{subs > 0 && <>, {subs < each ? <Sum>{money(Math.round(subs * 12), true)}</Sum> : 'all'} of it for subscriptions</>}</small></div>
     <section><h4>Bills and subscriptions</h4><ul><AnimatePresence initial={false}>{order.map(row)}</AnimatePresence></ul>{open === 'bill' ? <Entry kind="bill" onDone={() => setOpen(null)} /> : <button className="hintline" onClick={() => setOpen('bill')}><Plus size={16} />Add a subscription or bill</button>}</section>
     <section><h4>Income</h4><ul><AnimatePresence initial={false}>{income.map(row)}</AnimatePresence></ul>{open === 'income' ? <Entry kind="income" onDone={() => setOpen(null)} /> : <button className="hintline" onClick={() => setOpen('income')}><Plus size={16} />Add income</button>}</section>
   </>

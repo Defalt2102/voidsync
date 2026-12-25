@@ -47,7 +47,8 @@ export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolea
 
 export interface Art {
   key: string
-  source: Source
+  /** `own` is a picture from a gallery that's no artwork from a site, see lib/star.ts. Only its owner ever gets to see it in a collection. */
+  source: Source | 'own'
   title: string
   artist: string
   /** What to follow: an artist tag on Danbooru and Gelbooru, a user id on Pixiv. */
@@ -64,6 +65,9 @@ export interface Art {
   /** Set if it's a video. `thumb` and `full` are then a still of it. */
   video?: string
 }
+
+/** One from a site, so not someone's own picture. */
+export type SiteArt = Art & { source: Source }
 
 export interface Tweet {
   id: string; handle: string; name: string; avatar?: string; text: string
@@ -185,7 +189,7 @@ export type Every = 'week' | 'month' | 'quarter' | 'year'
 /** Amounts are in cents. `day` is one day it's due, like 2026-03-09, `since` the month it was written down in. */
 interface Regular { name: string; amount: number; every: Every; day: string; since: string; paused?: boolean }
 export type MoneyItem = { id: string } & (
-  | ({ kind: 'bill'; group: MoneyGroup; remind: boolean } & Regular) | ({ kind: 'income' } & Regular)
+  | ({ kind: 'bill'; group: MoneyGroup; remind: boolean; /** Marked as a subscription by whoever wrote it down. */ sub?: boolean } & Regular) | ({ kind: 'income' } & Regular)
   | { kind: 'spent'; name: string; amount: number; day: string; group: MoneyGroup } | { kind: 'budget'; group: MoneyGroup; amount: number }
   | { kind: 'goal'; name: string; amount: number; saved: number; day: string | null } | { kind: 'setup'; currency: string })
 /** A note written down in passing, waiting in Note Delivery. */

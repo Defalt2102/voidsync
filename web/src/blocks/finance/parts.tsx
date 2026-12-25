@@ -21,7 +21,7 @@ const TITLES: Record<Kind, [string, string]> = { bill: ['Subscription or bill', 
 /** Adds an entry, or changes `item`. */
 export function Entry({ kind, item, onDone }: { kind: Kind; item?: MoneyItem; onDone: () => void }) {
   const was = item as any, [name, setName] = useState<string>(was?.name ?? ''), [amount, setAmount] = useState(plain(was?.amount)), [every, setEvery] = useState<Every>(was?.every ?? 'month'), [day, setDay] = useState<string>(was?.day ?? (kind === 'goal' ? '' : today()))
-  const [group, setGroup] = useState<MoneyGroup>(was?.group ?? (kind === 'bill' ? 'subs' : 'other')), [remind, setRemind] = useState<boolean>(was?.remind ?? false), [saved, setSaved] = useState(plain(was?.saved)), [wrong, setWrong] = useState('')
+  const [group, setGroup] = useState<MoneyGroup>(was?.group ?? 'other'), [sub, setSub] = useState<boolean>(!!was?.sub), [remind, setRemind] = useState<boolean>(was?.remind ?? false), [saved, setSaved] = useState(plain(was?.saved)), [wrong, setWrong] = useState('')
   const currency = useFinance(s => currencyOf(s.items)), regular = kind === 'bill' || kind === 'income'
   function save(e: FormEvent) {
     e.preventDefault()
@@ -29,7 +29,7 @@ export function Entry({ kind, item, onDone }: { kind: Kind; item?: MoneyItem; on
     if (!n) return setWrong('Write an amount, such as 12.99.')
     if (!title && kind !== 'spent') return setWrong('Give it a name.')
     const often = { name: title, amount: n, every, day, since: was?.since ?? monthOf(today()), ...(was?.paused && { paused: true }) }
-    void keep(kind === 'bill' ? { id, kind, ...often, group, remind } : kind === 'income' ? { id, kind, ...often } : kind === 'spent' ? { id, kind, name: title, amount: n, day, group } : { id, kind, name: title, amount: n, saved: cents(saved) ?? 0, day: day || null })
+    void keep(kind === 'bill' ? { id, kind, ...often, group, remind, ...(sub && { sub }) } : kind === 'income' ? { id, kind, ...often } : kind === 'spent' ? { id, kind, name: title, amount: n, day, group } : { id, kind, name: title, amount: n, saved: cents(saved) ?? 0, day: day || null })
     onDone()
   }
   return (
@@ -41,8 +41,9 @@ export function Entry({ kind, item, onDone }: { kind: Kind; item?: MoneyItem; on
         {regular && <label><span>How often</span><select value={every} onChange={e => setEvery(e.target.value as Every)}>{Object.entries(EVERY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
         {kind === 'goal' && <label><span>Saved so far</span><input inputMode="decimal" value={saved} placeholder="0.00" onChange={e => setSaved(e.target.value)} /></label>}
         <label><span>{kind === 'bill' ? 'Next payment' : kind === 'income' ? 'Next time' : kind === 'goal' ? 'Until (optional)' : 'Day'}</span><input type="date" required={kind !== 'goal'} max="9999-12-31" value={day} onChange={e => setDay(e.target.value)} /></label>
-        {(kind === 'bill' || kind === 'spent') && <label><span>Kind</span><select value={group} onChange={e => setGroup(e.target.value as MoneyGroup)}>{MONEY_GROUPS.map(g => <option key={g} value={g}>{GROUPS[g][0]}</option>)}</select></label>}
+        {(kind === 'bill' || kind === 'spent') && <label><span>Kind</span><select value={group} onChange={e => { setGroup(e.target.value as MoneyGroup); if (e.target.value === 'subs') setSub(true) }}>{MONEY_GROUPS.map(g => <option key={g} value={g}>{GROUPS[g][0]}</option>)}</select></label>}
       </div>
+      {kind === 'bill' && <Toggle label="This is a subscription" hint="Counts towards what your subscriptions cost." on={sub} onChange={on => { setSub(on); if (on && group === 'other') setGroup('subs') }} />}
       {kind === 'bill' && <Toggle label="Remind me the day before" hint="In time to cancel it." on={remind} onChange={on => { if (on) askToRemind(); setRemind(on) }} />}
       {wrong && <p className="error" role="alert">{wrong}</p>}
       <div className="row"><button className="btn primary">{item ? 'Save' : 'Add'}</button><button type="button" className="btn" onClick={onDone}>Cancel</button>

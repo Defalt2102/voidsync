@@ -1,4 +1,5 @@
 /** Shared folders: who's in them, and their artworks once someone opens one. */
+import { fromSite } from '../lib/star.ts'
 import { renew } from '../lib/renew.ts'
 import { create } from 'zustand'
 import type { Album, AlbumArt, Art } from '../../../shared/types.ts'
@@ -41,7 +42,9 @@ export async function addToAlbum(id: number, art: Art) {
 }
 /** Several at once, in small loads. */
 export async function addAllToAlbum(id: number, arts: Art[]) {
-  const sfw = useAlbums.getState().albums[id]?.sfw
+  const sfw = useAlbums.getState().albums[id]?.sfw, all = arts.length
+  if (!(arts = arts.filter(fromSite)).length) return toast('Shared folders only take artworks from Danbooru, Gelbooru and Pixiv.')
+  if (arts.length < all) toast(`Shared folders only take artworks from Danbooru, Gelbooru and Pixiv, so ${all - arts.length} of these ${all} stayed out.`)
   if (arts.length === 1 && !sfw) return addToAlbum(id, arts[0])
   const by = useSession.getState().me!.id, name = useAlbums.getState().albums[id]?.name ?? ''
   let refused = 0

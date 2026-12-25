@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type Ref } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ChevronLeft, ChevronRight, ExternalLink, Images, X } from 'lucide-react'
-import type { Art } from '../../../shared/types.ts'
+import type { Art, SiteArt } from '../../../shared/types.ts'
 import { artItems, followItem, offer } from '../lib/menu.ts'
 import { look, useDetailed } from '../lib/details.ts'
 import { useOverlay } from '../lib/overlay.ts'
@@ -10,17 +10,24 @@ import { showArtist, showTag } from '../state/board.ts'
 import { toggleFollow, useFollowing } from '../state/library.ts'
 import { useUI } from '../state/ui.ts'
 import { ArtVideo } from './ArtVideo.tsx'
+import { fromSite } from '../lib/star.ts'
 import { SaveButton } from './SaveButton.tsx'
 import { IconButton, spring } from './ui.tsx'
 
 const SITES = { pixiv: 'Pixiv', danbooru: 'Danbooru', gelbooru: 'Gelbooru' }
 /** Searches for it in the block of the site it's from. Followed ones are marked, and following is in the right-click menu. */
-function Tag({ tag, source }: { tag: string; source: Art['source'] }) {
+function Tag({ tag, source }: { tag: string; source: SiteArt['source'] }) {
   const on = useFollowing(source, tag) && source !== 'pixiv', label = source === 'pixiv' ? tag : tag.replace(/_/g, ' ')
   return <button className={`tag ${on ? 'on' : ''}`} title={`Search ${SITES[source]} for ${label}${on ? '. You follow it' : ''}`} onClick={() => { useUI.setState({ lightbox: null }); showTag(source, tag) }}
     onContextMenu={e => { if (source !== 'pixiv') offer(e, [followItem(source, tag, label)]) }}>{label}</button>
 }
-function Details({ art }: { art: Art }) {
+/** Someone's own picture, which has no artist or tags to go by. */
+const Own = ({ art }: { art: Art }) => (
+  <div className="details"><h2>{art.title}</h2>
+    <div className="row"><SaveButton art={art} labelled />{art.url && <a className="btn" href={art.url} target="_blank" rel="noreferrer"><ExternalLink size={16} />Where it’s from</a>}</div></div>
+)
+const Details = ({ art }: { art: Art }) => (fromSite(art) ? <Known art={art} /> : <Own art={art} />)
+function Known({ art }: { art: SiteArt }) {
   const on = useFollowing(art.source, art.artistKey)
   return (
     <div className="details">

@@ -1,5 +1,20 @@
 # Release notes
 
+## 1.78.0
+
+### Gallery
+- **Every picture has a star now.** Click it to save the picture to your collection, or hold it to pick a folder
+  - It’s also in the right-click menu and in the large view, and frames have it for your own pictures too
+- **Your own pictures can go into the collection**, not just artworks. Drag them onto a folder, too
+  - They stay there when they leave the gallery, and only you see them there
+  - Shared folders, duels, tier lists and the Discord bot still only take artworks from sites
+
+---
+
+### Finance Planner
+- **Only what you mark counts as a subscription.** Before, every bill did, until you changed its kind
+  - Open each of your subscriptions once and turn on “This is a subscription”
+
 ## 1.77.0
 
 ### Steam

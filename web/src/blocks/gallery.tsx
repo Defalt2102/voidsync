@@ -3,13 +3,15 @@ import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from 
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowLeft, ArrowRight, BringToFront, ChevronLeft, ChevronRight, ExternalLink, EyeOff, FolderDown, ImagePlus, Images, LayoutGrid, Maximize, Maximize2, Move, Play, RotateCcw, SendToBack, Trash2, X } from 'lucide-react'
 import type { Gallery, Pic } from '../../../shared/types.ts'
+import { SaveButton } from '../components/SaveButton.tsx'
 import { IconButton, Segmented, spring } from '../components/ui.tsx'
 import { errorText } from '../lib/api.ts'
 import { dragPic } from '../lib/drag.ts'
-import { copyItem, offer, openOne, windowItem, type Section } from '../lib/menu.ts'
+import { copyItem, folderItem, offer, openOne, saveItem, windowItem, type Section } from '../lib/menu.ts'
 import { lifted, useIntake } from '../lib/intake.ts'
 import { useOverlay } from '../lib/overlay.ts'
 import { maybePictures, type Source } from '../lib/pictures.ts'
+import { starOf } from '../lib/star.ts'
 import { useRemoteImage } from '../lib/remoteImage.ts'
 import { canCopyPictures, copyPicture, savePicture } from '../lib/save.ts'
 import { deskId } from '../state/desks.ts'
@@ -20,7 +22,7 @@ import { called } from '../state/social.ts'
 import { toast } from '../state/ui.ts'
 import { missing } from '../lib/pinboard.ts'
 import { Free, type Tools } from './gallery/Free.tsx'
-import { Tile } from './gallery/Tile.tsx'
+import { PicStar, Tile } from './gallery/Tile.tsx'
 import type { BlockProps } from './registry.ts'
 import './gallery.css'
 
@@ -89,9 +91,10 @@ function Wall({ it, size, free, onLayout }: { it: Gallery; size?: string; free: 
     if (mark?.id !== id || mark.after !== after) setMark({ id, after })
   }
   const menu = (p: Pic): Section[] => {
-    const i = it.pics.indexOf(p), at = it.pics, a = p.at, zs = at.map(x => x.at?.z ?? 0)
+    const star = hidden(p) ? null : starOf(p), i = it.pics.indexOf(p), at = it.pics, a = p.at, zs = at.map(x => x.at?.z ?? 0)
     return [
       [{ label: 'View picture', icon: Maximize2, run: () => setOpen(p.id) }, p.art && { label: p.art.video ? 'Play the video' : 'Show the artwork', icon: p.art.video ? Play : Images, run: openOne(p.art) }],
+      star ? [saveItem(star), folderItem([star])] : [],
       [{ label: 'Download picture', icon: FolderDown, run: () => say(savePicture(p.src, p.title || 'Picture')) }, canCopyPictures() && { label: 'Copy picture', icon: Images, run: () => say(copyPicture(p.src), 'Picture copied.') }, !!p.link && copyItem('Copy link', p.link), !!p.link && windowItem(p.link)],
       free && a ? [{ label: 'Bring to front', icon: BringToFront, run: () => placePics(it.id, { [p.id]: { ...a, z: Math.max(...zs) + 1 } }) }, { label: 'Send to back', icon: SendToBack, run: () => placePics(it.id, { [p.id]: { ...a, z: Math.min(...zs) - 1 } }) }, a.r !== 0 && { label: 'Straighten', icon: RotateCcw, run: () => placePics(it.id, { [p.id]: { ...a, r: 0 } }) }] : [],
       [!free && i > 0 && { label: 'Move earlier', icon: ArrowLeft, run: () => movePic(it.id, p.id, at[i - 1].id) }, !free && i < at.length - 1 && { label: 'Move later', icon: ArrowRight, run: () => movePic(it.id, p.id, at[i + 2]?.id) },
@@ -115,7 +118,7 @@ function Wall({ it, size, free, onLayout }: { it: Gallery; size?: string; free: 
                 initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6, transition: { duration: 0.16 } }} onDragOver={(e: any) => overTile(e, id)}>
                 {p ? <div draggable={!hidden(p)} onDragStart={e => { lifted.now = { gallery: it.id, id }; dragPic(e, p); e.dataTransfer.effectAllowed = 'all' }} onContextMenu={e => offer(e, ...menu(p))}>
                   <Tile pic={p} it={it} hidden={hidden(p)} onOpen={() => (hidden(p) ? setBare(new Set([...bare, p.id])) : setOpen(p.id))} />
-                  <IconButton className="take" label="Remove picture" onClick={() => removePic(it.id, p)}><X size={15} /></IconButton></div>
+                  <IconButton className="take" label="Remove picture" onClick={() => removePic(it.id, p)}><X size={15} /></IconButton><PicStar pic={p} hidden={hidden(p)} /></div>
                   : <div className="coming">{c!.preview && <img src={c!.preview} alt="" />}<progress value={c!.part} aria-label="Adding a picture" /></div>}
               </motion.li>)
           })}
@@ -132,7 +135,7 @@ export function Show({ it, id, hidden, menu, onGo }: { it: Gallery; id: string |
   useEffect(() => { if (i >= 0) last.current = i; else if (id) onGo(list[Math.min(last.current, list.length - 1)]?.id ?? null) })
   const close = () => onGo(null), go = (d: number) => { if (list[i + d]) onGo(list[i + d].id) }
   useOverlay(dialog, !!p, close)
-  const by = p && it.members.find(m => m.id === p.by)
+  const star = p && starOf(p), by = p && it.members.find(m => m.id === p.by)
   useEffect(() => { const next = list[i + 1]; if (next?.src.startsWith('/')) new Image().src = next.src }, [id])
   return (
     <dialog ref={dialog} tabIndex={-1} className="lightbox gallery-show" onClose={close} aria-label={p?.title || 'Picture'} onContextMenu={e => { e.stopPropagation(); if (p) offer(e, ...menu(p)) }}
@@ -144,6 +147,7 @@ export function Show({ it, id, hidden, menu, onGo }: { it: Gallery; id: string |
         <footer><span className="grow"><b>{p.title || 'Picture'}</b><small>{[list.length > 1 && `${i + 1} of ${list.length}`, by && it.members.length > 1 && `${list.length > 1 ? 'added' : 'Added'} by ${called(by)}`].filter(Boolean).join(', ')}</small></span>
           {p.art ? <button type="button" className="btn" onClick={() => { const { art } = p; close(); setTimeout(openOne(art!)) }}>{p.art.video ? <Play size={16} /> : <Images size={16} />}{p.art.video ? 'Play the video' : 'Show the artwork'}</button>
             : p.link && <a className="btn" href={p.link} target="_blank" rel="noreferrer"><ExternalLink size={16} />Where it’s from</a>}
+          {star && <SaveButton art={star} labelled />}
           <button type="button" className="btn" onClick={() => say(savePicture(p.src, p.title || 'Picture'))}><FolderDown size={16} />Download</button>
           <IconButton label="Remove picture" onClick={() => removePic(it.id, p)}><Trash2 size={17} /></IconButton></footer>
         <IconButton className="close" label="Close" onClick={close}><X size={20} /></IconButton></>}
