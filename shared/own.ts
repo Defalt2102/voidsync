@@ -1,8 +1,8 @@
 /** What of a block's settings is whose. On a shared board everyone sees the same block, but some of it stays each person's own. */
 import type { Block } from './types.ts'
 
-/** Never leaves a person's browser on a shared board: which chat is open, reminders, and whether explicit pictures show. */
-export const OWN = ['pin', 'glass', 'open', 'folder', 'explicit', 'sensitive', 'remind', 'play', 'quiet', 'tab', 'mine']
+/** Never leaves a person's browser on a shared board: which chat is open, reminders, keys, and whether explicit pictures show. */
+export const OWN = ['pin', 'glass', 'open', 'folder', 'explicit', 'sensitive', 'remind', 'play', 'quiet', 'tab', 'mine', 'key']
 /** Points at something of someone's, such as a checklist, or is how far they are. A template leaves it out. */
 const TIED = ['list', 'room', 'id', 'url', 'queue', 'artist', 'seen', 'ratio', 'show', 'run', 'by', 'rev', 'src', 'shades', 'art', 'frame', 'covered']
 

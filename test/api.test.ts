@@ -206,6 +206,20 @@ test('several pictures in one message: all or none are taken, and they go with i
   assert.deepEqual(await Promise.all([one, two].map(id => raw(b, 'GET', `/files/${id}`).then(r => r.status))), [404, 404])
 })
 
+test('notes in Note Delivery belong to whoever wrote them', async () => {
+  const a = await signUp('carrier_a'), b = await signUp('carrier_b')
+  const one = await a.call('POST', '/captures', { text: '  Call the dentist ' })
+  assert.deepEqual([one.status, one.body.text], [201, 'Call the dentist'])
+  assert.equal((await a.call('POST', '/captures', { text: ' ' })).status, 400)
+  assert.equal((await b.call('PUT', `/captures/${one.body.id}`, { text: 'x' })).status, 404)
+  await b.call('DELETE', `/captures/${one.body.id}`)
+  assert.equal((await a.call('PUT', `/captures/${one.body.id}`, { text: 'Tomorrow' })).status, 204)
+  // Put back, it keeps its place.
+  await a.call('POST', '/captures', { text: 'Older', at: 1000 })
+  assert.deepEqual((await a.call('GET', '/captures')).body.map((c: any) => c.text), ['Tomorrow', 'Older'])
+  assert.deepEqual((await b.call('GET', '/captures')).body, [])
+})
+
 test('gifs and artwork only come from their own sites', async () => {
   const a = await signUp('gif_a'), b = await signUp('gif_b')
   const chat = await befriend(a, b)

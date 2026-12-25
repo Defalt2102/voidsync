@@ -85,7 +85,7 @@ export interface Follow { source: FollowSource; value: string; label: string }
 export type BlockType =
   | 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist' | 'room'
   | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess' | 'gallery' | 'frame'
-  | 'character' | 'tiers' | 'duel' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'season' | 'suggest' | 'patchnotes'
+  | 'character' | 'tiers' | 'duel' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'season' | 'suggest' | 'patchnotes' | 'delivery'
   /** Only on shared boards: the one chat everyone there has. */
   | 'deskchat'
   /** Only for admins, and never on a shared board. */
@@ -166,6 +166,8 @@ export interface Friend extends User { online: boolean }
 export interface Suggested extends User { mutual: number }
 /** A watchroom a friend is in. */
 export interface Watching { id: number; name: string; radio?: boolean }
+/** A note written down in passing, waiting in Note Delivery. */
+export interface Capture { id: number; text: string; at: number }
 export interface Social { blocked: User[]; /** Names and notes only you see, by user. */ notes: Record<number, { nick: string; note: string }>; /** Friends in a watchroom who share that. */ watching: Record<number, Watching>; /** Friends and people in your groups who are here right now. */ online: number[]; suggested: Suggested[]; /** Linked to Discord before friends lists could be read, so linking again would find friends. */ askDiscord: boolean; friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[]; /** Those of shared boards. They’re kept apart so they never show up among your chats. */ deskChats: Conversation[] }
 
 /** What people own together, and join with a code. */
@@ -408,6 +410,8 @@ export type ServerEvent =
   | { t: 'folders'; folders: Folder[] }
   | { t: 'place'; key: string; folder: number | null }
   | { t: 'places'; keys: string[]; folder: number | null }
+  /** Note Delivery, see server/captures.ts. */
+  | { t: 'capture'; capture: Capture } | { t: 'capture-gone'; id: number }
   | { t: 'gif'; id: string; gif: Gif | null }
   | { t: 'me'; me: Me }
   | { t: 'feed'; feed: string; page: Page<any> }

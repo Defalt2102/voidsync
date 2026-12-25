@@ -13,6 +13,7 @@ import { maybePictures, sourcesIn } from '../lib/pictures.ts'
 import { wheelZoom } from '../lib/wheelZoom.ts'
 import { toggleTheme, useSession } from '../state/session.ts'
 import { addBlock, camera, fit, fly, isStacked, offered, onCamera, setCamera, snap, tidy, toWorld, useBoard, zoomAt } from '../state/board.ts'
+import { CAPTURE, unpack } from '../state/captures.ts'
 import { dropFrames, useAwaited } from '../state/frames.ts'
 import { drawGroup } from '../state/groups.ts'
 import { openProfile, useUI } from '../state/ui.ts'
@@ -40,15 +41,22 @@ function welcome(e: DragEvent) {
   return !isStacked() && !useBoard.getState().focus && !e.isDefaultPrevented() && (!on || on.matches('.block-frame')) && maybePictures(types) && (!types.includes(NOTE) || [ART, PIC, 'Files'].some(t => types.includes(t)))
 }
 const SIDE = 240
+/** A note from Note Delivery over the empty canvas. */
+const delivered = (e: DragEvent) => e.dataTransfer.types.includes(CAPTURE) && !isStacked() && !useBoard.getState().focus && !e.isDefaultPrevented() && !document.elementFromPoint(e.clientX, e.clientY)?.closest('.block')
 const dropping = {
   onDragOver: (e: DragEvent) => {
+    if (delivered(e)) {
+      e.preventDefault(); e.dataTransfer.dropEffect = 'move'
+      const at = toWorld(e.clientX, e.clientY), { w, h } = meta.note
+      return ghost({ x: snap(at.x - w / 2), y: snap(at.y - h / 2), w, h })
+    }
     if (!welcome(e)) return ghost(null)
     e.preventDefault(); e.dataTransfer.dropEffect = 'copy'
     const at = toWorld(e.clientX, e.clientY)
     ghost({ x: snap(at.x - SIDE / 2), y: snap(at.y - SIDE / 2), w: SIDE, h: SIDE })
   },
   onDragLeave: (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) ghost(null) },
-  onDrop: (e: DragEvent) => { ghost(null); if (!welcome(e)) return; e.preventDefault(); void dropFrames(sourcesIn(e.dataTransfer), toWorld(e.clientX, e.clientY)) },
+  onDrop: (e: DragEvent) => { ghost(null); if (delivered(e)) { e.preventDefault(); return unpack(undefined, toWorld(e.clientX, e.clientY)) } if (!welcome(e)) return; e.preventDefault(); void dropFrames(sourcesIn(e.dataTransfer), toWorld(e.clientX, e.clientY)) },
   onDragEnd: () => ghost(null),
 }
 function Awaited() {

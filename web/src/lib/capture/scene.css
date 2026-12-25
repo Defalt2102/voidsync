@@ -1,0 +1,24 @@
+/* Also used by the Windows program, which only has the colours and `.void` besides. */
+.capture { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; padding: 0; margin: 0; background: none; color: #efe9fb; overflow: hidden; display: grid; place-items: center; align-content: center; outline: 0; color-scheme: dark }
+.capture::backdrop { background: none }
+.capture-dark { position: absolute; inset: 0; background: radial-gradient(circle at 50% 42%, color-mix(in srgb, oklch(.26 .11 var(--hue)) 78%, transparent), #07040ef0 62%); animation: capture-in .24s both; transition: opacity .42s }
+.capture-box { position: relative; width: min(680px, 100vw - 36px); animation: capture-up .34s cubic-bezier(.16, 1, .3, 1) both }
+.capture-frame { position: absolute; inset: 0; border-radius: 22px; background: #171026e6; box-shadow: 0 0 0 1.5px oklch(.72 .17 var(--hue)), 0 0 0 7px color-mix(in srgb, oklch(.72 .17 var(--hue)) 16%, transparent), 0 24px 90px -10px color-mix(in srgb, oklch(.58 .25 var(--hue)) 60%, transparent) }
+.capture textarea, .capture-text { position: relative; display: block; width: 100%; max-height: 46dvh; padding: 20px 26px; border: 0; background: none; box-shadow: none; border-radius: 22px; font: 500 22px/1.45 'Onest Variable', 'Segoe UI', sans-serif; color: inherit; white-space: pre-wrap; overflow-wrap: anywhere; resize: none; outline: 0; overflow-y: auto; scrollbar-width: none; text-align: left }
+.capture textarea::placeholder { color: #a99cc9 }
+.capture-text { position: absolute; inset: 0; max-height: none; visibility: hidden }
+.capture-text span { display: inline-block; white-space: pre-wrap; min-width: .01em; will-change: transform }
+.capture-help { position: relative; display: flex; gap: 20px; margin-top: 20px; font-size: 13.5px; color: #a99cc9; animation: capture-in .4s .12s both; transition: opacity .15s }
+.capture-help kbd { font: 600 12px/1 'Onest Variable', 'Segoe UI', sans-serif; color: #efe9fb; padding: 3px 7px; border-radius: 6px; background: #231938; box-shadow: 0 0 0 1px #43355f }
+.capture-error { position: relative; min-height: 24px; margin-top: 10px; font-size: 14.5px; color: #ff8b9a }
+.capture-hole { position: absolute; left: 50%; top: max(17dvh, 90px); width: 92px; height: 92px; margin-left: -46px; scale: 0; pointer-events: none; z-index: 2 }
+.capture-hole .void { --d: 92px; --spin: 1.6s }
+.capture.taking textarea { visibility: hidden }
+.capture.taking .capture-text { visibility: visible; overflow: visible }
+.capture.taking .capture-help { opacity: 0 !important; animation: none }
+.capture.landing .capture-dark, .capture.leaving .capture-dark { opacity: 0; animation: none }
+.capture.landing { pointer-events: none }
+.capture.leaving > * { opacity: 0; transition: opacity .2s; animation: none }
+@keyframes capture-in { from { opacity: 0 } }
+@keyframes capture-up { from { opacity: 0; transform: translateY(26px) scale(.94) } }
+@media (hover: none) { .capture-help { visibility: hidden } }

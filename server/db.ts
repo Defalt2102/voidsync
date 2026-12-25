@@ -95,6 +95,9 @@ export function openDb(path: string): DB {
       created INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS files_user ON files(user_id);
+    -- Note Delivery, see captures.ts.
+    CREATE TABLE IF NOT EXISTS captures (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, text TEXT NOT NULL, at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS captures_user ON captures(user_id);
     CREATE TABLE IF NOT EXISTS gifs (
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       id TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL,

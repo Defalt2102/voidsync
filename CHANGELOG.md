@@ -1,5 +1,15 @@
 # Release notes
 
+## 1.70.0
+
+### Note Delivery, a new block
+- **Press Alt+N anywhere in VoidSync** and write down a thought
+  - A black hole takes it and drops it in the block
+  - Pick your own keys in the block's header
+- **Drag a note away** when you need it
+  - Onto the board it becomes a note, in a chat it becomes your message
+- **Only you see what's waiting there**, also on shared boards
+
 ## 1.69.0
 
 ### Pictures in chats
