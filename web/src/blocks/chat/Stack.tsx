@@ -8,10 +8,10 @@ import { show } from '../../lib/inside.ts'
 import { artItems, offer } from '../../lib/menu.ts'
 import { useThumb } from '../../lib/thumb.ts'
 import { openArt, type View } from '../../state/ui.ts'
-import { fileItems, uncovered } from './Attachment.tsx'
+import { fileItems, placeOf, uncovered } from './Attachment.tsx'
 import './stack.css'
 
-const viewOf = (a: Piece): View => ({ url: a.kind === 'art' ? a.link : `${location.origin}${a.src}`, ...(a.kind === 'video' ? { kind: 'video', video: { kind: 'file', src: a.src, label: 'Video' } } : { kind: 'image', src: a.src, title: a.title }) }) as View
+const viewOf = (a: Piece): View => ({ url: a.kind === 'art' ? a.link : placeOf(a), ...(a.kind === 'video' ? { kind: 'video', video: { kind: 'file', src: a.src, label: 'Video' } } : { kind: 'image', src: a.src, title: a.title }) }) as View
 /** How many of six columns each takes. Full rows of three, with what's left over on top and larger. */
 const span = (n: number, i: number) => (n === 2 || n === 4 ? 3 : n % 3 === 1 && i === 0 ? 6 : n % 3 === 2 && i < 2 ? 3 : 2)
 

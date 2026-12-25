@@ -15,7 +15,7 @@ import { follow, nameIn, needTours, useTours } from '../../state/tours.ts'
 import { useSession } from '../../state/session.ts'
 import { toast } from '../../state/ui.ts'
 import { dragArt, dragPic } from '../../lib/drag.ts'
-import { artItems, offer, openOne, type Section } from '../../lib/menu.ts'
+import { artItems, copyItem, offer, openOne, type Section } from '../../lib/menu.ts'
 import { useThumb } from '../../lib/thumb.ts'
 import { wearing } from '../../lib/background.ts'
 import { picture, savePicture } from '../../lib/save.ts'
@@ -25,7 +25,9 @@ import { Sent, stickerItem } from './Stickers.tsx'
 import { Stack } from './Stack.tsx'
 
 /** What a right-click on a shared file offers. */
-export const fileItems = (a: Extract<Piece, { kind: 'image' | 'video' }>, view: () => void): Section => [a.kind === 'image' && { label: 'View picture', icon: Maximize2, run: view },
+/** Where a picture opens. Some stay on their website. */
+export const placeOf = (a: { src: string }) => (a.src.startsWith('/') ? `${location.origin}${a.src}` : a.src)
+export const fileItems = (a: Extract<Piece, { kind: 'image' | 'video' }>, view: () => void): Section => !a.src.startsWith('/') ? [{ label: 'View picture', icon: Maximize2, run: view }, copyItem('Copy link', a.src)] : [a.kind === 'image' && { label: 'View picture', icon: Maximize2, run: view },
   { label: a.kind === 'video' ? 'Download video' : 'Download picture', icon: FolderDown, run: () => void savePicture(a.src, `VoidSync ${a.kind}`).catch(() => {}) },
   a.kind === 'image' && stickerItem(a.src, a.title), a.kind === 'image' && !isStacked() && { label: 'Use as background', icon: Wallpaper, run: () => wearing(picture(a.src)) }]
 const widthOf = (a: { w: number; h: number }) => Math.max(90, Math.min(300, a.w, (320 * a.w) / a.h))
@@ -146,7 +148,7 @@ function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' | 'album' | '
       <button type="button" className="btn" onClick={() => void savePicture(a.src, 'VoidSync video').catch(e => toast(errorText(e)))}>Download</button></div>)
   if (failed || gone) return <p className="dim">This {a.kind === 'video' ? 'video' : 'image'} isn’t available anymore.</p>
   const img = <img ref={ref} src={src} alt={a.title || 'Shared image'} draggable={false} referrerPolicy="no-referrer" onError={onError} />
-  const view = () => show({ kind: 'image', src: a.src, title: a.title, url: a.kind === 'art' ? a.link : `${location.origin}${a.src}` })
+  const view = () => show({ kind: 'image', src: a.src, title: a.title, url: a.kind === 'art' ? a.link : placeOf(a) })
   return (
     <div className="shared" style={{ width: widthOf(a), aspectRatio: `${a.w}/${a.h}` }} draggable={a.kind !== 'video'}
       onDragStart={e => { if (a.kind !== 'video') dragPic(e, { src: a.src, title: a.title, ...('explicit' in a && a.explicit && { explicit: true }), ...(a.kind === 'art' && { link: a.link }) }) }}

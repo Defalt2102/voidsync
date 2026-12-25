@@ -2,6 +2,9 @@
 
 ## Next
 
+### Chat
+- **Pictures dragged from a gallery always arrive as pictures.** Those whose website doesn’t hand out copies came as a bare link
+
 ### Everything else
 - **The popup for a new version names what’s in it in a few words**, instead of whole sentences
 

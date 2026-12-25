@@ -116,7 +116,7 @@ export interface Block {
 
 export interface Gif { id: string; title: string; src: string; thumb: string; w: number; h: number }
 export type Attachment =
-  | { kind: 'image' | 'video'; src: string; /** A small copy, where that helps. */ thumb?: string; w: number; h: number; title: string; /** The sender said so. */ explicit?: boolean }
+  | { kind: 'image' | 'video'; /** On this server, or an address elsewhere for a picture whose website doesn't hand out copies. */ src: string; /** A small copy, where that helps. */ thumb?: string; w: number; h: number; title: string; /** The sender said so. */ explicit?: boolean }
   /** `art` is the whole post. Messages from before 1.7 don't have it. */
   | { kind: 'art'; src: string; w: number; h: number; title: string; link: string; art?: Art; explicit?: boolean }
   | ({ kind: 'gif' } & Gif)
@@ -147,7 +147,7 @@ export type Attachment =
 export type Piece = Extract<Attachment, { kind: 'image' | 'video' | 'art' }>
 /** How many of them. */
 export const MAX_STACK = 10
-export type Outgoing = { stack: Outgoing[] } | { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { tier: number } | { duel: number } | { desk: number } | { poll: { title: string; options: string[]; multi: boolean } } | { sticker: string } | { tour: number }
+export type Outgoing = { stack: Outgoing[] } | { file: string; explicit?: boolean } | { away: { src: string; w: number; h: number; title: string }; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { tier: number } | { duel: number } | { desk: number } | { poll: { title: string; options: string[]; multi: boolean } } | { sticker: string } | { tour: number }
 export interface Reaction { emoji: string; users: number[] }
 /** The message a reply answers, shortened. `kind` tells what was attached. */
 export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null }

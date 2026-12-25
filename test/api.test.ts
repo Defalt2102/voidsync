@@ -133,6 +133,22 @@ test('friends, private chats and groups', async () => {
   assert.equal(await closed, 4001)
 })
 
+test('a picture that stays on its website can be sent, and never deletes a file', async () => {
+  const a = await signUp('away_a'), b = await signUp('away_b')
+  await a.call('POST', '/friends', { username: 'away_b' }); await b.call('POST', `/friends/${a.id}/accept`)
+  const dm = (await a.call('POST', '/conversations', { type: 'dm', userId: b.id })).body.id, at = `/conversations/${dm}/messages`, away = (src: string) => ({ away: { src, w: 40, h: 30, title: 'Sky' } })
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+  const up = await fetch(`${base}/api/conversations/${dm}/files?w=1&h=1`, { method: 'POST', body: png, headers: { cookie: b.cookie(), 'Content-Type': 'application/octet-stream' } }).then(r => r.json()) as any
+  assert.equal((await b.call('POST', at, { attachment: { file: up.id } })).status, 201)
+  const m = await a.call('POST', at, { attachment: { ...away(`https://pics.example/${up.id}`), explicit: true } })
+  assert.deepEqual([m.status, m.body.attachment.kind, m.body.attachment.src, m.body.attachment.explicit], [201, 'image', `https://pics.example/${up.id}`, true])
+  assert.equal((await a.call('DELETE', `${at}/${m.body.id}`)).status, 204)
+  await new Promise(r => setTimeout(r, 50))
+  assert.equal((await fetch(`${base}/api/files/${up.id}`, { headers: { cookie: b.cookie() } })).status, 200, 'the other person’s file is still there')
+  assert.equal((await a.call('POST', at, { attachment: { stack: [away('https://pics.example/a.png'), away('https://pics.example/b.png')] } })).body.attachment.items.length, 2)
+  for (const bad of ['http://pics.example/a.png', 'javascript:alert(1)', '/api/files/x', 'https://x.example/"><b>']) assert.equal((await a.call('POST', at, { attachment: away(bad) })).status, 400, bad)
+})
+
 test('websocket refuses strangers and foreign pages', async () => {
   const a = await signUp('ws_a')
   for (const headers of [{}, { cookie: a.cookie(), origin: 'https://evil.example' }]) {
