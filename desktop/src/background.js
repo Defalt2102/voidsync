@@ -15,7 +15,7 @@ export function waiting(social, notices) {
  * `ask(path)` answers with a Response, signed in as this person. `told` gets what to show, `count` how much is unread.
  * `lost` is called when the server can be reached but this connection can't, as behind some proxies: then only the page helps.
  */
-export function background({ home, cookies, ask, told, count, lost, Socket = WebSocket }) {
+export function background({ home, cookies, ask, told, count, lost, newer = () => {}, Socket = WebSocket }) {
   let on = false, ws = null, timer = 0, tries = 0, misses = 0, me = null, social = null, notices = [], again = 0, first = null
   const json = path => ask(`/api${path}`).then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
   const tally = () => { if (on) count(waiting(social, notices)) }
@@ -25,6 +25,7 @@ export function background({ home, cookies, ask, told, count, lost, Socket = Web
   const chat = id => [...social.conversations, ...(social.deskChats ?? [])].find(c => c.id === id)
 
   async function heard(e) {
+    if (e.t === 'desktop') return newer()
     if (e.t === 'me') { me = { ...me, ...e.me }; return }
     if (e.t === 'message') {
       // Someone's very first message makes a new chat.

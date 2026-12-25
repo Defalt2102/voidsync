@@ -25,6 +25,8 @@ if (top && home && location.origin === home) {
     /** Whether anything can be heard, and for how long nobody touched the computer. */
     state: () => ipcRenderer.invoke('state'),
     picture: rect => ipcRenderer.invoke('picture', rect),
+    /** The server has a new version of the program. */
+    update: () => ipcRenderer.send('update'),
     onAsk: f => ipcRenderer.on('busy', () => ipcRenderer.send('busy', f())),
     onGo: f => ipcRenderer.on('go', (_e, to) => f(to)),
   }

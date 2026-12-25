@@ -1,7 +1,9 @@
 const $ = id => document.getElementById(id)
 function show(s) {
   $('home').textContent = s.home || 'None yet'
-  for (const k of ['start', 'tray', 'toasts', 'slim']) $(k).checked = s[k]
+  for (const k of ['start', 'tray', 'toasts', 'slim', 'update']) $(k).checked = s[k]
+  const u = s.updates, v = u.version
+  $('updates').textContent = !s.update ? 'New versions have to be installed by hand' : u.phase === 'loading' ? `Loading ${v}` : u.phase === 'ready' ? `${v} is ready. It’s installed the next time you close or start VoidSync` : u.phase === 'stuck' ? `${v} couldn’t be installed. Do it by hand, from your profile in VoidSync` : 'At the start and while it’s closed, never while you use it'
   $('kept').textContent = s.kept ? `Last time it stayed loaded, because ${s.kept}.` : ''
   $('start').disabled = !s.packaged
   for (const k of ['show', 'mini', 'mute']) {
@@ -14,7 +16,7 @@ function show(s) {
 }
 const set = what => program.set(what).then(show)
 void program.get().then(show)
-for (const k of ['start', 'tray', 'toasts', 'slim']) $(k).addEventListener('change', e => set({ [k]: e.target.checked }))
+for (const k of ['start', 'tray', 'toasts', 'slim', 'update']) $(k).addEventListener('change', e => set({ [k]: e.target.checked }))
 
 /** What Electron calls a key, or null for those that can't stand at the end. */
 function named(e) {

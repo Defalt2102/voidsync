@@ -35,3 +35,6 @@ input[type=checkbox]:disabled { opacity: .5; cursor: default }
 .centre [role=status] { min-height: 44px }
 a { color: var(--lit) }
 @media (prefers-reduced-motion: no-preference) { .centre img { animation: float 6s ease-in-out infinite } @keyframes float { 50% { translate: 0 -7px } } }
+progress { appearance: none; width: 220px; height: 8px; border: 0; border-radius: 4px; overflow: hidden; background: var(--line); accent-color: var(--violet) }
+progress::-webkit-progress-bar { background: var(--line) }
+progress::-webkit-progress-value { background: var(--violet); transition: width .2s }

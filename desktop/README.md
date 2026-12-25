@@ -9,7 +9,7 @@ in it without an update. This folder only exists on the branch `desktop`, so `gi
 2. Open it. Windows doesn't know who made it, so choose “More info”, then “Run anyway”.
 3. Enter the address you open VoidSync with in your browser, and sign in.
 
-To update, install the newer one over it. To remove it, use Windows' “Installed apps”. Sign-ins and settings stay in
+It updates itself, once an admin entered a token for GitHub in VoidSync's admin panel (“Windows program”). Before 1.2, install the newer one over it. To remove it, use Windows' “Installed apps”. Sign-ins and settings stay in
 `%APPDATA%\VoidSync` until you delete that folder.
 
 ## Where things are
@@ -24,6 +24,7 @@ To update, install the newer one over it. To remove it, use Windows' “Installe
 | Notifications, badge and so on, inside the VoidSync page | `src/page.js` |
 | Websites in blocks that rest: when, the still picture, waking / what each of them says about itself | `src/sleep.js` / the end of `src/preload.js` |
 | Closed to the tray: when the page is let go / what listens for messages then / which ones are told / its sound | `rest`, `listen`, `opened` in `src/main.js` (what keeps the page: `onAsk` in `src/page.js`) / `src/background.js` / `src/told.js` / `pages/ring.js` |
+| Updating: looking, loading, when it's put in place / GitHub's word that it built the installer, no keys to look after / the server's part, on `main` | `src/update.js`, `begin` and `quiet` in `src/main.js` / `src/proof.js`, `scripts/card.js` / `server/desktop.ts` |
 | Picture cache: its limit on the disk, emptied from memory when minimised | `disk-cache-size` and `slim` in `src/main.js` |
 | Address, settings, "can't be reached" | `pages/`, `src/own.cjs`, `src/find.js`, `src/config.js` |
 
@@ -43,6 +44,8 @@ page loaded is said in the settings, under “Save memory”.
 
 A push to `desktop` builds, installs and tests it on Windows (`.github/workflows/desktop.yml`). With a new version in
 `package.json` it also publishes a pre-release `desktop-v<version>`, with `NOTES.md` as its text.
+It also installs the next version through the program itself (`test/passing-on.js`). Everyone's program takes a published one within minutes, so
+only raise the version for what's ready.
 With `[look]` in the commit message, the log also holds a picture of the desktop with the program on it (`scripts/look.ps1`).
 
 When the companion in `extension/` changed on `main`, merge `main` into `desktop` and raise the version here. Never merge `desktop` into `main`.

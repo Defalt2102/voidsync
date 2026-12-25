@@ -6,6 +6,8 @@ on:
     branches: [desktop]
 permissions:
   contents: write
+  # GitHub's word that it built the installer, see desktop/src/proof.js.
+  id-token: write
 concurrency: desktop
 jobs:
   build:
@@ -36,6 +38,13 @@ jobs:
           exe=$(cygpath -u "$LOCALAPPDATA")/Programs/voidsync-desktop/VoidSync.exe
           ls -la "$exe" "$(cygpath -u "$APPDATA")/Microsoft/Windows/Start Menu/Programs/" 
           cd desktop && VOIDSYNC_EXE=$(cygpath -w "$exe") node --test test/smoke.test.js
+      - name: The next version comes by itself
+        run: |
+          cd desktop
+          next=$(node -p "require('./package.json').version.replace(/\d+\$/, n => +n + 1)")
+          npx electron-builder --win --x64 --publish never -c.extraMetadata.version=$next -c.directories.output=next
+          node scripts/card.js next/VoidSync-Setup-$next.exe $next next/update.json
+          node test/passing-on.js "$(cygpath -w "$(cygpath -u "$LOCALAPPDATA")/Programs/voidsync-desktop/VoidSync.exe")" next $next
       - name: What it looks like
         if: contains(github.event.head_commit.message, '[look]')
         continue-on-error: true
@@ -55,4 +64,5 @@ jobs:
         run: |
           version=$(node -p "require('./desktop/package.json').version")
           if [ -n "$(git ls-remote --tags origin "refs/tags/desktop-v$version")" ]; then echo "desktop-v$version is already released."; exit 0; fi
-          gh release create "desktop-v$version" desktop/out/VoidSync-Setup-*.exe --prerelease --latest=false --target "$GITHUB_SHA" --title "VoidSync for Windows $version" --notes-file desktop/NOTES.md
+          node desktop/scripts/card.js desktop/out/VoidSync-Setup-$version.exe $version update.json
+          gh release create "desktop-v$version" desktop/out/VoidSync-Setup-$version.exe update.json --prerelease --latest=false --target "$GITHUB_SHA" --title "VoidSync for Windows $version" --notes-file desktop/NOTES.md

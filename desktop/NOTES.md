@@ -1,12 +1,12 @@
-**VoidSync for Windows, smaller again.** Download `VoidSync-Setup` below and open it. It installs over the one you have.
+**VoidSync for Windows, now updates itself.** Download `VoidSync-Setup` below and open it. It installs over the one you have, and it’s the last time you have to.
 
-- **Much smaller next to the clock**: what draws the pictures now starts over too, and only takes memory again once you open VoidSync
-- **Unloads sooner after closing**, after 8 seconds instead of 20
-  - A radio you’re tuned in to, but that has nothing to play, doesn’t keep it loaded anymore
-  - The settings say why, when VoidSync stayed loaded
-- **Minimised, it throws away more** of what can be made again
-- **Works with certificates that only Windows knows**, such as the one of your own server
+- **New versions come by themselves**
+  - VoidSync looks when it starts, and hears about new ones while it runs
+  - They go in place at the start, or while it’s closed to the tray. Never while you’re using it
+  - Rather now? Click the notification, or “Restart to update” in the tray
+- **Only what GitHub built from this repository is installed.** Your server hands it out, but can’t change it
+- **Switch it off** under “Update by itself” in the settings of the program
 
-Update your server to 1.66.0 as well: the black hole, moving backgrounds and belts then hold still while you’re using another window, which takes nearly all of the processor time an idle VoidSync needed.
+**For this, your server needs 1.67.0 and a token for GitHub.** The admin panel says how, under “Windows program”.
 
 Windows warns about it because it isn’t signed: choose “More info”, then “Run anyway”.

@@ -49,6 +49,7 @@ if (!api.mini) {
   async function heard(e) {
     if (typeof e.data !== 'string') return
     const kind = e.data.slice(0, 20).match(/^\{"t":"([\w-]+)"/)?.[1]
+    if (kind === 'desktop') return api.update()
     if (kind === 'social' || kind === 'muted' || kind === 'me') mine = null
     if ((kind !== 'message' && kind !== 'notice') || (!document.hidden && document.hasFocus()) || pings().popup === false) return
     const d = JSON.parse(e.data)
@@ -59,6 +60,8 @@ if (!api.mini) {
     // Pings are the page's own business.
     if (t && !t.ping) api.toast({ title: t.title, body: t.body, to: t.to, icon: t.who.avatar ? await picture(t.who.avatar) : '' })
   }
+  // The page doesn't offer the program to those who have it.
+  window.voidsyncProgram = true
   const Socket = WebSocket
   window.WebSocket = class extends Socket { constructor(...a) { super(...a); this.addEventListener('message', e => void heard(e).catch(() => {})) } }
 

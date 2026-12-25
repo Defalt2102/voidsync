@@ -1,5 +1,6 @@
 /** VoidSync as a Windows program: the page comes from your own server, everything else a browser and the companion do is here. */
 import { app, BrowserWindow, Menu, Notification, Tray, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, powerMonitor, session, shell } from 'electron'
+import { spawn } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import tls from 'node:tls'
 import { fileURLToPath } from 'node:url'
@@ -9,6 +10,8 @@ import { companion } from './companion.js'
 import { findServer } from './find.js'
 import { fetchWith } from './net.js'
 import { dress, openSites } from './sites.js'
+import { KEYS } from './proof.js'
+import { updater } from './update.js'
 import * as win from './windows.js'
 
 const here = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -30,7 +33,7 @@ try { tls.setDefaultCACertificates([...tls.getCACertificates('default'), ...tls.
 if (!app.requestSingleInstanceLock()) app.quit()
 else void app.whenReady().then(start)
 app.on('second-instance', () => (config().home ? win.front() : win.openSetup()))
-app.on('before-quit', () => { win.quitting(); forget() })
+app.on('before-quit', () => { win.quitting(); forget(); updates?.stop() })
 app.on('window-all-closed', () => { if (!config().tray || !config().home) app.quit() })
 
 let helper = null, tray = null, muted = false, unread = 0
@@ -65,10 +68,9 @@ function start() {
   drawTray()
   shortcuts()
   win.on.opened = opened
-  powerMonitor.on('resume', () => ear?.fresh())
-  if (!config().home) win.openSetup()
-  else if (process.argv.includes('--hidden') && config().slim) void listen()
-  else win.openMain({ hidden: process.argv.includes('--hidden') })
+  win.on.gone = () => { if (config().slim) void listen(); setTimeout(quiet, 4000) }
+  powerMonitor.on('resume', () => { ear?.fresh(); setTimeout(() => void updates?.check(), 20_000) })
+  void begin()
 }
 
 /* ---------- What pages may do ---------- */
@@ -98,7 +100,7 @@ function permissions(s) {
 
 /* ---------- What pages say to the program ---------- */
 
-const settings = () => ({ ...config(), kept, version: app.getVersion(), companion: helper.version, start: app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin, packaged: app.isPackaged, taken })
+const settings = () => ({ ...config(), kept, updates: updates?.state ?? { phase: 'none' }, version: app.getVersion(), companion: helper.version, start: app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin, packaged: app.isPackaged, taken })
 function messages() {
   ipcMain.handle('companion', (e, m) => {
     const f = e.senderFrame
@@ -106,6 +108,7 @@ function messages() {
     return helper.ask(m, { frameId: f === e.sender.mainFrame ? 0 : f.frameTreeNodeId, origin: f.origin, tab: { id: e.sender.id, url: e.sender.getURL() } })
   })
   const fromHome = f => (e, ...a) => { if (e.senderFrame && e.senderFrame === e.sender.mainFrame && win.isOurs(e.sender.id) && win.isHome(e.senderFrame.url)) f(...a) }
+  ipcMain.on('update', fromHome(() => void updates?.check()))
   ipcMain.on('front', fromHome(() => win.front()))
   ipcMain.on('badge', fromHome((n, picture) => {
     unread = Number(n) || 0
@@ -118,7 +121,8 @@ function messages() {
   ipcMain.handle('own:get', own(settings))
   ipcMain.handle('own:set', own(what => {
     if ('start' in what) app.setLoginItemSettings({ openAtLogin: !!what.start, args: ['--hidden'] })
-    for (const k of ['tray', 'toasts', 'slim']) if (k in what) change({ [k]: !!what[k] })
+    for (const k of ['tray', 'toasts', 'slim', 'update']) if (k in what) change({ [k]: !!what[k] })
+    if (what.update) void updates?.check()
     if (what.keys) { const keys = {}; for (const k of ['show', 'mini', 'mute']) keys[k] = String(what.keys[k] ?? config().keys[k]).slice(0, 60); change({ keys }); shortcuts() }
     drawTray()
     return settings()
@@ -130,7 +134,7 @@ function messages() {
     if (before !== found.home) change({ home: found.home, reminders: {} })
     // This one is only read when the program starts.
     if (before !== found.home && /^http:\/\/(?!localhost|127\.)/.test(found.home) && app.isPackaged) { app.relaunch(); win.quitting(); setTimeout(() => app.quit(), 100); return found }
-    setTimeout(() => { forget(); win.reload(); helper.start(); win.closeSetup(); drawTray() }, 50)
+    setTimeout(() => { forget(); win.reload(); helper.start(); win.closeSetup(); drawTray(); void updates?.check() }, 50)
     return found
   }))
   ipcMain.handle('own:setup', own(() => win.openSetup()))
@@ -139,6 +143,69 @@ function messages() {
     for (const c of await s.cookies.get({})) if (c.domain.replace(/^\./, '') !== host) await s.cookies.remove(`https://${c.domain.replace(/^\./, '')}${c.path}`, c.name).catch(() => {})
     await s.cookies.flushStore()
   }))
+}
+
+/* ---------- New versions of this program, see src/update.js ---------- */
+
+let updates = null
+/** For trying it out from the files here: a command in place of the installer, and other keys. A finished program ignores this. */
+const trial = !app.isPackaged && process.env.VOIDSYNC_TRY_UPDATE ? JSON.parse(process.env.VOIDSYNC_TRY_UPDATE) : null
+function watchUpdates() {
+  if (!trial && (!app.isPackaged || process.platform !== 'win32')) return
+  const s = session.defaultSession
+  updates = updater({
+    version: app.getVersion(), dir: join(app.getPath('userData'), 'updates'), wanted: () => config().update && !!config().home,
+    ask: (path, signal) => s.fetch(`${config().home}/api${path}`, { credentials: 'include', cache: 'no-store', signal }),
+    keys: async () => trial?.keys ?? (await (await s.fetch(KEYS, { credentials: 'omit', signal: AbortSignal.timeout(15_000) })).json()).keys,
+    tried: { get: () => config().tried, set: t => change({ tried: t }) },
+    install: file => {
+      const [name, args] = trial ? [trial.run, [file]] : [file, ['/S', '--updated', '--force-run']]
+      const kid = spawn(name, args, { detached: true, stdio: 'ignore' })
+      kid.on('error', e => { console.error('Update:', e.message); app.relaunch(); app.exit() })
+      kid.on('spawn', async () => { kid.unref(); await session.defaultSession.cookies.flushStore().catch(() => {}); app.quit(); setTimeout(() => app.exit(), 5000) })
+    },
+    changed: drawTray,
+    ready: v => {
+      if (quiet() || splash) return
+      const n = new Notification({ title: `VoidSync ${v} is ready`, body: 'Click to restart it now. Otherwise it’s installed the next time you close or start VoidSync.', icon: icons.icon, silent: true })
+      n.on('click', () => void putIn(false))
+      shown.set('update', n)
+      n.show()
+    },
+  })
+}
+setInterval(() => quiet(), 5 * 60_000).unref()
+/** The installer can't be told how to start the program again, so it's written down. */
+function putIn(hidden) { change({ after: { hidden, at: Date.now() } }); return updates.install() }
+/** Nobody has a window of VoidSync open, so nobody notices. */
+function quiet() {
+  if (updates?.state.phase !== 'ready' || !config().update || BrowserWindow.getAllWindows().length) return false
+  void putIn(true)
+  return true
+}
+let splash = null
+/** Updates first, if there's something new. Nobody is held up for it: it can be skipped, and a slow server isn't waited for. */
+async function begin() {
+  const { home, after } = config(), fresh = after && Date.now() - after.at < 5 * 60_000
+  if (after) change({ after: null })
+  const hidden = fresh ? after.hidden : process.argv.includes('--hidden')
+  const open = () => { if (hidden && config().slim) void listen(); else if (!win.homes().length) win.openMain({ hidden }) }
+  watchUpdates()
+  if (!home) return win.openSetup()
+  if (!updates || !config().update) return open()
+  if (await updates.left()) { if (await putIn(hidden)) return }
+  if (hidden) { open(); return void setTimeout(() => void updates.check(), 5000) }
+  const p = await updates.offer(2500).catch(() => null)
+  if (!p || updates.often(p.version) || win.homes().length) { open(); return void updates.check(null, p ?? undefined) }
+  const w = splash = win.openUpdate(() => { splash = null; open() })
+  const tell = code => { if (!w.isDestroyed()) void w.webContents.executeJavaScript(code).catch(() => {}) }
+  let last = 0
+  const { phase } = await updates.check(n => { if (Date.now() - last > 150) { last = Date.now(); tell(`part(${n})`) } }, p)
+  // Skipped in the meantime, or it didn't work out.
+  if (splash !== w) return
+  if (phase === 'ready' && !win.homes().length) { tell('last()'); if (await putIn(false)) return }
+  splash = null
+  open(); w.destroy()
 }
 
 /* ---------- Less memory: sleeping websites, and no page while VoidSync is closed ---------- */
@@ -192,6 +259,7 @@ function listen() {
   ear ??= background({
     home, cookies: s.cookies, ask: path => ask(home + path, { credentials: 'include', signal: AbortSignal.timeout(20_000) }),
     count: n => { unread = n; drawTray() },
+    newer: () => void updates?.check(),
     told: t => void told(t, path => ask(home + path, { credentials: 'include' })),
     // Then it's as it was before: the page stays loaded.
     lost: () => { ear = null; if (!win.mainWindow()) { win.openMain({ hidden: true }); letGo(soonest.failed) } },
@@ -221,6 +289,7 @@ async function rest() {
   kept = ''
   win.unload()
   setTimeout(redraw, 2000)
+  setTimeout(quiet, 4000)
 }
 /** A window with the page again. What listened until now stops once the page does it. */
 function opened(w, hidden) {
@@ -294,6 +363,7 @@ function drawTray() {
     { label: 'Open VoidSync', click: () => (ready ? win.front() : win.openSetup()), ...key('show') },
     { label: 'Mini window on top', enabled: ready, click: win.toggleMini, ...key('mini') },
     { label: 'Mute VoidSync', type: 'checkbox', checked: muted, click: () => mute(), ...key('mute') },
+    ...(updates?.state.phase === 'ready' ? [{ label: `Restart to update to ${updates.state.version}`, click: () => void putIn(false) }] : []),
     { type: 'separator' },
     { label: 'Settings', click: win.openSettings },
     { label: 'Quit', click: () => app.quit() },

@@ -14,6 +14,10 @@ const DEFAULTS = {
   /** What the page has for sound and notifications of pings, for when it isn't loaded. */
   pings: {},
   keys: { show: 'Ctrl+Alt+V', mini: 'Ctrl+Alt+C', mute: 'Ctrl+Alt+S' },
+  /** Loads and installs new versions by itself. */
+  update: true,
+  /** How often a version was tried, and how the program was used before the last update. */
+  tried: null, after: null,
   windows: {}, told: false, reminders: {},
 }
 const file = () => join(app.getPath('userData'), 'voidsync.json')

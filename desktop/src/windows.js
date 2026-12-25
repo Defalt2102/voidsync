@@ -14,7 +14,7 @@ const originOf = url => { try { return new URL(url).origin } catch { return '' }
 export const isHome = url => !!config().home && originOf(url) === config().home
 
 /** Set by main.js, for every new main window. */
-export const on = { opened: () => {} }
+export const on = { opened: () => {}, /** It ended without being asked, as a page can do that to itself. */ gone: () => {} }
 let main = null, mini = null, settings = null, leaving = false, dark = '#0c0716'
 export const quitting = () => { leaving = true }
 export const mainWindow = () => main
@@ -102,7 +102,7 @@ export function openMain({ hidden = false, path = '/' } = {}) {
     main.hide()
     main.emit('tucked', true)
   })
-  main.on('closed', () => { main = null; if (!config().tray) app.quit() })
+  main.on('closed', () => { main = null; if (!config().tray) app.quit(); else if (!leaving) on.gone() })
   on.opened(main, hidden)
   load(main, path)
   return main
@@ -167,6 +167,18 @@ export function openSettings() {
   settings.on('closed', () => { settings = null })
   settings.webContents.on('will-navigate', e => e.preventDefault())
   void settings.loadFile(page('settings.html'))
+}
+/** Shown at the start while a new version is loaded. `skip` is called when someone would rather open VoidSync now, or closes it. */
+export function openUpdate(skip) {
+  const w = new BrowserWindow({ ...base(), width: 420, height: 400, title: 'VoidSync', resizable: false, maximizable: false, webPreferences: { ...base().webPreferences } })
+  let done = false
+  const over = () => { if (!done) { done = true; skip() } }
+  w.setMenuBarVisibility(false)
+  w.once('ready-to-show', () => { if (!w.isDestroyed()) w.show() })
+  w.webContents.on('will-navigate', e => { e.preventDefault(); if (e.url === 'voidsync:now') { over(); w.destroy() } })
+  w.on('close', () => { if (!leaving) over() })
+  void w.loadFile(page('update.html'))
+  return w
 }
 let setup = null
 /** Asks for the address of the server. Until there's one, this is all there is. */
