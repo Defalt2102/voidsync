@@ -6,7 +6,7 @@ import { useSession } from './session.ts'
 
 export const useKeys = create<Keys>(() => ({}))
 const place = () => `voidsync-keys-${useSession.getState().me?.id}`
-const names: (keyof Keys)[] = ['danbooruLogin', 'danbooruKey', 'holodex']
+const names: (keyof Keys)[] = ['danbooruLogin', 'danbooruKey', 'holodex', 'github']
 function use(k: Keys) {
   useKeys.setState(k, true)
   if (!onServer()) void sourcesChanged(keys => { for (const n of names) keys[n] = k[n] })

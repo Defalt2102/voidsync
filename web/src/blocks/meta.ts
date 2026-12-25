@@ -16,6 +16,8 @@ export const meta: Record<BlockType, Meta> = {
   note: { name: 'Note', blurb: 'A scrap of paper in space', w: 288, h: 240, minW: 168, minH: 120, config: { text: '' } },
   delivery: { name: 'Note Delivery', blurb: 'Press a key, write a thought, it lands here', w: 336, h: 432, minW: 264, minH: 216, config: {} },
   finance: { name: 'Finance Planner', blurb: 'Bills, spending and what’s left', w: 408, h: 648, minW: 300, minH: 336, config: {} },
+  gacha: { name: 'Gacha dailies', blurb: 'What’s left today in every game', w: 384, h: 552, minW: 288, minH: 264, config: { mine: [] } },
+  github: { name: 'GitHub', blurb: 'Issues, releases and activity of projects', w: 408, h: 528, minW: 300, minH: 264, config: { repos: [] } },
   checklist: { name: 'Checklist', blurb: 'Tick things off with friends', w: 336, h: 432, minW: 240, minH: 240, config: { list: null } },
   room: { name: 'Watchroom', blurb: 'Watch videos in step with friends, and chat', w: 1032, h: 648, minW: 288, minH: 264, config: { room: null } },
   radio: { name: 'Radio', blurb: 'Stations and songs, in step with friends', w: 456, h: 528, minW: 264, minH: 312, config: { room: null } },
@@ -49,6 +51,7 @@ export const shelves: { name: string; types: BlockType[] }[] = [
   { name: 'Watch and listen', types: ['streams', 'calendar', 'video', 'room', 'radio', 'watchlist', 'season', 'stream'] },
   { name: 'With friends', types: ['chat', 'deskchat', 'activity', 'birthdays', 'guess', 'duel'] },
   { name: 'Every day', types: ['twitter', 'news', 'note', 'delivery', 'checklist', 'finance', 'countdown', 'clock'] },
+  { name: 'Games and code', types: ['gacha', 'github'] },
   { name: 'VoidSync', types: ['group', 'suggest', 'patchnotes', 'bot'] },
 ]
 export const blockOrder = shelves.flatMap(s => s.types)

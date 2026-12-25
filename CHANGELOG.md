@@ -1,5 +1,21 @@
 # Release notes
 
+## 1.73.0
+
+### Gacha dailies, a new block
+- **Pick the games you play**, out of 28
+  - Genshin Impact, Star Rail, Zenless, Wuthering Waves, Nikke, Blue Archive, Umamusume and more
+- **Tick off what's done.** It comes back by itself when the game's day begins on your server
+- **Enter your resin once** and see when it's full
+- **Get a reminder** a few hours before the day ends, if something's still open
+- **Some times are a best guess.** The block says so, and you can set the right one
+
+### GitHub, a new block
+- **Activity, issues, pull requests and releases** of the projects you follow
+  - Issues with their comments open right here
+- **Works without an account.** With a token it's quicker and shows your private projects too
+  - Add it under Connections in your settings. It stays in your browser
+
 ## 1.72.0
 
 ### Finance Planner, a new block

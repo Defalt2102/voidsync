@@ -17,6 +17,7 @@ import { called } from '../state/social.ts'
 import { canPush, pushOn, usePush } from '../state/push.ts'
 import { toast } from '../state/ui.ts'
 import { api } from './api.ts'
+import { dayEnds, energy, GAMES, listOf, open } from './gacha.ts'
 import { dateOf, dayOf, nextDue } from './money.ts'
 import { canRemind } from './reminding.ts'
 import { needWatchlist, useWatchlist } from '../state/watchlist.ts'
@@ -58,6 +59,12 @@ function collect(blocks: Block[]): Reminder[] {
     const [m, d] = day.split('-').map(Number), when = nextOf({ at: new Date(2024, m - 1, d, 9).getTime(), yearly: true })!, name = called(user)
     add(`birthday-${user.id}-${new Date(when).getFullYear()}`, when, 0, `It’s ${name}’s birthday today`, undefined, 'Time for a message!')
     if (cakes.includes('both')) add(`birthday-${user.id}-${new Date(when).getFullYear()}-before`, when, 1440, `Tomorrow is ${name}’s birthday`, undefined, 'One day left to think of something.')
+  }
+  for (const b of blocks) if (b.type === 'gacha' && Number(b.config.remind)) for (const m of listOf(b.config)) {
+    const now = Date.now(), end = dayEnds(m, now), min = Number(b.config.remind), { name } = GAMES[m.id], e = energy(m, now), hours = min / 60, text = `The day ends in ${hours === 1 ? 'an hour' : `${hours} hours`}`
+    // Today's if something's open, and the days after in case VoidSync isn't opened until then.
+    for (let d = open(m, now).length ? 0 : 1; d < 4; d++) add(`gacha-${m.id}-${end + d * 86_400_000}`, end + d * 86_400_000, min, `${name}: dailies are still open`, undefined, text)
+    if (e) add(`gacha-${m.id}-full-${e.full}`, e.full, 0, `${name}: ${GAMES[m.id].energy![0]} is full`, undefined, 'Time to spend it.')
   }
   if (blocks.some(b => b.type === 'finance')) {
     const { items } = useFinance.getState(), now = dayOf(new Date())
