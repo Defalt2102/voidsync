@@ -71,7 +71,7 @@ function start() {
   tray = new Tray(icons.tray)
   tray.on('click', win.front)
   drawTray()
-  shelf = clips({ clipboard, dir: join(app.getPath('userData'), 'shelf'), idle: () => powerMonitor.getSystemIdleTime(), changed: tellShelf, picture: png => {
+  shelf = clips({ clipboard, dir: join(app.getPath('userData'), 'shelf'), idle: () => (process.env.VOIDSYNC_QUICK ? 0 : powerMonitor.getSystemIdleTime()), changed: tellShelf, picture: png => {
     const p = nativeImage.createFromBuffer(png), { width: w, height: h } = p.getSize()
     return { w, h, thumb: `data:image/jpeg;base64,${(w > 560 ? p.resize({ width: 560, quality: 'good' }) : p).toJPEG(80).toString('base64')}` }
   } })

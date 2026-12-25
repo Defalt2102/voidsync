@@ -18,7 +18,7 @@ test('notes from anywhere, single blocks and the shelf', { timeout: 120_000 }, a
   mkdirSync(prof); writeFileSync(join(prof, 'voidsync.json'), JSON.stringify({ home: HOME }))
   const server = spawn(process.execPath, ['server/index.ts'], { cwd: join(here, '..'), env: { ...process.env, PORT: String(PORT), DATA_DIR: join(dir, 'server'), DEMO: '1' }, stdio: 'ignore' })
   const args = [...(exe ? [] : [here]), `--user-data-dir=${prof}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])]
-  const open = more => start(exe ?? createRequire(import.meta.url)('electron'), [...args, ...more], 9385), saved = () => JSON.parse(readFileSync(join(prof, 'voidsync.json'), 'utf8'))
+  const open = more => start(exe ?? createRequire(import.meta.url)('electron'), [...args, ...more], 9385, { VOIDSYNC_QUICK: '1' }), saved = () => JSON.parse(readFileSync(join(prof, 'voidsync.json'), 'utf8'))
   let app
   try {
     await until('the server', () => fetch(HOME))

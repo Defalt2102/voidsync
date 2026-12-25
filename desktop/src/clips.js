@@ -14,7 +14,7 @@ const hash = b => createHash('sha1').update(b).digest('hex')
 
 /** `picture(png)` gives { thumb, w, h }. `idle()` says for how many seconds nobody touched the computer. */
 export function clips({ clipboard, dir, picture, idle = () => 0, changed = () => {}, every = 1200 }) {
-  let list = [], timer = 0, on = false, last = '', busy = false, n = 0
+  let list = [], timer = 0, on = false, last = '', busy = false, n = 0, wrong = ''
   rmSync(dir, { recursive: true, force: true })
 
   async function peek() {
@@ -47,7 +47,7 @@ export function clips({ clipboard, dir, picture, idle = () => 0, changed = () =>
       let heavy = 0
       list = list.filter(c => !c.png || (heavy += c.png.length) <= HEAVY || c === list[0])
       changed()
-    } catch { /* another program holds the clipboard right now */ } finally { busy = false }
+    } catch (e) { /* another program holds the clipboard right now */ if (e.message !== wrong) console.error('Shelf:', wrong = e.message) } finally { busy = false }
   }
   const get = id => list.find(c => c.id === id)
   return {
