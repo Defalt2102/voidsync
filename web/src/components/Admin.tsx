@@ -1,9 +1,9 @@
 /** The admin panel. Only admins get here, and the server checks every step again. */
 import { useEffect, useState } from 'react'
 import { Copy, Download, KeyRound, Lock, LockOpen } from 'lucide-react'
-import type { AdminUser, SuggestionState } from '../../../shared/types.ts'
+import type { AdminUser, DesktopView, SuggestionState } from '../../../shared/types.ts'
 import { errorText } from '../lib/api.ts'
-import { askToReload, loadAdmin, loadPages, lock, maintain, resetPassword, setDiscordFriends, setSpotify, setYoutube, useAdmin, usePages } from '../state/admin.ts'
+import { askToReload, loadAdmin, loadPages, lock, maintain, resetPassword, setDiscordFriends, setGithub, setSpotify, setYoutube, useAdmin, usePages } from '../state/admin.ts'
 import { useRenew } from '../state/renew.ts'
 import { spotifyRedirect } from '../state/spotify.ts'
 import { asText, KINDS, loadSuggestions, mark, STATES, takeBack, useSuggestions } from '../state/suggestions.ts'
@@ -69,6 +69,27 @@ function SpotifyApp({ client }: { client: string | null }) {
   )
 }
 
+/** Its new versions come from GitHub, where only this server can look with the owner's token. */
+function WindowsProgram({ d }: { d: DesktopView }) {
+  const [key, setKey] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  async function save(next: string | null) { setBusy(true); setError(''); try { await setGithub(next); setKey('') } catch (e) { setError(errorText(e)) } finally { setBusy(false) } }
+  if (d.on) return <section className="admin-part"><h3>Windows program</h3>
+    <p>{d.version ? `Version ${d.version} is handed out. ` : 'Nothing to hand out yet. '}New versions reach everyone’s program within minutes of being published on GitHub.</p>
+    {d.trouble && <p className="error" role="alert">{d.trouble}</p>}
+    <button className="btn" disabled={busy} onClick={() => void save(null)}>Turn off and delete the token</button>{error && <p className="error" role="alert">{error}</p>}</section>
+  return (
+    <section className="admin-part"><h3>Windows program</h3>
+      <p className="dim">Lets the Windows program update itself, and everyone here download it. The repository is private, so this server needs a token to read it.</p>
+      <ol>
+        <li>Create a token at <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">github.com</a>. Under “Repository access”, select only the VoidSync repository.</li>
+        <li>Under “Permissions”, add “Contents” and leave it at “Read-only”. Once it expires, you need a new one.</li>
+        <li>Paste it here. It stays on this server, and nobody can read it again.</li>
+      </ol>
+      <form className="row" onSubmit={e => { e.preventDefault(); void save(key) }}><input type="password" value={key} placeholder="github_pat_…" aria-label="GitHub token" autoComplete="off" spellCheck={false} onChange={e => { setKey(e.target.value.trim()); setError('') }} /><button className="btn primary" disabled={!key || busy}>Save</button></form>
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
+  )
+}
 /** The companion finds songs without a key. This is for everyone who doesn't have it. */
 function SongSearch({ on }: { on: boolean }) {
   const [key, setKey] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false)
@@ -157,6 +178,7 @@ export function Admin() {
       <Maintenance message={view.maintenance} />
       <Suggestions />
       {view.discordFriends !== null && <DiscordFriends on={view.discordFriends} />}
+      <WindowsProgram d={view.desktop} />
       <SongSearch on={view.youtube} />
       <SpotifyApp client={view.spotify} />
       <section className="admin-part"><h3>Accounts</h3>

@@ -1,5 +1,13 @@
 # Release notes
 
+## 1.67.0
+
+### The Windows program
+- **It keeps itself up to date**, from version 1.2 on
+  - New versions load in the background, and go in place while you’re not using it
+  - Install 1.2 by hand once. After that, it’s automatic
+- **Download it right here**, in your profile under “VoidSync as an app”, if your server offers it
+
 ## 1.66.0
 
 ### Calmer when you’re not looking

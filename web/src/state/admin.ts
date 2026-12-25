@@ -24,5 +24,7 @@ export const resetPassword = async (id: number) => (await api<{ password: string
 export const lock = (id: number, on: boolean) => api('PUT', `/admin/users/${id}/lock`, { on })
 export const setSpotify = (client: string | null) => api('PUT', '/admin/spotify', { client })
 export const setDiscordFriends = (on: boolean) => api('PUT', '/admin/discord-friends', { on })
+/** The token stays on the server, which looks for new Windows programs with it. */
+export const setGithub = (key: string | null) => api('PUT', '/admin/desktop', { key })
 export const setYoutube = (key: string | null) => api('PUT', '/admin/youtube', { key })
 export const maintain = (on: boolean, message?: string) => api('PUT', '/admin/maintenance', { on, message })
