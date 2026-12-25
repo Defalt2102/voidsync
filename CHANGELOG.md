@@ -1,5 +1,16 @@
 # Release notes
 
+## 1.75.0
+
+### Google, Apple and Outlook calendars
+- **Three new blocks on their own shelf** in the black hole menu, one each for Google, Apple and Outlook
+  - Each shows where to find your calendar's address. Paste it once and it stays up to date by itself
+- **Coming up and Month.** Click an event for its place, notes and links
+- **Several calendars in one block**, each with its own colour
+- **Reminders** through the bell and notifications, from the moment it starts to a day before
+- **VoidSync only reads.** The address stays with your account, and others on a shared board never see it
+  - Your VoidSync server fetches the calendars, as Google, Apple and Outlook don't let web pages do it
+
 ## 1.74.0
 
 ### Guest link
