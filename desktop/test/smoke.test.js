@@ -3,7 +3,7 @@
  * Needs `npm ci` and `npm run build` in the folder above. `SHOTS` is a folder for pictures.
  */
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -70,6 +70,14 @@ test('asks for the server, then is VoidSync with a companion inside', { timeout:
     // Closed, the page goes after a while.
     await again.run(() => { window.close() })
     await until('the page is let go', async () => !(await app.targets()).some(t => t.url.startsWith(HOME)), 60_000)
+    // What draws starts over then, and still draws.
+    const memory = when => { if (process.platform === 'win32') console.log(when, execFileSync('tasklist', ['/fo', 'csv', '/nh']).toString().split('\n').filter(l => /electron|voidsync/i.test(l)).map(l => l.split('","').at(-1).replace(/[^\d]/g, '') / 1000 | 0).join(' + '), 'MB') }
+    memory('Just closed:'); await pause(6000); memory('In the tray:')
+    open([])
+    const last = await app.page(HOME)
+    await last.see('.empty'); await pause(1500)
+    assert.ok((await last.picture()).length > 20_000)
+    memory('Open again:')
   } catch (e) { e.message += `\n${app.said().slice(-3000)}`; throw e } finally {
     await app.stop(); server.kill(); await pause(500)
     try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }) } catch { /* Windows still holds a file */ }

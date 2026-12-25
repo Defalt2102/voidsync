@@ -24,8 +24,6 @@ if (/^http:\/\/(?!localhost|127\.)/.test(config().home)) app.commandLine.appendS
 
 // Pictures and pages of all sites, kept on the disk so they don't load again.
 app.commandLine.appendSwitch('disk-cache-size', String(256 * 1048576))
-// An empty process that waits for the next website. Every website still gets one of its own, only a moment later.
-app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess')
 // What src/background.js connects with only knows the certificates it came with. Windows may know more, such as your own.
 try { tls.setDefaultCACertificates([...tls.getCACertificates('default'), ...tls.getCACertificates('system')]) } catch { /* then those have to do */ }
 
@@ -165,17 +163,23 @@ function slim(w) {
   if (d.isAttached() || w.webContents.isDevToolsOpened()) return
   try { d.attach(); void d.sendCommand('Memory.simulatePressureNotification', { level: 'critical' }).catch(() => {}).finally(() => { try { d.detach() } catch { /* gone with the page */ } }) } catch { /* not now, then */ }
 }
+const end = m => { try { process.kill(m.pid) } catch { /* it ended by itself */ } }
 /**
+ * Without a window, no process for pages has anything left to do: Electron keeps an empty one ready for the next page.
  * What draws holds on to over 100 MB, even with nothing left to draw. Ended without any window, it starts over small, and
  * with the graphics card like before. Electron gives up on the card after several ends within an hour, so only one in 90 minutes.
  */
-let fresh = -Infinity
+let fresh = -Infinity, later = 0
 function redraw() {
-  if (BrowserWindow.getAllWindows().length || performance.now() - fresh < 90 * 60_000) return
-  const g = app.getAppMetrics().find(m => m.type === 'GPU')
+  clearTimeout(later)
+  if (BrowserWindow.getAllWindows().length) return
+  const all = app.getAppMetrics(), g = all.find(m => m.type === 'GPU')
+  for (const m of all) if (m.type === 'Tab') end(m)
+  const wait = fresh + 90 * 60_000 - performance.now()
   if (!g) return
+  if (wait > 0) { later = setTimeout(redraw, wait + 1000); return }
   fresh = performance.now()
-  try { process.kill(g.pid) } catch { /* it ended by itself */ }
+  end(g)
 }
 
 /** Hears of messages while there's no page. */

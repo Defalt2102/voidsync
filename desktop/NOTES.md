@@ -1,13 +1,12 @@
-**VoidSync for Windows, now easier on your memory.** Download `VoidSync-Setup` below and open it. It installs over the one you have.
+**VoidSync for Windows, smaller again.** Download `VoidSync-Setup` below and open it. It installs over the one you have.
 
-- **Websites in blocks rest** when they’re far off the screen, the window is minimised, or you’ve been away for 15 minutes
-  - You see a still picture. Click it to go on, videos where they were
-  - Anything with sound keeps playing. So do watchrooms and the radio
-- **Closed to the tray, VoidSync is unloaded** and only listens for messages, pings and friend requests
-  - The radio, a stream or an upload keeps it open until it’s done
-- **The picture cache has a limit**, and is emptied from memory when you minimise
-- **Switch it all off** under “Save memory” in the settings of the program
+- **Much smaller next to the clock**: what draws the pictures now starts over too, and only takes memory again once you open VoidSync
+- **Unloads sooner after closing**, after 8 seconds instead of 20
+  - A radio you’re tuned in to, but that has nothing to play, doesn’t keep it loaded anymore
+  - The settings say why, when VoidSync stayed loaded
+- **Minimised, it throws away more** of what can be made again
+- **Works with certificates that only Windows knows**, such as the one of your own server
 
-For smaller pictures, shorter feeds and Light mode, update your server to 1.65.0.
+Update your server to 1.66.0 as well: the black hole, moving backgrounds and belts then hold still while you’re using another window, which takes nearly all of the processor time an idle VoidSync needed.
 
 Windows warns about it because it isn’t signed: choose “More info”, then “Run anyway”.
