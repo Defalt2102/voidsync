@@ -1,5 +1,10 @@
 # Release notes
 
+## 1.78.2
+
+### Finance Planner
+- **What subscriptions cost is now shown per month**, like the sum above it. The yearly sum is gone
+
 ## 1.78.1
 
 ### Finance Planner

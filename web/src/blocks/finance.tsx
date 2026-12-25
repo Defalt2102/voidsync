@@ -93,7 +93,7 @@ function BillsPage() {
       <button className="line" onClick={() => setOpen(b.id)}><b>{b.name}{b.kind === 'bill' && b.remind && <BellRing size={12} aria-label="Reminds you" />}</b><small>{b.paused ? 'Paused' : `${EVERY[b.every]}, next ${nice(nextDue(b, now))}`}</small></button><Sum>{money(b.amount)}</Sum>
       <IconButton label={b.paused ? 'Goes on' : 'Pause it'} onClick={() => { const { paused, ...rest } = b; void keep(paused ? rest : { ...rest, paused: true }) }}>{b.paused ? <Play size={14} /> : <Pause size={14} />}</IconButton></motion.li>)
   return <>
-    <div className="total"><small>Every month, on average</small><Sum>{money(Math.round(each))}</Sum><small><Sum>{money(Math.round(each * 12), true)}</Sum> a year{subs > 0 && <>, {subs < each ? <Sum>{money(Math.round(subs * 12), true)}</Sum> : 'all'} of it for subscriptions</>}</small></div>
+    <div className="total"><small>Every month, on average</small><Sum>{money(Math.round(each))}</Sum>{subs > 0 && <small>{subs < each ? <Sum>{money(Math.round(subs))}</Sum> : 'All'} of it for subscriptions</small>}</div>
     <section><h4>Bills and subscriptions</h4><ul><AnimatePresence initial={false}>{order.map(row)}</AnimatePresence></ul>{open === 'bill' ? <Entry kind="bill" onDone={() => setOpen(null)} /> : <button className="hintline" onClick={() => setOpen('bill')}><Plus size={16} />Add a subscription or bill</button>}</section>
     <section><h4>Income</h4><ul><AnimatePresence initial={false}>{income.map(row)}</AnimatePresence></ul>{open === 'income' ? <Entry kind="income" onDone={() => setOpen(null)} /> : <button className="hintline" onClick={() => setOpen('income')}><Plus size={16} />Add income</button>}</section>
   </>
