@@ -32,7 +32,6 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Asking people with an old page to reload after an update: which build a page is from (`dist/release.json`) / who's behind, asking (server) / the popup and its animation / the admin's button | `scripts/stamp.ts` / `server/release.ts`, `pagesBesides` in `server/hub.ts` / `web/src/state/renew.ts`, `web/src/components/Renew.tsx`, `renew.css` / `NewVersion` in `web/src/components/Admin.tsx` |
 | Text someone was typing in a chat, kept through a reload | `web/src/lib/drafts.ts` |
 | What's new after an update | `web/src/components/WhatsNew.tsx`, `web/src/lib/notes.ts` (reads `CHANGELOG.md`) |
-| Patch notes block / which demo belongs to which part of the notes (a test wants one for each) / the demos, put together from small pieces | `web/src/blocks/patchnotes.tsx` / `web/src/components/showcase/which.ts` / `web/src/components/showcase/changes.tsx`, `changes.css`, also uses `basics.tsx`, `scenes.tsx` |
 | First steps for new people: pages and pictures / who sees them / the window every tour uses | `web/src/components/showcase/basics.tsx`, `basics.css` / `web/src/lib/welcome.ts`, `web/src/components/Welcome.tsx`, `Steps.tsx` / `web/src/components/Tour.tsx` |
 | The tour of a big release (`TOUR` in `WhatsNew.tsx` says which) / its moving pictures | `web/src/components/Showcase.tsx` / `web/src/components/showcase/scenes.tsx`, `showcase.css` |
 | Guide for adding the companion, its download | `web/src/components/CompanionGuide.tsx`, `web/src/lib/pack.ts` |
@@ -65,7 +64,6 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Pan, pinch, empty state | `web/src/components/Canvas.tsx` |
 | Colours, buttons, inputs | `web/src/styles/base.css` |
 | Friends, chats (server / client) | `server/social.ts` / `web/src/state/social.ts` |
-| Shared-Chat (`deskchat`), the one chat of a shared board: who's in it (`seat`) / the block, a `Thread` without the list / kept apart as `deskChats`, unread, in view | `server/desks.ts` / `web/src/blocks/deskchat.tsx` / `web/src/state/social.ts` |
 | Chat list with search and filter, favourites / a group's look / friends, people you may know | `web/src/blocks/chat.tsx`, `chat/ChatRow.tsx` / `chat/GroupFace.tsx` / `chat/Friends.tsx` |
 | Groups of people: members, adding, code, owner's rights (server / client) / starting or joining one | `owned`, `enter` in `server/social.ts` / `chat/GroupInfo.tsx` / `chat/NewGroup.tsx` |
 | Long lists of people: searching, ordering, shortening names, `99+` | `web/src/lib/crowd.ts`, `chat/Seek.tsx` |
@@ -91,7 +89,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Picking from the collection or a folder, for blocks that play or draw from it | `web/src/lib/pool.tsx` |
 | Pictures dropped, pasted or picked into a block | `web/src/lib/intake.ts` |
 | Watchrooms (server / client) | `server/rooms.ts` / `web/src/state/rooms.ts`, `web/src/blocks/room.tsx` (layout), its parts in `blocks/room/`, all in `room.css` |
-| A watchroom's parts: picture and what lies on it / its player / own buttons, keys / light around it / which links / personal choices, kept in the browser | `Stage.tsx` / `Playing.tsx` / `Controls.tsx` / `Glow.tsx` / `links.ts` / `prefs.ts` |
+| A watchroom's parts: picture and what lies on it / its player / own buttons, keys / light around it / which links / personal choices, kept in the browser / the plain player of “Only you” (`solo` in its config, what it plays is each person's own) | `Stage.tsx` / `Playing.tsx` / `Controls.tsx` / `Glow.tsx` / `links.ts` / `prefs.ts` / `Solo.tsx` |
 | YouTube playlists in a watchroom, taken apart into videos | `web/src/lib/playlist.ts`, `/list` in `server/rooms.ts` |
 | A watchroom's chat, gone after a day (server / client) / its look and own window | `server/roomchat.ts` / `web/src/state/notes.ts` / `web/src/blocks/room/Talk.tsx`, `Composer.tsx` of the chat with `room` |
 | Keeping players in step (`steer` in `rooms.ts` is for our own buttons, `control` for what people do in the player) / steering YouTube, Vimeo, Twitch, files | `web/src/lib/together.ts` / `web/src/lib/players.ts` |
@@ -115,19 +113,19 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Friend activity (server / client) | `server/activity.ts` (called through `hub.did`) / `web/src/state/activity.ts`, `web/src/components/Shares.tsx` |
 | Reminders | `web/src/lib/reminders.ts` (collects them from the blocks), `/reminders` and `due` in `server/notices.ts` (bell, notifications), `extension/background.js` (shows them where there's a companion) |
 | When episodes air, from AniList / the watchlist's order by that | `web/src/lib/releases.ts` / `web/src/lib/airing.ts` |
-| Random pick / stream calendar | `web/src/blocks/pick.tsx`, `random` in `sources/danbooru.ts` / `web/src/blocks/calendar.tsx`, `week` in `sources/streams.ts` |
+| Random pick | `web/src/blocks/pick.tsx`, `random` in `sources/danbooru.ts` |
+| Twitch and YouTube (`streams`): live and new / its “Planned” page | `web/src/blocks/streams.tsx` / `blocks/streams/Plan.tsx`, `week` in `sources/streams.ts` |
 | Client state of drawing boards, countdowns, games | `web/src/state/joints.ts` |
 | Codes, members, sharing of what people own together, such as checklists (server / client) | `server/joint.ts` / `web/src/components/Joint.tsx` |
 | Who has something shared in view (server / client) | `server/seeing.ts` / `web/src/lib/seeing.ts` |
 | Notes: text and Markdown, editing as arithmetic / the page people write on / sending and merging on shared boards / the block, its pictures (a gallery of its own) | `web/src/lib/note.ts` (tested in `test/note.test.ts`) / `web/src/blocks/note/Editor.ts` / `blocks/note/sync.ts`, `shared/merge.ts`, `/notes` in `server/desks.ts` / `web/src/blocks/note.tsx` (root class `.notepad`) |
 | Tier lists (server / client) | `server/tiers.ts` / `web/src/state/tiers.ts`, `web/src/blocks/tiers.tsx` |
-| Art duels, lobby for five (server / client) | `server/duels.ts` / `web/src/state/duels.ts`, `web/src/blocks/duel.tsx` |
 | Slideshow, in step on shared boards (`run`, `show`, `by` in its config) | `web/src/blocks/slides.tsx`, `web/src/lib/clock.ts` (the server's clock) |
 | Moodboard palette: the block, Windows theme / finding colours | `web/src/blocks/palette.tsx` (root class `.shades`) / `web/src/lib/colour.ts` |
 | Character sheets: each field is a config key of its own (the ones everyone has: `FIXED`; own ones: `own:<id>`), pictures lie in a gallery like a note's | `web/src/blocks/character.tsx` |
 | Watchlist (server / client) / adding shows / shows watched together on a shared board (`shows` in its config, progress stays each person's own) / turning old release trackers into it | `server/watchlist.ts` / `web/src/state/watchlist.ts`, `web/src/blocks/watchlist.tsx` / `watchlist/Add.tsx` / `watchlist.tsx` / `server/onelist.ts` |
 | Birthdays: entering, the block, reminders | `web/src/components/You.tsx`, `/birthdays` in `server/people.ts` / `web/src/state/birthdays.ts`, `web/src/blocks/birthdays.tsx` / `web/src/lib/reminders.ts` |
-| Season chart | `web/src/blocks/season.tsx`, `web/src/lib/releases.ts` |
+| The watchlist's “Season” page | `web/src/blocks/watchlist/Season.tsx`, `web/src/lib/releases.ts` |
 | Suggestions: kept in `DATA_DIR/suggestions.jsonl` / the block / the admins' list, copy and download | `server/suggestions.ts` / `web/src/blocks/suggest.tsx`, `web/src/state/suggestions.ts` / `web/src/components/Admin.tsx` |
 | Suggestions as issues on GitHub, written by a GitHub App of the owner's (tested in `test/issues.test.ts`) / the admin's part | `server/issues.ts` / `Issues` in `web/src/components/Admin.tsx` |
 | Note Delivery (`delivery`): notes written with a key (server / client, the key, dragging away) / the dark screen with the black hole, free of React and imports as the Windows program copies it / which keys someone may pick / the block | `server/captures.ts` / `web/src/state/captures.ts` / `web/src/lib/capture/scene.ts`, `scene.css` / `web/src/lib/capture/keys.ts` / `web/src/blocks/delivery.tsx` |
@@ -135,9 +133,9 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Finance Planner (`finance`): arithmetic (tested in `test/money.test.ts`) / entries (server / client) / pages / the form and small pieces / reminders for bills | `web/src/lib/money.ts` / `server/finance.ts` / `web/src/state/finance.ts` / `web/src/blocks/finance.tsx` / `blocks/finance/parts.tsx` / `web/src/lib/reminders.ts` |
 | Gacha dailies (`gacha`): the games, resets (tested in `test/gacha.test.ts`; `unsure` marks times nobody could confirm) / the block. Everything about someone lies in `mine` in its config | `web/src/lib/gacha.ts` / `web/src/blocks/gacha.tsx` |
 | Steam (`steam`), Free games (`free`): reading Epic and Steam for everyone, without keys (tested in `test/outside.test.ts`) / GamerPower and Hoyoverse's events, straight from the browser / loading once for all blocks | `server/outside.ts`, `web/src/blocks/steam.tsx`, `free.tsx` / `web/src/lib/games.ts` / `web/src/lib/polled.ts` |
-| GitHub (`github`): loading straight from the browser, the token (stays there, see `state/keys.ts`) / the block | `web/src/lib/github.ts` / `web/src/blocks/github.tsx` |
 | Guest links: what guests get of each block (a new block stays closed until it's in `SHOWN`; never send a config as it is) / the window with the link / the guests' page, set by `GUEST` / tested in `test/guests.test.ts` | `server/guests.ts` / `web/src/components/GuestDoor.tsx`, `web/src/state/guests.ts` / `web/src/components/Guest.tsx`, `web/src/lib/guest.ts` |
-| Google, Apple and Outlook calendars (`gcal`, `applecal`, `outlookcal`): how to find the address / everything they show and do / reading calendar files (tested in `test/ical.test.ts`) / loading / which addresses count / fetching | `web/src/blocks/gcal.tsx` and so on / `blocks/cal/Cal.tsx` / `web/src/lib/ical.ts` / `web/src/lib/calendars.ts` / `shared/calendars.ts` / `server/ical.ts` |
+| Calendar (`cal`), for Google, Apple and Outlook: how to find an address / everything it shows and does / reading calendar files (tested in `test/ical.test.ts`) / loading / which addresses count / fetching | `web/src/blocks/cal.tsx` / `blocks/cal/Cal.tsx` / `web/src/lib/ical.ts` / `web/src/lib/calendars.ts` / `shared/calendars.ts` / `server/ical.ts` |
+| Blocks that became part of others or left (1.85), on boards, in templates and from old pages (tested in `test/today.test.ts`) | `shared/today.ts`, `asToday` in `server/onelist.ts`, `blocks` in `server/board.ts` |
 | Checklists (server / client) | `server/lists.ts` / `web/src/state/lists.ts`, `web/src/blocks/checklist.tsx` |
 | Emoji picker, floating things | `web/src/components/EmojiPicker.tsx`, `web/src/lib/emoji.json` (names from emojibase, MIT), `web/src/lib/popover.ts` |
 | Message box, uploads, GIF picker | `web/src/blocks/chat/Composer.tsx`, `GifPicker.tsx`, `web/src/lib/upload.ts`, `klipy.ts` |
@@ -167,7 +165,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Admins: resets, locks, maintenance / becoming one / the panel / the screens others see | `server/admin.ts` / `server/link-admin.ts` / `web/src/components/Admin.tsx`, `web/src/state/admin.ts` / `web/src/components/Gates.tsx` |
 | Accounts, cookies | `server/auth.ts`, `web/src/state/session.ts` |
 
-**New block:** add the type to `shared/types.ts` and `server/board.ts`, an entry in `blocks/meta.ts` (also on one of its `shelves`) and `blocks/registry.ts`, and one file in `blocks/`.
+**New block:** first see whether it fits into one that's there, as a page or another way to place it (`or` in `meta.ts`). Otherwise add the type to `shared/types.ts` and `server/board.ts`, an entry in `blocks/meta.ts` (also on one of its `shelves`) and `blocks/registry.ts`, and one file in `blocks/`.
 **New thing an arrow does:** an entry in `shared/wires.ts` puts it into the settings, the help, its search and the highlights. Then make it happen: in `server/wires.ts` with `find('<id>', people)`, or in `web/src/state/wires.ts` with `onward(block, '<id>')`. Arrows that exist already never start by themselves.
 **New source:** add the kind to `FeedKind`, a module in `sources/`, an entry in `sources/index.ts`, a sample in `server/demo.ts`, and its address in `extension/background.js` and `manifest.json`. Live updates then work by themselves.
 
@@ -202,7 +200,5 @@ The version in `package.json` decides. Run `npm version patch|minor|major --no-g
 - Once there's something worth a popup, such as a new block or a handful of lines, turn `Next` into `## <version> (<Month day, year>)`. That version has to be the one being released. Right under it goes `<!-- tags: Media buttons, Steam, … -->`: one to three words each (20 characters at most), the most interesting first, as the popup for updates shows five.
 - Topics are `###` headings by area: New blocks, Chat, Canvas, Radio, Everything else. Never one per feature. Three to six for an edition.
 - One line per change, starting with its bold gist. No points below points, no lists of details. 
-- Fixes and small changes, which don't interest most people, go under `### Bugfixes`, always the last topic: plain short lines without bold. It's shown small and folded, and takes no demos. When in doubt whether something is worth a topic, it belongs there.
+- Fixes and small changes, which don't interest most people, go under `### Bugfixes`, always the last topic: plain short lines without bold. It's shown small and folded. When in doubt whether something is worth a topic, it belongs there.
 - Leave something out only when the owner wants it kept out of the notes. Only `**bold**` and code marks work.
-
-Give each other `###` part of an edition its demos in `web/src/components/showcase/which.ts` (existing ones, or a new one in `changes.tsx`): the Patch notes block shows them, and `npm test` fails without.

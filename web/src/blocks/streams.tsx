@@ -1,3 +1,4 @@
+/** Twitch and YouTube: who's live and what's new on the channels someone likes, and what they've planned (streams/Plan.tsx). */
 import { useState, type FormEvent } from 'react'
 import { ListVideo, Play, Plus, Trash2, X } from 'lucide-react'
 import type { Stream } from '../../../shared/types.ts'
@@ -15,6 +16,7 @@ import { useFollowValues, useLibrary } from '../state/library.ts'
 import { useHolodex } from '../state/keys.ts'
 import { useUI } from '../state/ui.ts'
 import { FeedShell } from './FeedShell.tsx'
+import { Plan, PlanSettings } from './streams/Plan.tsx'
 import type { BlockProps } from './registry.ts'
 import './streams.css'
 
@@ -31,7 +33,17 @@ const row = (l: Link): Stream => {
   return { id: l.url, url: l.url, title: l.name, channel: siteOf(l.url), channelId: l.key ?? '', thumb: video && siteOf(l.url) === 'YouTube' ? `https://i.ytimg.com/vi/${video}/mqdefault.jpg` : '', status: 'channel', start: '' }
 }
 
+type Page = 'now' | 'planned'
 export function View({ config, setConfig }: BlockProps) {
+  const page: Page = (config.tab ?? config.first) === 'planned' ? 'planned' : 'now'
+  return (
+    <div className="stream-block">
+      <Segmented<Page> label="Page" value={page} onChange={tab => setConfig({ tab })} options={[['now', 'Live and new'], ['planned', 'Planned']]} />
+      {page === 'planned' ? <div className="stream-list"><Plan config={config} setConfig={setConfig} /></div> : <Now config={config} setConfig={setConfig} />}
+    </div>
+  )
+}
+function Now({ config, setConfig }: Pick<BlockProps, 'config' | 'setConfig'>) {
   const follows = useFollowValues('youtube'), loaded = useLibrary(s => s.loaded), version = useCompanion(s => s.version)
   const holodex = useHolodex(), now = useNow()
   const links: Link[] = config.links ?? [], mode = config.mode
@@ -47,7 +59,7 @@ export function View({ config, setConfig }: BlockProps) {
   // Links stay usable when their sites can't be asked.
   const shown = links.length ? { ...feed, items, loading: false, error: undefined } : { ...feed, items }
   return (
-    <div className="stream-block">
+    <>
       <div className="stream-list"><FeedShell feed={shown} empty={mode === 'following' && !more.length
         ? <><p>You don’t follow any channels yet.</p><button className="btn primary" onClick={() => useUI.setState({ panel: 'follows' })}>Follow channels</button></>
         : all ? <p>Nobody is live and nothing is scheduled.</p>
@@ -62,7 +74,7 @@ export function View({ config, setConfig }: BlockProps) {
               {list.map(s => {
                 const mine = own.get(s.channelId) ?? own.get(s.url)
                 return (
-                  <button key={keyOf(s)} onClick={() => playVideo(s.url)} title="Play in your video block" draggable onDragStart={e => dragLink(e, s.url, s.title)}
+                  <button key={keyOf(s)} onClick={() => playVideo(s.url)} title="Play it on this board" draggable onDragStart={e => dragLink(e, s.url, s.title)}
                     onContextMenu={e => offer(e, [{ label: 'Play', icon: Play, run: () => playVideo(s.url) }, shareItem({ body: `${s.title}\n${s.url}` }), s.channelId.startsWith('UC') && followItem('youtube', s.channelId, s.channel || s.title)],
                       [copyItem('Copy link', s.url), windowItem(s.url), mine && { label: `Take ${mine.name} off this list`, icon: Trash2, run: () => setConfig({ links: links.filter(l => l !== mine) }) }])}>
                     <span className="thumb">{s.thumb ? <img src={s.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.style.visibility = 'hidden' }} /> : <Play size={20} />}</span>
@@ -76,7 +88,7 @@ export function View({ config, setConfig }: BlockProps) {
         })}
       </FeedShell></div>
       <Add links={links} onChange={links => setConfig({ links })} />
-    </div>
+    </>
   )
 }
 
@@ -116,5 +128,6 @@ export function Settings({ config, setConfig }: BlockProps) {
     {mode === 'all' && holodex && <label className="field"><span className="label">Agency</span>
       <select value={config.org} onChange={e => setConfig({ org: e.target.value })}><option value="">All VTubers</option>{['Hololive', 'Nijisanji', 'VSpo', 'Phase Connect', 'Independents'].map(o => <option key={o}>{o}</option>)}</select></label>}
     {mode === 'all' && !holodex && <p className="dim">This shows a few popular channels. A free Holodex key, added under Connections in your settings, lists every VTuber who’s live.</p>}
+    <PlanSettings config={config} setConfig={setConfig} />
   </>
 }

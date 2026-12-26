@@ -4,7 +4,6 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { alreadyIn } from '../../../sources/danbooru.ts'
 import type { Keys } from '../../../sources/keys.ts'
-import { checkToken } from '../lib/github.ts'
 import { api, errorText } from '../lib/api.ts'
 import { useCompanion, viaCompanion } from '../lib/companion.ts'
 import { tryDirect, useBlocked } from '../lib/relay.ts'
@@ -121,9 +120,6 @@ export function Accounts() {
         {keys.danbooruKey ? added('Danbooru', `Signed in as ${keys.danbooruLogin}`, { danbooruLogin: '', danbooruKey: '' }) : <>
           <Row name="Danbooru" text="Works without an account. Yours can raise the limits. The API key is on your Danbooru profile page." />
           <KeyForm fields={[['danbooruLogin', 'Danbooru name'], ['danbooruKey', 'API key']]} onSave={checkDanbooru} /></>}
-        {keys.github ? added('GitHub', 'Token added. Your private projects work, and blocks update every minute.', { github: '' }) : <>
-          <Row name="GitHub" text="Public projects work without it. For private ones, make a fine-grained token on github.com under Settings, Developer settings, with read-only access to Contents, Issues and Pull requests. It stays in this browser." />
-          <KeyForm fields={[['github', 'GitHub token']]} onSave={async k => { await checkToken(k.github ?? '') }} /></>}
         {version && (keys.holodex ? added('Holodex', 'Key added. Every live VTuber can be listed.', { holodex: '' }) : <>
           <Row name="Holodex" text="Optional. A free key lists every VTuber who’s live, not only the channels you add. It’s in your account settings on holodex.net." />
           <KeyForm fields={[['holodex', 'Holodex API key']]} /></>)}

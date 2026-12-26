@@ -26,7 +26,7 @@ export function Widget() {
   if (!block || block.type === 'group') return loaded && !moved ? <main className="offline"><p>This block isn’t on your boards anymore.</p><button className="btn primary" onClick={leave}>Close</button></main> : null
   const { icon: Icon, View, Head } = registry[block.type as ViewType], skin = isSkin(block.config.skin) ? block.config.skin : usual
   return (
-    <article className={`block widget block-${block.type} ${block.type === 'deskchat' ? 'block-chat' : ''}`} data-block={id} data-skin={skin === 'plain' ? undefined : skin} style={block.accent ? { '--hue': hueOf(block.accent) } as any : undefined}>
+    <article className={`block widget block-${block.type}`} data-block={id} data-skin={skin === 'plain' ? undefined : skin} style={block.accent ? { '--hue': hueOf(block.accent) } as any : undefined}>
       <div className="shell">
         <header className="block-head"><Icon size={16} /><h2>{title}</h2>
           {Head && <Suspense fallback={null}><Head block={block} config={block.config} setConfig={setConfig} /></Suspense>}

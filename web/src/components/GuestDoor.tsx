@@ -27,7 +27,7 @@ function Door({ board, onDone }: { board: string; onDone: () => void }) {
       {may && <div className="row"><input readOnly value={addressOf(on)} aria-label="Guest link" onFocus={e => e.target.select()} /><button type="button" className="btn primary" onClick={() => void copy()}><Copy size={16} />Copy</button></div>}
       <p className="now"><Eye size={16} />{on.watching ? `${on.watching} looking right now` : 'Nobody is looking right now'}</p>
     </> : <p>{may ? `Makes a link that shows “${name}” to someone without an account. It works for one day, and they can only look.` : 'Only the owner of this board can let guests in.'}</p>}
-    <ul><li><b>Guests see</b> notes, pictures, checklists, countdowns, tier lists, drawings, videos, palettes and clocks.</li><li><b>Everything else stays closed:</b> chats, finances, who’s on the board, and pictures marked explicit.</li></ul>
+    <ul><li><b>Guests see</b> notes, pictures, checklists, countdowns, tier lists, drawings, palettes and videos in a watchroom for “Only you”.</li><li><b>Everything else stays closed:</b> chats, finances, who’s on the board, and pictures marked explicit.</li></ul>
     {error && <p className="error" role="alert">{error}</p>}
     {may && (on ? <button type="button" className="btn danger" disabled={busy} onClick={() => void run(() => endGuests(board))}>End the link now</button>
       : <button type="button" className="btn primary" disabled={busy || link === undefined} onClick={() => void run(() => letGuestsIn(board))}><DoorOpen size={16} />Make a link for one day</button>)}

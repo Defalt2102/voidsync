@@ -44,11 +44,11 @@ export function guests(db: DB, hub: Hub, give: (id: string, res: Response) => vo
   const their = (kind: 'list' | 'countdown' | 'tier' | 'drawing', id: unknown, me: number) => (Number.isInteger(id) && jointPeople(db, kind, id as number).includes(me) ? db.prepare(`SELECT * FROM ${kind}s WHERE id = ?`).get(id as number) as any : null)
   const SHOWN: Partial<Record<BlockType, (b: Block, me: number, desk: number | null) => GuestBlock['shows']>> = {
     group: () => ({}),
-    clock: b => ({ zones: (Array.isArray(b.config.zones) ? b.config.zones : [b.config.zone ?? 'Asia/Tokyo']).map((x: unknown) => text(x, 60)).slice(0, 24) }),
     note: (b, me, desk) => { const t = text(b.config.text, 40_000), used = picsIn(t); return { text: t, pics: used.length ? pics(b.id, desk, me).filter(p => used.includes(p.id)) : [] } },
     gallery: (b, me, desk) => ({ pics: pics(b.id, desk, me) }),
     frame: (b, me, desk) => ({ pics: pics(b.id, desk, me).slice(0, 1) }),
-    video: b => ({ url: /^https:\/\//.test(text(b.config.url)) ? text(b.config.url, 1000) : '' }),
+    // Watching together stays among those in the room. What someone plays for themselves is on their own board.
+    room: b => { const url = text(b.config.film ?? b.config.url, 1000); return b.config.solo ? { url: /^https:\/\//.test(url) ? url : '' } : null },
     palette: b => ({ shades: (Array.isArray(b.config.shades) ? b.config.shades : []).map((s: any) => text(s?.hex, 9)).filter((h: string) => /^#[0-9a-f]{6}$/i.test(h)).slice(0, 12) }),
     checklist: (b, me) => { const l = their('list', b.config.list, me); return l && { name: l.name, items: (db.prepare('SELECT text, done FROM list_items WHERE list_id = ? ORDER BY pos, id').all(l.id) as any[]).map(i => ({ text: i.text, done: !!i.done })) } },
     countdown: (b, me) => { const c = their('countdown', b.config.id, me); return c && { name: c.name, at: c.at, yearly: !!c.yearly } },

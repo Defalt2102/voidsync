@@ -1,5 +1,5 @@
-/** Where a notification, a line under the bell or a shortcut of the app leads: `chat:5`, `desk:2`, `streams:7` (what someone streams), `friends`, `chats`, `bell`, `block:watchlist`, `watch:<url>`. */
-import { addBlock, allBoards, flyTo, playVideo, seek, showChat, showDeskChat, switchBoard, useBoard } from '../state/board.ts'
+/** Where a notification, a line under the bell or a shortcut of the app leads: `chat:5`, `desk:2` (a shared board), `streams:7` (what someone streams), `friends`, `chats`, `bell`, `block:watchlist`, `watch:<url>`. */
+import { addBlock, allBoards, flyTo, playVideo, seek, showChat, switchBoard, useBoard } from '../state/board.ts'
 import { deskId } from '../state/desks.ts'
 import { useStreams } from '../state/streams.ts'
 import { toast, useUI } from '../state/ui.ts'
@@ -13,7 +13,7 @@ export function go(to: string) {
   if (kind === 'chat') showChat(Number(what))
   if (kind === 'chats') showChat()
   if (kind === 'friends') { useUI.setState({ friends: true }); showChat() }
-  if (kind === 'desk') showDeskChat(Number(what))
+  if (kind === 'desk') switchBoard(`desk:${what}`)
   if (kind === 'streams') {
     useStreams.setState({ wanted: Number(what) || null })
     const b = seek(x => x.type === 'stream')

@@ -1,4 +1,4 @@
-/** Turns what people paste into something the streams block can list. */
+/** Turns what people paste into something the block for Twitch and YouTube can list. */
 import { youtubeChannel } from './feeds.ts'
 import { parseVideo } from './video.ts'
 

@@ -41,12 +41,11 @@
 .guest .g-wall :is(img, video) { width: 100%; height: auto; border-radius: 12px; margin-bottom: 8px; display: block; background: var(--raised) }
 .guest .g-frame { height: 100% }
 .guest .g-frame :is(img, video) { width: 100%; height: 100%; object-fit: contain; display: block }
-.guest .g-count, .guest .g-clock { height: 100%; display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center }
+.guest .g-count { height: 100%; display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center }
 .guest .g-count > div { display: flex; gap: 18px }
-.guest .g-count span, .guest .g-clock div { display: grid; justify-items: center }
-.guest :is(.g-count, .g-clock) b { font: 400 30px/1.2 var(--display); font-variant-numeric: tabular-nums }
-.guest :is(.g-count, .g-clock) small { color: var(--dim); font-size: 13px }
-.guest .g-clock { grid-template-columns: repeat(auto-fit, minmax(110px, auto)); gap: 16px }
+.guest .g-count span { display: grid; justify-items: center }
+.guest .g-count b { font: 400 30px/1.2 var(--display); font-variant-numeric: tabular-nums }
+.guest .g-count small { color: var(--dim); font-size: 13px }
 .guest .g-paper { width: 100%; height: 100%; object-fit: contain; display: block }
 .guest .g-tiers { display: grid; gap: 6px; padding: 10px }
 .guest .g-tiers > div { display: flex; gap: 6px; min-height: 64px; border-radius: 12px; background: var(--raised); overflow: hidden }

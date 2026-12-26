@@ -46,7 +46,6 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
   const [reply, setReply] = useState<Msg | null>(null), [picking, setPicking] = useState<{ m: Msg; at: Spot } | null>(null)
   const other = chat.type === 'dm' ? chat.members.find(m => m.id !== me.id) : undefined
   const readOnly = !!other && !friends.some(f => f.id === other.id)
-  const desk = chat.type === 'desk'
   const here = useSocial(s => chat.members.filter(m => m.id !== me.id && s.online.includes(m.id)).length)
   const starred = chat.favorite ? 'Remove from favourites' : 'Add to favourites'
   // For pings: whoever wrote last comes first, as they're most likely meant.
@@ -125,11 +124,10 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
       <header className={other?.banner ? 'bannered' : ''} style={bannerStyle(other)}>
         {onBack && <IconButton label="Back to chats" onClick={onBack}><ArrowLeft size={18} /></IconButton>}
         {other ? <button type="button" className="other" title="Show profile" onClick={e => showCard(other, e.currentTarget)}><Avatar user={other} online={friends.find(f => f.id === other.id)?.online ?? false} size={28} /><span><b>{titleOf(chat, me.id)}</b>{other.status && <small>{other.status}</small>}</span></button>
-          : !desk && <><GroupFace chat={chat} size={28} /><b title={titleOf(chat, me.id)}>{titleOf(chat, me.id)}</b></>}
-        {desk && members}
-        {!desk && <button className="icon-btn star" aria-pressed={chat.favorite} aria-label={starred} title={starred} onClick={() => void setFavorite(chat.id, !chat.favorite)}><Star size={17} /></button>}
+          : <><GroupFace chat={chat} size={28} /><b title={titleOf(chat, me.id)}>{titleOf(chat, me.id)}</b></>}
+        <button className="icon-btn star" aria-pressed={chat.favorite} aria-label={starred} title={starred} onClick={() => void setFavorite(chat.id, !chat.favorite)}><Star size={17} /></button>
         <IconButton label="Search and shared media" aria-expanded={finding} onClick={() => setFinding(!finding)}><Search size={17} /></IconButton>
-        <IconButton label="Chat options" onClick={e => openMenu(e.currentTarget, [muteItem(chat), !desk && { label: starred, icon: Star, run: () => setFavorite(chat.id, !chat.favorite) }])}><Ellipsis size={18} /></IconButton>
+        <IconButton label="Chat options" onClick={e => openMenu(e.currentTarget, [muteItem(chat), { label: starred, icon: Star, run: () => setFavorite(chat.id, !chat.favorite) }])}><Ellipsis size={18} /></IconButton>
         {chat.type === 'group' && members}
       </header>
       {chat.discord && <p className={`linked ${chat.discord.trouble ? 'bad' : ''}`} title={`${chat.discord.server}, #${chat.discord.channel}`}><Link2 size={14} /><span>{chat.discord.trouble ?? <>Also on Discord, in <b>#{chat.discord.channel}</b> on {chat.discord.server}. Everyone there sees this chat.</>}</span></p>}

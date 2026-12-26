@@ -25,7 +25,7 @@ const MUTED: Muted[] = ['no', 'pings', 'all']
 const MAX_PINS = 50
 const outgoing = z.object({
   body: words.default(''),
-  attachment: z.union([oneFile, stack, z.object({ gif }), oneArt, oneAway, z.object({ list: z.number().int().positive() }), z.object({ room: z.number().int().positive() }), z.object({ album: z.number().int().positive() }), z.object({ drawing: z.number().int().positive() }), z.object({ countdown: z.number().int().positive() }), z.object({ game: z.number().int().positive() }), z.object({ tier: z.number().int().positive() }), z.object({ duel: z.number().int().positive() }), z.object({ desk: z.number().int().positive() }), z.object({ poll }), z.object({ sticker: z.string().max(40) }), z.object({ tour: z.number().int().positive() })]).optional(),
+  attachment: z.union([oneFile, stack, z.object({ gif }), oneArt, oneAway, z.object({ list: z.number().int().positive() }), z.object({ room: z.number().int().positive() }), z.object({ album: z.number().int().positive() }), z.object({ drawing: z.number().int().positive() }), z.object({ countdown: z.number().int().positive() }), z.object({ game: z.number().int().positive() }), z.object({ tier: z.number().int().positive() }), z.object({ desk: z.number().int().positive() }), z.object({ poll }), z.object({ sticker: z.string().max(40) }), z.object({ tour: z.number().int().positive() })]).optional(),
   replyTo: z.number().int().positive().optional(),
 }).refine(m => m.body || m.attachment, 'Write something first.')
 const oneEmoji = new RegExp('^\\p{RGI_Emoji}$', 'v')
@@ -62,8 +62,8 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
   const limitFinds = rateLimiter(60, 30_000, 'That’s a lot of searches. Wait a moment and try again.')
   /** Who of these a message can ping: nobody who blocked its author. */
   const pingable = (members: number[], me: number) => { return db.prepare('SELECT id, username FROM users WHERE id IN (SELECT value FROM json_each(?1)) AND id != ?2 AND id NOT IN (SELECT user_id FROM barred WHERE other = ?2)').all(JSON.stringify(members), me) as unknown as { id: number; username: string }[] }
-  const ownerOf = (c: any): number | null => (c.desk_id ? (db.prepare('SELECT owner_id FROM desks WHERE id = ?').get(c.desk_id) as any)?.owner_id : c.owner_id)
-  /** Who a message pings. Only the group's owner (or the shared board's) can ping everyone, `was` keeps that while editing. */
+  const ownerOf = (c: any): number | null => c.owner_id
+  /** Who a message pings. Only the group's owner can ping everyone, `was` keeps that while editing. */
   function pings(c: any, body: string, me: number, members: number[], was = false) {
     const people = pingable(members, me)
     const everyone = c.type !== 'dm' && (was || ownerOf(c) === me) && meansEveryone(body), ids = everyone ? people.map(p => p.id) : mentioned(body, people)
@@ -74,7 +74,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
   function membership(conversationId: number, userId: number) {
     const c = db.prepare(`
       SELECT c.* FROM conversations c JOIN members m ON m.conversation_id = c.id
-      WHERE c.id = ? AND m.user_id = ?`).get(conversationId, userId) as any
+      WHERE c.id = ? AND m.user_id = ? AND c.desk_id IS NULL`).get(conversationId, userId) as any
     if (!c) throw new HttpError(404, 'That chat doesn’t exist, or you’re not in it.')
     return c
   }
@@ -104,14 +104,13 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
       FROM (SELECT mentions FROM messages WHERE conversation_id = ?1 AND id > ?2 AND user_id != ?3 AND user_id NOT IN (SELECT other FROM barred WHERE user_id = ?3) ORDER BY id DESC LIMIT 1000)`)
     const newest = db.prepare('SELECT * FROM messages WHERE conversation_id = ? AND user_id NOT IN (SELECT other FROM barred WHERE user_id = ?) ORDER BY id DESC LIMIT 1')
     const rows = db.prepare(`
-      SELECT c.*, m.last_read, m.favorite, m.muted, d.name desk_name, d.owner_id desk_owner FROM conversations c JOIN members m ON m.conversation_id = c.id LEFT JOIN desks d ON d.id = c.desk_id WHERE m.user_id = ?1
-        AND (c.desk_id IS NULL OR EXISTS (SELECT 1 FROM desk_blocks b WHERE b.desk_id = c.desk_id AND json_extract(b.data, '$.type') = 'deskchat'))
+      SELECT c.*, m.last_read, m.favorite, m.muted FROM conversations c JOIN members m ON m.conversation_id = c.id WHERE m.user_id = ?1 AND c.desk_id IS NULL
         AND NOT (c.type = 'dm' AND EXISTS (SELECT 1 FROM members o JOIN barred b ON b.user_id = ?1 AND b.other = o.user_id WHERE o.conversation_id = c.id))`).all(me) as any[]
     const last = new Map(toMessages(db, rows.map(c => newest.get(c.id, me)).filter(Boolean)).map(m => [m.conversationId, m]))
     const all = rows.map((c): Conversation => {
       const { n, pings } = waiting.get(c.id, c.last_read, me) as any
       return {
-        id: c.id, type: c.type, name: c.desk_name ?? c.name, ownerId: c.desk_owner ?? c.owner_id, ...(c.desk_id && { desk: c.desk_id }),
+        id: c.id, type: c.type, name: c.name, ownerId: c.owner_id,
         ...(c.type === 'group' && { closed: !!c.closed, code: c.closed && c.owner_id !== me ? null : c.code }),
         ...(c.type === 'group' && { discord: hub.linked(c.id) }),
         members: (inChat.all(c.id) as any[]).flatMap(m => known.get(m.user_id) ?? []),
@@ -130,7 +129,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
         AND NOT EXISTS (SELECT 1 FROM friendships f WHERE (f.requester = ?1 AND f.addressee = u.id) OR (f.requester = u.id AND f.addressee = ?1))
       ORDER BY mutual DESC, u.display_name`).all(me) as any[]).map((u): Suggested => ({ ...toUser(u), mutual: u.mutual }))
     const answer = JSON.stringify({
-      friends, conversations: all.filter(c => !c.desk), deskChats: all.filter(c => c.desk), suggested, blocked,
+      friends, conversations: all, /* Pages still open from before 1.85 stop working without it. */ ...{ deskChats: [] }, suggested, blocked,
       askDiscord: req.user.discord !== null && discordFriends() && !findUser(db, me).discord_friends,
       notes: Object.fromEntries((db.prepare('SELECT other, nick, note FROM notes WHERE user_id = ?').all(me) as any[]).map(n => [n.other, { nick: n.nick, note: n.note }])),
       watching: Object.fromEntries(friends.flatMap(f => { const w = hub.watching(f.id); return w ? [[f.id, w]] : [] })),
@@ -312,7 +311,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     const members = memberIds(db, c.id)
     requireWritable(c, me, members)
     if (replyTo && !messageIn(c.id, replyTo)) throw new HttpError(404, 'The message you’re replying to is gone.')
-    const attachment: Attachment | null = !a ? null : 'stack' in a ? tx(db, () => stacked(a.stack, (file, thumb) => files.claim(file, me, c.id, thumb))) : 'file' in a ? { ...files.claim(a.file, me, c.id, a.thumb), ...(a.explicit && { explicit: true }) } : 'away' in a ? asAway(a) : 'gif' in a ? { kind: 'gif', ...a.gif } : 'list' in a ? invite('list', a.list, me) : 'room' in a ? invite('room', a.room, me) : 'album' in a ? invite('album', a.album, me) : 'drawing' in a ? invite('drawing', a.drawing, me) : 'countdown' in a ? invite('countdown', a.countdown, me) : 'game' in a ? invite('game', a.game, me) : 'tier' in a ? invite('tier', a.tier, me) : 'duel' in a ? invite('duel', a.duel, me) : 'desk' in a ? invite('desk', a.desk, me) : 'poll' in a ? { kind: 'poll', ...a.poll } : 'sticker' in a ? hub.sticker(a.sticker, me) : 'tour' in a ? { ...invite('desk', a.tour, me), kind: 'tour', title: hub.startTour(a.tour, me) } as Attachment : asArt(a.art)
+    const attachment: Attachment | null = !a ? null : 'stack' in a ? tx(db, () => stacked(a.stack, (file, thumb) => files.claim(file, me, c.id, thumb))) : 'file' in a ? { ...files.claim(a.file, me, c.id, a.thumb), ...(a.explicit && { explicit: true }) } : 'away' in a ? asAway(a) : 'gif' in a ? { kind: 'gif', ...a.gif } : 'list' in a ? invite('list', a.list, me) : 'room' in a ? invite('room', a.room, me) : 'album' in a ? invite('album', a.album, me) : 'drawing' in a ? invite('drawing', a.drawing, me) : 'countdown' in a ? invite('countdown', a.countdown, me) : 'game' in a ? invite('game', a.game, me) : 'tier' in a ? invite('tier', a.tier, me) : 'desk' in a ? invite('desk', a.desk, me) : 'poll' in a ? { kind: 'poll', ...a.poll } : 'sticker' in a ? hub.sticker(a.sticker, me) : 'tour' in a ? { ...invite('desk', a.tour, me), kind: 'tour', title: hub.startTour(a.tour, me) } as Attachment : asArt(a.art)
     res.status(201).json(put(c, me, members, body, attachment, replyTo))
   })
   function put(c: any, me: number, members: number[], body: string, attachment: Attachment | null = null, replyTo?: number, outside?: Outsider): Message {
@@ -339,9 +338,9 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
   }
   /** Tells those who may not be looking: a line under the bell for pings and invitations, and a notification for pings and private messages. */
   function tell(c: any, m: Message, from: User) {
-    const go = c.desk_id ? `desk:${c.desk_id}` : `chat:${c.id}`, a = m.attachment, thing = a && a.kind in NOUN ? (a as { kind: JointKind; title: string }) : null
+    const go = `chat:${c.id}`, a = m.attachment, thing = a && a.kind in NOUN ? (a as { kind: JointKind; title: string }) : null
     const text = inWords(m.body).slice(0, 200) || (a ? `Sent ${thing ? `an invitation: ${thing.title}` : a.kind === 'poll' ? 'a poll' : a.kind === 'stack' ? `${a.items.length} ${a.items.some(i => i.kind === 'video') ? 'pictures and videos' : 'pictures'}` : a.kind === 'gif' ? 'a GIF' : a.kind === 'video' ? 'a video' : a.kind === 'sticker' ? 'a sticker' : a.kind === 'tour' ? `an invitation to a tour: ${a.title}` : 'a picture'}` : '')
-    const said = from.username === ELSEWHERE && m.outside ? `${m.outside.name}: ${text}` : text, what = c.type === 'dm' ? '' : c.desk_id ? (db.prepare('SELECT name FROM desks WHERE id = ?').get(c.desk_id) as any)?.name ?? '' : c.name
+    const said = from.username === ELSEWHERE && m.outside ? `${m.outside.name}: ${text}` : text, what = c.type === 'dm' ? '' : c.name
     for (const { id, muted } of db.prepare('SELECT user_id id, muted FROM members WHERE conversation_id = ?1 AND user_id != ?2 AND user_id NOT IN (SELECT user_id FROM barred WHERE other = ?2)').all(c.id, from.id) as any[]) {
       if (MUTED[muted] === 'all') continue
       if (m.mentions.includes(id)) hub.notify([id], { key: `chat:${c.id}`, kind: 'ping', by: from.id, what, text: said, go })

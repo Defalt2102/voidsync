@@ -94,11 +94,9 @@ export interface Folders { folders: Folder[]; /** Folder ids by artwork key. */ 
 export interface Follow { source: FollowSource; value: string; label: string }
 
 export type BlockType =
-  | 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist' | 'room'
-  | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess' | 'gallery' | 'frame'
-  | 'character' | 'tiers' | 'duel' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'season' | 'suggest' | 'patchnotes' | 'delivery' | 'finance' | 'gacha' | 'github' | 'steam' | 'free' | 'gcal' | 'applecal' | 'outlookcal'
-  /** Only on shared boards: the one chat everyone there has. */
-  | 'deskchat'
+  | 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'chat' | 'saved' | 'note' | 'checklist' | 'room'
+  | 'activity' | 'draw' | 'radio' | 'countdown' | 'pick' | 'guess' | 'gallery' | 'frame'
+  | 'character' | 'tiers' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'suggest' | 'delivery' | 'finance' | 'gacha' | 'steam' | 'free' | 'cal'
   /** Only for admins, and never on a shared board. */
   | 'bot'
   /** Only admins can place it and go live. On a shared board, everyone there can watch. */
@@ -130,7 +128,6 @@ export type Attachment =
   | { kind: 'countdown'; countdown: number; code: string; title: string }
   | { kind: 'game'; game: number; code: string; title: string }
   | { kind: 'tier'; tier: number; code: string; title: string }
-  | { kind: 'duel'; duel: number; code: string; title: string }
   /** An invitation to a shared board. */
   | { kind: 'desk'; desk: number; code: string; title: string }
   /** Only from 1.39.0. */
@@ -147,7 +144,7 @@ export type Attachment =
 export type Piece = Extract<Attachment, { kind: 'image' | 'video' | 'art' }>
 /** How many of them. */
 export const MAX_STACK = 10
-export type Outgoing = { stack: Outgoing[] } | { file: string; explicit?: boolean } | { away: { src: string; w: number; h: number; title: string }; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { tier: number } | { duel: number } | { desk: number } | { poll: { title: string; options: string[]; multi: boolean } } | { sticker: string } | { tour: number }
+export type Outgoing = { stack: Outgoing[] } | { file: string; explicit?: boolean } | { away: { src: string; w: number; h: number; title: string }; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { tier: number } | { desk: number } | { poll: { title: string; options: string[]; multi: boolean } } | { sticker: string } | { tour: number }
 export interface Reaction { emoji: string; users: number[] }
 /** The message a reply answers, shortened. `kind` tells what was attached. */
 export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null; outside?: Outsider }
@@ -166,9 +163,7 @@ export interface DiscordView {
 export interface Message { id: number; conversationId: number; userId: number; body: string; attachment: Attachment | null; createdAt: number; reply: Quote | null; reactions: Reaction[]; /** Who it pings. */ mentions: number[]; /** Its @everyone counts, as the group's owner wrote it. */ everyone?: true; edited: boolean; pinned: boolean; /** For a poll: who chose each option. */ votes?: number[][]; outside?: Outsider }
 export type Muted = 'no' | 'pings' | 'all'
 export interface Conversation {
-  id: number; type: 'dm' | 'group' | 'desk'; name: string | null; ownerId: number | null
-  /** The shared board whose Shared-Chat this is. */
-  desk?: number
+  id: number; type: 'dm' | 'group'; name: string | null; ownerId: number | null
   /** Groups: lets others join. Members only get it if they may add people. */
   code?: string | null
   /** Groups: only the owner adds people. */
@@ -208,7 +203,7 @@ export type MoneyItem = { id: string } & (
   | { kind: 'goal'; name: string; amount: number; saved: number; day: string | null } | { kind: 'setup'; currency: string })
 /** A note written down in passing, waiting in Note Delivery. */
 export interface Capture { id: number; text: string; at: number }
-export interface Social { blocked: User[]; /** Names and notes only you see, by user. */ notes: Record<number, { nick: string; note: string }>; /** Friends in a watchroom who share that. */ watching: Record<number, Watching>; /** Friends and people in your groups who are here right now. */ online: number[]; suggested: Suggested[]; /** Linked to Discord before friends lists could be read, so linking again would find friends. */ askDiscord: boolean; friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[]; /** Those of shared boards. They’re kept apart so they never show up among your chats. */ deskChats: Conversation[] }
+export interface Social { blocked: User[]; /** Names and notes only you see, by user. */ notes: Record<number, { nick: string; note: string }>; /** Friends in a watchroom who share that. */ watching: Record<number, Watching>; /** Friends and people in your groups who are here right now. */ online: number[]; suggested: Suggested[]; /** Linked to Discord before friends lists could be read, so linking again would find friends. */ askDiscord: boolean; friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[]; /** Those of shared boards. They’re kept apart so they never show up among your chats. */ }
 
 /** What people own together, and join with a code. */
 export interface Joint { id: number; name: string; code: string; ownerId: number | null; members: User[] }
@@ -280,16 +275,6 @@ export interface Game extends Joint { round: number; host: number | null; on: bo
 export interface TierItem { id: string; title: string; sub?: string; src: string; link: string; art?: Art; explicit?: boolean; by: number | null; row: string | null; pos: number }
 export interface TierRow { id: string; name: string; hue: number }
 export interface TierList extends Joint { rows: TierRow[]; items: TierItem[] }
-
-/** `score` starts at 1000. `seen` is how many duels it was in. */
-export interface DuelPic { id: string; art: Art; by: number | null; score: number; wins: number; seen: number }
-export interface DuelRules { /** Takes only pictures known to be SFW. */ sfw: boolean; /** How many duels a game has. 0 goes on until someone stops it. */ length: number; /** Seconds to decide. 0 waits for everyone. */ pace: number }
-/** What changes all the time. `votes` only show once everyone has voted. */
-export interface DuelNow {
-  phase: 'lobby' | 'vote' | 'shown' | 'done'; ready: number[]; playing: number[]; n: number; pair: [string, string] | null; /** So its pictures are there in time. */ next: [string, string] | null
-  voted: number[]; votes: Record<number, string>; /** When this round ends by itself, on the server's clock. */ until: number | null; now: number
-}
-export interface Duel extends Joint, DuelNow { rules: DuelRules; pics: DuelPic[]; /** How often two people chose the same: [same, all], by their ids as `3-7`. */ taste: Record<string, [number, number]> }
 
 export type WatchState = 'watching' | 'planned' | 'finished'
 /** A show on someone's watchlist. `episode` is the last one they've seen. */
@@ -410,10 +395,6 @@ export type ServerEvent =
   | { t: 'tier'; tier: TierList }
   | { t: 'tier-items'; tier: number; items: TierItem[]; gone: string[] }
   | { t: 'tier-gone'; id: number }
-  | { t: 'duel'; duel: Duel }
-  /** The game went on. `scores` are of pictures that were just compared: score, wins, seen. */
-  | { t: 'duel-now'; id: number; now: DuelNow; scores?: Record<string, [number, number, number]>; taste?: Duel['taste'] }
-  | { t: 'duel-gone'; id: number }
   | { t: 'watched'; id: number; item: Watched | null }
   | { t: 'friend-watched'; user: number; show: number; at: FriendWatched | null }
   /** Someone sent a suggestion, or its state changed. */

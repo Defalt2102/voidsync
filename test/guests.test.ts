@@ -33,12 +33,12 @@ test('a guest sees one board, and only what is meant for guests', async () => {
   const up = await a.call('PATCH', '/board', { remove: [], upsert: [
     { ...at, id: 'n', type: 'note', title: 'Plan', config: { text: '# Hello', rev: 4, remind: 'SECRET-own' } }, { ...at, id: 'l', type: 'checklist', config: { list: list.id } }, { ...at, id: 'l2', type: 'checklist', config: { list: theirs.id } },
     { ...at, id: 'c', type: 'chat', title: 'SECRET-title', config: { open: 'SECRET-chat' } }, { ...at, id: 'f', type: 'finance', config: { tab: 'SECRET-tab' } }, { ...at, id: 'gal', type: 'gallery', config: { id: g } },
-    { ...at, id: 'v', type: 'video', config: { url: 'javascript:SECRET()' } }, { ...at, id: 'b2', type: 'note', board: 'two', config: { text: 'SECRET-board' } }] })
+    { ...at, id: 'v', type: 'room', config: { solo: true, film: 'javascript:SECRET()' } }, { ...at, id: 'v2', type: 'room', config: { solo: true, film: 'https://youtu.be/abc' } }, { ...at, id: 'v3', type: 'room', config: { film: 'https://youtu.be/SECRET', room: 1 } }, { ...at, id: 'b2', type: 'note', board: 'two', config: { text: 'SECRET-board' } }] })
   assert.ok(up.status < 300, JSON.stringify(up.body))
   assert.equal((await a.call('GET', '/guests?board=main')).body, null)
   const { token } = (await a.call('POST', '/guests', { board: 'main' })).body, res = await guest(token), text = await res.text(), v = JSON.parse(text), of = (id: string) => v.blocks.find((b: any) => b.id === id)
   assert.equal(res.status, 200); assert.ok(!text.includes('SECRET'), text.match(/.{30}SECRET.{20}/)?.[0]); assert.ok(!text.includes('config') && !text.includes('"code"'))
-  assert.equal(of('n').shows.text, '# Hello'); assert.deepEqual(of('l').shows, { name: 'Trip', items: [{ text: 'Tickets', done: false }] }); assert.equal(of('l2').shows, null); assert.equal(of('c').shows, null); assert.equal(of('f').shows, null); assert.equal(of('gal').shows.pics.length, 1); assert.equal(of('b2'), undefined)
+  assert.equal(of('n').shows.text, '# Hello'); assert.deepEqual(of('l').shows, { name: 'Trip', items: [{ text: 'Tickets', done: false }] }); assert.equal(of('l2').shows, null); assert.equal(of('c').shows, null); assert.equal(of('f').shows, null); assert.equal(of('gal').shows.pics.length, 1); assert.equal(of('b2'), undefined); assert.deepEqual([of('v').shows, of('v2').shows, of('v3').shows], [{ url: '' }, { url: 'https://youtu.be/abc' }, null])
   // Only files that are on the board, whether they exist or not.
   assert.match((await (await guest(token, `/files/${'b'.repeat(32)}`)).json()).error, /nothing at this address/); assert.match((await (await guest(token, `/files/${'a'.repeat(32)}`)).json()).error, /isn’t available/)
   assert.equal((await guest(token, '', { 'if-none-match': res.headers.get('etag')! })).status, 304)

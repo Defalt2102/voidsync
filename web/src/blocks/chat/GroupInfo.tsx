@@ -66,7 +66,6 @@ export function GroupInfo({ chat, onLeft }: { chat: Conversation; onLeft: () => 
         {away.length > 0 && <span className="label">Offline, {away.length}</span>}{away.map(person)}
         {!found.length && <p className="dim">Nobody here is called that.</p>}
       </>}
-      {chat.type === 'desk' && <p className="dim">Everyone on this shared board is in here, and nobody else.</p>}
     </div>
   )
 }

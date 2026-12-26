@@ -9,7 +9,6 @@ import { errorText } from '../lib/api.ts'
 import { useOverlay } from '../lib/overlay.ts'
 import { addBlock, allBoards, boardOf, everything, fit, flyTo, isStacked, offered, showChat, switchBoard, tidy, useBoard } from '../state/board.ts'
 import { undo } from '../state/history.ts'
-import { duels } from '../state/duels.ts'
 import { tiers } from '../state/tiers.ts'
 import { countdowns, drawings, games } from '../state/joints.ts'
 import { useLists } from '../state/lists.ts'
@@ -32,7 +31,7 @@ function detailOf(b: Block, me: number) {
   const c = b.config
   if (b.type === 'chat') { const chat = useSocial.getState().conversations.find(x => x.id === c.open); return chat && titleOf(chat, me) }
   if (b.type === 'checklist') return useLists.getState().lists[c.list]?.name
-  if (b.type === 'draw' || b.type === 'countdown' || b.type === 'guess' || b.type === 'tiers' || b.type === 'duel') return ({ draw: drawings, countdown: countdowns, guess: games, tiers, duel: duels }[b.type].use.getState().all as Record<number, { name: string }>)[c.id]?.name
+  if (b.type === 'draw' || b.type === 'countdown' || b.type === 'guess' || b.type === 'tiers') return ({ draw: drawings, countdown: countdowns, guess: games, tiers }[b.type].use.getState().all as Record<number, { name: string }>)[c.id]?.name
   if (b.type === 'room' || b.type === 'radio') return useRooms.getState().rooms[c.room]?.name
   if (b.type === 'note') return words(String(c.text ?? '')).slice(0, 60)
   if (b.type === 'character') return c.name ? String(c.name) : undefined
@@ -48,7 +47,8 @@ function hits(): Hit[] {
     ...conversations.map((c): Hit => { const other = c.type === 'dm' && c.members.find(m => m.id !== me.id); return { id: `c${c.id}`, kind: 'Chats', label: titleOf(c, me.id), also: other ? other.username : '', ...(other ? { face: other } : { icon: UsersRound }), run: () => showChat(c.id) } }),
     ...friends.filter(f => !conversations.some(c => c.type === 'dm' && c.members.some(m => m.id === f.id))).map((f): Hit => ({ id: `f${f.id}`, kind: 'Friends', label: f.displayName, also: f.username, face: f, run: () => openDm(f.id).then(showChat, e => toast(errorText(e))) })),
     ...(boards.length > 1 ? boards.filter(b => b.id !== board).map((b): Hit => ({ id: `b${b.id}`, kind: 'Boards', label: b.name, icon: LayoutDashboard, run: () => switchBoard(b.id) })) : []),
-    ...offered().filter(t => !isStacked() || (t !== 'group' && t !== 'chat')).map((t): Hit => ({ id: `n${t}`, kind: 'Add a block', label: meta[t].name, detail: meta[t].blurb, also: 'new add', icon: Plus, run: () => addBlock(t) })),
+    ...offered().filter(t => !isStacked() || (t !== 'group' && t !== 'chat')).map((t): Hit => ({ id: `n${t}`, kind: 'Add a block', label: meta[t].name, detail: meta[t].blurb, also: `new add ${meta[t].also ?? ''}`, icon: Plus, run: () => addBlock(t) })),
+    ...offered().flatMap((t): Hit[] => { const { or, name, also } = meta[t]; return or ? [{ id: `o${t}`, kind: 'Add a block', label: `${name}, ${or.name.toLowerCase()}`, detail: or.blurb, also: `new add ${also ?? ''}`, icon: Plus, run: () => addBlock(t, or.config, null, or) }] : [] }),
     ...([['Tidy up', LayoutGrid, tidy], ['Show everything', Maximize, fit], ['Undo', Undo2, undo], ['Templates', LayoutTemplate, ui({ templates: true })], ['What arrows can do', Cable, ui({ wires: true })], [dark ? 'Use light theme' : 'Use dark theme', dark ? Sun : Moon, () => toggleTheme(new DOMRect(innerWidth / 2, 120))], ['Following', Heart, ui({ panel: 'follows' })], ['First steps', Sparkles, ui({ welcome: true })], ['What you missed', Bell, ui({ panel: 'bell' })], ['Get VoidSync as an app', AppWindow, () => openProfile('app')], ['Your profile', UserRound, ui({ panel: 'profile' })], ['What’s new', Sparkles, ui({ notes: true })]] as const)
       .map(([label, icon, run]): Hit => ({ id: label, kind: 'Actions', label, icon, run })),
   ]

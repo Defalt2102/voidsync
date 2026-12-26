@@ -14,7 +14,15 @@
 .void-menu section small { display: none; grid-column: 2; color: var(--dim); font-size: 12.5px; line-height: 1.3 }
 .void-menu .about { flex: none; margin: 0; padding: 10px 16px 12px; border-top: 1px solid var(--line); color: var(--dim); font-size: 13px; line-height: 1.4; text-align: center }
 .void-menu .about b { margin-right: 6px; color: var(--ink); font-weight: 600 }
+/* The last two are short enough for one column. */
+@media (min-width: 1061px) { .void-menu section:nth-last-child(-n+2) { grid-area: 1 / 6 } .void-menu section:last-child { align-self: end } }
 @media (max-width: 1060px) { .void-menu { width: min(600px, calc(100vw - 32px)) } .void-menu .shelves { grid-template-columns: repeat(3, minmax(0, 1fr)) } .void-menu section button { min-height: 33px; padding-block: 5px } }
+
+/* Another way to place the block above it. */
+.void-menu section button.or { margin-left: 18px; min-height: 32px; padding-block: 4px }
+.void-menu section .or :is(svg, b) { color: var(--dim) }
+.void-menu section .or b { font-size: 13px }
+.void-menu section .or:is(:hover, :focus-visible) :is(svg, b) { color: var(--ink) }
 
 /* One shelf at a time, with what each block is for right below its name. */
 @media (max-width: 720px), (pointer: coarse) {

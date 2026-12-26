@@ -45,7 +45,7 @@ test('the list of what arrows do is in order', () => {
   assert.equal(new Set(WIRES.map(w => w.id)).size, WIRES.length)
   for (const w of WIRES) { assert.match(w.id, /^[a-z]{2,20}$/); assert.ok(w.topic in TOPICS && w.from.length && w.to.length && w.name && w.text); assert.equal(!!w.chat, [...w.from, ...w.to].includes('chat')) }
   assert.deepEqual(wiresFor('danbooru', 'pixiv').map(w => w.id), ['tags']); assert.deepEqual(wiresFor('danbooru', 'danbooru'), [])
-  assert.deepEqual(wiresFor('chat', 'gallery', true), []); assert.equal(wiresFor('deskchat', 'gallery', true)[0].id, 'collect')
+  assert.deepEqual(wiresFor('chat', 'gallery', true), [])
   const a = block('a', 'radio'), b = block('b', 'note')
   assert.equal(doing(a, { to: 'b' }, b), undefined); assert.equal(doing(a, { to: 'b', does: 'songs' }, b)?.id, 'songs'); assert.equal(doing(a, { to: 'b', does: 'collect' }, b), undefined)
   assert.equal(doing(a, { to: 'b', does: 'songs' }, { ...b, board: 'other' }), undefined)
@@ -66,12 +66,11 @@ test('pictures of a chat are collected in the gallery of whoever drew the arrow'
   assert.equal((await fetch(base.replace('/api', '') + g.pics[0].src, { headers: a.headers() })).status, 200)
 })
 
-test('on a shared board, only its own chat is collected, once', async () => {
+test('on a shared board, chats aren’t collected', async () => {
   const [a, b] = [await signUp('dcol_a'), await signUp('dcol_b')], dm = await friends(a, b, 'dcol_b'), desk = await sharing(a, b), at = `/desks/${desk}/blocks`
-  await a.call('PATCH', at, { add: [block('t', 'deskchat', arrow('g', { does: 'collect' })), block('g', 'gallery'), block('x', 'chat', arrow('g', { does: 'collect', chat: dm }))], change: [], remove: [] })
-  const chat = (await a.call('GET', '/social')).body.deskChats[0].id
-  await picture(b, dm); await picture(b, chat)
-  for (const p of [a, b]) { const g = (await p.call('GET', '/gallerys')).body; assert.equal(g.length, 1); assert.equal(g[0].desk, desk); assert.equal(g[0].pics.length, 1); assert.equal(g[0].pics[0].by, b.id) }
+  await a.call('PATCH', at, { add: [block('g', 'gallery'), block('x', 'chat', arrow('g', { does: 'collect', chat: dm }))], change: [], remove: [] })
+  await picture(b, dm)
+  for (const p of [a, b]) assert.deepEqual((await p.call('GET', '/gallerys')).body.flatMap((g: any) => g.pics), [])
 })
 
 test('songs are written into a note, skipped ones and stations are not', async () => {
@@ -111,12 +110,11 @@ test('planned suggestions become entries, only for those they concern', async ()
 test('going live is said in the chat, not twice in a row', async () => {
   const [boss, b] = [await signUp('live_boss', true), await signUp('live_b')], chat = await friends(boss, b, 'live_b'), desk = await sharing(boss, b)
   await place(boss, block('st', 'stream', arrow('ch', { does: 'live', chat })), block('ch', 'chat'))
-  await boss.call('PATCH', `/desks/${desk}/blocks`, { add: [block('ds', 'stream', arrow('dc', { does: 'live' })), block('dc', 'deskchat')], change: [], remove: [] })
+  await boss.call('PATCH', `/desks/${desk}/blocks`, { add: [block('ds', 'stream', arrow('dc', { does: 'live', chat })), block('dc', 'chat')], change: [], remove: [] })
   const ws = new WebSocket(base.replace('http', 'ws').replace('/api', '/ws'), { headers: boss.headers() }); await new Promise(r => ws.once('open', r))
   const go = async (peer: string, on = true) => { ws.send(JSON.stringify({ t: 'stream', peer, live: on ? { to: { kind: 'board', desk }, height: 720, fps: 30, sound: false, mic: false, title: 'Drawing' } : null })); await wait(80) }
   await go('peer-0001'); await go('peer-0001', false); await go('peer-0002')
   const said = async (id: number) => (await b.call('GET', `/conversations/${id}/messages`)).body.map((m: any) => [m.userId, m.body])
   assert.deepEqual(await said(chat), [[boss.id, 'I’m live on “Ours”: Drawing']])
-  assert.deepEqual(await said((await b.call('GET', '/social')).body.deskChats[0].id), [[boss.id, 'I’m live: Drawing']])
   ws.close()
 })

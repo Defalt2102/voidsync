@@ -15,7 +15,7 @@ export const newCode = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(
 export const idOf = (v: string) => parse(z.coerce.number().int().positive(), v)
 
 export type JointKind = (typeof JOINTS)[number]
-export const NOUN: Record<JointKind, string> = { list: 'checklist', room: 'watchroom', album: 'shared folder', drawing: 'drawing board', countdown: 'countdown', game: 'guessing game', desk: 'shared board', gallery: 'gallery', tier: 'tier list', duel: 'art duel' }
+export const NOUN: Record<JointKind, string> = { list: 'checklist', room: 'watchroom', album: 'shared folder', drawing: 'drawing board', countdown: 'countdown', game: 'guessing game', desk: 'shared board', gallery: 'gallery', tier: 'tier list' }
 export interface JointRow { id: number; name: string; code: string; owner_id: number | null; [column: string]: any }
 
 /** The one with this id, if this person is on it. */

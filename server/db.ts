@@ -1,4 +1,4 @@
-import { oneList } from './onelist.ts'
+import { asToday, oneList } from './onelist.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -190,7 +190,7 @@ export function openDb(path: string): DB {
       created INTEGER NOT NULL,
       PRIMARY KEY (album_id, key)
     );
-    ${['drawing', 'countdown', 'game', 'desk', 'gallery', 'tier', 'duel'].map(k => `CREATE TABLE IF NOT EXISTS ${k}s (
+    ${['drawing', 'countdown', 'game', 'desk', 'gallery', 'tier'].map(k => `CREATE TABLE IF NOT EXISTS ${k}s (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL, code TEXT NOT NULL UNIQUE,
       owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -213,13 +213,6 @@ export function openDb(path: string): DB {
       id TEXT NOT NULL, data TEXT NOT NULL, row TEXT, pos REAL NOT NULL,
       by INTEGER REFERENCES users(id) ON DELETE SET NULL,
       PRIMARY KEY (tier_id, id)
-    );
-    CREATE TABLE IF NOT EXISTS duel_pics (
-      duel_id INTEGER NOT NULL REFERENCES duels(id) ON DELETE CASCADE,
-      id TEXT NOT NULL, data TEXT NOT NULL,
-      by INTEGER REFERENCES users(id) ON DELETE SET NULL,
-      score REAL NOT NULL DEFAULT 1000, wins INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0,
-      PRIMARY KEY (duel_id, id)
     );
     CREATE TABLE IF NOT EXISTS watched (
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -316,13 +309,12 @@ export function openDb(path: string): DB {
   add('countdowns', { at: 'INTEGER', yearly: 'INTEGER NOT NULL DEFAULT 0' })
   // Which block a gallery belongs to, on which shared board (none for people's own), and since when that block is gone.
   add('gallerys', { block: 'TEXT', desk_id: 'INTEGER REFERENCES desks(id) ON DELETE CASCADE', gone: 'INTEGER' })
-  // The chat of a shared board. Its people are always those on the board, see desks.ts.
+  // `desk_id`: chats shared boards had until 1.85. What was written there is kept, but nothing shows it.
   // `closed` groups: only the owner adds people. `code` lets others join.
   add('conversations', { desk_id: 'INTEGER REFERENCES desks(id) ON DELETE CASCADE', code: 'TEXT', closed: 'INTEGER NOT NULL DEFAULT 0' })
   add('files', { gallery_id: 'INTEGER REFERENCES gallerys(id) ON DELETE CASCADE', room_id: 'INTEGER REFERENCES rooms(id) ON DELETE CASCADE', /* `back` for a background, `sticker` for a sticker. */ role: 'TEXT' })
   add('games', { state: 'TEXT' })
   add('tiers', { rows: 'TEXT' })
-  add('duels', { state: 'TEXT' })
   add('members', { favorite: 'INTEGER NOT NULL DEFAULT 0', muted: 'INTEGER NOT NULL DEFAULT 0' })
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_discord ON users(discord_id)')
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS rooms_desk ON rooms(desk_id)')
@@ -332,7 +324,7 @@ export function openDb(path: string): DB {
   db.exec('CREATE TABLE IF NOT EXISTS discord_pals (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, other INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (user_id, other))')
   // Finding words in chats: capitals and accents don't matter, and emotes count as their names.
   db.function('holds', { deterministic: true }, (text: any, q: any) => (text && fold(inWords(String(text))).includes(String(q)) ? 1 : 0))
-  tx(db, () => oneList(db))
+  tx(db, () => { oneList(db); asToday(db) })
   return db
 }
 

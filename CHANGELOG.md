@@ -1,5 +1,25 @@
 # Patch notes
 
+## 1.85.0 (December 26, 2026)
+<!-- tags: Fewer blocks, Only you, Calendar, Anime Watchlist -->
+
+### Fewer blocks, same things
+- **What belongs together is one block now.** Blocks on your boards and in your templates were changed over by themselves, and kept their place, name and settings
+- **Calendar** takes Google, Apple and Outlook, also several at once
+- **Watchroom** has “Only you” right below it in the menu. That’s the video player: a plain one, with a list of its own. On a shared board everyone has their own video there
+- **Twitch and YouTube** is the new name of the streams block. What your channels have planned is a page in it, with the reminders
+- **Anime Watchlist** is the new name of the watchlist, and the season chart is a page in it
+
+### Gone
+- **Shared-Chat, Art duel, GitHub, Clock and Patch notes** are no longer blocks. To talk about a shared board, make a group chat. The patch notes are still in your settings, under “See what’s new”
+
+### Everything else
+- **The block menu is shorter** and finds blocks by more words, such as “movie” or “season”
+- **Art of a show:** with an arrow from the Anime Watchlist to an art block, it’s now also in the menu of each show
+
+### Bugfixes
+- The bell on covers in the season chart was cut off at the edge
+
 ## 1.84.0 (December 26, 2026)
 <!-- tags: Send from Discord, Linked channels, Faster pictures -->
 

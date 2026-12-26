@@ -1,9 +1,9 @@
 /**
  * Watchroom: a link at the top, the picture with its own bar and light around it, what's on, and a chat beside it.
- * The parts are in room/. Steering the players is in lib/together.ts and lib/players.ts.
+ * The parts are in room/. For “Only you” there's a plain player instead, room/Solo.tsx. Steering the players is in lib/together.ts and lib/players.ts.
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { Focus, Link2, ListPlus, MessagesSquare, Minimize2, Play, Settings2, SkipForward, Square, Sun, TvMinimalPlay, UserPlus, X } from 'lucide-react'
+import { Focus, Link2, ListPlus, MessagesSquare, Minimize2, Play, Settings2, SkipForward, Square, Sun, TvMinimalPlay, UserPlus, UserRound, X } from 'lucide-react'
 import type { Room, RoomVideo } from '../../../shared/types.ts'
 import { Manage, Name, Share, Start, type Kit } from '../components/Joint.tsx'
 import { Avatar, IconButton, Segmented, Toggle } from '../components/ui.tsx'
@@ -24,6 +24,7 @@ import { jump, toggle, whereIs } from './room/Controls.tsx'
 import { parseShow } from './room/links.ts'
 import type { Remote } from './room/Playing.tsx'
 import { prefer, usePrefs } from './room/prefs.ts'
+import { Solo, SoloSettings } from './room/Solo.tsx'
 import { Stage } from './room/Stage.tsx'
 import { Apart, openApart, Talk } from './room/Talk.tsx'
 import './room.css'
@@ -34,16 +35,21 @@ const kit: Kit<Room> = {
   create: name => createRoom(name), join: joinRoom, outgoing: room => ({ room }),
 }
 const useWatchrooms = () => { const all = useRooms(s => s.rooms); return Object.fromEntries(Object.entries(all).filter(([, r]) => !r.radio)) }
-export function View({ block, config, setConfig }: BlockProps) {
+export function View({ block, config, setConfig }: BlockProps) { return config.solo ? <Solo config={config} setConfig={setConfig} /> : <Together block={block} config={config} setConfig={setConfig} /> }
+function Together({ block, config, setConfig }: BlockProps) {
   const room = useRooms(s => s.rooms[config.room]), all = useWatchrooms(), loaded = useRooms(s => s.loaded)
   useEffect(needRooms, [])
   if (!loaded) return null
   if (room) return <Inside key={room.id} room={room} blockId={block.id} />
-  return <div className="scroll pad"><Start kit={kit} mine={all} gone={!!config.room} onPick={room => setConfig({ room })} /></div>
+  return <div className="scroll pad"><Start kit={kit} mine={all} gone={!!config.room} onPick={room => setConfig({ room })} />
+    <button type="button" className="btn ghost only-you" onClick={() => setConfig({ solo: true })}><UserRound size={16} />Only you: watch on your own</button></div>
 }
-export function Settings({ config, setConfig }: BlockProps) {
-  const all = useWatchrooms()
-  return <Manage kit={kit} mine={all} id={config.room} onPick={room => setConfig({ room })} />
+export function Settings(props: BlockProps) {
+  const all = useWatchrooms(), { config, setConfig } = props
+  return <>
+    <div className="field"><span className="label">Who’s watching</span><Segmented label="Who’s watching" value={config.solo ? 'me' : 'all'} onChange={v => setConfig({ solo: v === 'me' })} options={[['all', 'With friends'], ['me', 'Only you']]} /></div>
+    {config.solo ? <SoloSettings config={config} setConfig={setConfig} /> : <Manage kit={kit} mine={all} id={config.room} onPick={room => setConfig({ room })} />}
+  </>
 }
 
 /** From here on there's room for the chat without asking. Lower blocks can have it beside the picture a little earlier. */

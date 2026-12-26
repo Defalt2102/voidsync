@@ -1,28 +1,27 @@
-/** Season chart: every anime of a season. One click puts a show on the watchlist. */
+/** The “Season” page of the Anime Watchlist: every anime of a season. One click puts a show on the watchlist. */
 import { useEffect, useMemo, useState } from 'react'
 import { Bell, BellRing, Bookmark, ChevronLeft, ChevronRight, Clapperboard, ExternalLink, Images, Search, Star } from 'lucide-react'
-import { IconButton } from '../components/ui.tsx'
-import { errorText } from '../lib/api.ts'
-import { openWindow } from '../lib/inside.ts'
-import { copyItem, offer, type Item } from '../lib/menu.ts'
-import { seasonAt, seasonShows, type Airing } from '../lib/releases.ts'
-import { relative, useNow } from '../lib/time.ts'
-import { addBlock, flyTo, seek } from '../state/board.ts'
-import { showGoesOn, useWired } from '../state/wires.ts'
-import { toast } from '../state/ui.ts'
-import { dropWatched, needWatchlist, setWatched, useWatchlist } from '../state/watchlist.ts'
-import type { BlockProps } from './registry.ts'
+import { IconButton } from '../../components/ui.tsx'
+import { errorText } from '../../lib/api.ts'
+import { openWindow } from '../../lib/inside.ts'
+import { copyItem, offer, type Item } from '../../lib/menu.ts'
+import { seasonAt, seasonShows, type Airing } from '../../lib/releases.ts'
+import { relative, useNow } from '../../lib/time.ts'
+import { showGoesOn, useWired } from '../../state/wires.ts'
+import { toast } from '../../state/ui.ts'
+import { dropWatched, needWatchlist, setWatched, useWatchlist } from '../../state/watchlist.ts'
+import type { BlockProps } from '../registry.ts'
 import './season.css'
 
 const KINDS: Record<string, [string, (s: Airing) => boolean]> = { all: ['Everything', () => true], new: ['New series', s => !s.going && /^(TV|ONA|TV_SHORT)$/.test(s.format)], going: ['Still running', s => s.going], films: ['Films', s => s.format === 'MOVIE'], other: ['Specials', s => /^(OVA|SPECIAL|MUSIC)$/.test(s.format)] }
 const SORTS: Record<string, [string, (a: Airing, b: Airing) => number]> = { popular: ['Most watched', (a, b) => b.fans - a.fans], score: ['Best rated', (a, b) => b.score - a.score || b.fans - a.fans], next: ['Next episode', (a, b) => (a.next?.at ?? Infinity) - (b.next?.at ?? Infinity) || b.fans - a.fans], name: ['By name', (a, b) => a.title.localeCompare(b.title)] }
 const FORMATS: Record<string, string> = { TV: 'Series', TV_SHORT: 'Short series', MOVIE: 'Film', SPECIAL: 'Special', OVA: 'OVA', ONA: 'Web series', MUSIC: 'Music' }
-/** Under "Watching", and to the block that shows it. */
-function follow(s: Airing) {
+/** Under "Watching". `show` goes there. */
+function follow(s: Airing, show: () => void) {
   setWatched(s, { state: 'watching' })
-  toast(`“${s.title}” is on your watchlist.`, { label: 'Show', run: () => { const b = seek(b => b.type === 'watchlist'); if (b) flyTo(b); else addBlock('watchlist') } })
+  toast(`“${s.title}” is on your watchlist.`, { label: 'Show', run: show })
 }
-export function View({ block, config, setConfig }: BlockProps) {
+export function Season({ block, config, setConfig }: BlockProps) {
   const wired = useWired(block.id, 'show')
   const [off, setOff] = useState(0), [state, set] = useState<{ off: number; list: Airing[]; done: boolean } | null>(null), [error, setError] = useState(''), [q, setQ] = useState(''), [again, setAgain] = useState(0), now = useNow(), season = seasonAt(now, off), key = `${season.name} ${season.year}`
   const watch = useWatchlist(s => s.items)
@@ -38,7 +37,7 @@ export function View({ block, config, setConfig }: BlockProps) {
   const kind = KINDS[config.kind] ? config.kind : 'all', sort = SORTS[config.sort] ? config.sort : 'popular', list = state?.off === off ? state.list : null, word = q.trim().toLowerCase()
   const shown = useMemo(() => list?.filter(s => KINDS[kind][1](s) && (!word || `${s.title} ${s.studio} ${s.genres.join(' ')}`.toLowerCase().includes(word))).sort(SORTS[sort][1]) ?? [], [list, kind, sort, word])
   const card = (s: Airing) => {
-    const saved = watch[s.id], tracked = saved?.state === 'watching', planned = saved?.state === 'planned', toggle = () => (tracked ? dropWatched(saved) : follow(s)), where: Item[] = s.watch.map(w => ({ label: w.site, run: () => openWindow(w.url) }))
+    const saved = watch[s.id], tracked = saved?.state === 'watching', planned = saved?.state === 'planned', toggle = () => (tracked ? dropWatched(saved) : follow(s, () => setConfig({ tab: 'watching' }))), where: Item[] = s.watch.map(w => ({ label: w.site, run: () => openWindow(w.url) }))
     return (
       <article key={s.id} className={tracked ? 'on' : ''} onContextMenu={e => offer(e, [wired && { label: 'Show art of it', icon: Images, run: () => showGoesOn(block.id, s) }, { label: tracked ? 'Take off the watchlist' : 'Watch it', icon: Bell, run: toggle }, where.length > 0 && { label: 'Watch on', icon: ExternalLink, more: where }, { label: 'Open on AniList', icon: ExternalLink, run: () => openWindow(`https://anilist.co/anime/${s.id}`) }, copyItem('Copy the title', s.title)])}>
         <button type="button" className="cover" aria-pressed={tracked} aria-label={`${tracked ? 'Stop watching' : 'Watch'} ${s.title}`} title={tracked ? 'You’re watching this. Click to take it off your watchlist' : 'Put it under Watching on your watchlist'} onClick={toggle}>
@@ -61,7 +60,4 @@ export function View({ block, config, setConfig }: BlockProps) {
       </div>
     </div>
   )
-}
-export function Settings() {
-  return <p className="dim">Click a show and it’s on your watchlist under “Watching”, which tells you when episodes come out. The bookmark puts it under “Planned”. Everything comes from AniList; dates are for the first broadcast in Japan.</p>
 }

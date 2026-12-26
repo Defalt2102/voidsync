@@ -9,7 +9,6 @@ import { auth } from './auth.ts'
 import { board } from './board.ts'
 import { countdowns } from './countdowns.ts'
 import { desks } from './desks.ts'
-import { duels } from './duels.ts'
 import { suggestions } from './suggestions.ts'
 import { wires } from './wires.ts'
 import { templates } from './templates.ts'
@@ -88,7 +87,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
         imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
         mediaSrc: ["'self'", 'blob:', 'https:'],
         fontSrc: ["'self'", 'data:'],
-        connectSrc: ["'self'", 'ws:', 'wss:', 'https://api.klipy.com', /* Internet radio stations. */ 'https://*.api.radio-browser.info', 'https://danbooru.donmai.us', /* Videos, see web/public/sw.js. */ 'https://cdn.donmai.us', 'https://*.gelbooru.com', 'https://graphql.anilist.co', 'https://api.github.com', /* Free games and events in games, see web/src/lib/games.ts. */ 'https://www.gamerpower.com', 'https://api.ennead.cc', /* Titles of videos in a playlist. */ 'https://www.youtube-nocookie.com', 'https://accounts.spotify.com', 'https://api.spotify.com', 'https://open.spotify.com'],
+        connectSrc: ["'self'", 'ws:', 'wss:', 'https://api.klipy.com', /* Internet radio stations. */ 'https://*.api.radio-browser.info', 'https://danbooru.donmai.us', /* Videos, see web/public/sw.js. */ 'https://cdn.donmai.us', 'https://*.gelbooru.com', 'https://graphql.anilist.co', /* Free games and events in games, see web/src/lib/games.ts. */ 'https://www.gamerpower.com', 'https://api.ennead.cc', /* Titles of videos in a playlist. */ 'https://www.youtube-nocookie.com', 'https://accounts.spotify.com', 'https://api.spotify.com', 'https://open.spotify.com'],
         frameSrc: ['https://www.youtube-nocookie.com', 'https://player.twitch.tv', 'https://clips.twitch.tv', 'https://player.kick.com', 'https://player.vimeo.com', 'https://player.bilibili.com', 'https://embed.nicovideo.jp', 'https://syndication.twitter.com', 'https://platform.twitter.com', 'https://x.com', 'https://w.soundcloud.com', 'https://open.spotify.com', 'https://sdk.scdn.co'],
         objectSrc: ["'none'"], baseUri: ["'self'"], /* The form that makes the app for suggestions, see issues.ts. */ formAction: ["'self'", 'https://github.com'], frameAncestors: ["'none'"],
       },
@@ -133,7 +132,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   // Before the guard: what has a key of its own comes from an extension, not from a page.
   api.use(express.json({ limit: '300kb' }), carriers.door, csrfGuard, boss.gate, router, visitors.open)
   seeing(db, hub)
-  api.use(requireUser, boss.router, visitors.router, program.router, tracker.router, fresh.router, bots.router, bridges.router, pushes.router, bell.router, board(db, hub, uploads), uploads.router, social(db, hub, uploads, boss.discordFriends), gifs(db, hub), captures(db, hub), carriers.router, finance(db, hub), calendars(o.calendarFetch), outside(), lists(db, hub), rooms(db, hub, uploads), stations(db, !!o.stations || (!o.demo && process.env.RELAY !== '0'), o.stations), finder.router, roomChat(db, hub, uploads), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), themes(db, hub), stickers(db, hub, uploads), guides.router, streams(db, hub), tiers(db, hub), duels(db, hub), watchlist(db, hub), suggestions(db, hub, join(data, 'suggestions.jsonl'), tracker), activity(db, hub), people(db, hub), emoji.router, discord(db, hub, changed, boss.discordFriends).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify, () => !!boss.youtube(), boss.discordFriends, menu.app), ...(relaying(feeds) ? [relay()] : []))
+  api.use(requireUser, boss.router, visitors.router, program.router, tracker.router, fresh.router, bots.router, bridges.router, pushes.router, bell.router, board(db, hub, uploads), uploads.router, social(db, hub, uploads, boss.discordFriends), gifs(db, hub), captures(db, hub), carriers.router, finance(db, hub), calendars(o.calendarFetch), outside(), lists(db, hub), rooms(db, hub, uploads), stations(db, !!o.stations || (!o.demo && process.env.RELAY !== '0'), o.stations), finder.router, roomChat(db, hub, uploads), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), themes(db, hub), stickers(db, hub, uploads), guides.router, streams(db, hub), tiers(db, hub), watchlist(db, hub), suggestions(db, hub, join(data, 'suggestions.jsonl'), tracker), activity(db, hub), people(db, hub), emoji.router, discord(db, hub, changed, boss.discordFriends).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify, () => !!boss.youtube(), boss.discordFriends, menu.app), ...(relaying(feeds) ? [relay()] : []))
   // For what happens for everyone at once, such as slideshows on shared boards.
   api.get('/clock', (_req, res) => { res.json({ now: Date.now() }) })
   api.use(() => { throw new HttpError(404, 'There’s nothing at this address.') })

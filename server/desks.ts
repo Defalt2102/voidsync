@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { jointOf, common, withChanges } from '../shared/own.ts'
 import { merge } from '../shared/merge.ts'
 import type { Block, Desk } from '../shared/types.ts'
-import { block, MAX_BLOCKS } from './board.ts'
+import { block, blocks, MAX_BLOCKS } from './board.ts'
 import { tx, type DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
 import type { Hub } from './hub.ts'
@@ -23,30 +23,11 @@ export function desks(db: DB, hub: Hub) {
     // Someone who can't have more of them doesn't get this one.
     for (const p of people) try { hub.adders[it[0]]?.(it[1], p) } catch { /* the block says so */ }
   }
-  const chatting = (id: number) => !!db.prepare("SELECT 1 FROM desk_blocks WHERE desk_id = ? AND json_extract(data, '$.type') = 'deskchat'").get(id)
-  /**
-   * The board's own chat (block `deskchat`): one conversation, whose people are always exactly those on the board.
-   * It's made when the block is first placed, and stays while the board does, so the block can come back with everything in it.
-   */
-  function seat(desk: number, make = false) {
-    const on = jointPeople(db, 'desk', desk)
-    if (!on.length) return
-    if (make) db.prepare("INSERT OR IGNORE INTO conversations (type, desk_id, created) VALUES ('desk', ?, ?)").run(desk, Date.now())
-    const c = db.prepare('SELECT id FROM conversations WHERE desk_id = ?').get(desk) as any
-    if (!c) return
-    tx(db, () => {
-      db.prepare('DELETE FROM members WHERE conversation_id = ? AND user_id NOT IN (SELECT user_id FROM desk_members WHERE desk_id = ?)').run(c.id, desk)
-      // Newcomers can read back, but don't start with a wall of unread messages.
-      const add = db.prepare('INSERT OR IGNORE INTO members (conversation_id, user_id, last_read) VALUES (?1, ?2, (SELECT coalesce(max(id), 0) FROM messages WHERE conversation_id = ?1))')
-      for (const u of on) add.run(c.id, u)
-    })
-    hub.send(on, { t: 'social', only: 'chats' })
-  }
   const { router: r, people } = joint<Desk>(db, hub, 'desk', {
     full: (base, d) => ({ ...base, blocks: (db.prepare('SELECT count(*) n FROM desk_blocks WHERE desk_id = ?').get(d.id) as any).n }),
     event: desk => ({ t: 'desk', desk }), gone: id => ({ t: 'desk-gone', id }),
-    joined: (id, user) => { for (const row of db.prepare('SELECT data, by FROM desk_blocks WHERE desk_id = ? AND by IS NOT NULL').all(id) as any[]) open(JSON.parse(row.data), row.by, [user]); hub.deskPeople(id); seat(id); hub.deskRadio(id); hub.circlesChanged() },
-    left: (id, user) => { hub.deskPeople(id); seat(id); hub.deskRadio(id); hub.circlesChanged(); hub.send([user], { t: 'social', only: 'chats' }) },
+    joined: (id, user) => { for (const row of db.prepare('SELECT data, by FROM desk_blocks WHERE desk_id = ? AND by IS NOT NULL').all(id) as any[]) open(JSON.parse(row.data), row.by, [user]); hub.deskPeople(id); hub.deskRadio(id); hub.circlesChanged() },
+    left: (id, user) => { hub.deskPeople(id); hub.deskRadio(id); hub.circlesChanged() },
   })
   const limit = rateLimiter(600, 60_000, 'That’s a lot of changes at once. Wait a moment and try again.')
 
@@ -57,10 +38,10 @@ export function desks(db: DB, hub: Hub) {
   r.get('/desks/:id/blocks', (req, res) => { res.json(blocksOf(jointFor(db, 'desk', idOf(req.params.id), req.user.id).id)) })
   r.patch('/desks/:id/blocks', (req, res) => {
     const me = req.user.id, d = jointFor(db, 'desk', idOf(req.params.id), me), values = z.record(z.string().max(40), z.unknown()), id = z.string().min(1).max(40)
-    const patch = parse(z.object({ add: z.array(block).max(MAX_BLOCKS), change: z.array(z.object({ id, top: values, config: values })).max(MAX_BLOCKS), remove: z.array(id).max(MAX_BLOCKS) }), req.body)
+    const patch = parse(z.object({ add: blocks(z.array(block).max(MAX_BLOCKS)), change: z.array(z.object({ id, top: values, config: values })).max(MAX_BLOCKS), remove: z.array(id).max(MAX_BLOCKS) }), req.body)
     limit(String(me))
     if (patch.add.some(b => b.type === 'bot')) throw new HttpError(400, 'A Discord bot connection can’t be on a shared board.')
-    const find = db.prepare('SELECT data FROM desk_blocks WHERE desk_id = ? AND id = ?'), placed: Block[] = [], talked = chatting(d.id)
+    const find = db.prepare('SELECT data FROM desk_blocks WHERE desk_id = ? AND id = ?'), placed: Block[] = []
     const upsert = tx(db, () => {
       for (const x of patch.remove) db.prepare('DELETE FROM desk_blocks WHERE desk_id = ? AND id = ?').run(d.id, x)
       const now = [...patch.add.map(b => [null, b as Block] as const), ...patch.change.flatMap(c => {
@@ -87,7 +68,6 @@ export function desks(db: DB, hub: Hub) {
     })
     const on = people(d.id)
     for (const b of placed) open(b, me, on)
-    if (chatting(d.id) !== talked) seat(d.id, true)
     if (upsert.some(b => b.type === 'radio' && !b.config.room)) hub.deskRadio(d.id, true)
     // A gallery or frame placed here becomes everyone's, or a copy of it does.
     for (const b of placed) if (jointOf(b)?.[0] === 'gallery') try {

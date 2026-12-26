@@ -4,7 +4,7 @@ import type { DB } from './db.ts'
 import type { Me, Share, User } from '../shared/types.ts'
 
 /** What people can own together (joint.ts). The tables are named after these: `lists` and `list_members`, and so on. */
-export const JOINTS = ['list', 'room', 'album', 'drawing', 'countdown', 'game', 'desk', 'gallery', 'tier', 'duel'] as const
+export const JOINTS = ['list', 'room', 'album', 'drawing', 'countdown', 'game', 'desk', 'gallery', 'tier'] as const
 
 export const toUser = (r: any): User => ({
   id: r.id, username: r.username, displayName: r.display_name, hue: r.hue,
@@ -21,7 +21,7 @@ export function elsewhere(db: DB): number {
 }
 export const findUser = (db: DB, id: number) => db.prepare('SELECT * FROM users WHERE id = ?').get(id) as any
 
-/** Who sees whether someone is here: friends, and everyone in the same group chat or Shared-Chat, unless one of them blocked the other. */
+/** Who sees whether someone is here: friends, and everyone in the same group chat, unless one of them blocked the other. */
 export const watcherIds = (db: DB, id: number): number[] => (db.prepare(`
   SELECT id FROM (SELECT addressee id FROM friendships WHERE requester = ?1 AND accepted = 1 UNION SELECT requester FROM friendships WHERE addressee = ?1 AND accepted = 1
   UNION SELECT b.user_id FROM members a JOIN conversations c ON c.id = a.conversation_id AND c.type != 'dm' JOIN members b ON b.conversation_id = c.id WHERE a.user_id = ?1 AND b.user_id != ?1)

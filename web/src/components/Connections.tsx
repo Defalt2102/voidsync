@@ -33,9 +33,9 @@ function Guide({ about, close }: { about: string | null; close: () => void }) {
   const blocks = useBoard(s => s.blocks), shared = !!deskId(useBoard(s => s.board)), admin = useSession(s => !!s.me!.admin), it = about ? blocks[about] : undefined
   const [q, setQ] = useState(''), [topic, setTopic] = useState<Topic | 'all'>('all'), [open, setOpen] = useState<string | null>(null)
   const all = useMemo(() => {
-    // Each board has its own kinds of chats, and some blocks are only for admins.
+    // What a chat does only concerns whoever is in it, so not on shared boards. Some blocks are only for admins.
     const may = new Set<BlockType>([...offered(), ...Object.values(blocks).map(b => b.type)])
-    const here = (types: BlockType[]) => types.filter(t => may.has(t) && t !== (shared ? 'chat' : 'deskchat'))
+    const here = (types: BlockType[]) => types.filter(t => may.has(t) && !(shared && t === 'chat'))
     return WIRES.filter(w => admin || !w.admin).map(w => ({ w, from: here(w.from), to: here(w.to) })).filter(x => x.from.length && x.to.length)
   }, [blocks, shared, admin])
   const words = fold(q.trim()).split(/\s+/).filter(Boolean), topics = (Object.keys(TOPICS) as Topic[]).filter(t => all.some(x => x.w.topic === t))
@@ -83,7 +83,7 @@ function Make({ w, from, to, it, done }: { w: Wire; from: BlockType[]; to: Block
   const blocks = useBoard(s => s.blocks), chats = useChats(), may = offered()
   const choices = (types: BlockType[]) => (it && types.length === 1 && types[0] === it.type ? [{ id: it.id, name: nameOf(it) }] : [
     ...Object.values(blocks).filter(b => types.includes(b.type) && !b.config.pin).sort((a, b) => b.z - a.z).map(b => ({ id: b.id, name: nameOf(b) })),
-    ...types.filter(t => may.includes(t) && !(t === 'deskchat' && Object.values(blocks).some(b => b.type === t))).map(t => ({ id: `+${t}`, name: `New: ${meta[t].name}` }))])
+    ...types.filter(t => may.includes(t)).map(t => ({ id: `+${t}`, name: `New: ${meta[t].name}` }))])
   const kind = (id: string) => (id[0] === '+' ? id.slice(1) : blocks[id]?.type), starts = choices(from), ends = choices(to)
   // First what's there and isn't connected yet.
   const free = (a: string, b: string) => kind(a) !== kind(b) && !done.includes(`${a}>${b}`)

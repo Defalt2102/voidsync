@@ -47,7 +47,7 @@ import { loadLibrary } from './state/library.ts'
 import { loadNotices, useNotices } from './state/notices.ts'
 import { useRadio } from './state/radio.ts'
 import { boot, useSession, worn } from './state/session.ts'
-import { loadSocial, useDeskUnread, useUnread } from './state/social.ts'
+import { loadSocial, useUnread } from './state/social.ts'
 import { toast } from './state/ui.ts'
 
 const StreamPip = lazy(() => part(() => import('./components/StreamPip.tsx')))
@@ -63,7 +63,7 @@ function Places() { useLooking(); return usePhone() ? <Phone /> : <Boards /> }
 export function App() {
   const { ready, error, closed } = useSession()
   const id = useSession(s => (s.me?.mustChange ? undefined : s.me?.id)), choosing = useSession(s => s.me?.mustChange)
-  const unread = useUnread() + useDeskUnread()
+  const unread = useUnread()
   // Requests and pings in chats are counted already. The icon of the app shows it all.
   const waiting = unread + useNotices(s => s.list.filter(n => !n.seen && !['request', 'ping'].includes(n.kind)).length)
   useEffect(() => { void (waiting && id ? navigator.setAppBadge?.(waiting) : navigator.clearAppBadge?.())?.catch(() => {}) }, [waiting, id])
