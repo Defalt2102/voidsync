@@ -1,0 +1,19 @@
+.shared-media { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; container-type: inline-size; background: var(--surface); animation: fade .18s }
+.shared-media .kinds { flex: none; display: flex; align-items: center; gap: 4px; padding: 7px 10px 3px 8px }
+.shared-media .kinds .tabs { flex: 1; padding: 0; border: 0 }
+.shared-media > .scroll { flex: 1; min-height: 0; height: auto; padding: 0 12px 14px; outline: none }
+.shared-media h4 { position: sticky; top: 0; z-index: 3; width: fit-content; margin: 6px 0 6px -4px; padding: 4px 11px; border-radius: 99px; background: color-mix(in srgb, var(--surface) 90%, transparent); font-size: 13px; font-weight: 600 }
+.shared-media .wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 30cqi), 1fr)); gap: 6px }
+@container (min-width: 760px) { .shared-media .wall { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px } }
+.shared-media .one { position: relative; border-radius: 12px; overflow: hidden; animation: fade .3s }
+.shared-media .piece { border-radius: 0 }
+.shared-media .by-whom { position: absolute; inset: auto 0 0; display: flex; align-items: center; gap: 7px; padding: 22px 9px 8px; background: linear-gradient(#0000, #000c); color: #fff; font-size: 12.5px; text-align: left; opacity: 0; translate: 0 5px; transition: opacity .2s, translate .25s var(--ease) }
+.shared-media .one:is(:hover, :focus-within) .by-whom { opacity: 1; translate: 0 }
+.shared-media .by-whom span:not(.avatar) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600 }
+.shared-media .by-whom:hover span:not(.avatar) { text-decoration: underline }
+.shared-media .by-whom time { flex: none; opacity: .8 }
+/* Without a pointer to hover with, it's in the menu that opens on holding a picture. */
+@media (hover: none) { .shared-media .by-whom { display: none } }
+.shared-media .none, .shared-media .error { padding: 60px 18px; text-align: center }
+.shared-media .end { height: 1px }
+.app-mode .shared-media { background: var(--void) }

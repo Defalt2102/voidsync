@@ -217,6 +217,14 @@ test('several pictures in one message: all or none are taken, and they go with i
   assert.equal(status, 201)
   assert.deepEqual(body.attachment.items.map((i: any) => [i.kind, i.src, !!i.explicit]), [['image', `/api/files/${one}`, true], ['image', `/api/files/${two}`, false]])
   assert.equal((await b.call('GET', `/conversations/${chat}/find?what=media`)).body.length, 1)
+  // A video among pictures counts for both, a title that only looks like one doesn't.
+  const kinds = async () => Promise.all(['pictures', 'videos', 'gifs'].map(w => b.call('GET', `/conversations/${chat}/find?what=${w}`).then(r => r.body.length)))
+  assert.deepEqual(await kinds(), [1, 0, 0])
+  const art = { key: 'danbooru:9', source: 'danbooru', title: '"video":"http://x"', artist: '', artistKey: '', tags: [], thumb: 'https://cdn.donmai.us/a.jpg', full: 'https://cdn.donmai.us/b.jpg', w: 10, h: 10, url: 'https://danbooru.donmai.us/posts/9', createdAt: '' }
+  assert.equal((await a.call('POST', `/conversations/${chat}/messages`, { attachment: { art } })).status, 201)
+  assert.deepEqual(await kinds(), [2, 0, 0])
+  assert.equal((await a.call('POST', `/conversations/${chat}/messages`, { attachment: { art: { ...art, video: 'https://cdn.donmai.us/c.mp4' } } })).status, 201)
+  assert.deepEqual(await kinds(), [3, 1, 0])
   assert.equal((await a.call('DELETE', `/conversations/${chat}/messages/${body.id}`)).status, 204)
   await new Promise(r => setTimeout(r, 50))
   assert.deepEqual(await Promise.all([one, two].map(id => raw(b, 'GET', `/files/${id}`).then(r => r.status))), [404, 404])

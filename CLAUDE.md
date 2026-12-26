@@ -90,6 +90,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | One message: replies, reactions, deleting, the row of buttons under media (`MediaActions` in `Attachment.tsx`) | `web/src/blocks/chat/Message.tsx`, `Thread.tsx` (jumping to a reply), `server/social.ts` |
 | Several pictures in one message (`stack`), pictures that stay on their website (`away`): server / how they're tiled | `server/stack.ts` / `chat/Stack.tsx` |
 | Times and days in chats / who reacted / the small cards while pointing at something (`hinting`, use it instead of `title` where it matters) | `chat/When.tsx` / `chat/Reacted.tsx` / `web/src/components/Hint.tsx` |
+| A group's “Media” page: every picture, video and GIF, by month | `chat/Media.tsx`, `find` with `what` in `server/social.ts` |
 | Editing, polls / search and shared media / pins, new-messages line / muting | `chat/Composer.tsx`, `chat/Poll.tsx` / `chat/Finder.tsx` / `chat/Thread.tsx` / `chat/mute.ts`, `loud` in `web/src/state/social.ts` |
 | The star on artworks, holding it to pick a folder | `web/src/components/SaveButton.tsx`, `folderItem` in `web/src/lib/menu.ts` |
 | The star on pictures of galleries and frames. People's own ones have the source `own`: only their owner can load them, so keep them out of everything shared (`fromSite`) / their files, copied for the collection (tested in `test/star.test.ts`) | `web/src/lib/star.ts`, `PicStar` in `gallery/Tile.tsx`, `starsIn` in `web/src/lib/drag.ts` / `adopt` in `server/board.ts`, `collect` in `server/files.ts` |

@@ -2,6 +2,9 @@
 
 ## Next
 
+### Chat
+- **Groups have a “Media” page,** next to their name: every picture sent there, by month, and videos and GIFs. Click one to see it large, or go to its message
+
 ### Application mode
 - **Switching is a flight through a black hole.** A small galaxy opens over the page, you fall through its middle, and the other look comes towards you. It’s much smoother than the torn pieces before
 

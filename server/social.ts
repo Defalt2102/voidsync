@@ -425,10 +425,12 @@ export function social(db: DB, hub: Hub, files: Pick<ReturnType<typeof import('.
   // Words, or everything of a kind. Newest first.
   r.get('/conversations/:id/find', (req, res) => {
     const c = membership(idOf(req.params.id), req.user.id)
-    const { q, what, before } = parse(z.object({ q: z.string().trim().max(100).default(''), what: z.enum(['all', 'media', 'links']).default('all'), before: z.coerce.number().int().positive().default(Number.MAX_SAFE_INTEGER) }), req.query)
+    const { q, what, before } = parse(z.object({ q: z.string().trim().max(100).default(''), what: z.enum(['all', 'media', 'links', 'pictures', 'videos', 'gifs']).default('all'), before: z.coerce.number().int().positive().default(Number.MAX_SAFE_INTEGER) }), req.query)
     if (!q && what === 'all') return void res.json([])
     limitFinds(String(req.user.id))
-    const kind = { all: '1', media: "json_extract(attachment, '$.kind') IN ('image', 'video', 'gif', 'art', 'stack')", links: "(body LIKE '%http://%' OR body LIKE '%https://%')" }[what]
+    const kind = { all: '1', media: "json_extract(attachment, '$.kind') IN ('image', 'video', 'gif', 'art', 'stack')", links: "(body LIKE '%http://%' OR body LIKE '%https://%')", pictures: "json_extract(attachment, '$.kind') IN ('image', 'art', 'stack')", gifs: "json_extract(attachment, '$.kind') = 'gif'",
+      // Also among several, and works from sites that move. Quotes inside of titles are escaped, so these only find real fields.
+      videos: "json_extract(attachment, '$.kind') IN ('video', 'art', 'stack') AND (attachment LIKE '%\"kind\":\"video\"%' OR attachment LIKE '%\"video\":\"http%')" }[what]
     const word = q ? "(holds(body, ?3) OR holds(json_extract(attachment, '$.title'), ?3) OR holds(json_extract(attachment, '$.options'), ?3))" : '?3 = ?3'
     res.json(toMessages(db, db.prepare(`SELECT * FROM messages WHERE conversation_id = ?1 AND id < ?2 AND ${kind} AND ${word} ORDER BY id DESC LIMIT 40`).all(c.id, before, fold(q))))
   })

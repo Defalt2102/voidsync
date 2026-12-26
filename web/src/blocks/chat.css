@@ -44,7 +44,7 @@ button.person:hover, .person.on { background: var(--raised) }
 .pick-friends .head { position: sticky; top: 0; z-index: 2; padding-bottom: 1px; background: var(--surface) }
 .pick-friends .chips { padding: 6px 12px; max-height: 84px; overflow-y: auto }
 .thread > header { display: flex; align-items: center; gap: 9px; padding: 6px 10px; min-height: 46px; border-bottom: 1px solid var(--line); flex: none }
-.thread > header > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.thread > header > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .thread > header .other { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; text-align: left; border-radius: 10px }
 .other > span { min-width: 0 }
 .other b, .other small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
@@ -54,6 +54,10 @@ button.person:hover, .person.on { background: var(--raised) }
 .thread > header .btn { font-size: 13px; padding: 5px 8px; gap: 4px }
 .thread > header .btn svg { transition: rotate .4s var(--spring) }
 .thread > header .btn.open svg:last-child { rotate: 180deg }
+/* The name leaves the room beside it to this one. */
+.thread > header .to-media { flex: none; margin-right: auto; color: var(--dim) } .thread > header .to-media:is(:hover, .on) { color: var(--ink) }
+.thread > header .to-media.on { background: color-mix(in srgb, var(--accent) 24%, transparent) } .thread > header .to-media.on svg { color: var(--accent) }
+.talk { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column }
 .messages { flex: 1; height: auto; padding: 12px; display: flex; flex-direction: column; gap: 2px }
 .messages > :first-child { margin-top: auto }
 .messages .day { align-self: center; color: var(--dim); font-size: 12px; padding: 10px 0 4px }
@@ -97,7 +101,9 @@ button.person:hover, .person.on { background: var(--raised) }
 .group-info input { flex: 1; min-width: 0 }
 .thread { position: relative; container: thread / inline-size }
 @container thread (width < 500px) {
-  .members .word { display: none }
+  .members .word, .thread > header .to-media svg { display: none }
+  /* It's in the menu, too, and the name needs the room. */
+  .thread > header:has(.to-media) { gap: 5px } .thread > header:has(.to-media) .star { display: none }
   .members .here::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; background: currentColor }
 }
 .people-title { padding: 14px 12px 6px; display: flex; gap: 6px }
