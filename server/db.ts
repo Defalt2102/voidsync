@@ -314,7 +314,7 @@ export function openDb(path: string): DB {
   add('countdowns', { at: 'INTEGER', yearly: 'INTEGER NOT NULL DEFAULT 0' })
   // Which block a gallery belongs to, on which shared board (none for people's own), and since when that block is gone.
   add('gallerys', { block: 'TEXT', desk_id: 'INTEGER REFERENCES desks(id) ON DELETE CASCADE', gone: 'INTEGER' })
-  // `desk_id`: chats shared boards had until 1.85. What was written there is kept, but nothing shows it.
+  // `desk_id`: chats shared boards had until 1.85. They're deleted when the server starts, see onelist.ts.
   // `closed` groups: only the owner adds people. `code` lets others join.
   add('conversations', { desk_id: 'INTEGER REFERENCES desks(id) ON DELETE CASCADE', code: 'TEXT', closed: 'INTEGER NOT NULL DEFAULT 0' })
   add('files', { gallery_id: 'INTEGER REFERENCES gallerys(id) ON DELETE CASCADE', room_id: 'INTEGER REFERENCES rooms(id) ON DELETE CASCADE', /* `back` for a background, `sticker` for a sticker. */ role: 'TEXT' })

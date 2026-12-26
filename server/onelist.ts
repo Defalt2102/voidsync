@@ -45,8 +45,10 @@ export function asToday(db: DB) {
     const b = today(JSON.parse(r.data))
     if (b) db.prepare(`UPDATE ${table} SET data = ? WHERE rowid = ?`).run(JSON.stringify(b), r.at); else db.prepare(`DELETE FROM ${table} WHERE rowid = ?`).run(r.at)
   }
-  // Shared-Chats: their messages stay in the database, but nobody is in there anymore.
-  db.exec('DELETE FROM members WHERE conversation_id IN (SELECT id FROM conversations WHERE desk_id IS NOT NULL)')
+  // Shared-Chats (the only chats with a `desk_id`) and art duels, with all that was in them. files.ts then removes the files nobody has anymore.
+  db.exec(`DELETE FROM notices WHERE go IN (SELECT 'chat:' || id FROM conversations WHERE desk_id IS NOT NULL);
+    DELETE FROM conversations WHERE desk_id IS NOT NULL;
+    DROP TABLE IF EXISTS duel_pics; DROP TABLE IF EXISTS duel_members; DROP TABLE IF EXISTS duels`)
   for (const t of db.prepare('SELECT id, data FROM templates').all() as any[]) {
     const now = JSON.stringify(allToday(JSON.parse(t.data)))
     // One that only had blocks which are gone would be empty.

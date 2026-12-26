@@ -31,7 +31,12 @@ test('old blocks become today’s, with what was in them', () => {
 test('on boards, shared boards and in templates, once the server starts', async () => {
   const file = join(mkdtempSync(join(tmpdir(), 'today-')), 'v.db'), db = openDb(file)
   db.exec(`INSERT INTO users (id, username, display_name, hue, pass, created) VALUES (1, 'ann', 'ann', 1, 'x', 0); INSERT INTO desks (id, name, code, owner_id, created) VALUES (1, 'Ours', 'AAAA', 1, 0);
-    INSERT INTO conversations (id, type, created, desk_id) VALUES (5, 'desk', 0, 1); INSERT INTO members (conversation_id, user_id, last_read) VALUES (5, 1, 0); INSERT INTO messages (conversation_id, user_id, body, created) VALUES (5, 1, 'kept', 0)`)
+    INSERT INTO conversations (id, type, created, desk_id) VALUES (5, 'desk', 0, 1); INSERT INTO members (conversation_id, user_id, last_read) VALUES (5, 1, 0); INSERT INTO messages (conversation_id, user_id, body, created) VALUES (5, 1, 'gone', 0);
+    INSERT INTO conversations (id, type, name, created) VALUES (6, 'group', 'Us', 0); INSERT INTO members (conversation_id, user_id, last_read) VALUES (6, 1, 0); INSERT INTO messages (conversation_id, user_id, body, created) VALUES (6, 1, 'kept', 0); INSERT INTO desks (id, name, code, owner_id, created, chat_id) VALUES (2, 'Us', 'BBBB', 1, 0, 6);
+    INSERT INTO files (id, user_id, conversation_id, type, size, w, h, used, created) VALUES ('old', 1, 5, 'image/png', 1, 1, 1, 1, 0), ('new', 1, 6, 'image/png', 1, 1, 1, 1, 0);
+    INSERT INTO notices (user_id, key, kind, what, text, go, created) VALUES (1, 'chat:5', 'ping', '', '', 'chat:5', 0), (1, 'chat:6', 'ping', '', '', 'chat:6', 0);
+    CREATE TABLE duels (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT); CREATE TABLE duel_members (duel_id INTEGER REFERENCES duels(id) ON DELETE CASCADE); CREATE TABLE duel_pics (duel_id INTEGER REFERENCES duels(id) ON DELETE CASCADE);
+    INSERT INTO duels VALUES (1, 'x'); INSERT INTO duel_members VALUES (1); INSERT INTO duel_pics VALUES (1)`)
   for (const b of old) { db.prepare('INSERT INTO blocks VALUES (1, ?, ?)').run(b.id, JSON.stringify(b)); db.prepare('INSERT INTO desk_blocks (desk_id, id, data) VALUES (1, ?, ?)').run(b.id, JSON.stringify(b)) }
   const put = db.prepare('INSERT INTO templates (user_id, name, code, data, created) VALUES (1, ?, ?, ?, 0)'); put.run('All', 'AAAA', JSON.stringify(old)); put.run('Clocks', 'BBBB', JSON.stringify([old.find(b => b.type === 'clock')]))
   db.close()
@@ -39,7 +44,10 @@ test('on boards, shared boards and in templates, once the server starts', async 
     const again = openDb(file), read = (sql: string) => (again.prepare(sql).all() as any[]).map(r => JSON.parse(r.data))
     assert.deepEqual(kinds(read('SELECT data FROM blocks')), wanted); assert.deepEqual(kinds(read('SELECT data FROM desk_blocks')), wanted)
     const templates = read('SELECT data FROM templates'); assert.equal(templates.length, 1); assert.deepEqual(kinds(templates[0]), wanted)
-    assert.equal((again.prepare('SELECT count(*) n FROM members').get() as any).n, 0); assert.equal((again.prepare('SELECT body FROM messages').get() as any).body, 'kept')
+    // Shared-Chats and duels are deleted for good. Group chats, also those with a board, stay as they are.
+    const all = (sql: string) => (again.prepare(sql).all() as any[]).map(r => r.v)
+    assert.deepEqual([all('SELECT body v FROM messages'), all('SELECT conversation_id v FROM members'), all('SELECT id v FROM files'), all('SELECT go v FROM notices'), all('SELECT id v FROM desks ORDER BY id')], [['kept'], [6], ['new'], ['chat:6'], [1, 2]])
+    assert.deepEqual(all("SELECT name v FROM sqlite_master WHERE name LIKE 'duel%'"), [])
     again.close()
   }
 })

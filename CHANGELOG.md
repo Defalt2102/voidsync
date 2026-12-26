@@ -1,5 +1,10 @@
 # Patch notes
 
+## Next
+
+### Bugfixes
+- What was written in Shared-Chats and the results of art duels, both gone since 1.85, are now deleted from the server for good
+
 ## 1.86.0 (December 26, 2026)
 <!-- tags: Application mode, Full profiles, Friend circles, Source finder, Group boards -->
 
