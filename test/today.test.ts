@@ -30,7 +30,7 @@ test('old blocks become today’s, with what was in them', () => {
 
 test('on boards, shared boards and in templates, once the server starts', async () => {
   const file = join(mkdtempSync(join(tmpdir(), 'today-')), 'v.db'), db = openDb(file)
-  db.exec(`INSERT INTO users (id, username, display_name, hue, pass, created) VALUES (1, 'ann', 'ann', 1, 'x', 0); INSERT INTO desks VALUES (1, 'Ours', 'AAAA', 1, 0);
+  db.exec(`INSERT INTO users (id, username, display_name, hue, pass, created) VALUES (1, 'ann', 'ann', 1, 'x', 0); INSERT INTO desks (id, name, code, owner_id, created) VALUES (1, 'Ours', 'AAAA', 1, 0);
     INSERT INTO conversations (id, type, created, desk_id) VALUES (5, 'desk', 0, 1); INSERT INTO members (conversation_id, user_id, last_read) VALUES (5, 1, 0); INSERT INTO messages (conversation_id, user_id, body, created) VALUES (5, 1, 'kept', 0)`)
   for (const b of old) { db.prepare('INSERT INTO blocks VALUES (1, ?, ?)').run(b.id, JSON.stringify(b)); db.prepare('INSERT INTO desk_blocks (desk_id, id, data) VALUES (1, ?, ?)').run(b.id, JSON.stringify(b)) }
   const put = db.prepare('INSERT INTO templates (user_id, name, code, data, created) VALUES (1, ?, ?, ?, 0)'); put.run('All', 'AAAA', JSON.stringify(old)); put.run('Clocks', 'BBBB', JSON.stringify([old.find(b => b.type === 'clock')]))

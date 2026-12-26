@@ -85,7 +85,7 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   }
 
   /** Streams the request body to disk, so big videos never sit in memory. With `from`, takes one that came in pieces. */
-  async function save(req: Request, o: { conversation: number | null; gallery?: number; room?: number; role?: 'back' | 'sticker'; max: number; type: RegExp; w: number; h: number; wrong: string; sound?: boolean }) {
+  async function save(req: Request, o: { conversation: number | null; gallery?: number; room?: number; role?: 'back' | 'sticker' | 'cover'; max: number; type: RegExp; w: number; h: number; wrong: string; sound?: boolean }) {
     ;(o.gallery || o.role === 'sticker' ? limitPics : limit)(String(req.user.id))
     const add = (id: string, type: string, size: number) => db.prepare('INSERT INTO files (id, user_id, conversation_id, gallery_id, room_id, role, used, type, size, w, h, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(id, req.user.id, o.conversation, o.gallery ?? null, o.room ?? null, o.role ?? null, o.role ? 1 : 0, type, size, o.w, o.h, Date.now())
@@ -173,7 +173,7 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     const f = db.prepare('SELECT * FROM files WHERE id = ?').get(id) as any
     // Avatars are for everyone signed in, shared files only for people in that chat.
     // Earlier avatars only for the person they show.
-    return !!f && !!(f.gallery_id ? jointPeople(db, 'gallery', f.gallery_id).includes(me) : f.room_id ? jointPeople(db, 'room', f.room_id).includes(me) : f.conversation_id ? memberIds(db, f.conversation_id).includes(me) : f.role === 'sticker' || f.user_id === me || (f.role === 'back' ? inTheme(id) : findUser(db, f.user_id).avatar === id))
+    return !!f && !!(f.gallery_id ? jointPeople(db, 'gallery', f.gallery_id).includes(me) : f.room_id ? jointPeople(db, 'room', f.room_id).includes(me) : f.conversation_id ? memberIds(db, f.conversation_id).includes(me) : f.role === 'sticker' || f.user_id === me || (f.role === 'back' ? inTheme(id) : f.role === 'cover' ? findUser(db, f.user_id).cover === id : findUser(db, f.user_id).avatar === id))
   }
   r.get('/files/:id', (req, res) => {
     const id = parse(z.string().regex(/^[0-9a-f]{32}$/), req.params.id)
@@ -222,6 +222,18 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   })
   r.delete('/me/avatar', async (req, res) => { res.json(await setAvatar(req.user.id, null)) })
 
+  // The banner on top of a profile. Only the one that's worn is kept.
+  async function setCover(userId: number, id: string | null) {
+    const old = findUser(db, userId).cover
+    db.prepare('UPDATE users SET cover = ? WHERE id = ?').run(id, userId)
+    if (old) await drop(old)
+    const me = toMe(findUser(db, userId))
+    changed(me)
+    return me
+  }
+  r.put('/me/cover', async (req, res) => { res.json(await setCover(req.user.id, await save(req, { conversation: null, role: 'cover', max: 8 * MB, type: /^image\//, w: 1, h: 1, wrong: 'Pick a PNG, JPG, GIF, WebP or AVIF image.' }))) })
+  r.delete('/me/cover', async (req, res) => { res.json(await setCover(req.user.id, null)) })
+
   r.post('/me/backgrounds', async (req, res) => {
     res.status(201).json({ id: await save(req, { conversation: null, role: 'back', max: 12 * MB, type: /^image\//, w: 1, h: 1, wrong: 'Pick a PNG, JPG, GIF, WebP or AVIF image.' }) })
   })
@@ -241,6 +253,7 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     // Backgrounds nobody wears or handed around, and stickers that are in no pack and no message.
     db.prepare("DELETE FROM files WHERE role = 'back' AND created < ? AND NOT EXISTS (SELECT 1 FROM users WHERE instr(look, files.id)) AND NOT EXISTS (SELECT 1 FROM themes WHERE instr(data, files.id))").run(Date.now() - DAY)
     db.prepare("DELETE FROM files WHERE role = 'sticker' AND created < ? AND NOT EXISTS (SELECT 1 FROM stickers WHERE id = files.id AND gone = 0) AND NOT EXISTS (SELECT 1 FROM messages WHERE attachment LIKE '{\"kind\":\"sticker\"%' AND instr(attachment, files.id)) AND NOT EXISTS (SELECT 1 FROM room_notes WHERE attachment LIKE '{\"kind\":\"sticker\"%' AND instr(attachment, files.id))").run(Date.now() - DAY)
+    db.prepare("DELETE FROM files WHERE role = 'cover' AND created < ? AND id NOT IN (SELECT cover FROM users WHERE cover IS NOT NULL)").run(Date.now() - DAY)
     const keep = new Set((db.prepare('SELECT id FROM files').all() as any[]).map(f => f.id))
     for (const name of await readdir(dir)) {
       if (keep.has(name.slice(0, 32)) || !/^[0-9a-f]{32}(\.\d+(\.part)?)?$/.test(name)) continue

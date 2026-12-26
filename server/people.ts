@@ -8,17 +8,18 @@ import { idOf } from './joint.ts'
 import { contactIds, findUser, toUser, watcherIds } from './users.ts'
 import type { Birthday, Card } from '../shared/types.ts'
 
+/** Someone this person has to do with. Others look like they don't exist. */
+export function knownTo(db: DB, me: number, id: number) {
+  const row = findUser(db, id)
+  if (!row || (id !== me && !contactIds(db, me).includes(id) && !db.prepare('SELECT 1 FROM discord_pals WHERE (user_id = ?1 AND other = ?2) OR (user_id = ?2 AND other = ?1)').get(me, id) && !db.prepare('SELECT 1 FROM barred WHERE user_id = ? AND other = ?').get(me, id))) throw new HttpError(404, 'That person isn’t here anymore.')
+  return row
+}
+
 export function people(db: DB, hub: Hub) {
-  const r = Router()
-  /** Someone this person has to do with. Others look like they don't exist. */
-  function known(me: number, id: number) {
-    const row = findUser(db, id)
-    if (!row || (id !== me && !contactIds(db, me).includes(id) && !db.prepare('SELECT 1 FROM discord_pals WHERE (user_id = ?1 AND other = ?2) OR (user_id = ?2 AND other = ?1)').get(me, id) && !db.prepare('SELECT 1 FROM barred WHERE user_id = ? AND other = ?').get(me, id))) throw new HttpError(404, 'That person isn’t here anymore.')
-    return row
-  }
+  const r = Router(), known = (me: number, id: number) => knownTo(db, me, id)
   r.get('/users/:id/card', (req, res) => {
     const u = known(req.user.id, idOf(req.params.id))
-    res.json({ ...toUser(u), bio: u.bio, since: u.created, birthday: watcherIds(db, req.user.id).includes(u.id) || u.id === req.user.id ? u.birthday : null } satisfies Card)
+    res.json({ ...toUser(u), bio: u.bio, pronouns: u.pronouns, since: u.created, birthday: watcherIds(db, req.user.id).includes(u.id) || u.id === req.user.id ? u.birthday : null } satisfies Card)
   })
   // Yours, and those of friends and people in your group chats.
   r.get('/birthdays', (req, res) => {

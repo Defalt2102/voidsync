@@ -1,9 +1,9 @@
 /** Shared boards: the tab beside your own boards, and what it opens. */
 import { useEffect, useRef, useState } from 'react'
-import { DoorOpen, LayoutDashboard, UserPlus, UsersRound } from 'lucide-react'
+import { DoorOpen, LayoutDashboard, MessageCircle, UserPlus, UsersRound } from 'lucide-react'
 import type { Desk } from '../../../shared/types.ts'
 import { lookAt, useSeen } from '../lib/seeing.ts'
-import { switchBoard, useBoard } from '../state/board.ts'
+import { showChat, switchBoard, useBoard } from '../state/board.ts'
 import { deskCall, deskId, desks, keyOf } from '../state/desks.ts'
 import { useSession } from '../state/session.ts'
 import { called } from '../state/social.ts'
@@ -32,7 +32,8 @@ export function SharedList() {
   return <>
     {list.length > 0 && <ul className="desks">{list.map(d => (
       <li key={d.id}><button type="button" className="btn ghost" data-board={keyOf(d.id)} aria-current={d === now} onClick={() => (d === now ? useUI.setState({ shared: false, places: false }) : go(d.id))}><LayoutDashboard size={16} /><span>{d.name}</span><Faces desk={d} /><small>{d.members.length === 1 ? 'Only you' : `${d.members.length} people`}</small></button></li>))}</ul>}
-    {now && <section className="joint this">
+    {now?.chat && <section className="joint this"><p className="dim">This board belongs to the group chat “{now.name}”. Whoever is in the group is on it too.</p><button type="button" className="btn" onClick={() => { useUI.setState({ shared: false, places: false }); showChat(now.chat) }}><MessageCircle size={16} />Open the chat</button></section>}
+    {now && !now.chat && <section className="joint this">
       <div className="row"><input className="name" value={draft ?? now.name} maxLength={60} aria-label="Name of this shared board" onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
         onBlur={() => { if (draft?.trim() && draft.trim() !== now.name) void deskCall('PATCH', String(now.id), { name: draft.trim() }); setDraft(null) }} />
         <button type="button" className={`btn ${share ? 'on' : 'primary'}`} aria-expanded={share} onClick={() => setShare(!share)}><UserPlus size={16} />Invite</button></div>

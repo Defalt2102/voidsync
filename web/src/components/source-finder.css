@@ -1,0 +1,20 @@
+.source-finder { margin: auto; width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); overflow: auto; animation: profile-in .35s var(--spring) }
+.source-finder::backdrop { background: #06030ca6 }
+.source-finder .frame { display: grid; gap: 14px; padding: 16px 20px 18px }
+.source-finder header { display: flex; align-items: center; gap: 10px }
+.source-finder header svg:first-child { color: var(--accent) }
+.source-finder h2 { flex: 1; font-size: 18px; font-weight: 650 }
+.source-finder .pick { display: grid; place-content: center; justify-items: center; gap: 10px; height: 210px; border: 2px dashed var(--line); border-radius: 16px; color: var(--dim); overflow: hidden; transition: border-color .2s }
+.source-finder .pick:hover, .source-finder .over .pick { border-color: var(--accent); color: var(--accent) }
+.source-finder .pick.has { border-style: solid; background: var(--raised) }
+.source-finder .pick img { max-width: 100%; height: 206px; object-fit: contain }
+.source-finder .ways { display: grid; gap: 8px }
+.source-finder .ways button { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 13px; background: var(--raised); text-align: left; transition: border-color .2s, opacity .2s }
+.source-finder .ways button:not(:disabled):hover { border-color: var(--accent) }
+.source-finder .ways button:disabled { opacity: .5 }
+.source-finder .ways svg { flex: none; color: var(--accent) }
+.source-finder .ways span, .source-finder .scenes span { flex: 1; min-width: 0; display: grid }
+.source-finder :is(.ways, .scenes) small { color: var(--dim); font-size: 13px }
+.source-finder .scenes { display: grid; gap: 10px }
+.source-finder .scenes li { display: flex; align-items: center; gap: 12px }
+.source-finder .scenes img { width: 108px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: var(--raised) }

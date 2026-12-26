@@ -60,7 +60,7 @@ function Menu({ carrying, carry, pick }: { carrying: boolean; carry: (e: Pointer
           </motion.section>
         ))}
       </div>
-      <p className="about" aria-live="polite">{seeking && !first ? 'No block fits that' : told ? <><b>{meta[told].name}{or && `: ${or.name.toLowerCase()}`}</b> {or?.blurb ?? meta[told].blurb}</> : 'Click a block to add it, or drag it to where you want it'}</p>
+      <p className="about" aria-live="polite">{seeking && !first ? 'No block fits that' : told ? <><b>{meta[told].name}{or && `: ${or.name.toLowerCase()}`}</b> {or?.blurb ?? meta[told].blurb}</> : isStacked() ? 'Click a block to add it' : 'Click a block to add it, or drag it to where you want it'}</p>
     </motion.div>
   )
 }

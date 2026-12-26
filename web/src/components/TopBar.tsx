@@ -7,6 +7,7 @@ import { useUnread } from '../state/social.ts'
 import { useUI } from '../state/ui.ts'
 import { Avatar, IconButton, modes } from './ui.tsx'
 import { upTo99 } from '../lib/crowd.ts'
+import { ModeSwitch } from './ModeSwitch.tsx'
 import { RenewButton } from './Renew.tsx'
 import { offer } from '../lib/menu.ts'
 import type { Mode } from '../../../shared/types.ts'
@@ -44,6 +45,7 @@ export function TopBar() {
         <IconButton label="Zoom out" onClick={() => zoom(1 / 1.2)}><Minus size={16} /></IconButton>
         <span className="percent" ref={percent} />
         <IconButton label="Zoom in" onClick={() => zoom(1.2)}><Plus size={16} /></IconButton>
+        <ModeSwitch />
       </div>
     </>
   )

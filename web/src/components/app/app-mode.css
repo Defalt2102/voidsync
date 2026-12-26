@@ -1,0 +1,185 @@
+/* Application mode. Rail, sidebar, what's open, and who's there; the title bar above and you below on the left. */
+.app-mode { --glass: color-mix(in srgb, var(--surface) 74%, transparent); --edge: color-mix(in srgb, var(--line) 75%, transparent); --pick: color-mix(in srgb, var(--accent) 22%, transparent); --foot: 60px;
+  position: fixed; inset: 0; display: grid; grid-template: 38px minmax(0, 1fr) 64px / 72px 264px minmax(0, 1fr); isolation: isolate; overflow: hidden;
+  background: radial-gradient(90% 80% at 100% 0, oklch(.36 .16 var(--hue) / .5), transparent 70%), radial-gradient(80% 90% at 0 100%, oklch(.32 .13 calc(var(--hue) - 12) / .55), transparent 70%), var(--void) }
+[data-theme=light] .app-mode { background: radial-gradient(90% 80% at 100% 0, oklch(.86 .08 var(--hue) / .8), transparent 70%), radial-gradient(80% 90% at 0 100%, oklch(.88 .07 calc(var(--hue) - 40) / .8), transparent 70%), var(--void) }
+.app-mode.has-side { grid-template-columns: 72px 264px minmax(0, 1fr) 330px }
+.app-mode > .backdrop { z-index: -1 }
+.app-mode .scroll { scrollbar-width: thin }
+
+.app-title { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 0 10px }
+.app-title p { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13.5px }
+.app-title p b { font-weight: 600; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.app-title p img { width: 18px; height: 18px }
+.app-title p > svg { color: var(--accent) }
+.app-title nav { justify-self: end; display: flex; align-items: center; gap: 2px }
+.app-title .icon-btn { width: 32px; height: 32px }
+.app-title .badge { position: absolute; top: -1px; right: -2px; scale: .86 }
+.app-title .icon-btn { position: relative }
+.app-title em { font-style: normal; font-size: 12px; padding: 2px 9px; border-radius: 99px; background: var(--glass); color: var(--dim); margin-right: 6px }
+.app-title em.warn { color: var(--ember) }
+
+.app-rail { grid-area: 2 / 1; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 0 12px; overflow: hidden auto; scrollbar-width: none }
+.app-rail > i { flex: none; width: 34px; height: 2px; border-radius: 2px; background: var(--line) }
+.app-rail button { position: relative; flex: none; width: 72px; height: 46px; display: grid; place-items: center }
+.app-rail button > span { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; overflow: hidden; transition: border-radius .25s var(--ease), scale .3s var(--spring) }
+.app-rail button:active > span { scale: .93 }
+.app-rail :is(.home, .add) > span { background: var(--glass); color: var(--accent); transition: background .2s, color .2s, scale .3s var(--spring) }
+.app-rail .home img { width: 30px; height: 30px }
+.app-rail :is(.home, .add):is(:hover, [aria-current=true]) > span { background: var(--accent); color: var(--accent-ink) }
+.app-rail button > span > * { border-radius: 14px }
+.app-rail .avatar :is(img, span, b), .app-rail .avatar { border-radius: 14px }
+/* The mark on the edge: a dot for news, taller while pointing, tallest for the one that's open. */
+.app-rail button::before { content: ''; position: absolute; left: 0; top: 50%; translate: 0 -50%; width: 4px; height: 40px; border-radius: 0 4px 4px 0; background: var(--ink); scale: 1 0; transition: scale .3s var(--spring) }
+.app-rail button.new::before { scale: 1 .2 } .app-rail button:hover::before { scale: 1 .5 } .app-rail button[aria-current=true]::before { scale: 1 1 }
+.app-rail .badge { position: absolute; right: 8px; bottom: -3px; box-shadow: 0 0 0 3px var(--void) }
+
+.app-side { grid-area: 2 / 2 / 4 / 3; padding-bottom: 72px; display: flex; flex-direction: column; min-height: 0; background: var(--glass); border: solid var(--edge); border-width: 1px 1px 0; border-radius: 14px 0 0 }
+.app-side > .scroll { flex: 1; height: auto; padding: 8px 8px 14px }
+.app-find { flex: none; padding: 9px 10px; border-bottom: 1px solid var(--edge) }
+.app-find button { width: 100%; padding: 7px 10px; border-radius: 9px; background: color-mix(in srgb, var(--raised) 80%, transparent); font-size: 13.5px; font-weight: 550; transition: background .2s }
+.app-find button:hover { background: var(--raised) }
+.app-place { flex: none; display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 14px 0 16px; border-bottom: 1px solid var(--edge); border-radius: 13px 0 0; text-align: left; font-size: 15.5px; transition: background .2s }
+.app-place:hover { background: var(--pick) }
+.app-place b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650 }
+.app-side section { border-radius: 10px }
+.app-side section.over { background: var(--pick) }
+.app-side h3 { display: flex; align-items: center; padding: 16px 2px 4px; color: var(--dim); font-size: 13px; font-weight: 550 }
+.app-side h3 button:first-child { flex: 1; display: flex; align-items: center; gap: 4px; text-align: left; min-width: 0 }
+.app-side h3 button:first-child:hover { color: var(--ink) }
+.app-side h3 .icon-btn { width: 26px; height: 26px }
+.app-side li { position: relative }
+.app-side li.over::before { content: ''; position: absolute; inset: -1px 6px auto; height: 2px; border-radius: 2px; background: var(--accent) }
+.app-side .naming { margin: 2px 0; padding: 6px 10px; font-size: 14px }
+.app-mode .row-btn { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 36px; padding: 6px 10px; border-radius: 9px; color: var(--dim); text-align: left; font-size: 15px; font-weight: 520; transition: background .12s, color .12s }
+.app-mode .row-btn > svg { flex: none }
+.app-mode .row-btn > span:not(.avatar, .group-face) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.app-mode .row-btn:hover { background: color-mix(in srgb, var(--raised) 80%, transparent); color: var(--ink) }
+.app-mode .row-btn[aria-current=true] { background: var(--pick); color: var(--ink) }
+.app-mode .row-btn[aria-current=true] > svg:first-child { color: var(--accent) }
+.app-mode .row-btn.new { color: var(--ink); font-weight: 650 }
+.app-mode .row-btn.dm { min-height: 46px; padding-block: 5px }
+.app-mode .row-btn.dm > span:not(.avatar) { display: grid; line-height: 1.25 }
+.app-mode .row-btn.dm :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit }
+.app-mode .row-btn.dm b svg { margin-left: 5px; color: #f0b132; vertical-align: -1px }
+.app-mode .row-btn.dm small { font-size: 12.5px; font-weight: 450; color: var(--dim) }
+.app-mode .row-btn.away:not(.new, [aria-current=true]) :is(.avatar, b) { opacity: .62 }
+.app-mode .row-btn.starter { font-size: 13.5px; border: 1px dashed var(--line); margin-top: 4px }
+.app-mode .row-btn.starter > span { white-space: normal; line-height: 1.35 }
+.app-side .inside { padding: 2px 0 6px 38px; display: grid; gap: 5px; font-size: 13.5px; color: var(--dim) }
+.app-side .inside li { display: flex; align-items: center; gap: 8px }
+.app-sharing { margin: 8px 2px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); display: grid; gap: 10px; font-size: 14px }
+.app-sharing header { display: flex; align-items: center; justify-content: space-between }
+
+.app-you { grid-area: 3 / 1 / 4 / 3; display: flex; align-items: center; gap: 2px; margin: 0 8px 8px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 12px; background: color-mix(in srgb, var(--raised) 88%, transparent) }
+.app-you .who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 5px 6px; margin-left: -2px; border-radius: 9px; text-align: left; transition: background .2s }
+.app-you .who:hover { background: var(--pick) }
+.app-you .who > span:last-child { min-width: 0; display: grid; line-height: 1.25 }
+.app-you :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.app-you b { font-size: 14px; font-weight: 650 } .app-you small { font-size: 12.5px; color: var(--dim) }
+.app-you .off { color: #e5536b }
+
+.app-main { grid-area: 2 / 3 / 4 / 4; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: color-mix(in srgb, var(--surface) 62%, transparent); border-top: 1px solid var(--edge) }
+.app-main > .thread { flex: 1; min-height: 0 }
+.app-mode .thread > header { min-height: 50px; padding: 6px 12px 6px 16px; border-color: var(--edge); font-size: 15px }
+.app-mode .thread > header :is(.on, [aria-expanded=true]) { color: var(--accent) }
+.app-mode .messages { padding: 12px 0 18px }
+.app-mode:not(.has-side) .composer { padding-right: 60px }
+.app-mode .compose { padding: 0 8px 4px }
+.app-page { padding: 34px clamp(18px, 6vw, 70px); overflow: auto; display: grid; gap: 14px; align-content: start; justify-items: stretch; max-width: 720px }
+.app-page h2 { font-size: 24px; font-weight: 700 }
+.app-page .new-group { height: auto; padding: 0 }
+.app-friends { flex: 1; min-height: 0; height: auto; display: flex; flex-direction: column }
+.app-head { flex: none; display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 18px; border-bottom: 1px solid var(--edge) }
+.app-head h2 { font-size: 15.5px; font-weight: 650 } .app-head svg { color: var(--dim) }
+.app-friends.chat > .people { flex: 1; width: auto; border: 0; background: none }
+.app-friends .people > .scroll { padding: 12px 14px 60px }
+
+/* Messages one below the other, with everyone's picture on the left. */
+.msg.flat { max-width: none; gap: 16px; padding: 2px 56px 2px 16px; animation-name: none }
+.msg.flat.lead { margin-top: 15px }
+.msg.flat:hover { background: color-mix(in srgb, var(--raised) 45%, transparent) }
+.msg.flat > .pad-avatar { width: 40px; flex: none }
+.msg.flat .face-btn { align-self: flex-start; margin-top: 2px }
+.msg.flat .bubble { flex: 1; min-width: 0; position: static }
+.msg.flat { position: relative }
+.msg.flat p { background: none; padding: 0; border-radius: 0; font-size: 15.5px; line-height: 1.42 }
+.msg.flat .by { display: flex; align-items: baseline; gap: 8px; margin: 0 0 2px; font-size: 12.5px }
+.msg.flat .by b { font-size: 15.5px; font-weight: 600 }
+.msg.flat .later { position: absolute; left: 14px; top: 5px; width: 44px; text-align: center; font-size: 11.5px }
+.msg.flat .tools { left: auto; right: 16px; top: -16px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 4px 14px -6px #0008; z-index: 1 }
+.msg.flat .shared, .msg.flat .x-post { margin-top: 5px }
+.msg.flat.to-me { background: color-mix(in srgb, var(--ember) 11%, transparent); box-shadow: inset 3px 0 0 var(--ember) }
+.msg.flat.to-me p { box-shadow: none }
+
+.app-right { grid-area: 2 / 4 / 4 / 5; display: flex; flex-direction: column; min-height: 0; background: var(--glass); border: solid var(--edge); border-width: 1px 0 0 1px }
+.app-right > .scroll { flex: 1; height: auto; padding: 10px 8px }
+.app-right h4 { padding: 14px 10px 5px; font-size: 13px; font-weight: 550; color: var(--dim) }
+.app-right > footer { flex: none; display: flex; align-items: center; height: 58px; padding: 0 60px 0 12px; border-top: 1px solid var(--edge) }
+.app-right > footer .btn { flex: 1 }
+.app-right > .profile-side { padding: 0 0 20px }
+.profile-side .top { height: 122px; background: var(--banner, linear-gradient(120deg, oklch(.5 .15 var(--h)), oklch(.34 .12 calc(var(--h) + 50)))) 50% / cover }
+.profile-side > .avatar { margin: -46px 0 0 16px; border-radius: 50%; box-shadow: 0 0 0 6px color-mix(in srgb, var(--surface) 92%, var(--accent)) }
+.profile-side > .avatar > i { width: 20px; height: 20px; right: 1px; bottom: 1px; border-width: 4px }
+.profile-side .names { padding: 10px 16px 14px; overflow-wrap: anywhere; font-size: 14px }
+.profile-side .names b { font-size: 20px; font-weight: 700 } .profile-side .status { margin-top: 8px; color: var(--dim) }
+.profile-side > section { margin: 0 12px 10px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--raised) 72%, transparent); font-size: 14px }
+.profile-side > section h4 { padding: 0 0 4px; font-size: 12.5px } .profile-side > section p + h4 { padding-top: 12px }
+.profile-side .bio { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45 }
+.app-info > header { display: flex; align-items: center; gap: 8px; padding: 0 4px 8px }
+.app-info .group-info { max-height: none; height: auto; border: 0; padding: 4px; background: none }
+.app-right > .app-info.chat { display: block }
+
+/* Bottom right, everywhere. What's there leaves room for it. */
+.app-mode > .mode-switch { position: absolute; right: 12px; bottom: 12px; width: 38px; height: 38px; z-index: 8; background: var(--raised); border: 1px solid var(--line); color: var(--accent) }
+.app-mode > .mode-switch:hover { background: var(--accent); color: var(--accent-ink) }
+.bar .mode-switch { color: var(--accent); margin-left: 5px }
+
+.app-mode .pane { position: absolute; inset: 0; width: auto; height: auto; padding: 0; animation: none; will-change: auto }
+.app-mode .pane.is-behind { display: none }
+.app-mode .pane .shell { height: 100%; border: 0; border-radius: 0; box-shadow: none; rotate: none; background: none; display: flex; flex-direction: column }
+.app-mode .pane .block-head { height: 50px; padding: 0 12px 0 18px; border-radius: 0; border-color: var(--edge); cursor: default; touch-action: auto }
+.app-mode .pane .block-head h2 { font-size: 15.5px }
+.app-mode .pane .block-head .icon-btn { opacity: 1 }
+.pane-foot { flex: none; display: flex; align-items: center; gap: 4px; height: var(--foot); padding: 0 64px 0 12px; border-top: 1px solid var(--edge) }
+.pane-foot .btn { font-size: 13.5px; padding: 7px 11px }
+.pane-foot [aria-expanded=true] { color: var(--accent) }
+.pane-foot > span { margin-left: auto; color: var(--dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+/* Lists and forms aren't easier to read when they're as wide as the window. */
+.app-mode .pane.is-open:is(.block-checklist, .block-countdown, .block-birthdays, .block-suggest, .block-activity, .block-delivery, .block-gacha, .block-news, .block-streams, .block-watchlist, .block-radio, .block-pick) .block-body > :not(.block-settings) { max-width: 860px; margin-inline: auto }
+.app-mode .pane .block-settings { background: var(--surface) } .app-mode .pane .block-settings > * { width: 100%; max-width: 760px; margin-inline: auto }
+/* What still plays, small, over whatever is open. */
+.app-mode .pane.is-corner { inset: auto 16px calc(76px + var(--n) * 262px) auto; width: 380px; height: 250px; z-index: 6; animation: tuner .4s var(--spring) }
+.pane.is-corner .shell { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); overflow: hidden }
+.app-mode .pane.is-corner .block-head { height: 36px; padding: 0 4px 0 12px }
+.app-mode .pane.is-corner .block-head h2 { font-size: 13.5px }
+.pane.is-corner .icon-btn { width: 30px; height: 30px }
+.pane.is-corner .pane-foot, .pane.is-corner .room > header, .pane.is-corner .wr-media > :not(.stage, .wr-stage), .pane.is-corner .den > :not(.wr-media) { display: none }
+
+.pane.is-corner :is(.wr-media, .den) { padding: 0; gap: 0 } .pane.is-corner .wr-stage .wr-card { width: 100%; height: 100%; border-radius: 0; box-shadow: none }
+
+/* What belongs to all of VoidSync finds its place around it. */
+body:has(.app-mode) .dock { bottom: 0; pointer-events: none } body:has(.app-mode) .dock > :is(.void-btn, .dock-label) { display: none }
+body:has(.app-mode) .void-menu { pointer-events: auto; bottom: auto; top: 0; position: relative; margin: auto; box-shadow: 0 0 0 200vmax #06030c99, var(--shadow) }
+body:has(.app-mode) .dock:has(.void-menu) { inset: 0; translate: none; width: auto; display: grid; place-items: center; z-index: 45 }
+body:has(.app-mode) .strips { top: 46px }
+@media (min-width: 721px) { body:has(.app-mode) .tuner:not(.film) { inset: auto auto 72px 8px !important; width: 320px; border-radius: 12px; box-shadow: none } body:has(.app-mode .is-corner) .live-pip { bottom: 340px }
+  .app-mode:has(~ .tuner:not(.film)) .app-side { padding-bottom: 170px } .app-mode:has(~ .tuner:not(.film)) .app-rail { padding-bottom: 108px } }
+
+.app-settings { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: #06030cb8; animation: fade .2s }
+.app-settings .window { display: grid; grid-template-columns: 268px minmax(0, 1fr); width: min(1080px, calc(100vw - 48px)); height: min(800px, calc(100dvh - 48px)); border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); overflow: hidden; outline: none; animation: profile-in .35s var(--spring) }
+.app-settings nav { display: flex; flex-direction: column; gap: 10px; padding: 16px 12px; background: color-mix(in srgb, var(--raised) 50%, var(--surface)); border-right: 1px solid var(--line); overflow: auto }
+.app-settings .who { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 12px; text-align: left } .app-settings .who:hover { background: var(--raised) }
+.app-settings .who > span:last-child { min-width: 0; display: grid } .app-settings .who b { overflow: hidden; text-overflow: ellipsis } .app-settings .who small { color: var(--dim); font-size: 13px }
+.app-settings .seek { position: relative; display: block } .app-settings .seek svg { position: absolute; left: 11px; top: 50%; translate: 0 -50%; color: var(--dim) } .app-settings .seek input { padding-left: 34px }
+.app-settings li + li { margin-top: 2px }
+.app-settings .about { margin-top: auto; padding: 8px; font-size: 13px }
+.app-settings section { display: flex; flex-direction: column; min-height: 0; min-width: 0 }
+.app-settings section > header { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 18px 18px 14px 32px; border-bottom: 1px solid var(--line) }
+.app-settings section > header h2 { font-size: 20px; font-weight: 650 }
+.app-settings section > .scroll { flex: 1; height: auto; padding: 24px 32px 40px }
+.app-settings .side-like > :is(.looks, .accounts):first-child { border: 0; padding: 0 }
+.app-settings .side-like { max-width: 620px; display: grid; gap: 20px }
+
+@media (max-width: 1080px) { .app-mode.has-side { grid-template-columns: 72px 230px minmax(0, 1fr) } .app-mode { grid-template-columns: 72px 230px minmax(0, 1fr) } .app-right { grid-area: 2 / 3 / 4 / 4; justify-self: end; width: min(330px, 100%); background: var(--surface); z-index: 5; box-shadow: -20px 0 40px -20px #000a } .app-mode.has-side .thread { padding-right: 0 } }
+@media (min-width: 721px) and (max-width: 1080px) { body:has(.app-mode) .tuner:not(.film) { width: 286px } }

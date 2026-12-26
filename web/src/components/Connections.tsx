@@ -72,7 +72,7 @@ function Row({ w, from, to, it, open, onOpen, close }: { w: Wire; from: BlockTyp
       </button>
       {open && <div className="wire-more"><p>{w.text}</p>{w.tips && <ul>{w.tips.map(t => <li key={t}>{t}</li>)}</ul>}
         {on.length > 0 && <div className="on-now">{on.map(([a, b]) => <button key={a.id + b.id} type="button" className="btn" title="Go there" onClick={() => { close(); flyTo(a) }}><Check size={15} />{nameOf(a)}<ArrowRight size={13} />{nameOf(b)}</button>)}</div>}
-        {isStacked() ? <small>Arrows are drawn on a bigger screen. What they do goes on here as well.</small> : <Make w={w} from={starts} to={ends} it={it} done={on.map(([a, b]) => `${a.id}>${b.id}`)} />}
+        {isStacked() ? <small>Arrows are drawn on the canvas, on a bigger screen. What they do goes on here as well.</small> : <Make w={w} from={starts} to={ends} it={it} done={on.map(([a, b]) => `${a.id}>${b.id}`)} />}
       </div>}
     </li>
   )

@@ -6,6 +6,7 @@ import { errorText } from '../lib/api.ts'
 import { pixivArtist, youtubeChannel } from '../lib/feeds.ts'
 import { suggest } from '../lib/tags.ts'
 import { toggleFollow, useLibrary } from '../state/library.ts'
+import { useInApp } from '../state/app.ts'
 import { useSession } from '../state/session.ts'
 import { useUI } from '../state/ui.ts'
 import { part } from '../lib/fresh.ts'
@@ -77,7 +78,7 @@ function Follows({ source }: { source: FollowSource }) {
 }
 
 export function SidePanel() {
-  const asked = useUI(s => s.panel), admin = useSession(s => s.me!.admin), panel = asked === 'admin' && !admin ? null : asked
+  const asked = useUI(s => s.panel), admin = useSession(s => s.me!.admin), app = useInApp(), /* Application mode has a window for it. */ panel = (asked === 'admin' && !admin) || (asked === 'profile' && app) ? null : asked
   const section = useUI(s => s.section), title = panel === 'profile' ? sectionName(section) : panel ? titles[panel] : ''
   const close = () => useUI.setState({ panel: null })
   useEffect(() => {

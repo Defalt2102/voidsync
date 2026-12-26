@@ -86,14 +86,14 @@ button.tag:active { transform: scale(.9) }
 .side .pages > .scroll { position: absolute; inset: 0; padding-bottom: 26px; background: var(--surface) }
 .side > footer { padding: 12px 18px; border-top: 1px solid var(--line) }
 .side > footer .btn { width: 100% }
-.side .accounts:first-child { border-top: 0; padding-top: 0 }
-.side .looks { display: grid; gap: 14px; border-top: 1px solid var(--line); padding-top: 16px }
-.side .looks .pair { display: flex; justify-content: space-between; align-items: baseline; gap: 10px }
-.side .looks .pair output { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums }
-.side .looks input[type=range]:not(.hue) { width: 100%; accent-color: var(--accent) }
-.side .looks h3 { font-size: 15px; font-weight: 650 }
-.side .looks .swatches { flex-wrap: wrap; padding: 3px 2px }
-.side .looks .segmented button > span { display: inline-flex; align-items: center; justify-content: center; gap: 7px }
+:is(.side, .side-like) .accounts:first-child { border-top: 0; padding-top: 0 }
+:is(.side, .side-like) .looks { display: grid; gap: 14px; border-top: 1px solid var(--line); padding-top: 16px }
+:is(.side, .side-like) .looks .pair { display: flex; justify-content: space-between; align-items: baseline; gap: 10px }
+:is(.side, .side-like) .looks .pair output { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums }
+:is(.side, .side-like) .looks input[type=range]:not(.hue) { width: 100%; accent-color: var(--accent) }
+:is(.side, .side-like) .looks h3 { font-size: 15px; font-weight: 650 }
+:is(.side, .side-like) .looks .swatches { flex-wrap: wrap; padding: 3px 2px }
+:is(.side, .side-like) .looks .segmented button > span { display: inline-flex; align-items: center; justify-content: center; gap: 7px }
 .hue.accent { background: linear-gradient(to right in oklch longer hue, oklch(var(--al) var(--ac) 0), oklch(var(--al) var(--ac) 360)) }
 .categories { display: grid; gap: 8px }
 .categories button { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px; border-radius: 14px; background: var(--raised); border: 1px solid var(--line); text-align: left; transition: border-color .2s, transform .35s var(--spring) }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Copy, Drama, EyeOff, Film, Footprints, Wallpaper, FolderDown, FolderHeart, GalleryThumbnails, Hourglass, ImageOff, Images, ListChecks, ListOrdered, Maximize2, PencilLine, Play, RadioTower, TvMinimalPlay, UsersRound, type LucideIcon } from 'lucide-react'
+import { Copy, Drama, EyeOff, Film, Footprints, Wallpaper, FolderDown, FolderHeart, GalleryThumbnails, Hourglass, ImageOff, Images, ListChecks, ListOrdered, Maximize2, PencilLine, Play, ScanSearch, RadioTower, TvMinimalPlay, UsersRound, type LucideIcon } from 'lucide-react'
 import type { Art, Attachment as Shared, Joint, Piece } from '../../../../shared/types.ts'
 import { SaveButton } from '../../components/SaveButton.tsx'
 import { errorText } from '../../lib/api.ts'
@@ -9,10 +9,11 @@ import { joinList, needLists, openList, useLists } from '../../state/lists.ts'
 import { desks } from '../../state/desks.ts'
 import { countdowns, drawings, games } from '../../state/joints.ts'
 import { tiers } from '../../state/tiers.ts'
+import { inApp } from '../../state/app.ts'
 import { isStacked, showArtist } from '../../state/board.ts'
 import { follow, nameIn, needTours, useTours } from '../../state/tours.ts'
 import { useSession } from '../../state/session.ts'
-import { toast } from '../../state/ui.ts'
+import { toast, useUI } from '../../state/ui.ts'
 import { dragArt, dragPic } from '../../lib/drag.ts'
 import { artItems, copyItem, offer, openOne, type Section } from '../../lib/menu.ts'
 import { useThumb } from '../../lib/thumb.ts'
@@ -30,7 +31,7 @@ export const placeOf = (a: { src: string }) => (a.src.startsWith('/') ? `${locat
 export const fileItems = (a: Extract<Piece, { kind: 'image' | 'video' }>, view: () => void): Section => !a.src.startsWith('/') ? [{ label: 'View picture', icon: Maximize2, run: view }, copyItem('Copy link', a.src)] : [a.kind === 'image' && { label: 'View picture', icon: Maximize2, run: view },
   a.kind === 'image' && canCopyPictures() && { label: 'Copy picture', icon: Copy, run: () => copied(a.src) },
   { label: a.kind === 'video' ? 'Download video' : 'Download picture', icon: FolderDown, run: () => void savePicture(a.src, `VoidSync ${a.kind}`).catch(() => {}) },
-  a.kind === 'image' && stickerItem(a.src, a.title), a.kind === 'image' && !isStacked() && { label: 'Use as background', icon: Wallpaper, run: () => wearing(picture(a.src)) }]
+  a.kind === 'image' && { label: 'Find its source', icon: ScanSearch, run: () => useUI.setState({ source: picture(a.src) }) }, a.kind === 'image' && stickerItem(a.src, a.title), a.kind === 'image' && (!isStacked() || inApp()) && { label: 'Use as background', icon: Wallpaper, run: () => wearing(picture(a.src)) }]
 const widthOf = (a: { w: number; h: number }) => Math.max(90, Math.min(300, a.w, (320 * a.w) / a.h))
 /** Shared media keeps its place while loading, so the chat never jumps. */
 export function Attachment({ a, mine, onShow }: { a: Shared; mine: boolean; /** Something was uncovered, so what's below it can be used. */ onShow?: () => void }) {

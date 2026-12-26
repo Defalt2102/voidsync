@@ -36,7 +36,7 @@ export function View({ config, setConfig, block }: BlockProps) {
   )
 }
 const DID: Record<Share, string> = { saved: 'saved', watched: 'watched', finished: 'finished' }, ICON = { saved: Star, watched: Play, finished: ListChecks }
-function Entry({ a, now }: { a: Activity; now: number }) {
+export function Entry({ a, now }: { a: Activity; now: number }) {
   const Icon = ICON[a.kind], youtube = a.url?.match(/(?:[?&]v=|youtu\.be\/|\/(?:shorts|live|embed)\/)([\w-]{11})(?![\w-])/)?.[1]
   return (
     <article onContextMenu={e => offer(e, a.art ? [] : a.url ? [{ label: 'Play', icon: Play, run: () => playVideo(a.url!) }, shareItem({ body: a.url }), copyItem('Copy link', a.url)] : [])}>
@@ -48,7 +48,7 @@ function Entry({ a, now }: { a: Activity; now: number }) {
     </article>
   )
 }
-function Picture({ art }: { art: NonNullable<Activity['art']> }) {
+export function Picture({ art }: { art: NonNullable<Activity['art']> }) {
   const explicit = useSession(s => !!s.me?.explicit), [bare, setBare] = useState(false), hidden = !!art.explicit && !explicit && !bare
   const { src, failed, onError } = useRemoteImage(art.thumb), open = openOne(art)
   return (

@@ -219,7 +219,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     if (c.type !== 'group' || c.owner_id !== req.user.id) throw new HttpError(403, `Only the group’s owner can ${what}.`)
     return c
   }
-  const tellChats = (id: number, others: number[] = []) => hub.send([...memberIds(db, id), ...others], { t: 'social', only: 'chats' })
+  const tellChats = (id: number, others: number[] = []) => { hub.groupBoard(id); hub.send([...memberIds(db, id), ...others], { t: 'social', only: 'chats' }) }
   // Its name, who may add people, and who owns it.
   r.patch('/conversations/:id', (req, res) => {
     const p = parse(z.object({ name: groupName.optional(), closed: z.boolean().optional(), owner: z.number().int().positive().optional() }), req.body)
@@ -284,6 +284,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
   r.post('/conversations/:id/leave', (req, res) => {
     const c = membership(idOf(req.params.id), req.user.id)
     if (c.type !== 'group') throw new HttpError(400, c.type === 'desk' ? 'This chat belongs to the shared board. Leave that instead.' : 'Private chats can’t be left. Remove the friend instead.')
+    const board = (db.prepare('SELECT id FROM desks WHERE chat_id = ?').get(c.id) as any)?.id
     tx(db, () => {
       db.prepare('DELETE FROM members WHERE conversation_id = ? AND user_id = ?').run(c.id, req.user.id)
       // Whoever has been here longest.
@@ -291,7 +292,9 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
       if (heir === undefined) db.prepare('DELETE FROM conversations WHERE id = ?').run(c.id)
       else if (c.owner_id === req.user.id) db.prepare('UPDATE conversations SET owner_id = ? WHERE id = ?').run(heir, c.id)
     })
-    hub.send([req.user.id, ...memberIds(db, c.id)], { t: 'social', only: 'chats' })
+    tellChats(c.id, [req.user.id])
+    // The last one took the board along.
+    if (board && !db.prepare('SELECT 1 FROM desks WHERE id = ?').get(board)) hub.send([req.user.id], { t: 'desk-gone', id: board })
     res.status(204).end()
   })
 

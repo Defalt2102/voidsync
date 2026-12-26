@@ -35,11 +35,11 @@ const former = { displayName: 'Former member', hue: 0, avatar: null }
 export interface Actions { edit: (m: Msg) => void; reply: (m: Msg) => void; pick: (m: Msg, at: Spot) => void; jump: (id: number) => void }
 
 /** One message. `lead` is the first of several in a row. The handlers in `on` never change. */
-export const Message = memo(function Message({ m, owner, lead, group, people, readOnly, on }: {
-  m: Msg; /** This person owns the group, and may delete what others wrote. */ owner: boolean; lead: boolean; group: boolean; people: Map<number, User>; readOnly: boolean; on: Actions
+export const Message = memo(function Message({ m, owner, lead, group, flat, people, readOnly, on }: {
+  m: Msg; /** This person owns the group, and may delete what others wrote. */ owner: boolean; lead: boolean; group: boolean; /** One below the other with everyone's picture on the left, as in Application mode. */ flat?: boolean; people: Map<number, User>; readOnly: boolean; on: Actions
 }) {
   const me = useSession(s => s.me!.id), mine = m.userId === me
-  const [sure, setSure] = useState(false), online = useOnline(m.userId)
+  const [sure, setSure] = useState(false), online = useOnline(m.userId) || mine
   const { posts, rest } = splitPosts(m.body)
   // People who only wrote on Discord have no profile here.
   const known = people.get(m.userId), who = known ?? (m.outside ? { displayName: m.outside.name, hue: 275, avatar: m.outside.avatar } : former)
@@ -58,13 +58,13 @@ export const Message = memo(function Message({ m, owner, lead, group, people, re
     <button type="button" aria-label="More" title="More" onMouseDown={stay} onClick={e => openMenu(e.currentTarget, ...more(true))}><Ellipsis size={16} /></button></>
   const time = <Clock t={m.createdAt} />
   return (
-    <div className={`msg ${mine ? 'mine' : ''} ${lead ? 'lead' : ''} ${m.mentions.includes(me) ? 'to-me' : ''}`} data-id={m.id} tabIndex={-1}
+    <div className={`msg ${flat ? 'flat' : mine ? 'mine' : ''} ${lead ? 'lead' : ''} ${m.mentions.includes(me) ? 'to-me' : ''}`} data-id={m.id} tabIndex={-1}
       onContextMenu={e => {
         const at = { x: e.clientX, y: e.clientY }
         offer(e, [!readOnly && { label: 'Reply', icon: Reply, run: () => on.reply(m) }, !readOnly && { label: 'Add a reaction', icon: SmilePlus, run: () => on.pick(m, at) }, radioItem(m.body), ...more()[0]])
       }}>
-      {!mine && group && (lead ? <button type="button" className="face-btn" aria-label={`Profile of ${who.displayName}`} disabled={!('id' in who)} onClick={e => 'id' in who && showCard(who, e.currentTarget)}><Avatar user={who} online={people.has(m.userId) ? online : undefined} size={26} /></button> : <i className="pad-avatar" />)}
-      <div className="bubble">{lead ? <small className="by" style={{ '--h': who.hue } as any}>{!mine && group && <b>{who.displayName}</b>}{m.outside && <i className="from" title="Written on Discord">Discord</i>}{time}</small> : <span className="later">{time}</span>}
+      {(flat || (!mine && group)) && (lead ? <button type="button" className="face-btn" aria-label={`Profile of ${who.displayName}`} disabled={!('id' in who)} onClick={e => 'id' in who && showCard(who, e.currentTarget)}><Avatar user={who} online={people.has(m.userId) ? online : undefined} size={flat ? 40 : 26} /></button> : <i className="pad-avatar" />)}
+      <div className="bubble">{lead ? <small className="by" style={{ '--h': who.hue } as any}>{(flat || (!mine && group)) && <b>{who.displayName}</b>}{m.outside && <i className="from" title="Written on Discord">Discord</i>}{time}</small> : <span className="later">{time}</span>}
         {m.reply && <button type="button" className="quote" title="Go to this message" onClick={() => on.jump(m.reply!.id)}><b>{nameOf(m.reply.userId, m.reply.outside)}</b><span>{gist(m.reply)}</span></button>}
         {rest && <p className={onlyEmotes(rest) ? 'big' : ''}>{linkify(rest, m.mentions.flatMap(id => people.get(id) ?? []), me, m.everyone)}{m.edited && <small className="edited">edited</small>}</p>}
         {posts.map(p => <PostCard key={p.id} post={p} />)}

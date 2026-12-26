@@ -16,12 +16,23 @@ export interface User {
   status: string
 }
 export type Mode = 'on' | 'away' | 'dnd'
+/** The canvas with its blocks, or Application mode: a sidebar with chats and blocks, and one of them open. */
+export type Layout = 'canvas' | 'app'
 /** A profile, opened by clicking a name. */
-export interface Card extends User { bio: string; since: number; birthday: string | null }
+export interface Card extends User { bio: string; pronouns: string; since: number; birthday: string | null }
+/** What someone puts on their profile. `watching` and `listening` fill themselves. */
+export type ProfileWidget = { id: string } & (
+  | { kind: 'art'; title: string; arts: SiteArt[] }
+  | { kind: 'watching' } | { kind: 'listening' }
+  | { kind: 'game'; name: string; text: string; /** Its picture on Steam. */ image: string | null }
+  | { kind: 'text'; title: string; text: string })
+export interface Profile extends Card { widgets: ProfileWidget[]; /** Shows they're watching right now, newest first. */ shows: { title: string; cover: string; episode: number; total: number | null }[]; heard: { title: string; url: string; at: number } | null; activity: Activity[] }
+/** Friends someone sorted together. Only they know. */
+export interface Circle { id: number; name: string; people: number[] }
 /** `discord` is the name on the linked Discord account. */
 /** The usual accent colour, as a hue. */
 export const ACCENT = 300
-export interface Me extends User { theme: Theme; /** The hue of the accent colour, from 0 to 359. */ accent: number; look: Look; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Was told once what linking Discord is good for. */ offered: boolean; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean; admin: boolean; /** Signed in with a temporary password. */ mustChange: boolean; bio: string; /** Lets friends see which watchroom you're in, and join it. */ watching: boolean; /** What friends see in their activity block. Empty unless chosen. */ shares: Share[]; /** Month and day, such as `04-21`. The year is nobody's business. */ birthday: string | null; /** Friends see how far you are in shows you both have on your watchlists. */ progress: boolean }
+export interface Me extends User { theme: Theme; /** The hue of the accent colour, from 0 to 359. */ accent: number; look: Look; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Was told once what linking Discord is good for. */ offered: boolean; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean; admin: boolean; /** Signed in with a temporary password. */ mustChange: boolean; bio: string; /** Lets friends see which watchroom you're in, and join it. */ watching: boolean; /** What friends see in their activity block. Empty unless chosen. */ shares: Share[]; /** Month and day, such as `04-21`. The year is nobody's business. */ birthday: string | null; /** Friends see how far you are in shows you both have on your watchlists. */ progress: boolean; view: Layout; pronouns: string; widgets: ProfileWidget[]; /** The circles that see their activity. `null` means all friends. */ sharesTo: number[] | null; /** An uploaded banner, instead of the one from Discord. */ cover: boolean }
 /** Artworks saved, videos watched, checklist entries ticked off. */
 export type Share = 'saved' | 'watched' | 'finished'
 /** Something a friend did. `art` for saved, `url` for watched, `title` and `place` (the checklist) for finished. */
@@ -289,7 +300,7 @@ export interface Suggestion { id: string; at: number; by: number; name: string; 
 /** One of a user's canvases. The first is always `main`. */
 export interface BoardInfo { id: string; name: string }
 /** A board several people arrange together. Its blocks come on their own. */
-export interface Desk extends Joint { blocks: number }
+export interface Desk extends Joint { blocks: number; /** It belongs to this group chat, which decides who's on it. */ chat?: number }
 /** `by` is who made it, when it was found with a code. */
 export interface Template { id: number; name: string; code: string; blocks: Block[]; by?: string }
 /** What someone carries across a shared board right now. */
@@ -329,6 +340,7 @@ export interface Notice { key: string; kind: NoticeKind; user?: User; what: stri
 /** A browser whose companion may send things to chats, see server/couriers.ts. `here` is the one that asks. */
 export interface Courier { id: number; name: string; used: number; on: boolean; here: boolean }
 export type ServerEvent =
+  | { t: 'circles'; circles: Circle[] }
   /** One was connected or disconnected. */
   | { t: 'couriers' }
   | { t: 'themes' }

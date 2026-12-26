@@ -1,7 +1,7 @@
 /** Pictures: yours alone on your own boards, everyone's on a shared one. Anything that is one can be dropped, pasted or picked. */
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowLeft, ArrowRight, BringToFront, ChevronLeft, ChevronRight, ExternalLink, EyeOff, FolderDown, ImagePlus, Images, LayoutGrid, Maximize, Maximize2, Move, Play, RotateCcw, SendToBack, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BringToFront, ChevronLeft, ChevronRight, ExternalLink, EyeOff, FolderDown, ImagePlus, Images, LayoutGrid, Maximize, Maximize2, Move, Play, RotateCcw, ScanSearch, SendToBack, Trash2, X } from 'lucide-react'
 import type { Gallery, Pic } from '../../../shared/types.ts'
 import { SaveButton } from '../components/SaveButton.tsx'
 import { IconButton, Segmented, spring } from '../components/ui.tsx'
@@ -13,13 +13,13 @@ import { useOverlay } from '../lib/overlay.ts'
 import { maybePictures, type Source } from '../lib/pictures.ts'
 import { starOf } from '../lib/star.ts'
 import { useRemoteImage } from '../lib/remoteImage.ts'
-import { canCopyPictures, copyPicture, savePicture } from '../lib/save.ts'
+import { canCopyPictures, copyPicture, picture, savePicture } from '../lib/save.ts'
 import { deskId } from '../state/desks.ts'
 import { everything } from '../state/board.ts'
 import { addPictures, bindGallery, changePic, galleries, galleryOf, movePic, placePics, removePic, useComing } from '../state/galleries.ts'
 import { useSession } from '../state/session.ts'
 import { called } from '../state/social.ts'
-import { toast } from '../state/ui.ts'
+import { toast, useUI } from '../state/ui.ts'
 import { missing } from '../lib/pinboard.ts'
 import { Free, type Tools } from './gallery/Free.tsx'
 import { PicStar, Tile } from './gallery/Tile.tsx'
@@ -95,7 +95,7 @@ function Wall({ it, size, free, onLayout }: { it: Gallery; size?: string; free: 
     return [
       [{ label: 'View picture', icon: Maximize2, run: () => setOpen(p.id) }, p.art && { label: p.art.video ? 'Play the video' : 'Show the artwork', icon: p.art.video ? Play : Images, run: openOne(p.art) }],
       star ? [saveItem(star), folderItem([star])] : [],
-      [{ label: 'Download picture', icon: FolderDown, run: () => say(savePicture(p.src, p.title || 'Picture')) }, canCopyPictures() && { label: 'Copy picture', icon: Images, run: () => say(copyPicture(p.src), 'Picture copied.') }, !!p.link && copyItem('Copy link', p.link), !!p.link && windowItem(p.link)],
+      [{ label: 'Download picture', icon: FolderDown, run: () => say(savePicture(p.src, p.title || 'Picture')) }, canCopyPictures() && { label: 'Copy picture', icon: Images, run: () => say(copyPicture(p.src), 'Picture copied.') }, { label: 'Find its source', icon: ScanSearch, run: () => useUI.setState({ source: picture(p.src) }) }, !!p.link && copyItem('Copy link', p.link), !!p.link && windowItem(p.link)],
       free && a ? [{ label: 'Bring to front', icon: BringToFront, run: () => placePics(it.id, { [p.id]: { ...a, z: Math.max(...zs) + 1 } }) }, { label: 'Send to back', icon: SendToBack, run: () => placePics(it.id, { [p.id]: { ...a, z: Math.min(...zs) - 1 } }) }, a.r !== 0 && { label: 'Straighten', icon: RotateCcw, run: () => placePics(it.id, { [p.id]: { ...a, r: 0 } }) }] : [],
       [!free && i > 0 && { label: 'Move earlier', icon: ArrowLeft, run: () => movePic(it.id, p.id, at[i - 1].id) }, !free && i < at.length - 1 && { label: 'Move later', icon: ArrowRight, run: () => movePic(it.id, p.id, at[i + 2]?.id) },
         { label: p.explicit ? 'Not explicit' : 'Mark as explicit', icon: EyeOff, run: () => changePic(it.id, p.id, { explicit: !p.explicit }) }, { label: 'Remove picture', icon: Trash2, danger: true, run: () => removePic(it.id, p) }],

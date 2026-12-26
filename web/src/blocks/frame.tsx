@@ -1,6 +1,6 @@
 /** One picture, GIF or video in a plain border. Pictures dropped on the canvas become one. See state/frames.ts. */
 import { useEffect, useRef, useState, type DragEvent } from 'react'
-import { EyeOff, FolderDown, ImagePlus, Images, Maximize2, Play, RefreshCw } from 'lucide-react'
+import { EyeOff, FolderDown, ImagePlus, Images, Maximize2, Play, RefreshCw, ScanSearch } from 'lucide-react'
 import type { Gallery, Pic } from '../../../shared/types.ts'
 import { ArtVideo } from '../components/ArtVideo.tsx'
 import { SaveButton } from '../components/SaveButton.tsx'
@@ -9,12 +9,12 @@ import { copyItem, offer, openOne, windowItem, type Section } from '../lib/menu.
 import { maybePictures, sourcesIn, type Source } from '../lib/pictures.ts'
 import { starOf } from '../lib/star.ts'
 import { useEnough, useThumb } from '../lib/thumb.ts'
-import { canCopyPictures, copyPicture, savePicture } from '../lib/save.ts'
+import { canCopyPictures, copyPicture, picture, savePicture } from '../lib/save.ts'
 import { deskId } from '../state/desks.ts'
 import { fill, useFilling } from '../state/frames.ts'
 import { bindGallery, changePic, galleries, galleryOf } from '../state/galleries.ts'
 import { useSession } from '../state/session.ts'
-import { toast } from '../state/ui.ts'
+import { toast, useUI } from '../state/ui.ts'
 import { Show } from './gallery.tsx'
 import type { BlockProps } from './registry.ts'
 import './frame.css'
@@ -68,7 +68,7 @@ function Media({ it, pic: p, wide, onReplace }: { wide: number; it: Gallery; pic
   const small = useEnough(wide, 720), { ref, src, failed, onError } = useThumb((small && p.thumb) || p.src, wide), hidden = !!p.explicit && !me.explicit && p.by !== me.id && !bare
   const menu = (): Section[] => [
     [!p.video && !hidden && { label: 'View picture', icon: Maximize2, run: () => setOpen(p.id) }, p.art && { label: 'Show the artwork', icon: Images, run: openOne(p.art) }],
-    [{ label: p.video ? 'Download video' : 'Download picture', icon: FolderDown, run: () => say(savePicture(p.src, p.title || 'Frame')) }, !p.video && canCopyPictures() && { label: 'Copy picture', icon: Images, run: () => say(copyPicture(p.src), 'Picture copied.') }, !!p.link && copyItem('Copy link', p.link), !!p.link && windowItem(p.link)],
+    [{ label: p.video ? 'Download video' : 'Download picture', icon: FolderDown, run: () => say(savePicture(p.src, p.title || 'Frame')) }, !p.video && canCopyPictures() && { label: 'Copy picture', icon: Images, run: () => say(copyPicture(p.src), 'Picture copied.') }, !p.video && { label: 'Find its source', icon: ScanSearch, run: () => useUI.setState({ source: picture(p.src) }) }, !!p.link && copyItem('Copy link', p.link), !!p.link && windowItem(p.link)],
     [{ label: 'Replace', icon: RefreshCw, run: onReplace }, { label: p.explicit ? 'Not explicit' : 'Mark as explicit', icon: EyeOff, run: () => { setBare(false); changePic(it.id, p.id, { explicit: !p.explicit }) } }],
   ]
   return (

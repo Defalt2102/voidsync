@@ -25,6 +25,10 @@ export class Hub {
   onSeeing: (ws: WebSocket, userId: number, what: string[]) => void = () => {}
   /** Set by rooms.ts. The watchroom someone is in, if they share that with friends. */
   watching: (userId: number) => Watching | null = () => null
+  /** The song they hear on a radio right now. */
+  hearing: (userId: number) => { title: string; url: string; at: number } | null = () => null
+  /** Set by desks.ts. Who's in a group chat, or its name, changed: its board follows. */
+  groupBoard: (conversation: number) => void = () => {}
   /** Set by activity.ts. Someone did something friends may see, or took it back. */
   did: (userId: number, kind: Share, key: string, what: Pick<Activity, 'art' | 'url' | 'title' | 'place'>) => void = () => {}
   undid: (userId: number, kind: Share, key: string) => void = () => {}

@@ -1,4 +1,6 @@
 /** The canvas: blocks, camera, and syncing both with everything else. */
+import { PHONE } from '../lib/phone.ts'
+import { inApp, open as goTo } from './app.ts'
 import { onBoard, WIDGET } from '../lib/widget.ts'
 import { withLine } from '../../../shared/merge.ts'
 import { calm } from '../lib/calm.ts'
@@ -387,6 +389,7 @@ function showWorks(source: SiteArt['source'], by: { key: string; name: string; t
 /** With `open`, that conversation is shown in it. */
 export function showChat(open?: number) {
   if (WIDGET) return onBoard(open ? `chat:${open}` : 'chats')
+  if (inApp()) { useUI.setState({ voidOpen: false, panel: null, friends: false }); return goTo(open ? { kind: 'chat', id: open } : { kind: 'friends' }) }
   // On a phone it's one tap away, over whatever is there.
   if (isStacked()) return useUI.setState(s => ({ chat: { open: open ?? s.chat?.open ?? null }, voidOpen: false, panel: null }))
   const all = Object.values(useBoard.getState().blocks).filter(b => b.type === 'chat')
@@ -492,11 +495,11 @@ function frame(r: Rect, maxScale: number) {
   const s = Math.min(maxScale, Math.max(0.2, Math.min((innerWidth - side * 2) / r.w, (innerHeight - top - bottom) / r.h)))
   fly({ s, x: innerWidth / 2 - (r.x + r.w / 2) * s, y: top + (innerHeight - top - bottom) / 2 - (r.y + r.h / 2) * s })
 }
-/** Phones, upright or on their side. The same in the CSS. */
-export const PHONE = '(max-width: 720px), (max-height: 480px) and (pointer: coarse)'
-/** Also in a window with one block, as there's no canvas to fly over. */
-export const isStacked = () => !!WIDGET || matchMedia(PHONE).matches
+export { PHONE } from '../lib/phone.ts'
+/** One block at a time: on phones, in a window with one block, and in Application mode. There's no canvas to fly over. */
+export const isStacked = () => !!WIDGET || inApp() || matchMedia(PHONE).matches
 export function flyTo(b: Block) {
+  if (inApp()) return b.type === 'chat' ? showChat(b.config.open ?? undefined) : b.type === 'group' ? undefined : goTo({ kind: 'block', id: b.id })
   if (b.config.pin && !isStacked()) return void document.querySelector(`[data-block="${b.id}"] .shell`)?.animate({ scale: [1, 1.05, 1] }, { duration: 380, easing: 'ease-out' })
   const { focus } = useBoard.getState()
   if (focus?.rects[b.id]) return

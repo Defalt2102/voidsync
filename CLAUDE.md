@@ -5,6 +5,12 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | To change | Read |
 | --- | --- |
 | One block | `web/src/blocks/<type>.tsx` (exports `View`, `Settings`) and its `.css`. Chat's parts are in `blocks/chat/`. |
+| Application mode, instead of the canvas (`view` of the account, `useInApp`): what's open, switching / which boards, groups and blocks it shows / the frame / its parts: groups on the left, sidebar, open block with the corner player, you, friends, right side, settings / looks | `web/src/state/app.ts` / `web/src/components/app/places.ts` / `AppMode.tsx` / `Rail.tsx`, `Sidebar.tsx`, `Pane.tsx`, `UserPanel.tsx`, `People.tsx`, `Side.tsx`, `Settings.tsx` / `app-mode.css` (messages there have the class `flat`) |
+| The button between canvas and Application mode / the first question for new people, its pictures (real ones, take them again after bigger changes) | `web/src/components/ModeSwitch.tsx` / `ChooseLook.tsx`, `scripts/looks.mjs` |
+| A group's own board (`chat` in `Desk`): it follows the group's members, made when first needed | `hub.groupBoard`, `/conversations/:id/board` in `server/desks.ts` |
+| Full profiles: who may see what, widgets, banner (server) / window, widgets | `server/profiles.ts`, `/me/cover` in `server/files.ts` / `web/src/components/FullProfile.tsx`, `profile/` |
+| Circles of friends, and who sees one's activity (`audience`; tested in `test/profiles.test.ts`) | `server/circles.ts` / `web/src/state/circles.ts`, `web/src/components/Circles.tsx` |
+| Finding a picture's source: the window (hands the file to SauceNAO or IQDB with a form) / anime scenes from trace.moe | `web/src/components/SourceFinder.tsx` / `web/src/lib/scenes.ts` |
 | One artist's works, or one tag, in a Danbooru, Gelbooru or Pixiv block | `web/src/blocks/ByArtist.tsx`, `showArtist`, `showTag` in `web/src/state/board.ts` |
 | Danbooru and Gelbooru blocks: what they share (the search in the header and chosen tags, Pixiv's too: `TagSearch.tsx`; any block can export a `Head`) / Gelbooru's own | `web/src/blocks/Booru.tsx` / `sources/gelbooru.ts` (reads public pages, its API wants a key), `web/src/lib/details.ts` (artist and full picture, looked up one at a time) |
 | Block names, sizes, defaults | `web/src/blocks/meta.ts` |
@@ -54,7 +60,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Others' changes on a shared board played as animations (`by` in `desk-blocks` says whose) | `web/src/lib/motions.ts` |
 | Which settings stay each person's own on a shared board or out of a template (add new personal ones here) | `shared/own.ts` |
 | Board templates (server / client) | `server/templates.ts` / `web/src/state/templates.ts` (the ready ones), `web/src/components/Templates.tsx` |
-| Phones: pages, bottom bar, chat (`PHONE` in `board.ts` and the same query in the CSS) | `web/src/components/Phone.tsx`, `web/src/styles/phone.css` |
+| Phones: pages, bottom bar, chat (`PHONE` in `web/src/lib/phone.ts` and the same query in the CSS) | `web/src/components/Phone.tsx`, `web/src/styles/phone.css` |
 | Undo and redo | `web/src/state/history.ts` |
 | Quick search (Ctrl+K) | `web/src/components/QuickSearch.tsx` |
 | Block menu, dragging out of it / which block stands on which shelf | `web/src/components/VoidDock.tsx`, `void-menu.css` / `shelves` in `web/src/blocks/meta.ts` |
@@ -186,7 +192,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 - The server runs TypeScript without a build step: no enums, no parameter properties, `.ts` in imports, `import type` for types.
 - Danbooru answers 403 to pictures inside other sites unless the referer is its own. Only the companion can set that, so without it `useWalled` (`remoteImage.ts`) explains instead of showing holes.
 - KLIPY is called from the browser only, never through the server or a cache. Its terms require it.
-- The server never fetches an address supplied by a user, except images and videos on `i.pximg.net`, `cdn.donmai.us` and `img*.gelbooru.com` (`server/image.ts`), the few fixed addresses in `server/relay.ts`, calendars at Google, iCloud and Outlook (`calendarAt` in `shared/calendars.ts`, never following on to elsewhere), what Epic gives away and Steam's public pages (`server/outside.ts`), the browser makers' push services (`SERVICES` in `server/push.ts`), Discord's API and, for messages people send over or that are written in a linked channel, attachments at `cdn.discordapp.com` (`server/fromdiscord.ts`), radio stations that the public directory lists (`server/stations.ts`: public addresses only, checked after resolving the name and after each redirect, and nothing but sound), and this project's own releases and issues at `api.github.com` (`server/desktop.ts`, `server/issues.ts`). Bot tokens and those for GitHub stay in the database and never reach a browser. The relay never gets a key, cookie or sign-in.
+- The server never fetches an address supplied by a user, except images and videos on `i.pximg.net`, `cdn.donmai.us` and `img*.gelbooru.com` (`server/image.ts`), the few fixed addresses in `server/relay.ts`, calendars at Google, iCloud and Outlook (`calendarAt` in `shared/calendars.ts`, never following on to elsewhere), what Epic gives away and Steam's public pages and game search (`server/outside.ts`), the browser makers' push services (`SERVICES` in `server/push.ts`), Discord's API and, for messages people send over or that are written in a linked channel, attachments at `cdn.discordapp.com` (`server/fromdiscord.ts`), radio stations that the public directory lists (`server/stations.ts`: public addresses only, checked after resolving the name and after each redirect, and nothing but sound), and this project's own releases and issues at `api.github.com` (`server/desktop.ts`, `server/issues.ts`). Bot tokens and those for GitHub stay in the database and never reach a browser. The relay never gets a key, cookie or sign-in.
 
 Check with `npm run typecheck`, `npm test`, `npm run build`. `npm run demo` runs without outside sources.
 

@@ -12,7 +12,8 @@ import { joinFriend } from '../state/rooms.ts'
 import { useSession } from '../state/session.ts'
 import { openDm, useSocial } from '../state/social.ts'
 import { needStreams, useStreams } from '../state/streams.ts'
-import { openProfile, toast } from '../state/ui.ts'
+import { toast } from '../state/ui.ts'
+import { showProfile } from './FullProfile.tsx'
 import { Avatar, bannerStyle, modes } from './ui.tsx'
 import './profile-card.css'
 
@@ -44,7 +45,7 @@ function Profile({ user, at }: { user: User; at: Spot }) {
     <div ref={el} className="card" role="dialog" aria-label={`Profile of ${u.displayName}`} popover="manual" tabIndex={-1} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') close() }}>
       <div className="top" style={{ '--h': u.hue, ...bannerStyle(u) } as any} />
       <Avatar user={u} online={here} size={72} />
-      <div className="who"><b>{kept?.nick || u.displayName}</b><span className="dim">{kept?.nick && `${u.displayName}, `}@{u.username}</span></div>
+      <div className="who"><b>{kept?.nick || u.displayName}</b><span className="dim">{kept?.nick && `${u.displayName}, `}@{u.username}{card?.pronouns && `, ${card.pronouns}`}</span></div>
       <p className="now"><i className={here ? u.mode : 'off'} />{u.status || (here ? modes[u.mode] : 'Offline')}</p>
       {gone && <p className="error">{gone}</p>}
       {card?.bio && <p className="bio">{card.bio}</p>}
@@ -52,7 +53,7 @@ function Profile({ user, at }: { user: User; at: Spot }) {
       {room && <div className="row watch">{room.radio ? <RadioTower size={17} /> : <TvMinimalPlay size={17} />}<span>{room.radio ? 'Listening to' : 'In'} {room.name}</span><button type="button" className="btn primary" onClick={() => { close(); attempt(joinFriend(id)) }}>Join</button></div>}
       {groups.length > 0 && <><span className="label">Groups you share</span><div className="to-chats">{groups.map(g => <button key={g.id} type="button" className="btn" onClick={() => { close(); showChat(g.id) }}><UsersRound size={14} />{g.name}</button>)}</div></>}
       {card && <small className="dim">Here since {new Date(card.since).toLocaleDateString('en', { month: 'long', year: 'numeric' })}</small>}
-      {mine ? <button type="button" className="btn" onClick={() => { close(); openProfile() }}>Edit your profile</button> : <>
+      {mine ? <button type="button" className="btn" onClick={() => { close(); showProfile(me) }}>Your full profile</button> : <>
         {writing ? <Notes id={id} nick={kept?.nick ?? ''} note={kept?.note ?? ''} /> : null}
         {asking ? <div className="field" role="alert"><span>{asking === 'remove' ? 'Remove this friend? Your chat stays, but becomes read-only.' : 'Block them? They can’t write to you or add you, you won’t see their messages in groups, and they aren’t told.'}</span>
           <div className="row"><button type="button" className="btn danger" autoFocus onClick={() => act(asking === 'remove' ? api('DELETE', `/friends/${id}`) : api('PUT', `/users/${id}/block`))}>{asking === 'remove' ? 'Remove' : 'Block'}</button><button type="button" className="btn" onClick={() => ask(null)}>Keep</button></div></div>
@@ -64,13 +65,14 @@ function Profile({ user, at }: { user: User; at: Spot }) {
             {!writing && <button type="button" className="icon-btn" aria-label="Nickname and note" title="Nickname and note" onClick={() => setWriting(true)}><NotebookPen size={17} /></button>}
             {friend && <button type="button" className="icon-btn" aria-label="Remove friend" title="Remove friend" onClick={() => ask('remove')}><UserMinus size={17} /></button>}
             <button type="button" className="icon-btn" aria-label="Block" title="Block" onClick={() => ask('block')}><Ban size={16} /></button></>}
-        </div>}</>}
+        </div>}
+        {!asking && !gone && <button type="button" className="btn ghost" onClick={() => { close(); showProfile(u) }}>View full profile</button>}</>}
     </div>
   )
 }
 
 /** Saved when you leave them, also by closing the card. */
-function Notes({ id, ...kept }: { id: number; nick: string; note: string }) {
+export function Notes({ id, ...kept }: { id: number; nick: string; note: string }) {
   const [nick, setNick] = useState(kept.nick), [note, setNote] = useState(kept.note), now = useRef({ nick, note }), was = useRef(kept)
   now.current = { nick, note }
   const save = () => {

@@ -65,6 +65,8 @@ const profile = z.object({
   birthday: z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/).refine(d => +d.slice(3) <= [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][+d.slice(0, 2) - 1], 'That month doesn’t have this day.').nullable().optional(),
   progress: z.boolean().optional(),
   bio: z.string().trim().max(300, 'Keep it under 300 characters.').optional(),
+  view: z.enum(['canvas', 'app']).optional(),
+  pronouns: z.string().trim().max(24, 'Keep your pronouns under 24 characters.').optional(),
   watching: z.boolean().optional(),
   seen: z.string().regex(/^\d{1,4}\.\d{1,4}\.\d{1,4}$/).optional(),
 })
@@ -161,8 +163,8 @@ export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me:
   router.patch('/me', requireUser, (req: Request, res: Response) => {
     const p = parse(profile, req.body)
     const m = { ...req.user, ...p }
-    db.prepare('UPDATE users SET display_name = ?, hue = ?, theme = ?, accent = ?, look = ?, seen_version = ?, explicit = ?, mode = ?, status = ?, bio = ?, watching = ?, discord_offered = ?, birthday = ?, progress = ? WHERE id = ?').run(m.displayName, m.hue, m.theme, m.accent, JSON.stringify(m.look), m.seen, m.explicit ? 1 : 0, m.mode, m.status, m.bio, m.watching ? 1 : 0, m.offered ? 1 : 0, m.birthday, m.progress ? 1 : 0, m.id)
-    const seen = Object.keys(p).filter(k => !['theme', 'accent', 'look', 'explicit', 'seen', 'offered'].includes(k))
+    db.prepare('UPDATE users SET display_name = ?, hue = ?, theme = ?, accent = ?, look = ?, seen_version = ?, explicit = ?, mode = ?, status = ?, bio = ?, watching = ?, discord_offered = ?, birthday = ?, progress = ?, view = ?, pronouns = ? WHERE id = ?').run(m.displayName, m.hue, m.theme, m.accent, JSON.stringify(m.look), m.seen, m.explicit ? 1 : 0, m.mode, m.status, m.bio, m.watching ? 1 : 0, m.offered ? 1 : 0, m.birthday, m.progress ? 1 : 0, m.view, m.pronouns, m.id)
+    const seen = Object.keys(p).filter(k => !['theme', 'accent', 'look', 'explicit', 'seen', 'offered', 'view'].includes(k))
     on.change(m, !seen.length ? null : seen.some(k => ['watching', 'birthday', 'progress'].includes(k)) ? 'all' : 'look')
     res.json(m)
   })

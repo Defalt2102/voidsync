@@ -1,5 +1,23 @@
 # Patch notes
 
+## 1.86.0 (December 26, 2026)
+<!-- tags: Application mode, Full profiles, Friend circles, Source finder, Group boards -->
+
+### Application mode
+- **A second look for all of VoidSync**, laid out like the chat apps you know. The icon at the bottom right switches to it, and back to your canvas
+- **Your blocks are in a sidebar** above your private messages. The one you click fills the window. Add, remove and sort them as you like
+- **Groups have their own place** on the far left, with their chat, who’s online, and blocks everyone in the group shares
+- **Videos go on in the corner** when you open something else
+
+### Friends
+- **Full profiles** with a banner, pronouns and widgets: favourite artworks, what you’re watching or listening to, games, or a few words
+- **Circles** sort your friends, and you choose which of them see your activity. Under “Privacy and content”
+- **Every group chat can have a board** on the canvas too: click its member count, then “Group board”
+
+### Everything else
+- **Find a picture’s source:** right-click it, or press Ctrl+K and type “source”. It asks SauceNAO or IQDB, and finds the episode of an anime scene
+- **New here?** The first steps now begin with real pictures of both looks to choose from
+
 ## 1.85.0 (December 26, 2026)
 <!-- tags: Fewer blocks, Only you, Calendar, Anime Watchlist -->
 

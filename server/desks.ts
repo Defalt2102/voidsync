@@ -6,8 +6,8 @@ import type { Block, Desk } from '../shared/types.ts'
 import { block, blocks, MAX_BLOCKS } from './board.ts'
 import { tx, type DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
-import type { Hub } from './hub.ts'
-import { idOf, joint, jointFor, jointPeople } from './joint.ts'
+import { memberIds, type Hub } from './hub.ts'
+import { idOf, joint, jointFor, jointPeople, newCode } from './joint.ts'
 
 const MAX_SIZE = 60_000
 const coord = z.number().finite().min(-1e6).max(1e6)
@@ -23,11 +23,43 @@ export function desks(db: DB, hub: Hub) {
     // Someone who can't have more of them doesn't get this one.
     for (const p of people) try { hub.adders[it[0]]?.(it[1], p) } catch { /* the block says so */ }
   }
-  const { router: r, people } = joint<Desk>(db, hub, 'desk', {
-    full: (base, d) => ({ ...base, blocks: (db.prepare('SELECT count(*) n FROM desk_blocks WHERE desk_id = ?').get(d.id) as any).n }),
+  /** What people placed there opens to whoever comes. */
+  function came(id: number, user: number) {
+    for (const row of db.prepare('SELECT data, by FROM desk_blocks WHERE desk_id = ? AND by IS NOT NULL').all(id) as any[]) open(JSON.parse(row.data), row.by, [user])
+    left(id)
+  }
+  function left(id: number) { hub.deskPeople(id); hub.deskRadio(id); hub.circlesChanged() }
+  const { router: r, people, changed } = joint<Desk>(db, hub, 'desk', {
+    full: (base, d) => ({ ...base, blocks: (db.prepare('SELECT count(*) n FROM desk_blocks WHERE desk_id = ?').get(d.id) as any).n, ...(d.chat_id && { chat: d.chat_id }) }),
+    bound: d => !!d.chat_id,
     event: desk => ({ t: 'desk', desk }), gone: id => ({ t: 'desk-gone', id }),
-    joined: (id, user) => { for (const row of db.prepare('SELECT data, by FROM desk_blocks WHERE desk_id = ? AND by IS NOT NULL').all(id) as any[]) open(JSON.parse(row.data), row.by, [user]); hub.deskPeople(id); hub.deskRadio(id); hub.circlesChanged() },
-    left: (id, user) => { hub.deskPeople(id); hub.deskRadio(id); hub.circlesChanged() },
+    joined: came, left,
+  })
+  // The board of a group chat: made when someone first wants it, and always with the same people and name.
+  hub.groupBoard = chat => {
+    const d = db.prepare('SELECT * FROM desks WHERE chat_id = ?').get(chat) as any, c = db.prepare('SELECT name, owner_id FROM conversations WHERE id = ?').get(chat) as any
+    if (!d || !c) return
+    const on = people(d.id), now = memberIds(db, chat), come = now.filter(u => !on.includes(u)), gone = on.filter(u => !now.includes(u))
+    if (!come.length && !gone.length && d.name === c.name && d.owner_id === c.owner_id) return
+    tx(db, () => {
+      for (const u of gone) db.prepare('DELETE FROM desk_members WHERE desk_id = ? AND user_id = ?').run(d.id, u)
+      for (const u of come) db.prepare('INSERT INTO desk_members VALUES (?, ?)').run(d.id, u)
+      db.prepare('UPDATE desks SET name = ?, owner_id = ? WHERE id = ?').run(c.name, c.owner_id, d.id)
+    })
+    for (const u of come) came(d.id, u)
+    if (gone.length) { left(d.id); hub.send(gone, { t: 'desk-gone', id: d.id }) }
+    changed(d.id)
+  }
+  r.post('/conversations/:id/board', (req, res) => {
+    const me = req.user.id, c = db.prepare("SELECT c.* FROM conversations c JOIN members m ON m.conversation_id = c.id WHERE c.id = ? AND m.user_id = ? AND c.type = 'group'").get(idOf(req.params.id), me) as any
+    if (!c) throw new HttpError(404, 'That group doesn’t exist, or you’re not in it.')
+    const had = db.prepare('SELECT id FROM desks WHERE chat_id = ?').get(c.id) as any
+    const id = had?.id ?? tx(db, () => {
+      const made = db.prepare('INSERT INTO desks (name, code, owner_id, created, chat_id) VALUES (?, ?, ?, ?, ?) RETURNING id').get(c.name, newCode(), c.owner_id, Date.now(), c.id) as any
+      for (const u of memberIds(db, c.id)) db.prepare('INSERT INTO desk_members VALUES (?, ?)').run(made.id, u)
+      return made.id as number
+    })
+    res.json(changed(id))
   })
   const limit = rateLimiter(600, 60_000, 'That’s a lot of changes at once. Wait a moment and try again.')
 

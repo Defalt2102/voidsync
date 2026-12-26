@@ -2,6 +2,7 @@
 import type { Share } from '../../../shared/types.ts'
 import { setShares } from '../state/activity.ts'
 import { useSession } from '../state/session.ts'
+import { Audience } from './Circles.tsx'
 import { Toggle } from './ui.tsx'
 
 const SHARES: [Share, string, string][] = [
@@ -11,5 +12,5 @@ const SHARES: [Share, string, string][] = [
 ]
 export function Shares() {
   const on = useSession(s => s.me!.shares)
-  return SHARES.map(([k, label, hint]) => <Toggle key={k} label={label} hint={hint} on={on.includes(k)} onChange={v => void setShares(v ? [...on, k] : on.filter(x => x !== k))} />)
+  return <>{SHARES.map(([k, label, hint]) => <Toggle key={k} label={label} hint={hint} on={on.includes(k)} onChange={v => void setShares(v ? [...on, k] : on.filter(x => x !== k))} />)}{on.length > 0 && <Audience />}</>
 }

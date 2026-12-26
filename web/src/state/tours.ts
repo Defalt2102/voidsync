@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import type { Tour, View } from '../../../shared/types.ts'
 import { api, errorText, get } from '../lib/api.ts'
 import { onLive, onReconnect, sendLive } from '../lib/live.ts'
+import { inApp } from './app.ts'
 import { camera, isStacked, onCamera, onSteer, setCamera, switchBoard, useBoard, viewRect } from './board.ts'
 import { deskId, desks, keyOf } from './desks.ts'
 import { focusOn, leaveFocus } from './groups.ts'
@@ -81,6 +82,7 @@ function goTo(v: View) {
   if (!raf) { was = performance.now(); raf = requestAnimationFrame(glide) }
 }
 export async function follow(desk: number) {
+  if (inApp()) return void toast('Tours go over the canvas. Switch to it with the icon at the bottom right to follow along.')
   if (isStacked()) return void toast('Tours need more room than a phone has. Open VoidSync on a computer to follow along.')
   const t = await api<Tour>('PUT', `/desks/${desk}/tour/follow`)
   switchBoard(keyOf(desk))

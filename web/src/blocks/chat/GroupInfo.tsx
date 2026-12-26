@@ -1,6 +1,6 @@
 /** Behind the member count: who's in a chat, and for groups, adding people, the code, and what only the owner can do. */
 import { useState } from 'react'
-import { Copy, Crown, Ellipsis, Link2, LogOut, Pencil, RefreshCw, Unlink2, UserPlus, UserMinus } from 'lucide-react'
+import { Copy, Crown, Ellipsis, LayoutDashboard, Link2, LogOut, Pencil, RefreshCw, Unlink2, UserPlus, UserMinus } from 'lucide-react'
 import type { Conversation, User } from '../../../../shared/types.ts'
 import { showCard } from '../../components/ProfileCard.tsx'
 import { Avatar, IconButton, Toggle } from '../../components/ui.tsx'
@@ -8,6 +8,9 @@ import { api, errorText } from '../../lib/api.ts'
 import { fitsUser, inOrder, MANY } from '../../lib/crowd.ts'
 import { openMenu } from '../../lib/menu.ts'
 import { copyText } from '../../lib/save.ts'
+import { boardFor } from '../../components/app/places.ts'
+import { useInApp } from '../../state/app.ts'
+import { switchBoard } from '../../state/board.ts'
 import { useSession } from '../../state/session.ts'
 import { useSocial } from '../../state/social.ts'
 import { toast } from '../../state/ui.ts'
@@ -17,7 +20,7 @@ import { Seek } from './Seek.tsx'
 
 type Part = 'add' | 'rename' | 'discord' | 'unlink' | 'leave' | { remove: User } | { crown: User }
 export function GroupInfo({ chat, onLeft }: { chat: Conversation; onLeft: () => void }) {
-  const me = useSession(s => s.me)!
+  const me = useSession(s => s.me)!, app = useInApp()
   const all = useSocial(s => s.friends), online = useSocial(s => s.online)
   const [part, setPart] = useState<Part | null>(null), [q, setQ] = useState('')
   const [picked, pick] = useState<number[]>([]), [name, setName] = useState(chat.name ?? '')
@@ -42,6 +45,7 @@ export function GroupInfo({ chat, onLeft }: { chat: Conversation; onLeft: () => 
         {mine && <button type="button" className="btn" aria-expanded={part === 'rename'} onClick={() => open('rename')}><Pencil size={14} />Rename</button>}
         {me.admin && !chat.discord && <button type="button" className="btn" aria-expanded={part === 'discord'} onClick={() => open('discord')}><Link2 size={14} />Link to Discord</button>}
         {chat.discord && (me.admin || mine) && <button type="button" className="btn" onClick={() => open('unlink')}><Unlink2 size={14} />Unlink Discord</button>}
+        {!app && <button type="button" className="btn" title="A board with blocks for everyone in this group" onClick={() => void run(boardFor(chat.id).then(b => setTimeout(() => switchBoard(b))))}><LayoutDashboard size={14} />Group board</button>}
         <button type="button" className="btn" onClick={() => open('leave')}><LogOut size={14} />Leave</button>
       </div>}
       {part === 'leave' && ask(mine && chat.members.length > 1 ? 'Leave this group? It goes to whoever has been here longest. To choose, make someone else the owner first.' : 'Leave this group? You need a new invitation to come back.', 'Leave', () => void run(api('POST', `${path}/leave`), onLeft))}

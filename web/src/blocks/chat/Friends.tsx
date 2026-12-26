@@ -12,6 +12,8 @@ import { called, openDm, useSocial } from '../../state/social.ts'
 import { needStreams, useStreams } from '../../state/streams.ts'
 import { go } from '../../lib/go.ts'
 import { openProfile, toast } from '../../state/ui.ts'
+import { circleItem, CircleChips } from '../../components/Circles.tsx'
+import { useCircles } from '../../state/circles.ts'
 import { Seek } from './Seek.tsx'
 
 const attempt = (p: Promise<unknown>) => p.catch(e => toast(errorText(e)))
@@ -36,7 +38,8 @@ export function Friends({ onOpen }: { onOpen: (id: number) => void }) {
   const remove = (u: User) => attempt(api('DELETE', `/friends/${u.id}`))
   const message = (u: User) => openDm(u.id).then(onOpen, e => toast(errorText(e)))
   const [q, setQ] = useState(''), [linking, setLinking] = useState(false)
-  const found = inOrder(friends.filter(f => fitsUser(q, f)), f => f.online), here = found.filter(f => f.online), away = found.filter(f => !f.online)
+  const [ring, setRing] = useState<number | null>(null), circle = useCircles(s => s.list.find(c => c.id === ring))
+  const found = inOrder(friends.filter(f => fitsUser(q, f) && (!circle || circle.people.includes(f.id))), f => f.online), here = found.filter(f => f.online), away = found.filter(f => !f.online)
   const lives = useStreams(s => s.lives), onAir = q ? [] : lives.filter(l => friends.some(f => f.id === l.user.id))
   useEffect(needStreams, [])
   const busy = q ? [] : friends.filter(f => watching[f.id])
@@ -44,7 +47,7 @@ export function Friends({ onOpen }: { onOpen: (id: number) => void }) {
   const friend = (u: Friend) => row(u, u.online, leaving === u.id ? 'Remove this friend?' : u.status || (u.online ? modes[u.mode] : `@${u.username}`), leaving === u.id
     ? <><button className="btn danger" onClick={() => { setLeaving(null); void remove(u) }}>Remove</button><button className="btn" onClick={() => setLeaving(null)}>Keep</button></>
     : <IconButton label={`Message ${u.displayName}`} onClick={() => void message(u)}><MessageCircle size={17} /></IconButton>,
-    [{ label: 'Message', icon: MessageCircle, run: () => void message(u) }, { label: 'Remove friend', icon: UserMinus, danger: true, run: () => setLeaving(u.id) }])
+    [{ label: 'Message', icon: MessageCircle, run: () => void message(u) }, circleItem(u), { label: 'Remove friend', icon: UserMinus, danger: true, run: () => setLeaving(u.id) }])
   const title = (text: string, n?: number) => <h4 className="label people-title">{text}{n !== undefined && <span>{n}</span>}</h4>
 
   return (
@@ -59,12 +62,14 @@ export function Friends({ onOpen }: { onOpen: (id: number) => void }) {
         <IconButton className="yes" label={`Accept ${u.displayName}`} onClick={() => attempt(api('POST', `/friends/${u.id}/accept`))}><Check size={17} /></IconButton>
         <IconButton label={`Decline ${u.displayName}`} onClick={() => remove(u)}><X size={17} /></IconButton></>))}
       {friends.length > MANY && <Seek value={q} onChange={setQ} label="Search friends" />}
+      {friends.length > 0 && <CircleChips value={circle ? ring : null} onChange={setRing} />}
       {onAir.length > 0 && title('Live now')}
       {onAir.map(l => <div className="person" key={l.peer}><Avatar user={l.user} online /><span className="grow"><b>{called(l.user)} <i className="live-tag">LIVE</i></b><small>{l.title || 'Streaming their screen'}</small></span><button type="button" className="btn primary" onClick={() => go(`streams:${l.user.id}`)}>Watch</button></div>)}
       {busy.length > 0 && title(busy.every(f => !watching[f.id].radio) ? 'Watching now' : busy.every(f => watching[f.id].radio) ? 'Listening now' : 'Watching and listening now')}
       {busy.map(u => <div className="person" key={`w${u.id}`}><Avatar user={u} online={u.online} /><span className="grow"><b>{watching[u.id].name}</b><small>{u.displayName} {watching[u.id].radio ? 'is listening to this radio' : 'is in this watchroom'}</small></span><button className="btn primary" onClick={() => attempt(joinFriend(u.id))}>Join</button></div>)}
       {here.length > 0 && title('Online', here.length)}{here.map(friend)}
       {away.length > 0 && title('Offline', away.length)}{away.map(friend)}
+      {circle && !q && !found.length && <p className="dim none">Nobody is in this circle yet. Right-click a friend to add them.</p>}
       {q && !found.length && <p className="dim none">No friend is called that.</p>}
       {!q && <>
         {outgoing.length > 0 && title('Requests you sent', outgoing.length)}
