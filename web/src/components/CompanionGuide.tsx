@@ -123,7 +123,7 @@ function Done({ onClose }: { onClose: () => void }) {
   const x = useX(s => s.state)
   const pixiv = () => { addEventListener('focus', () => void sourcesChanged(() => {}), { once: true }); openWindow('https://accounts.pixiv.net/login') }
   return (
-    <div className="finished">
+    <div className="guide-done">
       <span className="tick"><Check size={38} /></span>
       <h2 id="guide">You’re all set</h2>
       <p className="dim">Your feeds now load from this browser. If you have accounts on these sites, sign in once and see your own feeds here. Both are optional.</p>
@@ -136,7 +136,7 @@ function Done({ onClose }: { onClose: () => void }) {
   )
 }
 const Elsewhere = ({ onClose }: { onClose: () => void }) => (
-  <div className="finished">
+  <div className="guide-done">
     <h2 id="guide">{isPhone() ? 'Feeds need a computer' : 'This browser can’t show every feed'}</h2>
     <p className="dim">Danbooru’s pictures, Pixiv, X, streams and news need the VoidSync companion, which runs in Chrome, Edge, Brave, Opera and Firefox (128 or newer) on a computer. Chats, friends and your canvas work everywhere.</p>
     <button className="btn primary" onClick={onClose}>Got it</button>

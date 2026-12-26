@@ -1,4 +1,4 @@
-.bell { display: grid; gap: 4px; margin: 0 -8px }
+:where(ul).bell { display: grid; gap: 4px; margin: 0 -8px }
 .bell li { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; border-radius: 14px; transition: background .2s }
 .bell li:hover { background: var(--raised) }
 .bell .fresh { background: color-mix(in srgb, var(--accent) 13%, transparent) }

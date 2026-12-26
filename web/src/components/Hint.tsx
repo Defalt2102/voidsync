@@ -36,5 +36,5 @@ function Card({ by, children }: { by: Element; children: ReactNode }) {
     w.addEventListener('scroll', hide, true); w.addEventListener('blur', hide); w.addEventListener('pointerdown', hide, true); w.addEventListener('keydown', hide, true)
     return () => { ro.disconnect(); w.removeEventListener('scroll', hide, true); w.removeEventListener('blur', hide); w.removeEventListener('pointerdown', hide, true); w.removeEventListener('keydown', hide, true) }
   }, [by])
-  return <div ref={el} className="hint" popover="manual" role="tooltip">{children}</div>
+  return <div ref={el} className="hint-card" popover="manual" role="tooltip">{children}</div>
 }

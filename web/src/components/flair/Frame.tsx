@@ -19,7 +19,7 @@ const Art = ({ s, className, children }: { s: Size; className?: string; children
 
 function Constellation(s: Size) {
   const { lines, stars } = useMemo(() => { const p = around(s, Math.max(9, 62 * s.k), 7, 5), rnd = dice(3), stars = ['', '', '']; p.forEach(([x, y], i) => { stars[i % 3] += star(x, y, (i % 4 ? 3.5 + rnd() * 3 : 9 + rnd() * 4) * s.k) }); return { lines: line(p), stars } }, [s.w, s.h, s.k])
-  return <><Art s={s}><path className="lines" d={lines} /></Art>{stars.map((d, i) => <Art key={i} s={s} className={`tw n${i}`}><path className="stars" d={d} /></Art>)}</>
+  return <><Art s={s}><path className="links" d={lines} /></Art>{stars.map((d, i) => <Art key={i} s={s} className={`tw n${i}`}><path className="stars" d={d} /></Art>)}</>
 }
 /** Clusters at the corners, pointing out and along the edges: angle from the corner's diagonal, distance, length, width. */
 const CLUSTER = [[0, 0, 34, 11], [-34, 5, 27, 9], [34, 5, 27, 9], [-62, 15, 21, 8], [62, 15, 21, 8], [-79, 32, 15, 6], [79, 32, 15, 6], [-85, 50, 9, 4], [85, 50, 9, 4]]
@@ -38,7 +38,7 @@ function Crystal(s: Size) {
 }
 function Static(s: Size) {
   const bolts = useMemo(() => [5, 17, 29].map(seed => line(around(s, Math.max(5, 17 * s.k), seed, 5.5))), [s.w, s.h, s.k])
-  return <>{bolts.map((d, i) => <Art key={i} s={s} className={`tw n${i}`}><path className="bolt halo" d={d} /><path className="bolt core" d={d} /></Art>)}</>
+  return <>{bolts.map((d, i) => <Art key={i} s={s} className={`tw n${i}`}><path className="bolt aura" d={d} /><path className="bolt core" d={d} /></Art>)}</>
 }
 const DRAWN: Record<Kind<'frame'>, (s: Size) => ReactNode> = {
   comet: () => <><v-box className="fr-line" /><v-box className="fr-ring wide"><v-box className="fr-sky" /></v-box><v-box className="fr-ring"><v-box className="fr-sky" /></v-box></>,

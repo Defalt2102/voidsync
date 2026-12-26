@@ -56,12 +56,12 @@
 .fr-plasma .fr-ring { --w: 7px } .fr-plasma .fr-sky { background: conic-gradient(var(--main), var(--deep) 12%, var(--light) 21%, var(--main) 33%, var(--deep) 48%, var(--main) 58%, var(--light) 66%, var(--deep) 80%, var(--main)); animation-duration: 14s }
 .fr-plasma .fr-sky.back { animation-duration: 9s; animation-direction: reverse; opacity: .6; background: conic-gradient(#0000, var(--light) 8%, #0000 20%, #0000 44%, #fff 52%, #0000 62%, var(--deep) 80%, #0000) }
 .fr-plasma .fr-glow { box-shadow: 0 0 calc(var(--k) * 26px) var(--main), inset 0 0 calc(var(--k) * 20px) color-mix(in srgb, var(--main) 55%, transparent); animation: fr-breathe 3.2s ease-in-out infinite alternate } @keyframes fr-breathe { from { opacity: .35 } to { opacity: .95 } }
-.pframe :is(.lines, .stars, .bolt, .edge) { fill: none; stroke: var(--main) } .fr-constellation .lines { stroke-width: 1; opacity: .5; stroke: var(--main) } .fr-constellation .stars { fill: var(--light); stroke: none }
+.pframe :is(.links, .stars, .bolt, .edge) { fill: none; stroke: var(--main) } .fr-constellation .links { stroke-width: 1; opacity: .5; stroke: var(--main) } .fr-constellation .stars { fill: var(--light); stroke: none }
 .fr-constellation > .tw { animation: fr-twinkle 3.6s ease-in-out infinite } .fr-constellation > .tw.n1 { animation-delay: -1.2s } .fr-constellation > .tw.n2 { animation-delay: -2.4s } @keyframes fr-twinkle { 0%, 100% { opacity: .25; transform: scale(.998) } 50% { opacity: 1; transform: scale(1.002) } }
 .fr-crystal .t-main { fill: var(--main) } .fr-crystal .t-light { fill: var(--light) } .fr-crystal .t-deep { fill: var(--deep) } .fr-crystal .edge { stroke: var(--deep); stroke-width: 1.5 }
 .fr-crystal > .grow { animation: fr-grow 3.8s ease-in-out infinite alternate } @keyframes fr-grow { to { transform: scale(1.006, 1.009) } }
 .fr-crystal > .glint { animation: sh-glint 4.6s ease-in-out infinite } .fr-crystal > .glint.n1 { animation-delay: -2.3s }
-.fr-static .bolt { stroke-linejoin: round } .fr-static .halo { stroke-width: calc(var(--k) * 7px); opacity: .22 } .fr-static .core { stroke: var(--light); stroke-width: calc(var(--k) * 1.7px) }
+.fr-static .bolt { stroke-linejoin: round } .fr-static .aura { stroke-width: calc(var(--k) * 7px); opacity: .22 } .fr-static .core { stroke: var(--light); stroke-width: calc(var(--k) * 1.7px) }
 .fr-static > .tw { animation: fr-spark 1.5s linear infinite } .fr-static > .tw.n1 { animation-delay: -.5s } .fr-static > .tw.n2 { animation-delay: -1s } @keyframes fr-spark { 0%, 12%, 66%, 100% { opacity: 0 } 26%, 40% { opacity: 1 } 47% { opacity: .5 } 54% { opacity: .9 } }
 
 .effect { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; pointer-events: none; border-radius: inherit }

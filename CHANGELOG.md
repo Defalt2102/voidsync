@@ -1,5 +1,11 @@
 # Patch notes
 
+## Next
+
+### Bugfixes
+- The line below a watchroom’s link box is one line again instead of a tall box that squeezed the video, and the time bar no longer runs into the edge
+- Buttons for the profile picture, a running stream and a few other places no longer lose their shape once a watchroom, frame or checklist was open
+
 ## 1.93.0 (December 26, 2026)
 <!-- tags: Profile decorations, Name styles, Media page, Black hole -->
 

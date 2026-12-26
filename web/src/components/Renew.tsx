@@ -46,7 +46,7 @@ function Popup({ r }: { r: Renewal }) {
       <div className="rn-sky" aria-hidden>
         <i className="rn-dust" />
         <div className="rn-pull">{Array.from({ length: 9 }, (_, i) => <i key={i} style={{ '--i': i } as object} />)}</div>
-        <div className="rn-hole"><i className="glow" /><i className="disc" /><i className="ring" /></div>
+        <div className="rn-hole"><i className="glow" /><i className="rn-disc" /><i className="ring" /></div>
         <i className="rn-wave" /><i className="rn-wave two" />
         {Array.from({ length: 16 }, (_, i) => <i key={i} className="rn-spark" style={{ '--i': i, '--far': `${110 + (i * 53) % 90}px` } as object} />)}
         {r.version !== __VERSION__ && <b className="was">{digits(__VERSION__)}</b>}
