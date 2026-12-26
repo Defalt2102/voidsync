@@ -80,8 +80,8 @@ test('a click sends', { timeout: 120_000 }, async () => {
       const menu = reg('VoidSync.SendTo'); console.log(menu)
       assert.match(menu, /MUIVerb\s+REG_SZ\s+ben/)
       // What the Explorer shows for the file, and what a click runs.
-      const verbs = execFileSync('powershell', ['-NoProfile', '-Command', `(New-Object -ComObject Shell.Application).NameSpace('${dir}').ParseName('sky.png').Verbs() | % { $_.Name }`]).toString(); console.log(verbs)
-      assert.match(verbs, /Send to VoidSync/)
+      const shown = execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(here, 'scripts', 'menu.ps1'), png]).toString(); console.log(shown)
+      assert.match(shown, /Send to VoidSync\r?\n  > ben\r?\n  > -\r?\n  > Somewhere else/)
       const line = menu.match(/REG_SZ\s+(".*--send=\d+ "%1")/)[1].replace('%1', png)
       spawn('cmd.exe', ['/d', '/s', '/c', `"${line.replace('--send', '--remote-debugging-port=9386 --send')}"`], { windowsVerbatimArguments: true, stdio: 'ignore', env: { ...process.env, VOIDSYNC_QUICK: '1' } })
     } else app = open([`--send=${chat}`, png])
