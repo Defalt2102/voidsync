@@ -54,7 +54,7 @@ export const viaCompanion = (url: string, headers?: Record<string, string>, arti
 /** Replaces what the companion reminds of. Takes version 1.7. */
 export const setReminders = (reminders: object[]) => ask<number>({ reminders })
 /** A picture or link sent from another site, once. Takes version 1.11. */
-export const takeSent = () => ask<{ picture?: { type: string; base64: string }; src?: string; link?: string; title?: string } | null>({ take: true })
+export const takeSent = () => ask<{ picture?: { type: string; base64: string }; pictures?: { type: string; base64: string; name?: string }[]; src?: string; link?: string; title?: string } | null>({ take: true })
 /** The latest chats for its right-click menu, and its key for sending there. Tells whether it has one for this person. Takes version 1.12. */
 export const tellCourier = (courier: { user: number; chats: { id: number; name: string }[]; key?: string }) => ask<boolean>({ courier })
 /** Gets X ready to be shown here, and tells whether you're signed in there. */

@@ -31,9 +31,10 @@ export async function fromCompanion() {
   if (a < 1 || (a === 1 && b < 11)) return
   const s = await takeSent().catch(() => null)
   if (!s) return
-  const pic = s.picture, title = String(s.title ?? '').slice(0, 300)
+  // Several only from the Windows program.
+  const pics = s.pictures ?? (s.picture ? [s.picture] : []), title = String(s.title ?? '').slice(0, 300)
   const name = (web(s.src)?.match(/([^/?#]+)\.\w{2,5}(?:[?#]|$)/)?.[1] ?? title.slice(0, 60)) || 'Picture'
-  open({ files: pic ? [new File([Uint8Array.from(atob(pic.base64), c => c.charCodeAt(0))], decodeURIComponent(name.replace(/%(?![\da-f]{2})/gi, '%25')), { type: pic.type })] : [], link: web(s.link), title })
+  open({ files: pics.map(pic => new File([Uint8Array.from(atob(pic.base64), c => c.charCodeAt(0))], pic.name ?? decodeURIComponent(name.replace(/%(?![\da-f]{2})/gi, '%25')), { type: pic.type })), link: web(s.link), title })
 }
 /** From another app, by way of public/sw.js. */
 export async function fromShare() {
