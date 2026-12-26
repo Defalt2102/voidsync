@@ -38,7 +38,7 @@ for (let i = 0; ; i++) {
 }
 tell(`Pushed ${sha.slice(0, 7)}. Waiting for GitHub …`)
 
-const repo = run('git', 'remote', 'get-url', 'origin').match(/([^/:]+\/[^/]+?)(\.git)?$/)![1], api = (path: string, jq: string) => { const p = spawnSync('gh', ['api', `repos/${repo}/${path}`, '--jq', jq], { encoding: 'utf8' }); return p.status === 0 ? p.stdout.trim() : null }
+const repo = run('git', 'remote', 'get-url', 'origin').match(/([^/:]+\/[^/]+?)(\.git)?$/)![1], api = (path: string, jq: string) => { const p = spawnSync('gh', ['api', `repos/${repo}${path && `/${path}`}`, '--jq', jq], { encoding: 'utf8' }); return p.status === 0 ? p.stdout.trim() : null }
 if (api('', '.id') === null) { tell('Can’t ask GitHub from here (gh isn’t there or not signed in). Look at the “Actions” page of the repository.'); process.exit() }
 for (let i = 0; i < 90; i++) {
   const [status, how, url] = (api(`actions/runs?head_sha=${sha}&event=push`, '.workflow_runs[0] | "\\(.status) \\(.conclusion) \\(.html_url)"') ?? '').split(' ')
