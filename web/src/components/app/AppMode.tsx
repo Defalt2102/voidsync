@@ -16,7 +16,6 @@ import { Rail } from './Rail.tsx'
 import { Settings } from './Settings.tsx'
 import { Side } from './Side.tsx'
 import { Sidebar } from './Sidebar.tsx'
-import { TitleBar } from './TitleBar.tsx'
 import { UserPanel } from './UserPanel.tsx'
 import './app-mode.css'
 
@@ -27,7 +26,6 @@ export function AppMode() {
   return (
     <div className={`app-mode at-${at.kind} ${chat && side ? 'has-side' : ''}`}>
       <Backdrop />
-      <TitleBar group={group} chat={chat} />
       <Rail group={group} />
       <Sidebar group={group} />
       <UserPanel />

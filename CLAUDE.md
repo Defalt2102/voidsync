@@ -6,6 +6,9 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | --- | --- |
 | One block | `web/src/blocks/<type>.tsx` (exports `View`, `Settings`) and its `.css`. Chat's parts are in `blocks/chat/`. |
 | Application mode, instead of the canvas (`view` of the account, `useInApp`): what's open, switching / which boards, groups and blocks it shows / the frame / its parts: groups on the left, sidebar, open block with the corner player, you, friends, right side, settings / looks | `web/src/state/app.ts` / `web/src/components/app/places.ts` / `AppMode.tsx` / `Rail.tsx`, `Sidebar.tsx`, `Pane.tsx`, `UserPanel.tsx`, `People.tsx`, `Side.tsx`, `Settings.tsx` / `app-mode.css` (messages there have the class `flat`) |
+| Blocks in Application mode's sidebar: dragging, holding two together for a group / where a drag goes, arithmetic (tested in `test/rows.test.ts`) / the same on the board | `components/app/Blocks.tsx` / `web/src/lib/rows.ts` / `rowsOf`, `arrange` in `components/app/places.ts`, `together` in `state/groups.ts` |
+| The page torn apart by a black hole when switching (`setView`) | `web/src/lib/tear.ts`, `tear.css` |
+| The popup that shows people Application mode, sent by an admin (tested in `test/pitch.test.ts`): who gets it / the popup | `server/pitch.ts` / `web/src/state/pitch.ts`, `web/src/components/Pitch.tsx`, `Advert` in `Admin.tsx` |
 | The button between canvas and Application mode / the first question for new people, its pictures (real ones, take them again after bigger changes) | `web/src/components/ModeSwitch.tsx` / `ChooseLook.tsx`, `scripts/looks.mjs` |
 | A group's own board (`chat` in `Desk`): it follows the group's members, made when first needed | `hub.groupBoard`, `/conversations/:id/board` in `server/desks.ts` |
 | Full profiles: who may see what, widgets, banner (server) / window, widgets | `server/profiles.ts`, `/me/cover` in `server/files.ts` / `web/src/components/FullProfile.tsx`, `profile/` |

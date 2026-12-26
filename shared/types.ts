@@ -428,6 +428,8 @@ export type ServerEvent =
   | { t: 'pages'; pages: Pages | null }
   /** This page is from before an update, and an admin asks to reload it. */
   | { t: 'renew'; version: string; news: ReleaseInfo['news']; at: number }
+  /** An admin shows what Application mode is. 0: seen on another device. */
+  | { t: 'pitch'; at: number }
   | { t: 'maintenance'; message: string | null }
   | { t: 'spotify'; client: string | null }
   | { t: 'songs'; on: boolean }
@@ -480,3 +482,5 @@ export type ClientEvent =
   | { t: 'stream'; peer: string; live: (Pick<Live, 'height' | 'fps' | 'sound' | 'mic' | 'title'> & { to: Audience }) | null }
   | { t: 'stream-signal'; to: number; peer: string; from: string; data: unknown }
   | { t: 'cursor'; desk: number; x: number; y: number; hold: Held | null }
+/** For admins: when they last showed people Application mode (0: not lately), how many use it, and who has yet to see the popup. */
+export interface PitchView { at: number; app: number; people: number; waiting: number }

@@ -92,6 +92,8 @@ export class Hub {
   away: (id: number) => boolean = () => false
   /** Set by release.ts. A page said which build it's from. */
   onPage: (tell: (e: ServerEvent) => void, build: string) => void = () => {}
+  /** Set by pitch.ts. Someone's page is here. */
+  onHello: (tell: (e: ServerEvent) => void, userId: number) => void = () => {}
   /** Pages came or went. */
   onCount: () => void = () => {}
   private builds = new Map<WebSocket, string>()
@@ -175,7 +177,7 @@ export class Hub {
       try {
         const m = JSON.parse(String(raw)) as ClientEvent
         if (m.t === 'watch' && Array.isArray(m.feeds)) return this.watcher.set(ws, m.feeds.filter(f => typeof f === 'string').slice(0, 60))
-        if (m.t === 'page' && typeof m.build === 'string') { this.builds.set(ws, m.build.slice(0, 20)); this.onCount(); return this.onPage(e => ws.send(JSON.stringify(e)), m.build) }
+        if (m.t === 'page' && typeof m.build === 'string') { this.builds.set(ws, m.build.slice(0, 20)); this.onCount(); const tell = (e: ServerEvent) => ws.send(JSON.stringify(e)); this.onHello(tell, id); return this.onPage(tell, m.build) }
         if (m.t === 'here') return void (m.on === true ? this.looking.add(ws) : this.looking.delete(ws))
         if (m.t === 'rooms' && Array.isArray(m.ids)) return this.onRooms(ws, id, m.ids.filter(Number.isInteger).slice(0, 20), m.cast)
         if (m.t === 'seeing' && Array.isArray(m.what)) return this.onSeeing(ws, id, m.what.filter(w => typeof w === 'string').slice(0, 60))

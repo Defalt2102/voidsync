@@ -1,13 +1,15 @@
 /** The admin panel. Only admins get here, and the server checks every step again. */
 import { useEffect, useState } from 'react'
 import { Copy, Download, KeyRound, Lock, LockOpen } from 'lucide-react'
-import type { AdminUser, DesktopView, IssuesView, SuggestionState } from '../../../shared/types.ts'
-import { api, errorText } from '../lib/api.ts'
-import { askToReload, checkIssues, dropIssues, loadAdmin, loadDiscord, loadPages, useDiscord, lock, maintain, makeIssues, resetPassword, sendOlder, setDiscordFriends, setGithub, setSpotify, setYoutube, useAdmin, usePages } from '../state/admin.ts'
+import type { AdminUser, DesktopView, IssuesView, PitchView, SuggestionState } from '../../../shared/types.ts'
+import { api, errorText, get } from '../lib/api.ts'
+import { askToReload, askToTry, checkIssues, dropIssues, loadAdmin, loadDiscord, loadPages, useDiscord, lock, maintain, makeIssues, resetPassword, sendOlder, setDiscordFriends, setGithub, setSpotify, setYoutube, useAdmin, usePages } from '../state/admin.ts'
+import { usePitch } from '../state/pitch.ts'
 import { useRenew } from '../state/renew.ts'
 import { spotifyRedirect } from '../state/spotify.ts'
 import { asText, KINDS, loadSuggestions, mark, STATES, takeBack, useSuggestions } from '../state/suggestions.ts'
 import { toast } from '../state/ui.ts'
+import { relative } from '../lib/time.ts'
 import { copyText, save } from '../lib/save.ts'
 import { Avatar } from './ui.tsx'
 import './admin.css'
@@ -44,6 +46,21 @@ function NewVersion() {
       {p.mute > 0 && <p className="dim">{p.mute === 1 ? 'One of them has a page' : `${p.mute} of them have pages`} from before 1.61, which can’t show the popup. Closing VoidSync for maintenance and opening it again reloads those.</p>}
       <div className="row"><button className="btn primary" disabled={busy || !p.old} onClick={ask}>{p.asked && p.old ? 'Ask again' : 'Ask them to reload'}</button>
         <button className="btn" onClick={() => useRenew.setState({ now: { version: p.version, news: p.news, at: Date.now(), preview: true }, later: false })}>See the popup</button></div>
+    </section>
+  )
+}
+
+/** Shows people on the canvas what Application mode is. */
+function Advert() {
+  const [v, setV] = useState<PitchView | null>(null), [busy, setBusy] = useState(false), load = () => get<PitchView>('/admin/pitch').then(setV)
+  useEffect(() => { void load().catch(() => {}) }, [])
+  if (!v) return null
+  const send = () => { setBusy(true); void run(askToTry().then(load).then(() => toast('It’s on their screens now.'))).finally(() => setBusy(false)) }
+  return (
+    <section className="admin-part"><h3>Application mode</h3>
+      <p>{v.app} of {v.people} {v.people === 1 ? 'person uses' : 'people use'} it.{v.at > 0 && ` You showed it ${relative(v.at)}${v.waiting ? `, and ${v.waiting} ${v.waiting === 1 ? 'person hasn’t' : 'people haven’t'} seen it yet.` : '.'}`}</p>
+      <p className="dim">Opens a popup for everyone on the canvas that shows Application mode, with a button to try it. Whoever isn’t here gets it next time, within a month. Phones don’t show it.</p>
+      <div className="row"><button className="btn primary" disabled={busy || v.app === v.people} onClick={send}>{v.at ? 'Show it to everyone again' : 'Show it to everyone'}</button><button className="btn" onClick={() => usePitch.setState({ at: Date.now(), preview: true })}>See the popup</button></div>
     </section>
   )
 }
@@ -206,6 +223,7 @@ export function Admin() {
   return (
     <>
       <NewVersion />
+      <Advert />
       <Maintenance message={view.maintenance} />
       <Suggestions />
       <Issues v={view.issues} />

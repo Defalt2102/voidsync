@@ -1,0 +1,22 @@
+.pitch { margin: auto; padding: 0; width: min(980px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); overflow: auto; display: grid; grid-template-columns: 1.25fr 1fr; border: 1px solid var(--line); border-radius: 26px; background: var(--surface); color: var(--ink); box-shadow: 0 0 120px -20px oklch(.58 .25 var(--hue) / .6), var(--shadow); outline: none; animation: profile-in .5s var(--spring) }
+.pitch:not([open]) { display: none }
+.pitch::backdrop { background: #06030cd9; animation: fade .3s }
+.pitch .pt-show { position: relative; min-height: 420px; overflow: hidden; background: radial-gradient(circle at 50% 50%, oklch(.3 .13 var(--hue)), #07040e 72%); display: grid; place-items: center; container: show / size }
+.pitch :is(.pt-new, .pt-old) { position: absolute; left: 50%; top: 50%; width: 88cqw; aspect-ratio: 16 / 10; translate: -50% -50%; border-radius: 10px }
+.pitch .pt-new { box-shadow: 0 0 0 1px var(--line), 0 30px 60px -20px #000; animation: pt-new 9s infinite both }
+.pitch .pt-old i { position: absolute; width: calc(100% / 6 + .4px); height: calc(100% / 4 + .4px); left: calc(100% / 6 * var(--x)); top: calc(100% / 4 * var(--y)); background: url(/looks/canvas.webp) calc(var(--x) * 20%) calc(var(--y) * 33.333%) / 600% 400%; clip-path: polygon(0 0, 52% 3%, 100% 0, 97% 46%, 100% 100%, 45% 97%, 0 100%, 3% 52%); animation: pt-fall 9s infinite both; animation-delay: calc(var(--far) * 70ms) }
+.pitch .pt-hole { position: absolute; left: 50%; top: 50%; width: 70px; height: 70px; margin: -35px; animation: pt-hole 9s infinite both } .pitch .pt-hole .void { --d: 70px; --spin: 1.6s }
+@keyframes pt-fall { 0%, 16% { transform: none; opacity: 1 } 19% { transform: translate(calc(var(--dx) * -9%), calc(var(--dy) * -9%)) rotate(calc(var(--turn) * .05)) } 30% { opacity: 1 }
+  34%, 88% { transform: translate(calc(var(--dx) * 100%), calc(var(--dy) * 100%)) rotate(calc(var(--turn) + 220deg)) scale(.02); opacity: 0 } 89% { transform: none; opacity: 0 } 96%, 100% { transform: none; opacity: 1 } }
+@keyframes pt-hole { 0%, 14% { scale: 0; rotate: -120deg } 20%, 36% { scale: 1.1; rotate: 0deg } 42%, 100% { scale: 0; rotate: 140deg } }
+@keyframes pt-new { 0%, 34% { scale: .2; opacity: 0; filter: brightness(2.4) } 47%, 90% { scale: 1; opacity: 1; filter: none } 97%, 100% { scale: .96; opacity: 0 } }
+.pitch .pt-say { padding: 32px 30px 26px; display: flex; flex-direction: column; gap: 12px }
+.pitch .pt-say > small { align-self: flex-start; padding: 4px 11px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font-size: 12.5px; font-weight: 600 }
+.pitch h2 { font: 400 28px/1.2 var(--display) }
+.pitch ul { display: grid; gap: 13px; margin: 6px 0 }
+.pitch li { display: flex; gap: 13px; align-items: flex-start; font-size: 14px; color: var(--dim) } .pitch li svg { flex: none; margin-top: 2px; color: var(--accent) } .pitch li b { display: block; color: var(--ink); font-size: 15px; font-weight: 620 }
+.pitch .row { margin-top: auto; display: flex; gap: 10px } .pitch .row .btn { flex: 1; justify-content: center }
+.pitch .dim { font-size: 13px }
+[data-calm] .pitch :is(.pt-old, .pt-hole) { display: none } [data-calm] .pitch .pt-new { animation: none }
+@media (prefers-reduced-motion: reduce) { .pitch :is(.pt-old, .pt-hole) { display: none } .pitch .pt-new { animation: none } }
+@media (max-width: 860px) { .pitch { grid-template-columns: 1fr } .pitch .pt-show { min-height: 280px } }

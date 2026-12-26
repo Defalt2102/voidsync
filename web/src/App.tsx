@@ -15,6 +15,7 @@ import { Lightbox } from './components/Lightbox.tsx'
 import { Phone, usePhone } from './components/Phone.tsx'
 import { ProfileCard } from './components/ProfileCard.tsx'
 import { QuickSearch } from './components/QuickSearch.tsx'
+import { Pitch } from './components/Pitch.tsx'
 import { Renew } from './components/Renew.tsx'
 import { SendTo } from './components/SendTo.tsx'
 import { Connections } from './components/Connections.tsx'
@@ -88,7 +89,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion={still ? 'always' : 'user'}>
-      {id && WIDGET ? <><Widget /><Tuner /><SidePanel /><Hints /><Lightbox /><Viewer /><SendTo /><Renew /><ContextMenu /><ProfileCard /><FullProfile /><SourceFinder /></> : id ? <>{app ? <Suspense><AppMode /></Suspense> : <><Canvas /><TopBar /></>}<VoidDock /><div className="strips"><TryingOn /><TourStrip /><LiveStrip /></div>{!app && <Places />}<Tuner /><Pip /><Templates /><GuestDoor /><QuickSearch /><SidePanel /><Hints /><Lightbox /><Viewer /><WhatsNew /><Welcome /><SendTo /><Connections /><Renew /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /><FullProfile /><SourceFinder /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
+      {id && WIDGET ? <><Widget /><Tuner /><SidePanel /><Hints /><Lightbox /><Viewer /><SendTo /><Renew /><ContextMenu /><ProfileCard /><FullProfile /><SourceFinder /></> : id ? <>{app ? <Suspense><AppMode /></Suspense> : <><Canvas /><TopBar /></>}<VoidDock /><div className="strips"><TryingOn /><TourStrip /><LiveStrip /></div>{!app && <Places />}<Tuner /><Pip /><Templates /><GuestDoor /><QuickSearch /><SidePanel /><Hints /><Lightbox /><Viewer /><WhatsNew /><Welcome /><SendTo /><Connections /><Renew /><Pitch /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /><FullProfile /><SourceFinder /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
         <main className="offline"><p>{error}</p><button className="btn primary" onClick={() => void boot()}>Try again</button></main>
       )}
       <Toasts />

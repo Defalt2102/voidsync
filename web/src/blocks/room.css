@@ -26,8 +26,8 @@
 @keyframes reading { from { opacity: .5 } }
 .link-bar .btn.later { padding: 0 12px }
 .wr-media > .hint { display: flex; justify-content: space-between; gap: 14px; margin: -2px 4px 0; color: var(--dim); font-size: 12.5px; flex: none; z-index: 1 }
-.wr-media > .hint span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0 }
-.wr-media > .hint span:first-child { flex: none }
+.wr-media > .hint span { min-width: 0; text-align: right }
+.wr-media > .hint span:first-child { flex: none; text-align: left }
 .wr-media > .error { flex: none; margin: 0 4px; z-index: 1 }
 
 /* The picture and its bar are one card, with the light behind it. */

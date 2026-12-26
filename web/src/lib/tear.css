@@ -1,0 +1,8 @@
+/* The page torn into pieces, see tear.ts, which moves them. */
+.tear-hole { position: fixed; left: 50%; top: 50%; width: 132px; height: 132px; margin: -66px; z-index: 9999; pointer-events: none; display: grid; place-items: center; view-transition-name: tear-hole; visibility: hidden } .tearing .tear-hole { visibility: visible }
+.tear-hole .void { --d: 92px; --spin: 1.1s }
+.tearing::view-transition { background: #07040e }
+.tearing::view-transition-group(*), .tearing::view-transition-old(*), .tearing::view-transition-new(*) { animation: none; mix-blend-mode: normal }
+.tearing::view-transition-old(root), .tearing::view-transition-new(root) { transform-origin: 50vw 50vh }
+.tearing::view-transition-old(root) { z-index: 1 } .tearing::view-transition-new(root) { z-index: 0 }
+.tearing::view-transition-group(tear-hole) { z-index: 5 } .tearing::view-transition-old(tear-hole) { display: none }

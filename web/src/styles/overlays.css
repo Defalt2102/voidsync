@@ -2,7 +2,7 @@
 .side > header { display: flex; align-items: center; justify-content: space-between; padding: 14px 12px 12px 20px; border-bottom: 1px solid var(--line) }
 .side h2 { font: 400 19px/1.2 var(--display) }
 .side .scroll { flex: 1; height: auto; padding-bottom: 60px }
-.follow-group { display: grid; gap: 9px }
+.follow-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px } .follow-group form > :first-child, .follow-group form input { min-width: 0 }
 .follow-group h3 { font-size: 15px; font-weight: 650 }
 .follow-group h3 + p { margin-top: -9px; font-size: 13.5px }
 .follow-group:first-of-type { position: relative; z-index: 2 }

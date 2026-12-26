@@ -1,8 +1,19 @@
 # Patch notes
 
-## Next
+## 1.87.0 (December 26, 2026)
+<!-- tags: Black hole switch, Block groups, Live sorting, More room -->
+
+### Application mode
+- **Switching tears the screen apart.** Everything swirls into a black hole, with the other look underneath. “Calmer animations” turns it off
+- **Groups for blocks:** hold one on another for three seconds. Drag the group’s name to move them all, or drag a block out again. It’s the same group on your canvas
+- **Sorting is live:** the block follows your pointer, and the list makes room for it
+- **More room:** the bar at the top is gone. The bell is next to your name, everything else below your groups
 
 ### Bugfixes
+- Application mode: the button back to the canvas can be clicked while a block’s settings are open
+- Application mode: a frame’s name no longer covers its picture and settings
+- With large text, the buttons under “Following” are no longer cut off
+- The sign-in of the Steam block isn’t underlined any more
 - What was written in Shared-Chats and the results of art duels, both gone since 1.85, are now deleted from the server for good
 
 ## 1.86.0 (December 26, 2026)

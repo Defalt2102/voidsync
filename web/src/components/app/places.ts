@@ -3,8 +3,11 @@ import { useEffect, useRef } from 'react'
 import type { Block, Conversation, Desk } from '../../../../shared/types.ts'
 import { api, errorText } from '../../lib/api.ts'
 import { useApp, open, type Place } from '../../state/app.ts'
-import { allBoards, change, switchBoard, useBoard } from '../../state/board.ts'
+import { membersOf } from '../../lib/mats.ts'
+import { FRESH, parentOf, type Row } from '../../lib/rows.ts'
+import { allBoards, change, removeAll, switchBoard, useBoard } from '../../state/board.ts'
 import { deskId, desks, keyOf } from '../../state/desks.ts'
+import { putOn, takeOff, together } from '../../state/groups.ts'
 import { useSocial } from '../../state/social.ts'
 import { toast, useUI } from '../../state/ui.ts'
 import { orderOf } from '../Phone.tsx'
@@ -20,14 +23,28 @@ export function useGroup(): Conversation | null {
 }
 
 /** Blocks as the sidebar lists them. Chats have a place of their own. `seat` is set by dragging, until then they go as they lie on the canvas. */
-export const listed = (blocks: Record<string, Block>) => Object.values(blocks).filter(b => b.type !== 'chat' && b.type !== 'group').sort((a, b) => (a.config.seat ?? 1e4) - (b.config.seat ?? 1e4) || orderOf(a) - orderOf(b))
-/** Puts a block before another, or at the end of a part of the list. */
-export function seat(id: string, before: string | null, group: string | undefined) {
-  const { blocks } = useBoard.getState(), all = listed(blocks).filter(b => b.id !== id), it = blocks[id]
-  if (!it || before === id) return
-  const at = before ? all.findIndex(b => b.id === before) : all.length
-  all.splice(at, 0, it)
-  change(Object.fromEntries(all.map((b, i) => [b.id, { config: { ...b.config, seat: i }, ...(b.id === id && b.group !== group && !group && { group: undefined }) }])), true)
+const bySeat = (a: Block, b: Block) => (a.config.seat ?? 1e4) - (b.config.seat ?? 1e4) || orderOf(a) - orderOf(b)
+export const listed = (blocks: Record<string, Block>) => Object.values(blocks).filter(b => b.type !== 'chat' && b.type !== 'group').sort(bySeat)
+/** The same as the list shows them: groups of the canvas with what's in them. */
+export function rowsOf(blocks: Record<string, Block>): Row[] {
+  const all = listed(blocks), mats = Object.values(blocks).filter(b => b.type === 'group' && all.some(x => x.group === b.id)), known = new Set(mats.map(m => m.id))
+  return [...all.filter(b => !known.has(b.group ?? '')), ...mats].sort(bySeat).map(b => (b.type === 'group' ? { id: b.id, in: all.filter(x => x.group === b.id).map(x => x.id) } : { id: b.id }))
+}
+/** Makes the board like the list, after `id` was dropped. Groups are the ones of the canvas, so it's grouped there as well. */
+export function arrange(rows: Row[], id: string) {
+  const at = () => useBoard.getState().blocks, was = at()[id]?.group, now = parentOf(rows, id)
+  if (!at()[id]) return
+  let to = rows
+  if (now === FRESH) {
+    const pair = rows.find(r => r.id === FRESH)!.in!, mat = together(pair[0], pair[1])
+    if (!mat) return
+    to = rows.map(r => (r.id === FRESH ? { ...r, id: mat } : r))
+  } else if (now !== was && at()[id].type !== 'group') { if (now) putOn(id, now); else takeOff(id) }
+  // One block alone is no group.
+  const left = was && now !== was ? at()[was] : undefined, on = left ? membersOf(at(), left.id) : []
+  if (left && on.length < 2) { to = to.flatMap(r => (r.id === left.id ? r.in!.map(x => ({ id: x })) : [r])); change(Object.fromEntries(on.map(b => [b.id, { group: undefined }]))); removeAll([left]) }
+  const order = to.flatMap(r => [r.id, ...(r.in ?? [])])
+  change(Object.fromEntries(order.flatMap((x, i) => (at()[x] && at()[x].config.seat !== i ? [[x, { config: { ...at()[x].config, seat: i } }]] : []))), true)
 }
 
 const key = (chat?: number) => (chat ? `g${chat}` : 'home')

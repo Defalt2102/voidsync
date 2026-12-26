@@ -28,13 +28,13 @@ export const AHEAD: [string, string][] = [['0', 'When it starts'], ['10', '10 mi
 /** Where reminders show up besides the bell, for the hints in the blocks. */
 export function useReminded() {
   const companion = useCompanion(c => canRemind(c.version)), push = usePush(p => p.on)
-  return companion ? 'Your companion shows it, also while VoidSync is closed.' : push ? 'This device tells you, also while VoidSync is closed.' : 'It waits under the bell at the top right. To be told while VoidSync is closed, turn on notifications in your settings.'
+  return companion ? 'Your companion shows it, also while VoidSync is closed.' : push ? 'This device tells you, also while VoidSync is closed.' : 'It waits under the bell. To be told while VoidSync is closed, turn on notifications in your settings.'
 }
 /** Called with the click that sets one, as browsers only ask for notifications then. */
 export function askToRemind() {
   if (canRemind(useCompanion.getState().version) || usePush.getState().on) return
   if (canPush() && Notification.permission === 'default') void pushOn().then(wrong => { if (wrong) toast(wrong) })
-  else if (!usePush.getState().on) toast('You’ll find it under the bell at the top right.')
+  else if (!usePush.getState().on) toast('You’ll find it under the bell.')
 }
 const before = (min: number) => (min >= 1440 ? 'Tomorrow at this time' : min >= 60 ? 'In an hour' : min > 0 ? `In ${min} minutes` : 'Now')
 

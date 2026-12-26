@@ -1,13 +1,14 @@
 /** The open block. Those opened just before stay loaded, so going back is instant, and what still plays moves into the corner instead of stopping. */
 import { Suspense, useCallback, useEffect } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { AppWindow, CopyPlus, Ellipsis, LayoutDashboard, Maximize2, Settings2, Trash2, X } from 'lucide-react'
+import { AppWindow, CopyPlus, Ellipsis, Group as GroupIcon, LayoutDashboard, Maximize2, Settings2, Trash2, Ungroup, X } from 'lucide-react'
 import { create } from 'zustand'
 import { isSkin } from '../../../../shared/look.ts'
 import type { Block } from '../../../../shared/types.ts'
 import { meta } from '../../blocks/meta.ts'
 import { registry, type ViewType } from '../../blocks/registry.ts'
 import { offer, openMenu, type Item } from '../../lib/menu.ts'
+import { parentOf, put } from '../../lib/rows.ts'
 import { canPopOut, popOut, useWidgets } from '../../lib/widget.ts'
 import { open, useApp } from '../../state/app.ts'
 import { allBoards, boardOf, duplicateBlock, moveToBoard, removeBlock, updateAnywhere, useBoard } from '../../state/board.ts'
@@ -17,6 +18,7 @@ import { BlockSettings } from '../BlockSettings.tsx'
 import { hueOf } from '../BlockFrame.tsx'
 import { Boundary } from '../Boundary.tsx'
 import { IconButton } from '../ui.tsx'
+import { arrange, rowsOf } from './places.ts'
 
 /** Hidden ones, newest first, and those that play in the corner. */
 const useKept = create<{ behind: string[]; corner: string[] }>(() => ({ behind: [], corner: [] }))
@@ -44,8 +46,13 @@ useApp.subscribe((s, p) => {
 
 export function blockItems(b: Block): (Item | false)[] {
   const id = b.id, places = allBoards().filter(x => x.id !== boardOf(b))
+  // The same as holding them together in the sidebar, for whoever can't drag.
+  const { blocks } = useBoard.getState(), here = blocks[id], rows = rowsOf(blocks), home = parentOf(rows, id), free = here && !here.config.lock && !blocks[home ?? '']?.config.lock, name = (x: string) => blocks[x].title || meta[blocks[x].type].name
+  const mates = rows.filter(r => r.id !== id && r.id !== home && !blocks[r.id].config.lock)
   return [{ label: 'Block settings', icon: Settings2, run: () => { open({ kind: 'block', id }); useBoard.setState({ settings: id }) } }, canPopOut() && { label: 'Open in its own window', icon: AppWindow, run: () => popOut(b) },
     { label: 'Duplicate block', icon: CopyPlus, run: () => duplicateBlock(id) }, places.length > 0 && !b.config.lock && { label: 'Move to another board', icon: LayoutDashboard, more: places.map(x => ({ label: x.name, run: () => moveToBoard(id, x.id) })) },
+    free && !home && mates.length > 0 && { label: 'Group with', icon: GroupIcon, more: mates.slice(0, 14).map(r => ({ label: name(r.id), run: () => arrange(put(rows, id, r.in ? { into: r.id, at: r.in.length } : { hold: r.id }), id) })) },
+    free && !!home && { label: 'Take out of the group', icon: Ungroup, run: () => arrange(put(rows, id, { after: home! }), id) },
     !b.config.lock && { label: 'Remove block', icon: Trash2, danger: true, run: () => removeBlock(id) }]
 }
 

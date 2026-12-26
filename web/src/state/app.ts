@@ -6,8 +6,9 @@ import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
 import type { Layout } from '../../../shared/types.ts'
-import { calm } from '../lib/calm.ts'
+import { part } from '../lib/fresh.ts'
 import { PHONE } from '../lib/phone.ts'
+import { tear } from '../lib/tear.ts'
 import { WIDGET } from '../lib/widget.ts'
 import { updateMe, useSession } from './session.ts'
 
@@ -32,11 +33,11 @@ const phone = matchMedia(PHONE)
 export const inApp = () => !WIDGET && !phone.matches && useSession.getState().me?.view === 'app'
 export const useInApp = () => useSyncExternalStore(f => { phone.addEventListener('change', f); const stop = useSession.subscribe(f); return () => { phone.removeEventListener('change', f); stop() } }, inApp)
 
-/** The new look spreads out from the button. */
-export function setView(view: Layout, from?: DOMRect) {
-  const { style } = document.documentElement, apply = () => flushSync(() => void updateMe({ view }))
-  if (from) { style.setProperty('--tx', `${from.x + from.width / 2}px`); style.setProperty('--ty', `${from.y + from.height / 2}px`) }
-  if (from && document.startViewTransition && !calm()) document.startViewTransition(apply); else apply()
+/** The old look is torn apart and falls into the void, with the new one underneath. */
+export async function setView(view: Layout) {
+  // Loaded first, or there'd be nothing underneath yet.
+  if (view === 'app') await part(() => import('../components/app/AppMode.tsx')).catch(() => {})
+  await tear(() => flushSync(() => void updateMe({ view })))
 }
 useSession.subscribe((s, p) => { if (!s.me && p.me) useApp.setState(start) })
 

@@ -1,60 +1,21 @@
 /** What's in the place chosen on the left: your blocks and private messages, or the chat and blocks of a group. */
-import { useState, type DragEvent, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, DoorOpen, Hash, LayoutDashboard, LayoutTemplate, Pencil, Plus, SquareStack, Trash2, UserPlus, UsersRound } from 'lucide-react'
-import type { Block, Conversation, User } from '../../../../shared/types.ts'
-import { meta } from '../../blocks/meta.ts'
-import { registry } from '../../blocks/registry.ts'
+import { useState } from 'react'
+import { ChevronDown, DoorOpen, Hash, LayoutDashboard, LayoutTemplate, Pencil, Plus, SquareStack, Trash2, UserPlus, UsersRound } from 'lucide-react'
+import type { Conversation, User } from '../../../../shared/types.ts'
 import { fits } from '../../lib/crowd.ts'
 import { offer, openMenu } from '../../lib/menu.ts'
 import { open, useApp } from '../../state/app.ts'
 import { addBoard, removeBoard, renameBoard, switchBoard, useBoard } from '../../state/board.ts'
 import { deskId, desks } from '../../state/desks.ts'
-import { useRooms } from '../../state/rooms.ts'
 import { useSession } from '../../state/session.ts'
-import { called, gist, titleOf, useSocial } from '../../state/social.ts'
+import { gist, titleOf, useSocial } from '../../state/social.ts'
 import { useUI } from '../../state/ui.ts'
-import { Avatar, IconButton } from '../ui.tsx'
+import { Avatar } from '../ui.tsx'
 import { SharedList } from '../Shared.tsx'
-import { hueOf } from '../BlockFrame.tsx'
-import { blockItems } from './Pane.tsx'
-import { addHere, listed, seat } from './places.ts'
+import { Blocks } from './Blocks.tsx'
+import { Part } from './Part.tsx'
+import { addHere } from './places.ts'
 import { chatItems, Unread } from './Rail.tsx'
-
-const CARRIED = 'application/x-voidsync-seat'
-function Part({ id, name, add, children, onDrop }: { id: string; name: string; add?: { label: string; run: () => void }; children: ReactNode; onDrop?: (id: string) => void }) {
-  const shut = useApp(s => s.shut.includes(id)), [over, setOver] = useState(false), here = (e: DragEvent) => !!onDrop && e.dataTransfer.types.includes(CARRIED)
-  return (
-    <section className={over ? 'over' : ''} onDragOver={e => { if (here(e)) { e.preventDefault(); setOver(true) } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) }} onDrop={e => { setOver(false); if (here(e) && !e.defaultPrevented) { e.preventDefault(); onDrop!(e.dataTransfer.getData(CARRIED)) } }}>
-      <h3><button type="button" aria-expanded={!shut} onClick={() => useApp.setState(s => ({ shut: shut ? s.shut.filter(x => x !== id) : [...s.shut, id] }))}>{shut ? <ChevronRight size={13} /> : <ChevronDown size={13} />}<span>{name}</span></button>{add && <IconButton label={add.label} onClick={add.run}><Plus size={16} /></IconButton>}</h3>
-      {!shut && children}
-    </section>
-  )
-}
-
-/** Who's in a watchroom or radio, right below it. */
-function Inside({ block }: { block: Block }) {
-  const room = useRooms(s => s.rooms[block.config.room]), people = room?.members.filter(m => room.here.includes(m.id)) ?? []
-  return people.length > 0 && <ul className="inside">{people.slice(0, 8).map(u => <li key={u.id}><Avatar user={u} size={20} />{called(u)}</li>)}{people.length > 8 && <li className="dim">and {people.length - 8} more</li>}</ul>
-}
-function BlockRow({ block }: { block: Block }) {
-  const on = useApp(s => s.at.kind === 'block' && s.at.id === block.id), [over, setOver] = useState(false), { icon: Icon } = registry[block.type]
-  return (
-    <li className={over ? 'over' : ''} onDragOver={e => { if (e.dataTransfer.types.includes(CARRIED)) { e.preventDefault(); setOver(true) } }} onDragLeave={() => setOver(false)}
-      onDrop={e => { setOver(false); const id = e.dataTransfer.getData(CARRIED); if (id) { e.preventDefault(); seat(id, block.id, block.group) } }}>
-      <button type="button" className="row-btn" aria-current={on} draggable onDragStart={e => { e.dataTransfer.setData(CARRIED, block.id); e.dataTransfer.effectAllowed = 'move' }} style={block.accent ? { '--hue': hueOf(block.accent) } as object : undefined}
-        onClick={() => open({ kind: 'block', id: block.id })} onContextMenu={e => offer(e, blockItems(block))}><Icon size={18} /><span>{block.title || meta[block.type].name}</span></button>
-      {(block.type === 'room' || block.type === 'radio') && <Inside block={block} />}
-    </li>
-  )
-}
-/** Groups of blocks on the canvas are parts of the list here. */
-function Blocks({ name, add, none }: { name: string; add: { label: string; run: () => void }; none: ReactNode }) {
-  const blocks = useBoard(s => s.blocks), all = listed(blocks), mats = Object.values(blocks).filter(b => b.type === 'group' && all.some(x => x.group === b.id)).sort((a, b) => a.y - b.y || a.x - b.x), loose = all.filter(b => !mats.some(m => m.id === b.group))
-  return <>
-    <Part id="blocks" name={name} add={add} onDrop={id => seat(id, null, undefined)}><ul>{loose.map(b => <BlockRow key={b.id} block={b} />)}</ul>{!all.length && none}</Part>
-    {mats.map(m => <Part key={m.id} id={m.id} name={m.title || 'Group'}><ul>{all.filter(b => b.group === m.id).map(b => <BlockRow key={b.id} block={b} />)}</ul></Part>)}
-  </>
-}
 
 function DmRow({ c, me }: { c: Conversation; me: number }) {
   const on = useApp(s => s.at.kind === 'chat' && s.at.id === c.id), other = c.members.find(m => m.id !== me), here = useSocial(s => !!other && s.online.includes(other.id)), room = useSocial(s => (other ? s.watching[other.id] : undefined))
@@ -64,7 +25,12 @@ function DmRow({ c, me }: { c: Conversation; me: number }) {
 }
 
 export function Sidebar({ group }: { group: Conversation | null }) {
-  return <aside className="app-side" aria-label={group ? group.name ?? 'Group' : 'Blocks and messages'}>{group ? <InGroup key={group.id} group={group} /> : <Home />}</aside>
+  return <aside className="app-side" aria-label={group ? group.name ?? 'Group' : 'Blocks and messages'}><Tags />{group ? <InGroup key={group.id} group={group} /> : <Home />}</aside>
+}
+/** Only there when there's something to know. */
+function Tags() {
+  const demo = useSession(s => s.features.demo), closed = useSession(s => s.features.maintenance && s.me!.admin), online = useUI(s => s.online)
+  return (demo || closed || !online) && <p className="app-tags">{!online && <em className="warn" role="status">Reconnecting…</em>}{closed && <em className="warn" role="status">Closed for maintenance</em>}{demo && <em title="Everything in the feeds is generated">Demo data</em>}</p>
 }
 function InGroup({ group }: { group: Conversation }) {
   const at = useApp(s => s.at), has = desks.use(s => Object.values(s.all).some(d => d.chat === group.id)), add = () => void addHere(group.id)
