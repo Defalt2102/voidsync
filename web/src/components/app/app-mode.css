@@ -172,7 +172,7 @@ html:has(.carried) .app-mode .pane.is-behind.block-twitter { display: block; opa
 .app-mode .pane.is-corner .block-head { height: 36px; padding: 0 4px 0 12px }
 .app-mode .pane.is-corner .block-head h2 { font-size: 13.5px }
 .pane.is-corner .icon-btn { width: 30px; height: 30px }
-.pane.is-corner .pane-foot, .pane.is-corner .room > header, .pane.is-corner .wr-media > :not(.stage, .wr-stage), .pane.is-corner .den > :not(.wr-media) { display: none }
+.pane.is-corner .pane-foot, .pane.is-corner .room > header, .pane.is-corner .wr-media > :not(.stage, .wr-stage), .pane.is-corner .den > :not(.wr-media), .pane.is-corner .player > :not(.screen) { display: none }
 
 .pane.is-corner :is(.wr-media, .den) { padding: 0; gap: 0 } .pane.is-corner .wr-stage .wr-card { width: 100%; height: 100%; border-radius: 0; box-shadow: none }
 

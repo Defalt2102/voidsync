@@ -1,0 +1,5 @@
+# What the server may fetch
+
+Read this before adding any request the server makes.
+
+The server never fetches an address supplied by a user, except images and videos on `i.pximg.net`, `cdn.donmai.us` and `img*.gelbooru.com` (`server/image.ts`), the few fixed addresses in `server/relay.ts`, calendars at Google, iCloud and Outlook (`calendarAt` in `shared/calendars.ts`, never following on to elsewhere), what Epic gives away and Steam's public pages and game search (`server/outside.ts`), the browser makers' push services (`SERVICES` in `server/push.ts`), Discord's API and, for messages people send over or that are written in a linked channel, attachments at `cdn.discordapp.com` (`server/fromdiscord.ts`), radio stations that the public directory lists (`server/stations.ts`: public addresses only, checked after resolving the name and after each redirect, and nothing but sound), and this project's own releases and issues at `api.github.com` (`server/desktop.ts`, `server/issues.ts`). Bot tokens and those for GitHub stay in the database and never reach a browser. The relay never gets a key, cookie or sign-in.

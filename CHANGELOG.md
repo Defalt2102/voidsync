@@ -10,6 +10,8 @@
 
 ### Bugfixes
 - In Application mode, holding a picture over a block or chat opens it after one second instead of two
+- A video of an “Only you” watchroom that plays on in the corner of Application mode fills the whole window, without the box for links
+- Words typed right before closing or reloading the page are no longer lost in notes on shared boards
 
 ## 1.90.0 (December 26, 2026)
 <!-- tags: Group pictures, Drag to any block, Friends list -->

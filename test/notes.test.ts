@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { edition, next } from '../scripts/edition.ts'
 import { editionOf, gists, isSmall, newer, parseNotes, unseen } from '../web/src/lib/notes.ts'
 
 test('release notes: only what came after the version last seen', () => {
@@ -19,6 +20,14 @@ test('the release notes can be read, and are never ahead of the version', () => 
   assert.ok(all.every(r => r.date && r.parts.length))
   assert.equal(newer(all[0].version, version), false)
   assert.ok(all.every(r => r.parts.every((p, i) => !isSmall(p) || i === r.parts.length - 1)), 'bugfixes come last')
-  assert.ok(all[0].tags.length >= 3, 'the newest edition needs its tags, see CLAUDE.md')
+  assert.ok(all[0].tags.length >= 3, 'the newest edition needs its tags, see docs/releasing.md')
   assert.deepEqual(all.flatMap(r => r.tags.filter(t => !t || t.length > 20)), [], 'too long for a tag')
+})
+test('what waits under "Next" becomes an edition', () => {
+  const md = '# Patch notes\n\n## Next\n\n### Chat\n- **A $& b**\n\n## 1.0.0 (May 1, 2026)\n\n- c\n', out = edition(md, '1.1.0', ['A', 'B', 'C'], new Date(2026, 11, 26))
+  assert.equal(out, '# Patch notes\n\n## 1.1.0 (December 26, 2026)\n<!-- tags: A, B, C -->\n\n### Chat\n- **A $& b**\n\n## 1.0.0 (May 1, 2026)\n\n- c\n')
+  assert.equal(next(out), '')
+  assert.equal(next('## Next\n\n- last'), '- last')
+  assert.throws(() => edition(out, '1.2.0', ['A', 'B', 'C'], new Date()), /Nothing waits/)
+  assert.throws(() => edition(md, '1.1.0', ['A', 'B', 'x'.repeat(21)], new Date()), /Too long/)
 })

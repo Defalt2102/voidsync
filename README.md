@@ -119,4 +119,4 @@ Installing VoidSync as an app and notifications while it's closed only work over
 
 ## Develop
 
-`npm run dev` serves the app with hot reload at http://localhost:5173. `npm test` and `npm run typecheck` check it. [CLAUDE.md](CLAUDE.md) maps every feature to its files.
+`npm run dev` serves the app with hot reload at http://localhost:5173. `npm run check` runs every test, the ones in a real browser too (they need [Playwright](https://playwright.dev): `npm install -g playwright && playwright install chromium`), and `npm run release` publishes a new version, see [docs/releasing.md](docs/releasing.md). [docs/map](docs/map) maps every feature to its files.

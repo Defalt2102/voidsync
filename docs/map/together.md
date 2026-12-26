@@ -1,0 +1,18 @@
+# Watchrooms, radio, user streams
+
+| To change | Read |
+| --- | --- |
+| Watchrooms (server / client) | `server/rooms.ts` / `web/src/state/rooms.ts`, `web/src/blocks/room.tsx` (layout), its parts in `blocks/room/`, all in `room.css` |
+| A watchroom's parts: picture and what lies on it / its player / own buttons, keys / light around it / which links / personal choices, kept in the browser / the plain player of “Only you” (`solo` in its config, what it plays is each person's own) | `Stage.tsx` / `Playing.tsx` / `Controls.tsx` / `Glow.tsx` / `links.ts` / `prefs.ts` / `Solo.tsx` |
+| YouTube playlists in a watchroom, taken apart into videos | `web/src/lib/playlist.ts`, `/list` in `server/rooms.ts` |
+| A watchroom's chat, gone after a day (server / client) / its look and own window | `server/roomchat.ts` / `web/src/state/notes.ts` / `web/src/blocks/room/Talk.tsx`, `Composer.tsx` of the chat with `room` |
+| Keeping players in step (`steer` in `rooms.ts` is for our own buttons, `control` for what people do in the player) / steering YouTube, Vimeo, Twitch, files | `web/src/lib/together.ts` / `web/src/lib/players.ts` |
+| Radio (server): a room with `radio: true` and a playlist that stays / votes, blocked songs, stations, rules, a shared board's own radio, own files | `server/rooms.ts` / `server/radio.ts`, `shared/radio.ts` |
+| Radio (client): the block / what you hear, volume, adding, votes / the small player that stays on every board / what makes the sound | `web/src/blocks/radio.tsx`, `radio/Find.tsx` / `web/src/state/radio.ts` / `web/src/components/RadioPlayer.tsx` / `RadioSound.tsx` |
+| Radio: stations by genre / searching songs, playlists by link / reading them out of other sites' pages, which video fits a song (tested in `test/songs.test.ts`) / which links it takes | `web/src/lib/stations.ts` / `songs.ts` / `songpages.ts` / `tracks.ts` |
+| Stations people can't reach, through the server: which ones, and what keeps it from reaching anything else (tested in `test/stations.test.ts`) / when a browser goes that way | `server/stations.ts` / `goVia` in `web/src/lib/stations.ts`, `broke` in `RadioSound.tsx` |
+| Song search: through the companion (older ones too) / with the owner's YouTube key, for everyone without one | `searchSongs` in `web/src/lib/songs.ts`, `found` in `extension/background.js` / `server/songs.ts`, `SongSearch` in `web/src/components/Admin.tsx` |
+| The sound of a browser tab, straight from browser to browser | `web/src/lib/cast.ts`, `signal` in `server/radio.ts` |
+| User Streams (`stream`): who's live, who may see it (`meant`: everyone, friends, picked ones or a shared board), introducing browsers / one's own stream, whom it's for (`setAudience`), capturing, sending / what someone watches: kept over boards, sound, volume / the block / its choice of people, the picture with its messages / where tiles go (tested in `test/stage.test.ts`) / the small window on other boards / the strip on every board | `server/stream.ts` / `web/src/state/streams.ts` (uses `line` and `receive` in `lib/cast.ts`) / `web/src/state/tuned.ts` / `web/src/blocks/stream.tsx` / `blocks/stream/Who.tsx`, `Screen.tsx` / `web/src/lib/stage.ts` / `web/src/components/StreamPip.tsx` / `web/src/components/LiveStrip.tsx` |
+| Spotify: linking (stays in the browser), the client ID / its API and the player for linked accounts / its own player for everyone else | `web/src/state/spotify.ts`, `server/admin.ts`, `web/src/components/Admin.tsx` / `web/src/lib/spotify.ts` / `web/src/lib/players.ts` |
+| Jams in a radio (a card, as Spotify has no way to embed them) | `web/src/blocks/radio/Jam.tsx`, `shared/jam.ts`, `server/rooms.ts` |

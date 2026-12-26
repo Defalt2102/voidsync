@@ -1,4 +1,4 @@
-/** Reads the release notes out of CHANGELOG.md. How to write them is explained in CLAUDE.md. */
+/** Reads the release notes out of CHANGELOG.md. How to write them is explained in docs/releasing.md. */
 export interface Point { text: string; more: string[] }
 /** A titled part of a release. `title` is null for points above the first title. */
 export interface Part { title: string | null; points: Point[] }
