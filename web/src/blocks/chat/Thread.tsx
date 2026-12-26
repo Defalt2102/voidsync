@@ -144,7 +144,7 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
       {pins.length > 0 && <Pins pins={pins} readOnly={readOnly} onJump={id => void jump(id)} />}
       {finding && <Finder chatId={chat.id} people={people} onClose={() => setFinding(false)} onJump={id => { setFinding(false); void jump(id) }} />}
       <PingOffer />
-      <div className="talk">
+      <div className="thread-room">
       {media && <Media chatId={chat.id} people={people} onClose={() => setMedia(false)} onJump={id => { setMedia(false); void jump(id) }} />}
       <div className="scroll messages" inert={media} ref={list} onScroll={() => void scroll()} role="log" aria-label="Messages">
         {thread?.done && !messages.length && <div className="state"><p className="dim">Nothing here yet. Say hello.</p></div>}

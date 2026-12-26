@@ -137,7 +137,7 @@ function DiscordBot() {
     <section className="admin-part"><h3>Discord bot</h3>
       <p>To link a group with a channel, open the group, click its member count and pick “Link to Discord”.</p>
       {v.open === false && <p className="error" role="alert">Only you can add “Send to VoidSync” to your Discord account so far. To let everyone, turn on “Public Bot” on the Bot page of your Discord application.</p>}
-      {v.links.length > 0 && <ul className="people">{v.links.map(l => <li key={l.chat}><div className="row"><span className="who"><b>{l.name}</b><small>#{l.channel} on {l.server}, {l.people} {l.people === 1 ? 'person' : 'people'} here</small></span>
+      {v.links.length > 0 && <ul className="admin-people">{v.links.map(l => <li key={l.chat}><div className="row"><span className="who"><b>{l.name}</b><small>#{l.channel} on {l.server}, {l.people} {l.people === 1 ? 'person' : 'people'} here</small></span>
         <button className="btn" onClick={() => void run(api('DELETE', `/conversations/${l.chat}/discord`))}>Unlink</button></div>{l.trouble && <p className="error" role="alert">{l.trouble}</p>}</li>)}</ul>}
       {v.invite && <a className="btn" href={v.invite} target="_blank" rel="noreferrer">Invite the bot to a server</a>}
     </section>
@@ -184,7 +184,7 @@ function Suggestions() {
     <section className="admin-part"><h3>Suggestions</h3>
       <select aria-label="Which suggestions" value={only} onChange={e => setOnly(e.target.value as typeof only)}><option value="all">All ({all.length})</option>{(Object.keys(STATES) as SuggestionState[]).map(k => <option key={k} value={k}>{STATES[k]} ({all.filter(s => s.state === k).length})</option>)}</select>
       {list.length > 0 && <div className="row"><button className="btn" onClick={() => void run(copyText(asText(list)).then(() => toast('Copied.')))}><Copy size={15} />Copy these</button><button className="btn" onClick={() => save(new Blob([asText(list)], { type: 'text/markdown' }), 'voidsync-suggestions.md')}><Download size={15} />Download</button></div>}
-      <ul className="people suggested">{list.map(s => <li key={s.id}><small>{[KINDS[s.kind], s.about, s.name, new Date(s.at).toLocaleDateString('en', { month: 'short', day: 'numeric' }), s.version].filter(Boolean).join(', ')}{s.issue !== undefined && <>, <a href={`https://github.com/defalt2102/voidsync/issues/${s.issue}`} target="_blank" rel="noreferrer">issue #{s.issue}</a></>}</small><p>{s.text}</p>
+      <ul className="admin-people suggested">{list.map(s => <li key={s.id}><small>{[KINDS[s.kind], s.about, s.name, new Date(s.at).toLocaleDateString('en', { month: 'short', day: 'numeric' }), s.version].filter(Boolean).join(', ')}{s.issue !== undefined && <>, <a href={`https://github.com/defalt2102/voidsync/issues/${s.issue}`} target="_blank" rel="noreferrer">issue #{s.issue}</a></>}</small><p>{s.text}</p>
         <div className="row"><select aria-label="State" value={s.state} onChange={e => void run(mark(s.id, e.target.value as SuggestionState))}>{Object.entries(STATES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select><button className="btn" onClick={() => void run(takeBack(s.id))}>Delete</button></div></li>)}</ul>
       {!list.length && <p className="dim">{all.length ? 'None of these.' : 'Nobody suggested anything yet.'}</p>}
       <p className="dim">They’re in <code>suggestions.jsonl</code> in the data folder of the server, one per line.</p>
@@ -237,7 +237,7 @@ export function Admin() {
       <SpotifyApp client={view.spotify} />
       <section className="admin-part"><h3>Accounts</h3>
         <input value={q} placeholder="Search names" aria-label="Search accounts" onChange={e => setQ(e.target.value)} />
-        <ul className="people">{shown.map(u => <Person key={u.id} u={u} />)}</ul>
+        <ul className="admin-people">{shown.map(u => <Person key={u.id} u={u} />)}</ul>
         {!shown.length && <p className="dim">Nobody by that name.</p>}
       </section>
     </>

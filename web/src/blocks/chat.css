@@ -57,7 +57,7 @@ button.person:hover, .person.on { background: var(--raised) }
 /* The name leaves the room beside it to this one. */
 .thread > header .to-media { flex: none; margin-right: auto; color: var(--dim) } .thread > header .to-media:is(:hover, .on) { color: var(--ink) }
 .thread > header .to-media.on { background: color-mix(in srgb, var(--accent) 24%, transparent) } .thread > header .to-media.on svg { color: var(--accent) }
-.talk { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column }
+.thread-room { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column }
 .messages { flex: 1; height: auto; padding: 12px; display: flex; flex-direction: column; gap: 2px }
 .messages > :first-child { margin-top: auto }
 .messages .day { align-self: center; color: var(--dim); font-size: 12px; padding: 10px 0 4px }
