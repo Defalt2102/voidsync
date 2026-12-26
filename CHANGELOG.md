@@ -1,5 +1,15 @@
 # Patch notes
 
+## 1.83.0 (December 26, 2026)
+<!-- tags: Right-click to send, Last 4 chats, Undo sending -->
+
+### Send to VoidSync
+- **Right-click any picture on the web and send it straight to a chat.** The menu shows your last four chats. You stay on the page, and VoidSync doesn’t have to be open
+- **Sent it to the wrong chat?** The notification has an Undo button (not in Firefox)
+- **The Windows program does it with picture files:** right-click one in the Explorer. On Windows 11 it’s under “Show more options”
+- **This needs the new companion,** as only that can put chats into your browser’s menu. Get it in your profile under Settings, Connections. With the old one, everything works as before
+- **Your password stays out of it.** The companion gets a key that can only send to your chats, never read them. Disconnect a browser any time, in the same place
+
 ## 1.82.0 (December 26, 2026)
 <!-- tags: Streams reworked, Mini stream, Live now -->
 

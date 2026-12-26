@@ -3,6 +3,7 @@ import { addBlock, allBoards, flyTo, playVideo, seek, showChat, showDeskChat, sw
 import { deskId } from '../state/desks.ts'
 import { useStreams } from '../state/streams.ts'
 import { toast, useUI } from '../state/ui.ts'
+import { useCompanion } from './companion.ts'
 import { asked } from './widget.ts'
 import { worker } from './worker.ts'
 
@@ -35,6 +36,8 @@ export function taken(name: string): string | null {
 asked.go = to => { window.focus(); go(to) }
 const first = taken('go')
 if (first) { if (useBoard.getState().loaded) go(first); else { const stop = useBoard.subscribe(s => { if (s.loaded) { stop(); setTimeout(() => go(first), 400) } }) } }
+
+useCompanion.subscribe((s, p) => { if (s.go && s.go !== p.go) go(s.go.to) })
 
 void worker()
 navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.go === 'string') go(e.data.go) })

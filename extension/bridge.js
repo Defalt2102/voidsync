@@ -11,10 +11,10 @@ if (!globalThis.voidsyncBridge?.()) {
     if (e.source !== window || e.origin !== location.origin || left) return
     if (e.data?.voidsync === 'hello') void hello()
     if (e.data?.voidsync !== 'request2') return
-    const { id, url, headers, article, x, reminders, take } = e.data
+    const { id, url, headers, article, x, reminders, take, courier } = e.data
     if (!alive()) { left = true; return tell({ voidsync: 'gone', id }) }
-    ask({ url, headers, article, x, reminders, take }).then(r => tell({ voidsync: 'answer', id, ...r }), () => tell({ voidsync: 'gone', id }))
+    ask({ url, headers, article, x, reminders, take, courier }).then(r => tell({ voidsync: 'answer', id, ...r }), () => tell({ voidsync: 'gone', id }))
   })
-  chrome.runtime.onMessage.addListener(m => { if ('x' in m) tell({ voidsync: 'x', signedIn: m.x }); if ('open' in m) tell({ voidsync: 'open', url: m.open }); if ('sent' in m) tell({ voidsync: 'sent' }) })
+  chrome.runtime.onMessage.addListener(m => { if ('x' in m) tell({ voidsync: 'x', signedIn: m.x }); if ('open' in m) tell({ voidsync: 'open', url: m.open }); if ('sent' in m) tell({ voidsync: 'sent' }); if ('go' in m) tell({ voidsync: 'go', to: m.go }); if ('keyless' in m) tell({ voidsync: 'keyless' }) })
   void hello()
 }

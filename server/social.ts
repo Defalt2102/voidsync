@@ -324,7 +324,12 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     hub.sent(c, message)
     return message
   }
-  hub.say = (id, me, body) => { const c = membership(id, me), members = memberIds(db, c.id); requireWritable(c, me, members); put(c, me, members, body) }
+  hub.say = (id, me, body, pics) => {
+    const c = membership(id, me), members = memberIds(db, c.id)
+    requireWritable(c, me, members)
+    const mark = pics?.explicit && { explicit: true }, claim = (file: string) => files.claim(file, me, c.id)
+    return put(c, me, members, body, !pics ? null : tx(db, () => (pics.files.length > 1 ? stacked(pics.files.map(file => ({ file, ...mark })), claim) : { ...claim(pics.files[0]), ...mark })))
+  }
   /** Tells those who may not be looking: a line under the bell for pings and invitations, and a notification for pings and private messages. */
   function tell(c: any, m: Message, from: User) {
     const go = c.desk_id ? `desk:${c.desk_id}` : `chat:${c.id}`, a = m.attachment, thing = a && a.kind in NOUN ? (a as { kind: JointKind; title: string }) : null
@@ -397,10 +402,10 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     res.json(toMessages(db, db.prepare(`SELECT * FROM messages WHERE conversation_id = ?1 AND id < ?2 AND ${kind} AND ${word} ORDER BY id DESC LIMIT 40`).all(c.id, before, fold(q))))
   })
   // For everyone, and for good. Your own, also in a chat you can't write in anymore, and any in a group you own.
-  r.delete('/conversations/:id/messages/:message', (req, res) => {
-    const c = membership(idOf(req.params.id), req.user.id), row = messageIn(c.id, idOf(req.params.message))
-    if (!row) return void res.status(204).end()
-    if (row.user_id !== req.user.id && (c.type === 'dm' || ownerOf(c) !== req.user.id)) throw new HttpError(403, 'You can only delete your own messages.')
+  hub.unsay = (id, message, me) => {
+    const c = membership(id, me), row = messageIn(c.id, message)
+    if (!row) return
+    if (row.user_id !== me && (c.type === 'dm' || ownerOf(c) !== me)) throw new HttpError(403, 'You can only delete your own messages.')
     tx(db, () => {
       db.prepare('DELETE FROM messages WHERE id = ?').run(row.id)
       db.prepare('UPDATE messages SET reply_to = NULL WHERE reply_to = ?').run(row.id)
@@ -410,8 +415,8 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     hub.send(memberIds(db, c.id), { t: 'message-gone', conversationId: c.id, messageId: row.id })
     // The bell shouldn't keep what it said.
     for (const id of JSON.parse(row.mentions ?? '[]')) hub.unnotify(id, `chat:${c.id}`)
-    res.status(204).end()
-  })
+  }
+  r.delete('/conversations/:id/messages/:message', (req, res) => { hub.unsay(idOf(req.params.id), idOf(req.params.message), req.user.id); res.status(204).end() })
   // PUT adds a reaction, DELETE takes it back.
   r.all('/conversations/:id/messages/:message/reactions', (req, res, next) => {
     if (req.method !== 'PUT' && req.method !== 'DELETE') return next()
