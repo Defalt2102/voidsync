@@ -20,8 +20,9 @@ interface App {
   /** What was open last: by `home` or `g5` for a group. */ last: Record<string, Place>
   /** The profile or the members on the right. */ side: boolean
   /** Parts of the sidebar that are folded. */ shut: string[]
+  /** Whether friends who are offline are shown. Until someone chose, only while nobody is online. */ offline: boolean | null
 }
-const KEY = 'voidsync-app', start: App = { at: { kind: 'friends' }, focus: 0, home: 'main', last: {}, side: true, shut: [] }
+const KEY = 'voidsync-app', start: App = { at: { kind: 'friends' }, focus: 0, home: 'main', last: {}, side: true, shut: [], offline: null }
 const kept = (): Partial<App> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') } catch { return {} } }
 const narrow = matchMedia('(max-width: 1080px)')
 let wanted = true

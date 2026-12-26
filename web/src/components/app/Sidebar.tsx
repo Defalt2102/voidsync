@@ -20,7 +20,7 @@ import { chatItems, Unread } from './Rail.tsx'
 function DmRow({ c, me }: { c: Conversation; me: number }) {
   const on = useApp(s => s.at.kind === 'chat' && s.at.id === c.id), other = c.members.find(m => m.id !== me), here = useSocial(s => !!other && s.online.includes(other.id)), room = useSocial(s => (other ? s.watching[other.id] : undefined))
   const line = c.unread && c.last ? gist(c.last) : room ? `${room.radio ? 'Listening to' : 'In'} ${room.name}` : other?.status
-  return <li><button type="button" className={`row-btn dm ${c.unread ? 'new' : ''} ${here ? '' : 'away'}`} aria-current={on} onClick={() => open({ kind: 'chat', id: c.id })} onContextMenu={e => offer(e, chatItems(c))}>
+  return <li><button type="button" data-spring className={`row-btn dm ${c.unread ? 'new' : ''} ${here ? '' : 'away'}`} aria-current={on} onClick={() => open({ kind: 'chat', id: c.id })} onContextMenu={e => offer(e, chatItems(c))}>
     <Avatar user={other ?? ({ displayName: '?', hue: 0, avatar: null } as User)} online={here} size={34} /><span><b>{titleOf(c, me)}</b>{line && <small>{line}</small>}</span><Unread c={c} /></button></li>
 }
 
@@ -38,7 +38,7 @@ function InGroup({ group }: { group: Conversation }) {
   return <>
     <button type="button" className="app-place" aria-haspopup="menu" onClick={e => more(e.currentTarget)}><b>{group.name}</b><ChevronDown size={17} /></button>
     <div className="scroll">
-      <ul><li><button type="button" className={`row-btn ${group.unread ? 'new' : ''}`} aria-current={at.kind === 'chat'} onClick={() => open({ kind: 'chat', id: group.id })}><Hash size={18} /><span>Chat</span><Unread c={group} /></button></li></ul>
+      <ul><li><button type="button" data-spring className={`row-btn ${group.unread ? 'new' : ''}`} aria-current={at.kind === 'chat'} onClick={() => open({ kind: 'chat', id: group.id })}><Hash size={18} /><span>Chat</span><Unread c={group} /></button></li></ul>
       {has ? <Blocks name="Together" add={{ label: 'Add a block for everyone here', run: add }} none={<Empty run={add} />} /> : <Part id="blocks" name="Together" add={{ label: 'Add a block for everyone here', run: add }}><Empty run={add} /></Part>}
     </div>
   </>

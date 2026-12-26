@@ -1,4 +1,6 @@
 /** Application mode, laid out like the chat apps people know: groups on the far left, blocks and private messages beside them, what's open in the middle. State: state/app.ts, boards: places.ts. */
+import { useEffect } from 'react'
+import { springing } from '../../lib/spring.ts'
 import { useSession } from '../../state/session.ts'
 import { useApp } from '../../state/app.ts'
 import { useBoard } from '../../state/board.ts'
@@ -20,7 +22,7 @@ import { UserPanel } from './UserPanel.tsx'
 import './app-mode.css'
 
 export function AppMode() {
-  useInStep(); useLooking()
+  useInStep(); useLooking(); useEffect(springing, [])
   const { at, focus, side } = useApp(), group = useGroup(), me = useSession(s => s.me!.id), chats = useSocial(s => s.conversations), loaded = useBoard(s => s.loaded), settings = useUI(s => s.panel === 'profile')
   const chat = at.kind === 'chat' ? chats.find(c => c.id === at.id) : undefined, friends = () => useApp.setState({ at: { kind: 'friends' } })
   return (

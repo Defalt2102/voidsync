@@ -5,6 +5,7 @@
 export interface Knob { id: string; group: string; name: string; hint?: string; value: number | boolean; min?: number; max?: number; step?: number; unit?: string }
 const all = [
   { id: 'group-hold', group: 'Application mode', name: 'Holding two blocks together makes a group after', value: 3000, min: 300, max: 8000, step: 100, unit: 'ms' },
+  { id: 'drag-open', group: 'Application mode', name: 'Holding a picture over a block or chat opens it after', value: 2000, min: 200, max: 6000, step: 100, unit: 'ms' },
   { id: 'group-min', group: 'Application mode', name: 'A group falls apart below this many blocks', value: 2, min: 1, max: 4, step: 1 },
   { id: 'glide', group: 'Application mode', name: 'Rows glide to their new place in', value: 220, min: 0, max: 1200, step: 10, unit: 'ms' },
   { id: 'kept-panes', group: 'Application mode', name: 'Blocks that stay loaded behind the open one', hint: 'More open faster, but use more memory.', value: 3, min: 0, max: 10, step: 1 },

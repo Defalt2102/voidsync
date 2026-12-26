@@ -126,7 +126,7 @@ function BlockRow({ block, group }: { block: Block; group?: string }) {
   const on = useApp(s => s.at.kind === 'block' && s.at.id === block.id), { icon: Icon } = registry[block.type], carried = useDrag(s => s.now?.id === block.id), hold = useDrag(s => s.now?.hold === block.id)
   return (
     <li className={`${carried ? 'lifted' : ''} ${hold ? 'waits' : ''}`} data-seat={block.id} data-in={group}>
-      <button type="button" className="row-btn" aria-current={on} onPointerDown={e => grab(e, block.id, false)} style={{ '--hold': `${knob('group-hold')}ms`, ...(block.accent ? { '--hue': hueOf(block.accent) } : {}) } as object}
+      <button type="button" className="row-btn" data-spring aria-current={on} onPointerDown={e => grab(e, block.id, false)} style={{ '--hold': `${knob('group-hold')}ms`, ...(block.accent ? { '--hue': hueOf(block.accent) } : {}) } as object}
         onClick={() => open({ kind: 'block', id: block.id })} onContextMenu={e => offer(e, blockItems(block))}><Icon size={18} /><span>{block.title || meta[block.type].name}</span>{hold && <small>Hold to group</small>}</button>
       {(block.type === 'room' || block.type === 'radio') && <Inside block={block} />}
     </li>
@@ -139,7 +139,7 @@ function Folder({ row }: { row: Row }) {
     <li className={`app-folder ${carried ? 'lifted' : ''} ${mat ? '' : 'newborn'}`} data-folder={row.id} style={mat?.accent ? { '--hue': hueOf(mat.accent) } as object : undefined}>
       <div className="folder-head" data-seat={row.id} data-kind="head">{naming && mat
         ? <input className="naming" autoFocus defaultValue={mat.title ?? ''} placeholder="Name of the group" maxLength={60} aria-label="Name of the group" onBlur={e => done(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') useBoard.setState({ naming: null }) }} />
-        : <button type="button" className="row-btn" aria-expanded={!shut} onPointerDown={e => grab(e, row.id, true)} onClick={() => fold(row.id)} onDoubleClick={rename}
+        : <button type="button" className="row-btn" data-spring aria-expanded={!shut} onPointerDown={e => grab(e, row.id, true)} onClick={() => fold(row.id)} onDoubleClick={rename}
           onContextMenu={e => mat && offer(e, [{ label: 'Rename group', icon: Pencil, run: rename }, { label: 'Ungroup', icon: Ungroup, run: () => removeGroup(row.id, false) }, !mat.config.lock && { label: 'Remove with its blocks', icon: Trash2, danger: true, run: () => removeGroup(row.id, true) }])}>{shut ? <ChevronRight size={14} /> : <ChevronDown size={14} />}<span>{name}</span><small>{row.in!.length}</small></button>}</div>
       {!shut && <ul>{row.in!.map(id => blocks[id] && <BlockRow key={id} block={blocks[id]} group={row.id} />)}</ul>}
       <i data-seat={row.id} data-kind="tail" />

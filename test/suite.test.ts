@@ -29,7 +29,7 @@ test('knobs stay within what makes sense', () => {
 })
 test('every knob is used somewhere', () => {
   const used = new Set<string>()
-  for (const f of ['components/app/Blocks', 'components/app/Pane', 'components/SaveButton', 'components/Hint', 'components/BlockFrame', 'components/Tour', 'components/Cursors', 'components/QuickSearch', 'blocks/ArtWall'].map(f => `${f}.tsx`).concat(['components/app/places', 'state/ui', 'state/pings', 'lib/wheelZoom', 'lib/dots', 'lib/rest', 'lib/pins', 'lib/freight', 'lib/menu', 'lib/tear'].map(f => `${f}.ts`))) for (const m of readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8').matchAll(/'([a-z]+(?:-[a-z]+)*)'/g)) used.add(m[1])
+  for (const f of ['components/app/Blocks', 'components/app/Pane', 'components/SaveButton', 'components/Hint', 'components/BlockFrame', 'components/Tour', 'components/Cursors', 'components/QuickSearch', 'blocks/ArtWall'].map(f => `${f}.tsx`).concat(['lib/spring', 'components/app/places', 'state/ui', 'state/pings', 'lib/wheelZoom', 'lib/dots', 'lib/rest', 'lib/pins', 'lib/freight', 'lib/menu', 'lib/tear'].map(f => `${f}.ts`))) for (const m of readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8').matchAll(/'([a-z]+(?:-[a-z]+)*)'/g)) used.add(m[1])
   assert.deepEqual(KNOBS.filter(k => !used.has(k.id)).map(k => k.id), [])
 })
 test('it finds the source, and writes what’s only a value', () => {

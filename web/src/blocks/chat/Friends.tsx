@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Check, MessageCircle, UserMinus, UserPlus, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, MessageCircle, UserMinus, UserPlus, X } from 'lucide-react'
 import type { Friend, User } from '../../../../shared/types.ts'
 import { showCard } from '../../components/ProfileCard.tsx'
 import { joinFriend } from '../../state/rooms.ts'
@@ -13,6 +13,7 @@ import { needStreams, useStreams } from '../../state/streams.ts'
 import { go } from '../../lib/go.ts'
 import { openProfile, toast } from '../../state/ui.ts'
 import { circleItem, CircleChips } from '../../components/Circles.tsx'
+import { useApp } from '../../state/app.ts'
 import { useCircles } from '../../state/circles.ts'
 import { Seek } from './Seek.tsx'
 
@@ -40,6 +41,8 @@ export function Friends({ onOpen }: { onOpen: (id: number) => void }) {
   const [q, setQ] = useState(''), [linking, setLinking] = useState(false)
   const [ring, setRing] = useState<number | null>(null), circle = useCircles(s => s.list.find(c => c.id === ring))
   const found = inOrder(friends.filter(f => fitsUser(q, f) && (!circle || circle.people.includes(f.id))), f => f.online), here = found.filter(f => f.online), away = found.filter(f => !f.online)
+  // Looking for someone in particular shows them either way.
+  const kept = useApp(s => s.offline), shown = !!q || !!circle || (kept ?? !here.length)
   const lives = useStreams(s => s.lives), onAir = q ? [] : lives.filter(l => friends.some(f => f.id === l.user.id))
   useEffect(needStreams, [])
   const busy = q ? [] : friends.filter(f => watching[f.id])
@@ -68,7 +71,9 @@ export function Friends({ onOpen }: { onOpen: (id: number) => void }) {
       {busy.length > 0 && title(busy.every(f => !watching[f.id].radio) ? 'Watching now' : busy.every(f => watching[f.id].radio) ? 'Listening now' : 'Watching and listening now')}
       {busy.map(u => <div className="person" key={`w${u.id}`}><Avatar user={u} online={u.online} /><span className="grow"><b>{watching[u.id].name}</b><small>{u.displayName} {watching[u.id].radio ? 'is listening to this radio' : 'is in this watchroom'}</small></span><button className="btn primary" onClick={() => attempt(joinFriend(u.id))}>Join</button></div>)}
       {here.length > 0 && title('Online', here.length)}{here.map(friend)}
-      {away.length > 0 && title('Offline', away.length)}{away.map(friend)}
+      {away.length > 0 && (q || circle ? title('Offline', away.length)
+        : <h4 className="label people-title"><button type="button" aria-expanded={shown} onClick={() => useApp.setState({ offline: !shown })}>{shown ? <ChevronDown size={14} /> : <ChevronRight size={14} />}Offline<span>{away.length}</span></button></h4>)}
+      {shown && away.map(friend)}
       {circle && !q && !found.length && <p className="dim none">Nobody is in this circle yet. Right-click a friend to add them.</p>}
       {q && !found.length && <p className="dim none">No friend is called that.</p>}
       {!q && <>

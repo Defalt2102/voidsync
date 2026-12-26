@@ -35,12 +35,12 @@ export function Rail({ group }: { group: Conversation | null }) {
   const groups = chats.filter(c => c.type === 'group').sort((a, b) => Number(b.favorite) - Number(a.favorite) || a.id - b.id), news = chats.filter(c => c.type === 'dm' && c.unread > 0 && loud(c)).slice(0, 5)
   const tip = (text: string) => ({ ...hinting(() => <b>{text}</b>), 'aria-label': text })
   const face = (c: Conversation) => { const other = c.type === 'dm' && c.members.find(m => m.id !== me); return (
-    <button key={c.id} type="button" className={c.unread > 0 ? 'new' : ''} aria-current={c.id === group?.id} {...tip(titleOf(c, me))} onClick={() => (other ? open({ kind: 'chat', id: c.id }) : openGroup(c.id))} onContextMenu={e => offer(e, chatItems(c))}>
+    <button key={c.id} type="button" data-spring className={c.unread > 0 ? 'new' : ''} aria-current={c.id === group?.id} {...tip(titleOf(c, me))} onClick={() => (other ? open({ kind: 'chat', id: c.id }) : openGroup(c.id))} onContextMenu={e => offer(e, chatItems(c))}>
       <span>{other ? <Avatar user={other} size={44} /> : <GroupFace chat={c} size={44} />}</span><Unread c={c} /></button>) }
   return (
     <nav className="app-rail" aria-label="Groups">
       <div className="places">
-      <button type="button" className="home" aria-current={!group && at.kind !== 'new'} {...tip('Your blocks and messages')} onClick={openHome}><span><img src="/logo.svg" alt="" /></span>{waiting > 0 && <b className="badge">{upTo99(waiting)}</b>}</button>
+      <button type="button" data-spring className="home" aria-current={!group && at.kind !== 'new'} {...tip('Your blocks and messages')} onClick={openHome}><span><img src="/logo.svg" alt="" /></span>{waiting > 0 && <b className="badge">{upTo99(waiting)}</b>}</button>
       {news.map(face)}
       <i />
       {groups.map(face)}

@@ -12,6 +12,7 @@ import { save } from '../lib/save.ts'
 import { drawings } from '../state/joints.ts'
 import { useSession } from '../state/session.ts'
 import { called } from '../state/social.ts'
+import { mustDraw } from '../lib/honest.ts'
 import { toast } from '../state/ui.ts'
 import type { BlockProps } from './registry.ts'
 import './draw.css'
@@ -134,6 +135,7 @@ function Sheet({ it, config, setConfig }: { it: Drawing } & Pick<BlockProps, 'co
     api('DELETE', `/drawings/${it.id}/strokes/${s.id}`).catch(e => toast(errorText(e)))
   }
   function picture() {
+    try { mustDraw() } catch (e) { return toast(errorText(e)) }
     const c = document.createElement('canvas'); c.width = W * SCALE; c.height = H * SCALE
     const x = c.getContext('2d')!; x.fillStyle = PAPER; x.fillRect(0, 0, c.width, c.height); x.drawImage(done.current!, 0, 0)
     c.toBlob(b => b && save(b, `${it.name}.png`))

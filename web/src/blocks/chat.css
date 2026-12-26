@@ -99,6 +99,7 @@ button.person:hover, .person.on { background: var(--raised) }
   .members .here::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; background: currentColor }
 }
 .people-title { padding: 14px 12px 6px; display: flex; gap: 6px }
+.people-title button { display: flex; align-items: center; gap: 6px; margin-left: -4px; font: inherit; color: inherit } .people-title button:hover { color: var(--accent) }
 .people-title span { color: var(--dim); font-weight: 500 }
 .drop-here { position: absolute; inset: 6px; z-index: 5; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: 14px; background: color-mix(in srgb, var(--surface) 82%, transparent); font-weight: 650; pointer-events: none; animation: fade .2s }
 .compose { position: relative; flex: none }

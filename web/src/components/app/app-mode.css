@@ -69,6 +69,12 @@
 @keyframes folder-in { from { box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 9px color-mix(in srgb, var(--accent) 30%, transparent) } }
 .app-side .lifted { border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, transparent) } .app-side .lifted > * { opacity: .22 }
 .app-side .waits .row-btn { position: relative; color: var(--ink); background: linear-gradient(color-mix(in srgb, var(--accent) 38%, transparent) 0 0) 0 / 0 no-repeat; box-shadow: inset 0 0 0 1.5px var(--accent); animation: hold var(--hold) linear forwards }
+/* Something is being held over it, see lib/spring.ts. */
+.app-side [data-opening] { color: var(--ink); background: linear-gradient(color-mix(in srgb, var(--accent) 38%, transparent) 0 0) 0 / 0 no-repeat; border-radius: 9px; box-shadow: inset 0 0 0 1.5px var(--accent); animation: hold var(--hold) linear forwards }
+.app-rail [data-opening] > span { outline: 3px solid var(--accent); outline-offset: 2px; animation: ring var(--hold) linear }
+@keyframes ring { from { outline-color: transparent; outline-offset: 9px } }
+/* The real X hands over what's dragged for as long as it's there. */
+html:has(.carried) .app-mode .pane.is-behind.block-twitter { display: block; opacity: 0; z-index: -1; pointer-events: none }
 @keyframes hold { to { background-size: 100% } }
 .app-mode .app-drag { position: fixed; left: 0; top: 0; z-index: 30; pointer-events: none; list-style: none; will-change: transform }
 .app-mode .app-drag > li { border-radius: 11px; background: var(--raised); box-shadow: 0 0 0 1px var(--accent), 0 16px 34px -10px #000b; rotate: 1.2deg; scale: 1.03; transition: rotate .2s, scale .2s, box-shadow .2s; animation: lift .2s var(--spring) } .app-mode .app-drag.landing > li { rotate: 0deg; scale: 1; box-shadow: none }

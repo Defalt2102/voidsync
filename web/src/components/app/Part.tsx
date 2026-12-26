@@ -9,7 +9,7 @@ export function Part({ id, name, add, children }: { id: string; name: string; ad
   const shut = useApp(s => s.shut.includes(id))
   return (
     <section>
-      <h3><button type="button" aria-expanded={!shut} onClick={() => fold(id)}>{shut ? <ChevronRight size={13} /> : <ChevronDown size={13} />}<span>{name}</span></button>{add && <IconButton label={add.label} onClick={add.run}><Plus size={16} /></IconButton>}</h3>
+      <h3><button type="button" data-spring aria-expanded={!shut} onClick={() => fold(id)}>{shut ? <ChevronRight size={13} /> : <ChevronDown size={13} />}<span>{name}</span></button>{add && <IconButton label={add.label} onClick={add.run}><Plus size={16} /></IconButton>}</h3>
       {!shut && children}
     </section>
   )

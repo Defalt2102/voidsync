@@ -1,6 +1,7 @@
 /** Saving and copying things to the person's own computer. */
 import { ending } from '../../../shared/media.ts'
 import { clip } from './clips.ts'
+import { canDraw } from './honest.ts'
 import { reach } from './relay.ts'
 import { useCompanion } from './companion.ts'
 import { imageUrl, original } from './remoteImage.ts'
@@ -32,9 +33,11 @@ export async function savePicture(url: string, title: string) {
   const b = await (/\.(mp4|webm)$/.test(original(url)) ? clip(url) : picture(url)), type = ending(b.type)
   save(b, `${title.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || 'picture'}.${type}`)
 }
-/** Clipboards only take PNG. */
+const inText = (b: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => no(new Error('This picture couldn’t be copied.')); r.readAsDataURL(b) })
+/** Clipboards only take PNG. Where none can be made, the picture goes along inside of a bit of HTML, as it is. Chats and blocks here take that, and so do many programs. */
 export const canCopyPictures = () => !!navigator.clipboard && 'ClipboardItem' in window
 export async function copyPicture(url: string) {
+  if (!canDraw()) return navigator.clipboard.write([new ClipboardItem({ 'text/html': picture(url).then(async b => new Blob([`<img src="${await inText(b)}">`], { type: 'text/html' })) })])
   const png = picture(url).then(async b => {
     if (b.type === 'image/png') return b
     const src = URL.createObjectURL(b), img = new Image()

@@ -1,5 +1,6 @@
 /** Things carried without the browser's own dragging: posts out of X's page, pictures out of a gallery's free layout. Chats and galleries get them as an ordinary drop. */
 import { postIn } from './posts.ts'
+import { letBe, pointAt } from './spring.ts'
 import { toast } from '../state/ui.ts'
 import '../blocks/chat.css'
 
@@ -15,6 +16,7 @@ function pass(type: string, to: Element, fill?: Fill, at = { x: 0, y: 0 }) {
 }
 export function stopCarrying() {
   if (over) pass('dragleave', over)
+  letBe()
   tag?.remove()
   row?.classList.remove('taking')
   tag = over = row = null
@@ -33,6 +35,7 @@ function dropInto(row: Element, fill: Fill) {
 /** `takers` is what may get it, besides the chats in the list. `label` makes what's shown at the pointer. */
 export function carryOver(at: { x: number; y: number }, takers: string, fill: Fill, label: () => Node | string) {
   const under = document.elementFromPoint(at.x, at.y), to = under?.closest(takers) ?? null, listed = under?.closest('.chat-row') ?? null
+  pointAt(under, true)
   if (!tag) {
     tag = document.createElement('div')
     tag.className = 'carried'; tag.popover = 'manual'

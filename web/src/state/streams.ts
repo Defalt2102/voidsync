@@ -2,6 +2,7 @@
  * Streaming one's screen to others, and watching. Picture and sound go straight from browser to browser, one connection for each
  * viewer. The server only says who's live (server/stream.ts). A stream lives here, not in the block, so it goes on on other boards.
  */
+import { canDraw } from '../lib/honest.ts'
 import { create } from 'zustand'
 import type { Audience, Live } from '../../../shared/types.ts'
 import { get } from '../lib/api.ts'
@@ -184,7 +185,7 @@ export async function setMic(on: boolean) {
 /** The small picture others see before they tune in. */
 function shoot() {
   const m = useStreams.getState().mine, v = eye
-  if (!m || !v?.videoWidth) return
+  if (!m || !v?.videoWidth || !canDraw()) return
   const c = document.createElement('canvas'), f = Math.min(1, 400 / v.videoWidth)
   c.width = Math.max(1, Math.round(v.videoWidth * f)); c.height = Math.max(1, Math.round(v.videoHeight * f))
   c.getContext('2d')!.drawImage(v, 0, 0, c.width, c.height)

@@ -10,6 +10,7 @@ import { meta } from '../../blocks/meta.ts'
 import { registry, type ViewType } from '../../blocks/registry.ts'
 import { offer, openMenu, type Item } from '../../lib/menu.ts'
 import { parentOf, put } from '../../lib/rows.ts'
+import { carrying } from '../../lib/spring.ts'
 import { canPopOut, popOut, useWidgets } from '../../lib/widget.ts'
 import { open, useApp } from '../../state/app.ts'
 import { allBoards, boardOf, duplicateBlock, moveToBoard, removeBlock, updateAnywhere, useBoard } from '../../state/board.ts'
@@ -41,7 +42,7 @@ useApp.subscribe((s, p) => {
     if (b?.type === 'room') { if (plays(b)) corner.push(was) }
     // Being in them counts as being there, so they close.
     else if (b && b.type !== 'stream' && b.type !== 'radio') behind.unshift(was)
-    return { behind: behind.slice(0, knob('kept-panes')), corner }
+    return { behind: behind.slice(0, carrying() ? 30 : knob('kept-panes')), corner }
   })
 })
 

@@ -1,6 +1,7 @@
 /** Gets files ready and sends them, with progress. */
 import { drawCut, type Cut } from './crop.ts'
 import { cleanJpeg, HEAD, PIECE, shareable, sniff } from '../../../shared/media.ts'
+import { canDraw, mustDraw } from './honest.ts'
 import { ApiError, clientId } from './api.ts'
 
 /** `preview` is empty for a video this browser can't play. */
@@ -24,15 +25,6 @@ export function filesIn(data: DataTransfer): File[] {
   try { return code ? [new File([Uint8Array.from(atob(code), c => c.charCodeAt(0))], 'picture', { type })] : [] } catch { return [] }
 }
 
-/** Some browsers mix noise into what's drawn, against tracking. A picture must not go through that. */
-let honest: boolean | undefined
-function canDraw() {
-  if (honest !== undefined) return honest
-  const c = document.createElement('canvas'), g = c.getContext('2d')!
-  c.width = c.height = 16; g.fillStyle = '#3c5a78'; g.fillRect(0, 0, 16, 16)
-  try { const { data } = g.getImageData(0, 0, 16, 16); honest = data.every((v, i) => v === [60, 90, 120, 255][i % 4]) } catch { honest = false }
-  return honest
-}
 /** Shows pictures browsers can show, also ones that end too early. */
 async function look(blob: Blob) {
   const img = new Image(), src = URL.createObjectURL(blob)
@@ -123,7 +115,8 @@ export async function asPng(r: Ready, max: number): Promise<Ready> {
 }
 
 export const MAX_AVATAR = 4_000_000
-export function cutAvatar(img: ImageBitmap, cut: Cut): Promise<Blob> {
+export async function cutAvatar(img: ImageBitmap, cut: Cut): Promise<Blob> {
+  mustDraw()
   const c = document.createElement('canvas')
   drawCut(c, img, cut, Math.round(Math.min(384, Math.max(96, Math.min(img.width, img.height) / cut.zoom))))
   return canvasBlob(c, 'image/webp', 0.9)
