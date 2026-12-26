@@ -28,7 +28,7 @@ public static class ShellMenu {
     }
   }
   public static string Of(string path) {
-    Guid item = typeof(IShellItem).GUID, menu = typeof(IContextMenu2).GUID, ui = new Guid("3981e225-f559-11d3-8e3a-00c04f6837d5"); IShellItem it; object c;
+    Guid item = typeof(IShellItem).GUID, menu = new Guid("000214e4-0000-0000-c000-000000000046"), ui = new Guid("3981e225-f559-11d3-8e3a-00c04f6837d5"); IShellItem it; object c;
     SHCreateItemFromParsingName(path, IntPtr.Zero, ref item, out it); it.BindToHandler(IntPtr.Zero, ref ui, ref menu, out c);
     var m = CreatePopupMenu(); var o = new StringBuilder(); ((IContextMenu2)c).QueryContextMenu(m, 0, 1, 0x7fff, 0); Write((IContextMenu2)c, m, "", o); return o.ToString();
   }

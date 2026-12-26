@@ -17,3 +17,4 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File scripts/menu.ps1 "$env:RUNNER_TEMP\a b.png"
           echo =====
           powershell -NoProfile -ExecutionPolicy Bypass -File scripts/menu.ps1 "$env:RUNNER_TEMP\a.gif"
+# 2
