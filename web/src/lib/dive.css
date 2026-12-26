@@ -1,0 +1,8 @@
+/* Falling through the black hole, see dive.ts, which moves the four layers. */
+.dive-sky, .dive-hole { position: fixed; left: 0; top: 0; width: 1024px; height: 1024px; max-width: none; pointer-events: none }
+.dive-sky { view-transition-name: dive-sky } .dive-hole { view-transition-name: dive-hole }
+.diving.arrived { view-transition-name: dive-new }
+.diving::view-transition { background: #07040e; overflow: hidden }
+.diving::view-transition-group(*), .diving::view-transition-old(*), .diving::view-transition-new(*) { animation: none; mix-blend-mode: normal }
+.diving::view-transition-group(*) { transform-origin: 50% 50% }
+.diving::view-transition-group(root) { z-index: 0 } .diving::view-transition-group(dive-sky) { z-index: 1 } .diving::view-transition-group(dive-hole) { z-index: 2 } .diving::view-transition-group(dive-new) { z-index: 3 }

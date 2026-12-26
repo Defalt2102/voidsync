@@ -8,7 +8,7 @@ import { create } from 'zustand'
 import type { Layout } from '../../../shared/types.ts'
 import { part } from '../lib/fresh.ts'
 import { PHONE } from '../lib/phone.ts'
-import { tear } from '../lib/tear.ts'
+import { dive } from '../lib/dive.ts'
 import { WIDGET } from '../lib/widget.ts'
 import { updateMe, useSession } from './session.ts'
 
@@ -34,11 +34,11 @@ const phone = matchMedia(PHONE)
 export const inApp = () => !WIDGET && !phone.matches && useSession.getState().me?.view === 'app'
 export const useInApp = () => useSyncExternalStore(f => { phone.addEventListener('change', f); const stop = useSession.subscribe(f); return () => { phone.removeEventListener('change', f); stop() } }, inApp)
 
-/** The old look is torn apart and falls into the void, with the new one underneath. */
+/** Falls through a black hole into the other look. */
 export async function setView(view: Layout) {
   // Loaded first, or there'd be nothing underneath yet.
   if (view === 'app') await part(() => import('../components/app/AppMode.tsx')).catch(() => {})
-  await tear(() => flushSync(() => void updateMe({ view })))
+  await dive(() => flushSync(() => void updateMe({ view })), view === 'app' ? 1 : -1)
 }
 useSession.subscribe((s, p) => { if (!s.me && p.me) useApp.setState(start) })
 

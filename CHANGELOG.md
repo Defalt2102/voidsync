@@ -2,6 +2,9 @@
 
 ## Next
 
+### Application mode
+- **Switching is a flight through a black hole.** A small galaxy opens over the page, you fall through its middle, and the other look comes towards you. It’s much smoother than the torn pieces before
+
 ### Bugfixes
 - In Application mode, holding a picture over a block or chat opens it after one second instead of two
 
