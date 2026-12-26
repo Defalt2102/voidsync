@@ -1,12 +1,16 @@
-.full-profile { margin: auto; width: min(1060px, calc(100vw - 32px)); height: min(720px, calc(100dvh - 32px)); max-width: none; max-height: none; padding: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink); overflow: hidden; box-shadow: var(--shadow); animation: profile-in .35s var(--spring) }
+.full-profile { margin: auto; width: min(1060px, calc(100vw - 32px)); height: min(720px, calc(100dvh - 32px)); max-width: none; max-height: none; padding: 0; border: 0; background: none; color: var(--ink); overflow: visible; animation: profile-in .35s var(--spring) }
 .full-profile::backdrop { background: #06030ccc }
 @keyframes profile-in { from { scale: .94; opacity: 0 } }
-.full-profile .frame { display: grid; grid-template-columns: 330px minmax(0, 1fr); height: 100%; outline: none }
+.full-profile.dressing { width: min(1326px, calc(100vw - 32px)) } .full-profile.dressing[open] { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px }
+.full-profile .profile-room { position: relative; height: 100%; min-height: 0; border-radius: 20px }
+.full-profile .frame { border: 1px solid var(--line); border-radius: 20px; background: var(--surface); overflow: hidden; box-shadow: var(--shadow); display: grid; grid-template-columns: 330px minmax(0, 1fr); height: 100%; outline: none }
 .full-profile aside { position: relative; display: flex; flex-direction: column; min-height: 0; background: linear-gradient(color-mix(in srgb, var(--accent) 12%, var(--surface)), var(--surface) 60%); border-right: 1px solid var(--line) }
 .full-profile .top { flex: none; height: 148px; background: var(--banner, linear-gradient(120deg, oklch(.5 .15 var(--h)), oklch(.34 .12 calc(var(--h) + 50)))) 50% / cover; display: grid; place-items: center }
+/* Above the picture, whose scrolling part reaches up here. */
+.full-profile .top > .row { position: relative; z-index: 1; align-self: start; margin: 10px }
 .full-profile .top .btn { background: #0c0716c9; color: #fff; border-color: #fff3 }
-.full-profile aside .scroll { flex: 1; height: auto; margin-top: -58px; padding: 0 20px 22px; display: flex; flex-direction: column; gap: 6px }
-.full-profile aside .scroll > .avatar { flex: none; align-self: flex-start; border-radius: 50%; box-shadow: 0 0 0 6px var(--surface); margin: 6px 0 8px 6px }
+.full-profile aside .scroll { flex: 1; height: auto; margin-top: -90px; padding: 32px 20px 22px; display: flex; flex-direction: column; gap: 6px }
+.full-profile aside .scroll > .avatar { flex: none; align-self: flex-start; border-radius: 50%; box-shadow: 0 0 0 6px var(--surface); margin: 6px 0 8px 14px }
 .full-profile aside .scroll > .avatar > i { width: 24px; height: 24px; right: 4px; bottom: 4px; border-width: 5px }
 .full-profile aside h2 { font-size: 23px; font-weight: 700; overflow-wrap: anywhere }
 .full-profile .at { font-size: 14px }
@@ -73,7 +77,8 @@
 .full-profile .new-widget { display: grid; gap: 10px; justify-items: start }
 .full-profile .new-widget .categories { width: 100% }
 @media (max-width: 720px) {
-  .full-profile { width: 100vw; height: 100dvh; border: 0; border-radius: 0 }
+  .full-profile, .full-profile.dressing { width: 100vw; height: 100dvh } .full-profile.dressing[open] { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0 } .full-profile .flair-picker { order: 2; height: 262px }
+  .full-profile .frame { border: 0; border-radius: 0 } .full-profile .pframe { inset: 7px }
   .full-profile .frame { display: block; overflow: auto; position: relative }
   .full-profile :is(aside, section), .full-profile :is(aside, section) > .scroll { display: block; height: auto; overflow: visible }
   .full-profile aside { border: 0 } .full-profile section > header { position: sticky; top: 0; z-index: 1; background: var(--surface) }

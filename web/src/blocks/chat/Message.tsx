@@ -19,6 +19,7 @@ import { Reacted } from './Reacted.tsx'
 import { splitPosts } from '../../lib/posts.ts'
 import { Attachment, isMedia, MediaActions } from './Attachment.tsx'
 import { Poll } from './Poll.tsx'
+import { Named } from '../../components/flair/Named.tsx'
 import { PostCard } from './PostCard.tsx'
 
 /** Links, and the names of people who were pinged. */
@@ -64,7 +65,7 @@ export const Message = memo(function Message({ m, owner, lead, group, flat, peop
         offer(e, [!readOnly && { label: 'Reply', icon: Reply, run: () => on.reply(m) }, !readOnly && { label: 'Add a reaction', icon: SmilePlus, run: () => on.pick(m, at) }, radioItem(m.body), ...more()[0]])
       }}>
       {(flat || (!mine && group)) && (lead ? <button type="button" className="face-btn" aria-label={`Profile of ${who.displayName}`} disabled={!('id' in who)} onClick={e => 'id' in who && showCard(who, e.currentTarget)}><Avatar user={who} online={people.has(m.userId) ? online : undefined} size={flat ? 40 : 26} /></button> : <i className="pad-avatar" />)}
-      <div className="bubble">{lead ? <small className="by" style={{ '--h': who.hue } as any}>{(flat || (!mine && group)) && <b>{who.displayName}</b>}{m.outside && <i className="from" title="Written on Discord">Discord</i>}{time}</small> : <span className="later">{time}</span>}
+      <div className="bubble">{lead ? <small className="by" style={{ '--h': who.hue } as any}>{(flat || (!mine && group)) && <b><Named user={who} /></b>}{m.outside && <i className="from" title="Written on Discord">Discord</i>}{time}</small> : <span className="later">{time}</span>}
         {m.reply && <button type="button" className="quote" title="Go to this message" onClick={() => on.jump(m.reply!.id)}><b>{nameOf(m.reply.userId, m.reply.outside)}</b><span>{gist(m.reply)}</span></button>}
         {rest && <p className={onlyEmotes(rest) ? 'big' : ''}>{linkify(rest, m.mentions.flatMap(id => people.get(id) ?? []), me, m.everyone)}{m.edited && <small className="edited">edited</small>}</p>}
         {posts.map(p => <PostCard key={p.id} post={p} />)}

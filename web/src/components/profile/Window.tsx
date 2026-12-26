@@ -14,6 +14,10 @@ import { openDm, useSocial } from '../../state/social.ts'
 import { toast } from '../../state/ui.ts'
 import { useProfile } from '../FullProfile.tsx'
 import { ProfilePicture } from '../ProfilePicture.tsx'
+import { Named } from '../flair/Named.tsx'
+import { Picker } from '../flair/Picker.tsx'
+import { Worn } from '../flair/Worn.tsx'
+import { useTrying } from '../../state/flair.ts'
 import { Avatar, bannerStyle, IconButton, modes } from '../ui.tsx'
 import { AddWidget, WidgetBox } from './Widgets.tsx'
 import './profile.css'
@@ -23,7 +27,7 @@ export default function Window({ user }: { user: User }) {
   const { friends, online, notes, conversations, outgoing } = useSocial(), [p, setP] = useState<Profile | null>(null), [gone, setGone] = useState(''), [tab, setTab] = useState<'board' | 'activity'>('board'), [adding, setAdding] = useState(false), now = useNow()
   useOverlay(dialog, true, close)
   useEffect(() => { let on = true; get<Profile>(`/users/${user.id}/profile`).then(x => on && setP(x), e => on && setGone(errorText(e))); return () => { on = false } }, [user.id, friends, me])
-  const u = mine ? { ...me } : p ?? user, here = mine || online.includes(user.id), kept = notes[user.id], widgets = mine ? me.widgets : p?.widgets ?? [], groups = mine ? [] : conversations.filter(c => c.type === 'group' && c.members.some(m => m.id === user.id)), friend = friends.some(f => f.id === user.id)
+  const trying = useTrying(s => s.on), u = mine ? { ...me, flair: trying ?? me.flair } : p ?? user, here = mine || online.includes(user.id), kept = notes[user.id], widgets = mine ? me.widgets : p?.widgets ?? [], groups = mine ? [] : conversations.filter(c => c.type === 'group' && c.members.some(m => m.id === user.id)), friend = friends.some(f => f.id === user.id)
   async function save(next: ProfileWidget[]) {
     const before = useSession.getState().me!
     useSession.setState({ me: { ...before, widgets: next } })
@@ -33,13 +37,14 @@ export default function Window({ user }: { user: User }) {
   const move = (to: string) => { if (!lifted || lifted === to) return; const all = widgets.filter(w => w.id !== lifted), it = widgets.find(w => w.id === lifted)!; all.splice(widgets.findIndex(w => w.id === to), 0, it); void save(all) }
   const pronouns = mine ? me.pronouns : p?.pronouns, bio = mine ? me.bio : p?.bio
   return (
-    <dialog ref={dialog} className="full-profile" aria-label={`Profile of ${u.displayName}`} onCancel={e => { e.preventDefault(); close() }} onClick={e => { if (e.target === e.currentTarget) close() }}>
-      <div className="frame" tabIndex={-1} data-first>
+    <dialog ref={dialog} className={`full-profile ${editing ? 'dressing' : ''}`} aria-label={`Profile of ${u.displayName}`} onCancel={e => { e.preventDefault(); close() }} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); if (e.target === e.currentTarget && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) close() }}>
+      {editing && <Picker me={me} />}
+      <div className="profile-room"><div className="frame" tabIndex={-1} data-first>
         <aside><div className="top" style={{ '--h': u.hue, ...bannerStyle(u) } as object}>{editing && <Banner me={me} />}</div>
           <div className="scroll">
             <Avatar user={u} online={here} size={112} />
             {editing ? <Edit me={me} onDone={() => edit(false)} /> : <>
-              <h2>{kept?.nick || u.displayName}</h2><p className="at">{kept?.nick && `${u.displayName}, `}{u.username}{pronouns && ` • ${pronouns}`}</p>
+              <h2><Named user={u} name={kept?.nick} /></h2><p className="at">{kept?.nick && `${u.displayName}, `}{u.username}{pronouns && ` • ${pronouns}`}</p>
               <p className="now"><i className={here ? u.mode : 'off'} />{u.status || (here ? modes[u.mode] : 'Offline')}</p>
               {gone && <p className="error">{gone}</p>}
               <div className="row">{mine ? <button type="button" className="btn primary" onClick={() => edit(true)}><Pencil size={15} />Edit profile</button>
@@ -62,7 +67,7 @@ export default function Window({ user }: { user: User }) {
               </div>}
           </div>
         </section>
-      </div>
+      </div><Worn flair={u.flair} r={20} /></div>
     </dialog>
   )
 }

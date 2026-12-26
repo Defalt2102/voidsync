@@ -127,14 +127,14 @@ html:has(.carried) .app-mode .pane.is-behind.block-twitter { display: block; opa
 .msg.flat.to-me { background: color-mix(in srgb, var(--ember) 11%, transparent); box-shadow: inset 3px 0 0 var(--ember) }
 .msg.flat.to-me p { box-shadow: none }
 
-.app-right { grid-area: 1 / 4 / 3 / 5; display: flex; flex-direction: column; min-height: 0; background: var(--glass); border: solid var(--edge); border-width: 0 0 0 1px }
+.app-right { position: relative; grid-area: 1 / 4 / 3 / 5; display: flex; flex-direction: column; min-height: 0; background: var(--glass); border: solid var(--edge); border-width: 0 0 0 1px }
 .app-right > .scroll { flex: 1; height: auto; padding: 10px 8px }
 .app-right h4 { padding: 14px 10px 5px; font-size: 13px; font-weight: 550; color: var(--dim) }
 .app-right > footer { flex: none; display: flex; align-items: center; height: 58px; padding: 0 60px 0 12px; border-top: 1px solid var(--edge) }
 .app-right > footer .btn { flex: 1 }
 .app-right > .profile-side { padding: 0 0 20px }
 .profile-side .top { height: 122px; background: var(--banner, linear-gradient(120deg, oklch(.5 .15 var(--h)), oklch(.34 .12 calc(var(--h) + 50)))) 50% / cover }
-.profile-side > .avatar { margin: -46px 0 0 16px; border-radius: 50%; box-shadow: 0 0 0 6px color-mix(in srgb, var(--surface) 92%, var(--accent)) }
+.profile-side > .avatar { margin: -46px 0 0 22px; border-radius: 50%; box-shadow: 0 0 0 6px color-mix(in srgb, var(--surface) 92%, var(--accent)) }
 .profile-side > .avatar > i { width: 20px; height: 20px; right: 1px; bottom: 1px; border-width: 4px }
 .profile-side .names { padding: 10px 16px 14px; overflow-wrap: anywhere; font-size: 14px }
 .profile-side .names b { font-size: 20px; font-weight: 700 } .profile-side .status { margin-top: 8px; color: var(--dim) }

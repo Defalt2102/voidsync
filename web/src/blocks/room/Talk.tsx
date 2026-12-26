@@ -16,6 +16,7 @@ import { called, useSocial } from '../../state/social.ts'
 import { Clock } from '../chat/When.tsx'
 import { Attachment, MediaActions } from '../chat/Attachment.tsx'
 import { Composer, type Handle } from '../chat/Composer.tsx'
+import { Named } from '../../components/flair/Named.tsx'
 import { linkify } from '../chat/Message.tsx'
 
 const none: RoomNote[] = [], former = { displayName: 'Former member', hue: 0, avatar: null }
@@ -75,7 +76,7 @@ export function Passing({ room }: { room: Room }) {
   const [since] = useState(() => notes.at(-1)?.id ?? 0), [, look] = useState(0)
   const now = notes.filter(n => n.id > since && n.userId !== me && Date.now() - n.createdAt < 8000 && !blocked.some(b => b.id === n.userId)).slice(-3)
   useEffect(() => { if (!now.length) return; const t = setTimeout(() => look(n => n + 1), 1000); return () => clearTimeout(t) })
-  return <div className="passing" aria-hidden>{now.map(n => { const who = room.members.find(m => m.id === n.userId) ?? people?.[n.userId]; return who && <p key={n.id}><Avatar user={who} size={20} /><b>{called(who)}</b><span>{n.body ? linkify(n.body, [], 0) : n.attachment?.kind === 'gif' ? 'sent a GIF' : n.attachment?.kind === 'video' ? 'sent a video' : 'sent a picture'}</span></p> })}</div>
+  return <div className="passing" aria-hidden>{now.map(n => { const who = room.members.find(m => m.id === n.userId) ?? people?.[n.userId]; return who && <p key={n.id}><Avatar user={who} size={20} /><b><Named user={who} name={called(who)} /></b><span>{n.body ? linkify(n.body, [], 0) : n.attachment?.kind === 'gif' ? 'sent a GIF' : n.attachment?.kind === 'video' ? 'sent a video' : 'sent a picture'}</span></p> })}</div>
 }
 
 /** A small window that stays above others where the browser can do that. Has to come from a click. */

@@ -21,6 +21,7 @@ import { GroupFace } from './GroupFace.tsx'
 import { Finder } from './Finder.tsx'
 import { Media } from './Media.tsx'
 import { muteItem } from './mute.ts'
+import { Named } from '../../components/flair/Named.tsx'
 import { openMenu } from '../../lib/menu.ts'
 
 const none: Msg[] = [], noPins: Msg[] = []
@@ -130,7 +131,7 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
       {over && <div className="drop-here">Drop to share</div>}
       <header className={other?.banner ? 'bannered' : ''} style={bannerStyle(other)}>
         {onBack && <IconButton label="Back to chats" onClick={onBack}><ArrowLeft size={18} /></IconButton>}
-        {other ? <button type="button" className="other" title="Show profile" onClick={e => showCard(other, e.currentTarget)}><Avatar user={other} online={friends.find(f => f.id === other.id)?.online ?? false} size={28} /><span><b>{titleOf(chat, me.id)}</b>{other.status && <small>{other.status}</small>}</span></button>
+        {other ? <button type="button" className="other" title="Show profile" onClick={e => showCard(other, e.currentTarget)}><Avatar user={other} online={friends.find(f => f.id === other.id)?.online ?? false} size={28} /><span><b><Named user={other} name={titleOf(chat, me.id)} /></b>{other.status && <small>{other.status}</small>}</span></button>
           : <><GroupFace chat={chat} size={28} /><b title={titleOf(chat, me.id)}>{titleOf(chat, me.id)}</b></>}
         {chat.type === 'group' && <button type="button" className={`btn ghost to-media ${media ? 'on' : ''}`} aria-pressed={media} aria-label="Media" title={media ? 'Back to the messages' : 'All pictures of this group'} onClick={() => { setFinding(false); setMedia(!media) }}><Images size={15} /><span className="word">Media</span></button>}
         <button className="icon-btn star" aria-pressed={chat.favorite} aria-label={starred} title={starred} onClick={() => void setFavorite(chat.id, !chat.favorite)}><Star size={17} /></button>

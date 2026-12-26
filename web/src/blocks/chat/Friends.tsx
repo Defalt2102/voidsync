@@ -15,6 +15,7 @@ import { openProfile, toast } from '../../state/ui.ts'
 import { circleItem, CircleChips } from '../../components/Circles.tsx'
 import { useApp } from '../../state/app.ts'
 import { useCircles } from '../../state/circles.ts'
+import { Named } from '../../components/flair/Named.tsx'
 import { Seek } from './Seek.tsx'
 
 const attempt = (p: Promise<unknown>) => p.catch(e => toast(errorText(e)))
@@ -34,7 +35,7 @@ export function Friends({ onOpen }: { onOpen: (id: number) => void }) {
     } catch (err) { setNote({ text: errorText(err), bad: true }) }
   }
   const row = (u: User, online: boolean | undefined, line: string, actions: React.ReactNode, menu?: Parameters<typeof offer>[1]) => (
-    <div className={`person ${u.banner ? 'bannered' : ''}`} style={bannerStyle(u)} key={u.id} onContextMenu={menu && (e => offer(e, menu))}><button type="button" className="open" title="Show profile" onClick={e => showCard(u, e.currentTarget.firstElementChild!)}><Avatar user={u} online={online} /><span className="grow"><b>{u.displayName}</b><small>{line}</small></span></button>{actions}</div>
+    <div className={`person ${u.banner ? 'bannered' : ''}`} style={bannerStyle(u)} key={u.id} onContextMenu={menu && (e => offer(e, menu))}><button type="button" className="open" title="Show profile" onClick={e => showCard(u, e.currentTarget.firstElementChild!)}><Avatar user={u} online={online} /><span className="grow"><b><Named user={u} /></b><small>{line}</small></span></button>{actions}</div>
   )
   const remove = (u: User) => attempt(api('DELETE', `/friends/${u.id}`))
   const message = (u: User) => openDm(u.id).then(onOpen, e => toast(errorText(e)))
@@ -67,7 +68,7 @@ export function Friends({ onOpen }: { onOpen: (id: number) => void }) {
       {friends.length > MANY && <Seek value={q} onChange={setQ} label="Search friends" />}
       {friends.length > 0 && <CircleChips value={circle ? ring : null} onChange={setRing} />}
       {onAir.length > 0 && title('Live now')}
-      {onAir.map(l => <div className="person" key={l.peer}><Avatar user={l.user} online /><span className="grow"><b>{called(l.user)} <i className="live-tag">LIVE</i></b><small>{l.title || 'Streaming their screen'}</small></span><button type="button" className="btn primary" onClick={() => go(`streams:${l.user.id}`)}>Watch</button></div>)}
+      {onAir.map(l => <div className="person" key={l.peer}><Avatar user={l.user} online /><span className="grow"><b><Named user={l.user} name={called(l.user)} /> <i className="live-tag">LIVE</i></b><small>{l.title || 'Streaming their screen'}</small></span><button type="button" className="btn primary" onClick={() => go(`streams:${l.user.id}`)}>Watch</button></div>)}
       {busy.length > 0 && title(busy.every(f => !watching[f.id].radio) ? 'Watching now' : busy.every(f => watching[f.id].radio) ? 'Listening now' : 'Watching and listening now')}
       {busy.map(u => <div className="person" key={`w${u.id}`}><Avatar user={u} online={u.online} /><span className="grow"><b>{watching[u.id].name}</b><small>{u.displayName} {watching[u.id].radio ? 'is listening to this radio' : 'is in this watchroom'}</small></span><button className="btn primary" onClick={() => attempt(joinFriend(u.id))}>Join</button></div>)}
       {here.length > 0 && title('Online', here.length)}{here.map(friend)}

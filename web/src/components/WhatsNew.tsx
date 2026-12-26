@@ -12,6 +12,9 @@ import './whats-new.css'
 const TOUR = '1.54.0'
 /** The one that brought the first steps, which only new people see by themselves. */
 const STEPS = '1.59.0'
+/** The one that brought decorations. Its popup shows them on one's own profile, instead of the notes. */
+const LOOKS = '1.93.0'
+const Debut = lazy(() => part(() => import('./flair/Debut.tsx')))
 const Showcase = lazy(() => part(() => import('./Showcase.tsx')))
 
 /** The changelog's bold and code marks. */
@@ -21,12 +24,13 @@ export const marked = (s: string) => s.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((p, 
 export const Small = ({ p, open }: { p: Part; open?: boolean }) => <details className="bugfixes" open={open}><summary>{p.title}<small>{p.points.length}</small><ChevronDown size={13} /></summary><ul>{p.points.map(x => <li key={x.text}>{marked(x.text)}</li>)}</ul></details>
 
 /** Only the newest is unfolded. The others say in a line what they were about. */
-function Notes({ r, open, tour, steps, onTour, onSteps }: { r: Release; open: boolean; /** Whether it brought them. */ tour: boolean; steps: boolean; onTour: () => void; onSteps: () => void }) {
+function Notes({ r, open, tour, steps, looks, onTour, onSteps, onLooks }: { r: Release; open: boolean; /** Whether it brought them. */ tour: boolean; steps: boolean; looks: boolean; onLooks: () => void; onTour: () => void; onSteps: () => void }) {
   const about = gists(r).join(', ') || r.parts[0]?.points[0]?.text.replace(/[*`]/g, '')
   return (
     <details open={open}>
       <summary><h3>{r.date ?? `Version ${r.version}`}{r.date && <small>{r.version}</small>}</h3><span>{about}</span><ChevronDown size={16} /></summary>
       {tour && <button type="button" className="btn tour-again" onClick={onTour}><Sparkles size={15} />Show me around</button>}
+      {looks && <button type="button" className="btn tour-again" onClick={onLooks}><Sparkles size={15} />Try the looks on</button>}
       {steps && <button type="button" className="btn tour-again" onClick={onSteps}><Sparkles size={15} />Take the first steps</button>}
       {r.parts.map((p, i) => isSmall(p) ? <Small key={i} p={p} /> : (
         <section key={i}>{p.title && <h4>{p.title}</h4>}
@@ -39,8 +43,9 @@ export function WhatsNew() {
   const seen = useSession(s => s.me!.seen), asked = useUI(s => s.notes)
   const updated = !seen || newer(__VERSION__, seen)
   const due = !!seen && newer(TOUR, seen) && !newer(TOUR, __VERSION__), [toured, setToured] = useState(false), [again, setAgain] = useState(false), tour = (due && !toured && !asked) || again
-  const open = (updated || asked) && !tour
-  const [list, setList] = useState<Release[]>([]), [marks, setMarks] = useState<{ tour?: string; steps?: string }>({})
+  const [tried, setTried] = useState(false), [retry, setRetry] = useState(false), debut = !tour && (retry || (!!seen && newer(LOOKS, seen) && !newer(LOOKS, __VERSION__) && !tried && !asked))
+  const open = (updated || asked) && !tour && !debut
+  const [list, setList] = useState<Release[]>([]), [marks, setMarks] = useState<{ tour?: string; steps?: string; looks?: string }>({})
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     if (!open) return dialog.current!.close()
@@ -48,7 +53,7 @@ export function WhatsNew() {
     import('../../../CHANGELOG.md?raw').then(m => {
       if (!here) return
       const all = parseNotes(m.default), news = asked || !updated ? all : unseen(all, __VERSION__, seen).filter(r => !toured || r.version !== TOUR)
-      setList(news); setMarks({ tour: editionOf(all, TOUR)?.version, steps: editionOf(all, STEPS)?.version })
+      setList(news); setMarks({ tour: editionOf(all, TOUR)?.version, steps: editionOf(all, STEPS)?.version, looks: editionOf(all, LOOKS)?.version })
       // An update without notes counts as read.
       if (updated && !news.length) void updateMe({ seen: __VERSION__ })
       if (news.length && !dialog.current!.open) dialog.current!.showModal()
@@ -60,12 +65,13 @@ export function WhatsNew() {
     if (updated) void updateMe({ seen: __VERSION__ })
   }
   return (<>
+    {debut && <Suspense fallback={null}><Debut onClose={() => { setTried(true); setRetry(false); close() }} onNotes={() => { setTried(true); setRetry(false); useUI.setState({ notes: true }) }} /></Suspense>}
     {tour && <Suspense fallback={null}><Showcase onClose={() => { setToured(true); setAgain(false) }} onNotes={() => { setToured(true); setAgain(false); useUI.setState({ notes: true }) }} /></Suspense>}
     <dialog ref={dialog} className="whats-new" aria-labelledby="whats-new" onCancel={e => { e.preventDefault(); close() }} onClick={e => { if (e.target === e.currentTarget) close() }}>
       <div className="notes">
         <header><h2 id="whats-new">What’s new</h2><IconButton label="Close" onClick={close}><X size={20} /></IconButton></header>
         <div className="scroll">
-          {list.map((r, i) => <Notes key={r.version} r={r} open={!i} tour={r.version === marks.tour} steps={r.version === marks.steps} onTour={() => { useUI.setState({ notes: false }); setAgain(true) }} onSteps={() => { close(); useUI.setState({ welcome: true }) }} />)}
+          {list.map((r, i) => <Notes key={r.version} r={r} open={!i} tour={r.version === marks.tour} steps={r.version === marks.steps} looks={r.version === marks.looks} onLooks={() => { useUI.setState({ notes: false }); setRetry(true) }} onTour={() => { useUI.setState({ notes: false }); setAgain(true) }} onSteps={() => { close(); useUI.setState({ welcome: true }) }} />)}
         </div>
         <button className="btn primary" autoFocus onClick={close}>Got it</button>
       </div>

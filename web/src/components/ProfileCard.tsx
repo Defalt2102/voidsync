@@ -14,6 +14,8 @@ import { openDm, useSocial } from '../state/social.ts'
 import { needStreams, useStreams } from '../state/streams.ts'
 import { toast } from '../state/ui.ts'
 import { showProfile } from './FullProfile.tsx'
+import { Named } from './flair/Named.tsx'
+import { Worn } from './flair/Worn.tsx'
 import { Avatar, bannerStyle, modes } from './ui.tsx'
 import './profile-card.css'
 
@@ -42,10 +44,10 @@ function Profile({ user, at }: { user: User; at: Spot }) {
   const u = card ?? user, here = mine || online.includes(id), groups = mine ? [] : conversations.filter(c => c.type === 'group' && c.members.some(m => m.id === id)), room = watching[id]
   const act = (p: Promise<unknown>) => { ask(null); attempt(p) }
   return (
-    <div ref={el} className="card" role="dialog" aria-label={`Profile of ${u.displayName}`} popover="manual" tabIndex={-1} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') close() }}>
+    <div ref={el} className="card" role="dialog" aria-label={`Profile of ${u.displayName}`} popover="manual" tabIndex={-1} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') close() }}><div className="card-in">
       <div className="top" style={{ '--h': u.hue, ...bannerStyle(u) } as any} />
       <Avatar user={u} online={here} size={72} />
-      <div className="who"><b>{kept?.nick || u.displayName}</b><span className="dim">{kept?.nick && `${u.displayName}, `}@{u.username}{card?.pronouns && `, ${card.pronouns}`}</span></div>
+      <div className="who"><b><Named user={u} name={kept?.nick} /></b><span className="dim">{kept?.nick && `${u.displayName}, `}@{u.username}{card?.pronouns && `, ${card.pronouns}`}</span></div>
       <p className="now"><i className={here ? u.mode : 'off'} />{u.status || (here ? modes[u.mode] : 'Offline')}</p>
       {gone && <p className="error">{gone}</p>}
       {card?.bio && <p className="bio">{card.bio}</p>}
@@ -67,7 +69,7 @@ function Profile({ user, at }: { user: User; at: Spot }) {
             <button type="button" className="icon-btn" aria-label="Block" title="Block" onClick={() => ask('block')}><Ban size={16} /></button></>}
         </div>}
         {!asking && !gone && <button type="button" className="btn ghost" onClick={() => { close(); showProfile(u) }}>View full profile</button>}</>}
-    </div>
+    </div><Worn flair={u.flair} k={.62} r={20} /></div>
   )
 }
 

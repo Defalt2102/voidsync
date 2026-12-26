@@ -1,6 +1,11 @@
 # Patch notes
 
-## Next
+## 1.93.0 (December 26, 2026)
+<!-- tags: Profile decorations, Name styles, Media page, Black hole -->
+
+### Profiles
+- **Dress up your profile.** Open your full profile and press “Edit profile”: next to it you now find 5 decorations for your picture, 5 effects, 5 frames and 5 name styles, each in any colour you like
+- **Everyone sees them live:** on your profile, and your picture and name also in chats, friends lists and groups
 
 ### Chat
 - **Groups have a “Media” page,** next to their name: every picture sent there, by month, and videos and GIFs. Click one to see it large, or go to its message

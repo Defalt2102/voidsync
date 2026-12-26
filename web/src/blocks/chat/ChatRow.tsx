@@ -10,6 +10,7 @@ import { useSession } from '../../state/session.ts'
 import { gist, loud, markRead, setFavorite, titleOf, useSocial } from '../../state/social.ts'
 import { editItem } from './EditGroup.tsx'
 import { GroupFace } from './GroupFace.tsx'
+import { Named } from '../../components/flair/Named.tsx'
 import { muteItem } from './mute.ts'
 
 export function ChatRow({ c, on, now, onOpen }: { c: Conversation; on: boolean; now: number; onOpen: () => void }) {
@@ -23,7 +24,7 @@ export function ChatRow({ c, on, now, onOpen }: { c: Conversation; on: boolean; 
       onContextMenu={e => offer(e, [{ label, icon: c.favorite ? StarOff : Star, run: star }, c.unread > 0 && { label: 'Mark as read', icon: MailOpen, run: () => markRead(c.id) }, muteItem(c), editItem(c)])}>
       <button className={`person ${on ? 'on' : ''}`} onClick={onOpen}>
         {c.type === 'group' ? <GroupFace chat={c} here={here} /> : <Avatar user={other ?? { displayName: '?', hue: 0, avatar: null }} online={here} />}
-        <span className="grow"><b>{titleOf(c, me)}</b><small>{c.last ? `${by ? `${by}: ` : ''}${gist(c.last)}` : 'Say hello'}</small></span>
+        <span className="grow"><b>{other ? <Named user={other} name={titleOf(c, me)} /> : titleOf(c, me)}</b><small>{c.last ? `${by ? `${by}: ` : ''}${gist(c.last)}` : 'Say hello'}</small></span>
         {c.muted !== 'no' && <BellOff size={14} aria-label={c.muted === 'all' ? 'Muted' : 'Only pings'} />}
         {c.unread > 0 ? <b className={`badge ${loud(c) ? '' : 'quiet'}`} key={c.unread} title={c.pings ? 'Someone pinged you' : undefined}>{c.pings ? '@' : ''}{upTo99(c.unread)}</b> : c.last && <time>{relative(c.last.createdAt, now)}</time>}
       </button>

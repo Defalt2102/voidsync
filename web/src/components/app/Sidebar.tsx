@@ -15,13 +15,14 @@ import { SharedList } from '../Shared.tsx'
 import { Blocks } from './Blocks.tsx'
 import { Part } from './Part.tsx'
 import { addHere } from './places.ts'
+import { Named } from '../flair/Named.tsx'
 import { chatItems, Unread } from './Rail.tsx'
 
 function DmRow({ c, me }: { c: Conversation; me: number }) {
   const on = useApp(s => s.at.kind === 'chat' && s.at.id === c.id), other = c.members.find(m => m.id !== me), here = useSocial(s => !!other && s.online.includes(other.id)), room = useSocial(s => (other ? s.watching[other.id] : undefined))
   const line = c.unread && c.last ? gist(c.last) : room ? `${room.radio ? 'Listening to' : 'In'} ${room.name}` : other?.status
   return <li><button type="button" data-spring className={`row-btn dm ${c.unread ? 'new' : ''} ${here ? '' : 'away'}`} aria-current={on} onClick={() => open({ kind: 'chat', id: c.id })} onContextMenu={e => offer(e, chatItems(c))}>
-    <Avatar user={other ?? ({ displayName: '?', hue: 0, avatar: null } as User)} online={here} size={34} /><span><b>{titleOf(c, me)}</b>{line && <small>{line}</small>}</span><Unread c={c} /></button></li>
+    <Avatar user={other ?? ({ displayName: '?', hue: 0, avatar: null } as User)} online={here} size={34} /><span><b>{other ? <Named user={other} name={titleOf(c, me)} /> : titleOf(c, me)}</b>{line && <small>{line}</small>}</span><Unread c={c} /></button></li>
 }
 
 export function Sidebar({ group }: { group: Conversation | null }) {

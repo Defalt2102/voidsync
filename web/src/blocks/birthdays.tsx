@@ -15,6 +15,7 @@ import { showChat } from '../state/board.ts'
 import { useSession } from '../state/session.ts'
 import { called, openDm, useSocial } from '../state/social.ts'
 import { toast } from '../state/ui.ts'
+import { Named } from '../components/flair/Named.tsx'
 import type { BlockProps } from './registry.ts'
 import './birthdays.css'
 
@@ -34,7 +35,7 @@ export function View({ config }: BlockProps) {
       <section className="month"><header><IconButton label="Previous month" onClick={() => setOff(off - 1)}><ChevronLeft size={17} /></IconButton><button type="button" title="Back to today" onClick={() => setOff(0)}><b>{first.toLocaleDateString('en', { month: 'long' })}</b>{off !== 0 && ` ${year}`}</button><IconButton label="Next month" onClick={() => setOff(off + 1)}><ChevronRight size={17} /></IconButton></header>
         <div className="days">{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <small key={i}>{d}</small>)}{Array.from({ length: lead }, (_, i) => <span key={`x${i}`} />)}
           {Array.from({ length }, (_, i) => { const who = on(i + 1), today = !off && new Date(now).getDate() === i + 1; return <span key={i} className={`${today ? 'today' : ''} ${who.length ? 'some' : ''}`} title={who.map(name).join(', ') || undefined}>{who.length ? <><Avatar user={who[0].user} size={26} />{who.length > 1 && <em>+{who.length - 1}</em>}</> : i + 1}</span> })}</div></section>
-      {rest.length > 0 && <section><h3>Coming up</h3>{rest.map(b => <article key={b.user.id} className={b.days < 8 ? 'near' : ''}><Avatar user={b.user} size={34} /><span><b>{called(b.user)}</b><small>{dayName(b.day)}</small></span><em>{until(b.days)}</em></article>)}</section>}
+      {rest.length > 0 && <section><h3>Coming up</h3>{rest.map(b => <article key={b.user.id} className={b.days < 8 ? 'near' : ''}><Avatar user={b.user} size={34} /><span><b><Named user={b.user} name={called(b.user)} /></b><small>{dayName(b.day)}</small></span><em>{until(b.days)}</em></article>)}</section>}
       {!rest.length && !party.length && <p className="dim none">Nobody you know has entered a birthday yet. Friends and people you share a chat with can do that here or in their profile.</p>}
       <section className="mine">{me.birthday && !open ? <button type="button" className="btn ghost" onClick={() => setOpen(true)}><Cake size={15} />Yours is on {dayName(me.birthday)}</button> : <OwnBirthday />}</section>
       {(config.remind ?? 'day') !== 'off' && !canRemind(version) && !push && canPush() && Notification.permission !== 'denied' && <button type="button" className="btn ghost no-companion" onClick={() => void pushOn().then(wrong => { if (wrong) toast(wrong) })}><Bell size={15} /><span>Turn on notifications to be reminded even while VoidSync is closed.</span></button>}

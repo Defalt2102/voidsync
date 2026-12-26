@@ -11,6 +11,7 @@ import { useSession } from '../../state/session.ts'
 import { find, useSocial } from '../../state/social.ts'
 import { openArt } from '../../state/ui.ts'
 import { uncovered } from './Attachment.tsx'
+import { Named } from '../../components/flair/Named.tsx'
 import { Tile, viewOf } from './Stack.tsx'
 import './media.css'
 
@@ -85,7 +86,7 @@ export function Media({ chatId, people, onJump, onClose }: { chatId: number; peo
           <div className="month" key={name}><h4>{name}</h4><div className="wall">{items.map(o => { const who = from(o.m); return (
             <div className="one" key={o.key} onContextMenu={e => offer(e, [{ label: 'Go to message', icon: MessageSquare, run: () => onJump(o.m.id) }])}>
               <Tile a={o.a} span={3} covered={covered(o)} onOpen={() => view(o)} />
-              <button type="button" className="by-whom" title="Go to this message" onClick={() => onJump(o.m.id)}><Avatar user={who} size={20} /><span>{who.displayName}</span><time>{new Date(o.m.createdAt).toLocaleDateString('en', { month: 'short', day: 'numeric' })}</time></button>
+              <button type="button" className="by-whom" title="Go to this message" onClick={() => onJump(o.m.id)}><Avatar user={who} size={20} /><span><Named user={who} /></span><time>{new Date(o.m.createdAt).toLocaleDateString('en', { month: 'short', day: 'numeric' })}</time></button>
             </div>) })}</div></div>))}
         {got.error ? <p className="error" role="alert">{got.error} <button type="button" className="btn" onClick={() => void load(last)}>Try again</button></p> : !months.length && !got.busy && !got.more && <p className="dim none">{tabs.find(t => t[0] === what)![2]}</p>}
         <div ref={end} className="end" />

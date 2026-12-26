@@ -7,6 +7,7 @@ import { openProfile, useUI, type Section } from '../../state/ui.ts'
 import { Appearance } from '../Appearance.tsx'
 import { showProfile } from '../FullProfile.tsx'
 import { categories, You } from '../Profile.tsx'
+import { Named } from '../flair/Named.tsx'
 import { Avatar, IconButton } from '../ui.tsx'
 
 /** Words someone may look for that aren't in the name. */
@@ -26,7 +27,7 @@ export function Settings() {
     <div className="app-settings" onPointerDown={e => { if (e.target === e.currentTarget) close() }}>
       <div ref={box} className="window" role="dialog" aria-label="Settings" tabIndex={-1}>
         <nav aria-label="Settings">
-          <button type="button" className="who" onClick={() => showProfile(me, true)}><Avatar user={me} size={46} /><span><b>{me.displayName}</b><small>Edit full profile</small></span></button>
+          <button type="button" className="who" onClick={() => showProfile(me, true)}><Avatar user={me} size={46} /><span><b><Named user={me} /></b><small>Edit full profile</small></span></button>
           <label className="seek"><Search size={15} /><input value={q} placeholder="Search" aria-label="Search settings" onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && found[0]) go(found[0].id) }} /></label>
           <ul>{found.map(p => <li key={p.id}><button type="button" className="row-btn" aria-current={p.id === page.id} onClick={() => go(p.id)}><p.icon size={18} /><span>{p.name}</span></button></li>)}</ul>
           {!found.length && <p className="dim">Nothing is called that.</p>}

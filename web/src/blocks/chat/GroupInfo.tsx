@@ -17,6 +17,7 @@ import { toast } from '../../state/ui.ts'
 import { editGroup } from './EditGroup.tsx'
 import { LinkDiscord } from './LinkDiscord.tsx'
 import { PickFriends } from './PickFriends.tsx'
+import { Named } from '../../components/flair/Named.tsx'
 import { Seek } from './Seek.tsx'
 
 type Part = 'add' | 'discord' | 'unlink' | 'leave' | { remove: User } | { crown: User }
@@ -34,7 +35,7 @@ export function GroupInfo({ chat, onLeft }: { chat: Conversation; onLeft: () => 
   const person = (m: User) => (
     <div className="person" key={m.id}>
       <button type="button" className="open" title="Show profile" aria-label={`Profile of ${m.displayName}`} onClick={e => showCard(m, e.currentTarget.firstElementChild!)}><Avatar user={m} online={isHere(m)} size={28} />
-        <span className="grow"><b>{m.displayName}{m.id === me.id && ' (you)'}</b>{m.status && <small>{m.status}</small>}</span></button>
+        <span className="grow"><b><Named user={m} />{m.id === me.id && ' (you)'}</b>{m.status && <small>{m.status}</small>}</span></button>
       {m.id === chat.ownerId ? <small className="dim">Owner</small> : mine && <IconButton label={`More for ${m.displayName}`} onClick={e => openMenu(e.currentTarget, [{ label: 'Make them the owner', icon: Crown, run: () => setPart({ crown: m }) }, { label: 'Remove from group', icon: UserMinus, danger: true, run: () => setPart({ remove: m }) }])}><Ellipsis size={16} /></IconButton>}
     </div>
   )

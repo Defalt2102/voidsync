@@ -30,6 +30,7 @@ const all = [
   { id: 'rest-after', group: 'Everywhere', name: 'Decoration rests when nobody moves for', value: 30000, min: 5000, max: 600000, step: 5000, unit: 'ms' },
   { id: 'away-after', group: 'Everywhere', name: 'Notifications go to your other devices after', value: 300000, min: 60000, max: 3600000, step: 60000, unit: 'ms' },
   { id: 'tour-page', group: 'Everywhere', name: 'Pages of a tour turn after', value: 7500, min: 2000, max: 30000, step: 500, unit: 'ms' },
+  { id: 'effect-rest', group: 'Everywhere', name: 'Profile effects rest between two plays for', value: 5000, min: 0, max: 60000, step: 500, unit: 'ms' },
   { id: 'wall-gap', group: 'Picture walls', name: 'Space between pictures', value: 8, min: 0, max: 40, step: 1, unit: 'px' },
   { id: 'wall-small', group: 'Picture walls', name: 'Width of small pictures, about', value: 120, min: 60, max: 400, step: 10, unit: 'px' },
   { id: 'wall-medium', group: 'Picture walls', name: 'Width of medium pictures, about', value: 190, min: 80, max: 600, step: 10, unit: 'px' },

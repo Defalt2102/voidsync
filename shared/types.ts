@@ -14,6 +14,8 @@ export interface User {
   /** Away and do not disturb are chosen, not measured. The second silences pings. */
   mode: Mode
   status: string
+  /** What they wear on their profile, see flair.ts. */
+  flair: string
 }
 export type Mode = 'on' | 'away' | 'dnd'
 /** The canvas with its blocks, or Application mode: a sidebar with chats and blocks, and one of them open. */

@@ -5,6 +5,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod'
 import { BACKS, SKINS, MAX_BLUR, MAX_CLEAR, MAX_DIM } from '../shared/look.ts'
 import { EVERYONE } from '../shared/mentions.ts'
+import { readFlair, writeFlair } from '../shared/flair.ts'
 import type { DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
 import { toMe } from './users.ts'
@@ -66,6 +67,7 @@ const profile = z.object({
   progress: z.boolean().optional(),
   bio: z.string().trim().max(300, 'Keep it under 300 characters.').optional(),
   view: z.enum(['canvas', 'app']).optional(),
+  flair: z.string().max(200).transform(f => writeFlair(readFlair(f))).optional(),
   pronouns: z.string().trim().max(24, 'Keep your pronouns under 24 characters.').optional(),
   watching: z.boolean().optional(),
   seen: z.string().regex(/^\d{1,4}\.\d{1,4}\.\d{1,4}$/).optional(),
@@ -163,7 +165,7 @@ export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me:
   router.patch('/me', requireUser, (req: Request, res: Response) => {
     const p = parse(profile, req.body)
     const m = { ...req.user, ...p }
-    db.prepare('UPDATE users SET display_name = ?, hue = ?, theme = ?, accent = ?, look = ?, seen_version = ?, explicit = ?, mode = ?, status = ?, bio = ?, watching = ?, discord_offered = ?, birthday = ?, progress = ?, view = ?, pronouns = ? WHERE id = ?').run(m.displayName, m.hue, m.theme, m.accent, JSON.stringify(m.look), m.seen, m.explicit ? 1 : 0, m.mode, m.status, m.bio, m.watching ? 1 : 0, m.offered ? 1 : 0, m.birthday, m.progress ? 1 : 0, m.view, m.pronouns, m.id)
+    db.prepare('UPDATE users SET display_name = ?, hue = ?, theme = ?, accent = ?, look = ?, seen_version = ?, explicit = ?, mode = ?, status = ?, bio = ?, watching = ?, discord_offered = ?, birthday = ?, progress = ?, view = ?, pronouns = ?, flair = ? WHERE id = ?').run(m.displayName, m.hue, m.theme, m.accent, JSON.stringify(m.look), m.seen, m.explicit ? 1 : 0, m.mode, m.status, m.bio, m.watching ? 1 : 0, m.offered ? 1 : 0, m.birthday, m.progress ? 1 : 0, m.view, m.pronouns, m.flair, m.id)
     const seen = Object.keys(p).filter(k => !['theme', 'accent', 'look', 'explicit', 'seen', 'offered', 'view'].includes(k))
     on.change(m, !seen.length ? null : seen.some(k => ['watching', 'birthday', 'progress'].includes(k)) ? 'all' : 'look')
     res.json(m)

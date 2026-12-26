@@ -13,6 +13,7 @@ import { GetApp } from './GetApp.tsx'
 import { PingSettings } from './Pings.tsx'
 import { ProfilePicture } from './ProfilePicture.tsx'
 import { Blocked, Password, Sharing, Status } from './You.tsx'
+import { Named } from './flair/Named.tsx'
 import { Avatar, bannerStyle, IconButton } from './ui.tsx'
 
 type Category = Exclude<Section, 'all' | 'looks' | 'follows' | 'admin'>
@@ -41,7 +42,7 @@ export function You({ apart }: { apart?: boolean }) {
   useEffect(() => { setName(me.displayName); setHue(me.hue); setBio(me.bio) }, [me.displayName, me.hue, me.bio])
   return (
     <>
-      <div className={`profile ${me.banner ? 'bannered' : ''}`} style={bannerStyle(me)}><Avatar user={{ displayName: name || me.username, hue, avatar: me.avatar }} size={76} /><div><b>{me.displayName}</b><span className="dim">@{me.username}</span></div></div>
+      <div className={`profile ${me.banner ? 'bannered' : ''}`} style={bannerStyle(me)}><Avatar user={{ displayName: name || me.username, hue, avatar: me.avatar, flair: me.flair }} size={76} /><div><b><Named user={me} /></b><span className="dim">@{me.username}</span></div></div>
       {!apart && <Appearance />}
       <section className="looks">
         <h3>How others see you</h3>

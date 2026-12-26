@@ -8,7 +8,7 @@ export const JOINTS = ['list', 'room', 'album', 'drawing', 'countdown', 'game', 
 
 export const toUser = (r: any): User => ({
   id: r.id, username: r.username, displayName: r.display_name, hue: r.hue,
-  mode: r.mode, status: r.status,
+  mode: r.mode, status: r.status, flair: r.flair ?? '',
   avatar: r.avatar ? `/api/files/${r.avatar}` : null,
   banner: r.cover ? `/api/files/${r.cover}` : r.discord_banner ? `/api/users/${r.id}/banner?v=${r.discord_banner}` : r.discord_accent != null ? `#${r.discord_accent.toString(16).padStart(6, '0')}` : null,
 })
