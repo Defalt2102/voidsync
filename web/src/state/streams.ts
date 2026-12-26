@@ -13,16 +13,18 @@ import { useSession } from './session.ts'
 import { toast } from './ui.ts'
 
 export const HEIGHTS = [720, 1080, 1440, 0] as const, RATES = [15, 30, 60] as const
-/** `height` 0 is as big as the screen is. `sharp` keeps text readable and lets go of frames instead. */
+/** `height` 0 is as big as the screen is. `sharp` keeps text readable: always `READ`. */
 export interface Quality { height: number; fps: number; sharp: boolean; sound: boolean; mic: boolean }
+export const READ = { height: 0, fps: 5, sharp: true }
 const KEY = 'voidsync-stream', USUAL: Quality = { height: 1080, fps: 30, sharp: false, sound: true, mic: false }
 export function usual(): Quality {
   try {
     const q = { ...USUAL, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
+    if (q.sharp) return { ...q, ...READ }
     return HEIGHTS.includes(q.height) && RATES.includes(q.fps) ? q : USUAL
   } catch { return USUAL }
 }
-const remember = (q: Quality) => { try { localStorage.setItem(KEY, JSON.stringify(q)) } catch { /* private mode */ } }
+export const remember = (q: Quality) => { try { localStorage.setItem(KEY, JSON.stringify(q)) } catch { /* private mode */ } }
 
 export interface Mine extends Quality { peer: string; to: Audience; title: string; stream: MediaStream; /** Whether what's shared has sound at all. */ heard: boolean }
 /** `lives` is everyone this person may watch. `who` is whom they show theirs, once they chose. `wanted`: someone whose stream was asked for from elsewhere. */
@@ -33,6 +35,7 @@ const WHO = () => `voidsync-stream-who-${useSession.getState().me?.id}`
 function chosen(): Audience | null {
   try { const a = JSON.parse(localStorage.getItem(WHO()) ?? 'null'); return a && (['everyone', 'friends'].includes(a.kind) || (a.kind === 'people' && Array.isArray(a.people)) || (a.kind === 'board' && a.desk)) ? a : null } catch { return null }
 }
+export const wording = (a: Audience) => (a.kind === 'everyone' ? 'everyone' : a.kind === 'friends' ? 'your friends' : a.kind === 'people' ? `${a.people.length} ${a.people.length === 1 ? 'friend' : 'friends'} you picked` : `everyone on “${desks.use.getState().all[a.desk]?.name ?? 'a shared board'}”`)
 /** Until someone chooses: those on the shared board they're on, or their friends. Never everyone unasked. */
 export function audienceOn(who: Audience | null, board: string | undefined): Audience {
   const there = deskId(board)
@@ -77,7 +80,7 @@ async function choose(q: Quality): Promise<MediaStream | null> {
   }
 }
 /** Enough for the size, so a game stays sharp, without filling the line for nothing. */
-const kbps = (q: Quality) => ({ 720: 3000, 1080: 5000, 1440: 8500, 0: 10_000 }[q.height] ?? 5000) * (q.fps === 60 ? 1.5 : q.fps === 15 ? 0.7 : 1)
+const kbps = (q: Quality) => ({ 720: 3000, 1080: 5000, 1440: 8500, 0: 10_000 }[q.height] ?? 5000) * (q.fps === 60 ? 1.5 : q.fps < 30 ? 0.7 : 1)
 async function tune(l: ReturnType<typeof line>) {
   const q = useStreams.getState().mine, s = l.pc.getSenders().find(s => s.track?.kind === 'video')
   if (!q || !s) return

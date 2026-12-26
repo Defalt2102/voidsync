@@ -1,5 +1,17 @@
 # Patch notes
 
+## 1.82.0 (December 26, 2026)
+<!-- tags: Streams reworked, Mini stream, Live now -->
+
+### User Streams
+- **Streams work the way you know it from Discord.** Click one to make it large, with the others in a strip below. Double-click for full screen, right-click for more
+- **One click goes live** with what you set before. The arrow beside it changes quality, sound and who can watch, also while you stream
+- **What you watch comes along to other boards,** in a small window you can drag
+- **Up to 200% volume** for each stream, sounds when someone tunes in or leaves, and “Better readability” for text
+
+### Friends
+- **See who’s live** in your friends list and on profiles, and start watching from there
+
 ## 1.81.0 (December 26, 2026)
 <!-- tags: User Streams, Copy pictures, PNG pictures -->
 
