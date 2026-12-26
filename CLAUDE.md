@@ -2,6 +2,8 @@
 
 A live dashboard: Node server without a build step in `server/`, React in `web/src/`, `shared/` for both, `sources/` for feeds. UI text is English, plain and sentence case.
 
+**Replies to the owner:** what changed and what to know, five lines at most. Always say what failed, what's left out and what they have to decide, even if that takes more.
+
 ## Finding things
 
 `docs/map/` says for every feature which files it lives in. Don't read it whole: `grep -ih "radio" docs/map/*.md` gives the rows that matter. Read only the files for the part you're changing.
