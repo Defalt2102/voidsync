@@ -1,5 +1,10 @@
 # Patch notes
 
+## Next
+
+### Bugfixes
+- In Application mode, holding a picture over a block or chat opens it after one second instead of two
+
 ## 1.90.0 (December 26, 2026)
 <!-- tags: Group pictures, Drag to any block, Friends list -->
 
@@ -7,7 +12,7 @@
 - **Groups can have a picture.** Right-click a group you own and pick “Edit group” to change its picture and name
 
 ### Application mode
-- **Drag pictures from block to block.** Hold one over another block or chat in the sidebar for two seconds, and it opens while you keep holding the picture. Pictures in frames can be dragged there, too
+- **Drag pictures from block to block.** Hold one over another block or chat in the sidebar for a second, and it opens while you keep holding the picture. Pictures in frames can be dragged there, too
 - **Friends who are offline fold away,** and everyone else is sorted: online, busy, away
 
 ### Bugfixes
