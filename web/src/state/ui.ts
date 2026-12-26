@@ -52,10 +52,12 @@ interface UI {
   source: Promise<Blob> | true | null
   /** The group whose settings are open beside its chat, in Application mode. */
   groupInfo: number | null
+  /** The group whose name and picture are being changed. */
+  editGroup: number | null
   /** On a phone: the list of boards. */
   places: boolean
 }
-export const useUI = create<UI>(() => ({ online: true, source: null, groupInfo: null, toasts: [], panel: null, section: null, voidOpen: false, spot: null, drag: null, lightbox: null, viewer: null, notes: false, wires: null, welcome: false, search: false, guide: false, discord: false, templates: false, guests: null, shared: false, chat: null, friends: false, places: false }))
+export const useUI = create<UI>(() => ({ online: true, source: null, groupInfo: null, editGroup: null, toasts: [], panel: null, section: null, voidOpen: false, spot: null, drag: null, lightbox: null, viewer: null, notes: false, wires: null, welcome: false, search: false, guide: false, discord: false, templates: false, guests: null, shared: false, chat: null, friends: false, places: false }))
 export const openProfile = (section: Section | null = null) => useUI.setState({ panel: 'profile', section })
 whenStatus(online => useUI.setState({ online }))
 

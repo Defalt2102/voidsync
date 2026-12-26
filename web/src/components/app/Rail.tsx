@@ -1,6 +1,7 @@
 /** Far left: your own things, private messages that wait, and your groups. */
 import { Heart, MailOpen, Moon, Plus, Search, Shield, Star, StarOff, Sun } from 'lucide-react'
 import type { Conversation } from '../../../../shared/types.ts'
+import { editItem } from '../../blocks/chat/EditGroup.tsx'
 import { GroupFace } from '../../blocks/chat/GroupFace.tsx'
 import { muteItem } from '../../blocks/chat/mute.ts'
 import { upTo99 } from '../../lib/crowd.ts'
@@ -15,7 +16,7 @@ import { Avatar, IconButton } from '../ui.tsx'
 import { openGroup, openHome } from './places.ts'
 
 export const Unread = ({ c }: { c: Conversation }) => (c.unread > 0 ? <b className={`badge ${loud(c) ? '' : 'quiet'}`} key={c.unread}>{c.pings ? '@' : ''}{upTo99(c.unread)}</b> : null)
-export const chatItems = (c: Conversation): (Item | false)[] => [c.unread > 0 && { label: 'Mark as read', icon: MailOpen, run: () => markRead(c.id) }, { label: c.favorite ? 'Remove from favourites' : 'Add to favourites', icon: c.favorite ? StarOff : Star, run: () => setFavorite(c.id, !c.favorite) }, muteItem(c)]
+export const chatItems = (c: Conversation): (Item | false)[] => [c.unread > 0 && { label: 'Mark as read', icon: MailOpen, run: () => markRead(c.id) }, { label: c.favorite ? 'Remove from favourites' : 'Add to favourites', icon: c.favorite ? StarOff : Star, run: () => setFavorite(c.id, !c.favorite) }, muteItem(c), editItem(c)]
 
 /** What's for all of VoidSync, below the groups. */
 function Tools() {

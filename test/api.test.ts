@@ -268,6 +268,28 @@ test('gifs and artwork only come from their own sites', async () => {
   assert.deepEqual((await a.call('GET', '/gifs')).body, [])
 })
 
+test('a group’s owner gives it a picture that only its members can load', async () => {
+  const [a, b, c] = [await signUp('gpic_a'), await signUp('gpic_b'), await signUp('gpic_c')]
+  await befriend(a, b)
+  const { id } = (await a.call('POST', '/conversations', { type: 'group', name: 'Orbit', members: [b.id] })).body, path = `/conversations/${id}/picture`
+  const seen = async (x: Client) => (await x.call('GET', '/social')).body.conversations.find((g: any) => g.id === id)?.picture
+  assert.equal(await seen(b), null)
+  for (const x of [b, c]) assert.ok([403, 404].includes((await raw(x, 'PUT', path, PNG)).status))
+  assert.equal((await raw(a, 'PUT', path, 'not a picture')).status, 415)
+  assert.equal((await raw(a, 'PUT', path, PNG)).status, 204)
+  const one = await seen(b)
+  assert.equal((await raw(b, 'GET', one.slice(4))).status, 200)
+  assert.equal((await raw(c, 'GET', one.slice(4))).status, 404)
+  // It isn't one of the owner's earlier profile pictures.
+  assert.deepEqual((await a.call('GET', '/me/avatars')).body, [])
+  assert.equal((await raw(a, 'PUT', path, PNG)).status, 204)
+  assert.notEqual(await seen(b), one)
+  assert.equal((await raw(a, 'GET', one.slice(4))).status, 404)
+  assert.equal((await b.call('DELETE', path)).status, 403)
+  assert.equal((await a.call('DELETE', path)).status, 204)
+  assert.equal(await seen(b), null)
+})
+
 test('avatars replace each other, and only their owner sees earlier ones', async () => {
   const a = await signUp('face_a'), b = await signUp('face_b')
   const one = await (await raw(a, 'PUT', '/me/avatar', PNG)).json() as any

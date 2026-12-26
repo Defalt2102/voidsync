@@ -175,6 +175,8 @@ export interface Message { id: number; conversationId: number; userId: number; b
 export type Muted = 'no' | 'pings' | 'all'
 export interface Conversation {
   id: number; type: 'dm' | 'group'; name: string | null; ownerId: number | null
+  /** Groups: chosen by the owner. */
+  picture?: string | null
   /** Groups: lets others join. Members only get it if they may add people. */
   code?: string | null
   /** Groups: only the owner adds people. */

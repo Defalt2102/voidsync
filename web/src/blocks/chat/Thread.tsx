@@ -16,6 +16,7 @@ import { Composer, type Handle } from './Composer.tsx'
 import { Message, type Actions } from './Message.tsx'
 import { Day, dayOf } from './When.tsx'
 import { GroupInfo } from './GroupInfo.tsx'
+import { editItem } from './EditGroup.tsx'
 import { GroupFace } from './GroupFace.tsx'
 import { Finder } from './Finder.tsx'
 import { muteItem } from './mute.ts'
@@ -130,7 +131,7 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
           : <><GroupFace chat={chat} size={28} /><b title={titleOf(chat, me.id)}>{titleOf(chat, me.id)}</b></>}
         <button className="icon-btn star" aria-pressed={chat.favorite} aria-label={starred} title={starred} onClick={() => void setFavorite(chat.id, !chat.favorite)}><Star size={17} /></button>
         <IconButton label="Search and shared media" aria-expanded={finding} onClick={() => setFinding(!finding)}><Search size={17} /></IconButton>
-        <IconButton label="Chat options" onClick={e => openMenu(e.currentTarget, [muteItem(chat), { label: starred, icon: Star, run: () => setFavorite(chat.id, !chat.favorite) }])}><Ellipsis size={18} /></IconButton>
+        <IconButton label="Chat options" onClick={e => openMenu(e.currentTarget, [muteItem(chat), { label: starred, icon: Star, run: () => setFavorite(chat.id, !chat.favorite) }, editItem(chat)])}><Ellipsis size={18} /></IconButton>
         {chat.type === 'group' && members}
         {flat && other && <IconButton className={side ? 'on' : ''} label={side ? 'Hide their profile' : 'Show their profile'} aria-pressed={side} onClick={beside}><CircleUserRound size={18} /></IconButton>}
       </header>

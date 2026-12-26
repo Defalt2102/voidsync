@@ -53,7 +53,7 @@ function toMessages(db: DB, rows: any[]): Message[] {
   }))
 }
 
-export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: number, conversationId: number, thumb?: string) => Attachment; release: (a: { src: string; thumb?: string }) => void }, discordFriends: () => boolean) {
+export function social(db: DB, hub: Hub, files: Pick<ReturnType<typeof import('./files.ts').files>, 'claim' | 'release' | 'save' | 'drop'>, discordFriends: () => boolean) {
   const r = Router()
   const limitMessages = rateLimiter(15, 10_000, 'You’re sending messages very fast. Take a breath and try again.')
   const limitRequests = rateLimiter(30, 3600_000, 'That’s a lot of friend requests. Try again in an hour.')
@@ -104,13 +104,14 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
       FROM (SELECT mentions FROM messages WHERE conversation_id = ?1 AND id > ?2 AND user_id != ?3 AND user_id NOT IN (SELECT other FROM barred WHERE user_id = ?3) ORDER BY id DESC LIMIT 1000)`)
     const newest = db.prepare('SELECT * FROM messages WHERE conversation_id = ? AND user_id NOT IN (SELECT other FROM barred WHERE user_id = ?) ORDER BY id DESC LIMIT 1')
     const rows = db.prepare(`
-      SELECT c.*, m.last_read, m.favorite, m.muted FROM conversations c JOIN members m ON m.conversation_id = c.id WHERE m.user_id = ?1 AND c.desk_id IS NULL
+      SELECT c.*, m.last_read, m.favorite, m.muted, (SELECT id FROM files WHERE id = c.picture) face FROM conversations c JOIN members m ON m.conversation_id = c.id WHERE m.user_id = ?1 AND c.desk_id IS NULL
         AND NOT (c.type = 'dm' AND EXISTS (SELECT 1 FROM members o JOIN barred b ON b.user_id = ?1 AND b.other = o.user_id WHERE o.conversation_id = c.id))`).all(me) as any[]
     const last = new Map(toMessages(db, rows.map(c => newest.get(c.id, me)).filter(Boolean)).map(m => [m.conversationId, m]))
     const all = rows.map((c): Conversation => {
       const { n, pings } = waiting.get(c.id, c.last_read, me) as any
       return {
         id: c.id, type: c.type, name: c.name, ownerId: c.owner_id,
+        ...(c.type === 'group' && { picture: c.face ? `/api/files/${c.face}` : null }),
         ...(c.type === 'group' && { closed: !!c.closed, code: c.closed && c.owner_id !== me ? null : c.code }),
         ...(c.type === 'group' && { discord: hub.linked(c.id) }),
         members: (inChat.all(c.id) as any[]).flatMap(m => known.get(m.user_id) ?? []),
@@ -229,6 +230,19 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     tellChats(c.id)
     res.status(204).end()
   })
+  /** Its picture, which only people in the group can load. The one before is deleted. */
+  async function setPicture(c: any, id: string | null) {
+    const old = (db.prepare('SELECT picture FROM conversations WHERE id = ?').get(c.id) as any)?.picture
+    db.prepare('UPDATE conversations SET picture = ? WHERE id = ?').run(id, c.id)
+    if (old) await files.drop(old)
+    tellChats(c.id)
+  }
+  r.put('/conversations/:id/picture', async (req, res) => {
+    const c = owned(req, 'change its picture')
+    await setPicture(c, await files.save(req, { conversation: c.id, role: 'group', max: 4 * 1024 * 1024, type: /^image\//, w: 1, h: 1, wrong: 'Pick a PNG, JPG, GIF, WebP or AVIF image.' }))
+    res.status(204).end()
+  })
+  r.delete('/conversations/:id/picture', async (req, res) => { await setPicture(owned(req, 'change its picture'), null); res.status(204).end() })
   // POST makes a code others can join with, or a new one. DELETE ends it.
   r.post('/conversations/:id/code', (req, res) => {
     const c = owned(req, 'make a code'), code = newCode()

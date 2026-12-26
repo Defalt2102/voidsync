@@ -14,16 +14,17 @@ import { switchBoard } from '../../state/board.ts'
 import { useSession } from '../../state/session.ts'
 import { useSocial } from '../../state/social.ts'
 import { toast } from '../../state/ui.ts'
+import { editGroup } from './EditGroup.tsx'
 import { LinkDiscord } from './LinkDiscord.tsx'
 import { PickFriends } from './PickFriends.tsx'
 import { Seek } from './Seek.tsx'
 
-type Part = 'add' | 'rename' | 'discord' | 'unlink' | 'leave' | { remove: User } | { crown: User }
+type Part = 'add' | 'discord' | 'unlink' | 'leave' | { remove: User } | { crown: User }
 export function GroupInfo({ chat, onLeft }: { chat: Conversation; onLeft: () => void }) {
   const me = useSession(s => s.me)!, app = useInApp()
   const all = useSocial(s => s.friends), online = useSocial(s => s.online)
   const [part, setPart] = useState<Part | null>(null), [q, setQ] = useState('')
-  const [picked, pick] = useState<number[]>([]), [name, setName] = useState(chat.name ?? '')
+  const [picked, pick] = useState<number[]>([])
   const group = chat.type === 'group', mine = group && chat.ownerId === me.id, mayAdd = group && (mine || !chat.closed), path = `/conversations/${chat.id}`
   const friends = all.filter(f => !chat.members.some(m => m.id === f.id))
   const isHere = (m: User) => m.id === me.id || online.includes(m.id)
@@ -42,7 +43,7 @@ export function GroupInfo({ chat, onLeft }: { chat: Conversation; onLeft: () => 
     <div className="scroll group-info">
       {group && <div className="row wrap">
         {mayAdd && <button type="button" className={`btn ${part === 'add' ? 'on' : ''}`} aria-expanded={part === 'add'} onClick={() => open('add')}><UserPlus size={15} />Add people</button>}
-        {mine && <button type="button" className="btn" aria-expanded={part === 'rename'} onClick={() => open('rename')}><Pencil size={14} />Rename</button>}
+        {mine && <button type="button" className="btn" onClick={() => editGroup(chat.id)}><Pencil size={14} />Edit group</button>}
         {me.admin && !chat.discord && <button type="button" className="btn" aria-expanded={part === 'discord'} onClick={() => open('discord')}><Link2 size={14} />Link to Discord</button>}
         {chat.discord && (me.admin || mine) && <button type="button" className="btn" onClick={() => open('unlink')}><Unlink2 size={14} />Unlink Discord</button>}
         {!app && <button type="button" className="btn" title="A board with blocks for everyone in this group" onClick={() => void run(boardFor(chat.id).then(b => setTimeout(() => switchBoard(b))))}><LayoutDashboard size={14} />Group board</button>}
@@ -53,8 +54,6 @@ export function GroupInfo({ chat, onLeft }: { chat: Conversation; onLeft: () => 
         : ask(`Make ${part.crown.displayName} the owner? You stay in the group as a member.`, 'Make owner', () => void run(api('PATCH', path, { owner: part.crown.id }), done)))}
       {part === 'unlink' && ask(`Stop sharing this chat with #${chat.discord?.channel}? Messages that are here or on Discord stay.`, 'Unlink', () => void run(api('DELETE', `${path}/discord`), done))}
       {part === 'discord' && <LinkDiscord chat={chat} onDone={done} />}
-      {part === 'rename' && <form className="row" onSubmit={e => { e.preventDefault(); void run(api('PATCH', path, { name }), done) }}>
-        <input autoFocus value={name} maxLength={50} aria-label="Group name" onChange={e => setName(e.target.value)} /><button className="btn primary" disabled={!name.trim() || name.trim() === chat.name}>Save</button></form>}
       {part === 'add' && mayAdd && <div className="adding">
         {chat.code ? <div className="field"><span className="label">Anyone with this code can join</span><div className="row">
           <button type="button" className="the-code" title="Copy the code" onClick={() => copyText(chat.code!).then(() => toast('Code copied.'), e => toast(errorText(e)))}><b key={chat.code}>{chat.code}</b><Copy size={15} /></button>

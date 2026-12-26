@@ -120,7 +120,8 @@ html:has(.carried) .app-mode .pane.is-behind.block-twitter { display: block; opa
 .msg.flat p { background: none; padding: 0; border-radius: 0; font-size: 15.5px; line-height: 1.42 }
 .msg.flat .by { display: flex; align-items: baseline; gap: 8px; margin: 0 0 2px; font-size: 12.5px }
 .msg.flat .by b { font-size: 15.5px; font-weight: 600 }
-.msg.flat .later { position: absolute; left: 14px; top: 5px; width: 44px; text-align: center; font-size: 11.5px }
+/* As wide as the room beside the text and as high as its first line, so larger text fits, too. */
+.msg.flat .later { left: 0; right: auto; top: 2px; width: 72px; padding: 0; border: 0; background: none; text-align: center; line-height: calc(22px * var(--type)); white-space: nowrap }
 .msg.flat .tools { left: auto; right: 16px; top: -16px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 4px 14px -6px #0008; z-index: 1 }
 .msg.flat .shared, .msg.flat .x-post { margin-top: 5px }
 .msg.flat.to-me { background: color-mix(in srgb, var(--ember) 11%, transparent); box-shadow: inset 3px 0 0 var(--ember) }

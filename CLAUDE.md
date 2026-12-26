@@ -75,7 +75,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Pan, pinch, empty state | `web/src/components/Canvas.tsx` |
 | Colours, buttons, inputs | `web/src/styles/base.css` |
 | Friends, chats (server / client) | `server/social.ts` / `web/src/state/social.ts` |
-| Chat list with search and filter, favourites / a group's look / friends, people you may know | `web/src/blocks/chat.tsx`, `chat/ChatRow.tsx` / `chat/GroupFace.tsx` / `chat/Friends.tsx` |
+| Chat list with search and filter, favourites / a group's look / its name and picture (`editItem` for menus) / friends, people you may know | `web/src/blocks/chat.tsx`, `chat/ChatRow.tsx` / `chat/GroupFace.tsx` / `chat/EditGroup.tsx`, `/conversations/:id/picture` in `server/social.ts` / `chat/Friends.tsx` |
 | Groups of people: members, adding, code, owner's rights (server / client) / starting or joining one | `owned`, `enter` in `server/social.ts` / `chat/GroupInfo.tsx` / `chat/NewGroup.tsx` |
 | Long lists of people: searching, ordering, shortening names, `99+` | `web/src/lib/crowd.ts`, `chat/Seek.tsx` |
 | Someone's new name, picture or status, put in place without loading anything (`user` in the `social` event) | `web/src/lib/renew.ts`, `changed` in `server/app.ts` |

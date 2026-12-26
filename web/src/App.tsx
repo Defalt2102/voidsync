@@ -10,6 +10,7 @@ import { DiscordOffer } from './components/DiscordOffer.tsx'
 import { GuestDoor } from './components/GuestDoor.tsx'
 import { Hints } from './components/Hint.tsx'
 import { FullProfile } from './components/FullProfile.tsx'
+import { EditGroup } from './blocks/chat/EditGroup.tsx'
 import { SourceFinder } from './components/SourceFinder.tsx'
 import { Lightbox } from './components/Lightbox.tsx'
 import { Phone, usePhone } from './components/Phone.tsx'
@@ -94,7 +95,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion={still ? 'always' : 'user'}>
-      {id && WIDGET ? <><Widget /><Tuner /><SidePanel /><Hints /><Lightbox /><Viewer /><SendTo /><Renew /><ContextMenu /><ProfileCard /><FullProfile /><SourceFinder /></> : id ? <>{app ? <Suspense><AppMode /></Suspense> : <><Canvas /><TopBar /></>}<VoidDock /><div className="strips"><TryingOn /><TourStrip /><LiveStrip /></div>{!app && <Places />}<Tuner /><Pip /><Templates /><GuestDoor /><QuickSearch /><SidePanel /><Hints /><Lightbox /><Viewer /><WhatsNew /><Welcome /><SendTo /><Connections /><Renew /><Pitch /><DevSuite /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /><FullProfile /><SourceFinder /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
+      {id && WIDGET ? <><Widget /><Tuner /><SidePanel /><Hints /><Lightbox /><Viewer /><SendTo /><Renew /><ContextMenu /><ProfileCard /><FullProfile /><SourceFinder /><EditGroup /></> : id ? <>{app ? <Suspense><AppMode /></Suspense> : <><Canvas /><TopBar /></>}<VoidDock /><div className="strips"><TryingOn /><TourStrip /><LiveStrip /></div>{!app && <Places />}<Tuner /><Pip /><Templates /><GuestDoor /><QuickSearch /><SidePanel /><Hints /><Lightbox /><Viewer /><WhatsNew /><Welcome /><SendTo /><Connections /><Renew /><Pitch /><DevSuite /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /><FullProfile /><SourceFinder /><EditGroup /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
         <main className="offline"><p>{error}</p><button className="btn primary" onClick={() => void boot()}>Try again</button></main>
       )}
       <Toasts />

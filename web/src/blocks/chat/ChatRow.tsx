@@ -8,6 +8,7 @@ import { offer } from '../../lib/menu.ts'
 import { relative } from '../../lib/time.ts'
 import { useSession } from '../../state/session.ts'
 import { gist, loud, markRead, setFavorite, titleOf, useSocial } from '../../state/social.ts'
+import { editItem } from './EditGroup.tsx'
 import { GroupFace } from './GroupFace.tsx'
 import { muteItem } from './mute.ts'
 
@@ -19,7 +20,7 @@ export function ChatRow({ c, on, now, onOpen }: { c: Conversation; on: boolean; 
   const star = () => void setFavorite(c.id, !c.favorite), label = c.favorite ? 'Remove from favourites' : 'Add to favourites'
   return (
     <motion.div layout="position" transition={spring} className={`chat-row ${c.favorite ? 'starred' : ''}`}
-      onContextMenu={e => offer(e, [{ label, icon: c.favorite ? StarOff : Star, run: star }, c.unread > 0 && { label: 'Mark as read', icon: MailOpen, run: () => markRead(c.id) }, muteItem(c)])}>
+      onContextMenu={e => offer(e, [{ label, icon: c.favorite ? StarOff : Star, run: star }, c.unread > 0 && { label: 'Mark as read', icon: MailOpen, run: () => markRead(c.id) }, muteItem(c), editItem(c)])}>
       <button className={`person ${on ? 'on' : ''}`} onClick={onOpen}>
         {c.type === 'group' ? <GroupFace chat={c} here={here} /> : <Avatar user={other ?? { displayName: '?', hue: 0, avatar: null }} online={here} />}
         <span className="grow"><b>{titleOf(c, me)}</b><small>{c.last ? `${by ? `${by}: ` : ''}${gist(c.last)}` : 'Say hello'}</small></span>

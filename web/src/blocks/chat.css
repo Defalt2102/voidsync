@@ -14,6 +14,7 @@ button.person:hover, .person.on { background: var(--raised) }
 .person small, .person time { color: var(--dim); font-size: 12.5px }
 .person .btn { padding: 6px 10px; font-size: 13px }
 .person .yes { color: var(--accent) }
+.avatar.group > img { border-radius: inherit }
 .avatar.group { border-radius: 32%; background: oklch(.5 .13 var(--h)); font-weight: 750; letter-spacing: -.02em }
 .seek { position: relative; display: flex; align-items: center; margin: 8px 12px }
 .seek > svg { position: absolute; left: 11px; color: var(--dim); pointer-events: none }
@@ -89,6 +90,7 @@ button.person:hover, .person.on { background: var(--raised) }
 .group-info > .label { margin-top: 4px }
 .adding { display: grid; gap: 10px; justify-items: start }
 .adding > * { width: 100% } .adding > .btn { width: auto }
+.adding .row { flex-wrap: wrap }
 .adding .seek { margin: 6px 0 } .adding .chips { padding: 0 0 4px }
 .adding .pick-friends { max-height: 260px; overflow-y: auto }
 .asked { padding: 10px 12px; border-radius: 12px; background: var(--raised); font-size: 13.5px }

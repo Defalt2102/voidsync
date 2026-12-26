@@ -1,15 +1,19 @@
 # Patch notes
 
-## Next
+## 1.90.0 (December 26, 2026)
+<!-- tags: Group pictures, Drag to any block, Friends list -->
+
+### Chat
+- **Groups can have a picture.** Right-click a group you own and pick “Edit group” to change its picture and name
 
 ### Application mode
 - **Drag pictures from block to block.** Hold one over another block or chat in the sidebar for two seconds, and it opens while you keep holding the picture. Pictures in frames can be dragged there, too
 - **Friends who are offline fold away,** and everyone else is sorted: online, busy, away
 
 ### Bugfixes
+- With larger text, times beside messages and the buttons in group settings are no longer cut off
 - “Copy picture” no longer makes a blank or garbled picture in Firefox when its protection against tracking is on
 - The same goes for pictures dragged in from other websites, new profile pictures, palettes and previews of streams
-- Admins can try out changes to how VoidSync looks and works in their own browser
 
 ## 1.87.0 (December 26, 2026)
 <!-- tags: Black hole switch, Block groups, Live sorting, More room -->

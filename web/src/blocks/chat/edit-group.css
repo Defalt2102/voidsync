@@ -1,0 +1,13 @@
+.edit-group { margin: auto; width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); overflow: auto; animation: profile-in .35s var(--spring) }
+.edit-group::backdrop { background: #06030ca6 }
+.edit-group form { display: grid; gap: 18px; padding: 18px 22px 22px }
+.edit-group header { display: flex; align-items: center }
+.edit-group h2 { flex: 1; font-size: 18px; font-weight: 650 }
+.edit-group .face { display: grid; justify-items: center; gap: 10px }
+.edit-group .face > button:first-child { position: relative; border-radius: 38px; transition: scale .3s var(--spring) }
+.edit-group .face > button:first-child:active { scale: .96 }
+.edit-group .face i { position: absolute; right: -7px; top: -7px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--raised); box-shadow: 0 0 0 5px var(--surface); transition: background .2s, color .2s }
+.edit-group .face > button:first-child:hover i { background: var(--accent); color: var(--accent-ink) }
+.edit-group .remove { color: var(--bad); font-size: 13.5px; font-weight: 550 } .edit-group .remove:hover { text-decoration: underline }
+.edit-group .field input { width: 100% }
+.edit-group footer { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }

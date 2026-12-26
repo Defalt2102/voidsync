@@ -1,4 +1,4 @@
-/** Placing a new profile picture in its circle. */
+/** Placing a new profile picture in its circle, or a group's in its square. */
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { FlipVertical2, Minus, Plus, RotateCw } from 'lucide-react'
 import { errorText } from '../lib/api.ts'
@@ -7,7 +7,8 @@ import { bitmapOf, cutAvatar, MAX_AVATAR, upload } from '../lib/upload.ts'
 import { IconButton, Toggle } from './ui.tsx'
 import './avatar.css'
 
-export function AvatarCrop({ file, onDone }: { file: File; onDone: () => void }) {
+/** Without `onUse` it becomes the profile picture. */
+export function AvatarCrop({ file, onDone, onUse, title = 'Your new picture', square }: { file: File; onDone: () => void; onUse?: (picture: Blob) => void; title?: string; square?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null), canvas = useRef<HTMLCanvasElement>(null)
   const [img, setImg] = useState<ImageBitmap | null>(null)
   const [cut, setCut] = useState<Cut>(whole)
@@ -57,14 +58,14 @@ export function AvatarCrop({ file, onDone }: { file: File; onDone: () => void })
   const turn = () => change(c => ({ ...c, turn: (c.turn + (c.flip ? 3 : 1)) % 4, x: -c.y, y: c.x }))
   async function save() {
     setBusy(true); setError('')
-    try { await upload('PUT', '/me/avatar', keep ? file : await cutAvatar(img!, cut)); onDone() } catch (e) { setError(errorText(e)); setBusy(false) }
+    try { const b = keep ? file : await cutAvatar(img!, cut); if (onUse) onUse(b); else await upload('PUT', '/me/avatar', b); onDone() } catch (e) { setError(errorText(e)); setBusy(false) }
   }
   const up = (e: PointerEvent) => { fingers.current.delete(e.pointerId) }
   return (
     <dialog ref={dialog} className="crop" aria-labelledby="crop" onCancel={e => { e.preventDefault(); if (!busy) onDone() }} onKeyDown={e => e.stopPropagation()}>
-      <h2 id="crop">Your new picture</h2>
-      <div className={`cutter ${keep ? 'fixed' : ''}`}>
-        <canvas ref={canvas} tabIndex={0} role="img" aria-label="Your picture. Drag or use the arrow keys to move it, plus and minus to zoom." onKeyDown={keys}
+      <h2 id="crop">{title}</h2>
+      <div className={`cutter ${keep ? 'fixed' : ''} ${square ? 'square' : ''}`}>
+        <canvas ref={canvas} tabIndex={0} role="img" aria-label="The picture. Drag or use the arrow keys to move it, plus and minus to zoom." onKeyDown={keys}
           onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }) }} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
         <i aria-hidden />
       </div>
