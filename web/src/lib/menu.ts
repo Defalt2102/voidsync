@@ -2,6 +2,7 @@
  * The right-click menu. Whatever was clicked offers its actions while the event travels up,
  * so a picture in a block shows the picture's actions first and the block's below.
  */
+import { fromSite } from './star.ts'
 import { create } from 'zustand'
 import type { SyntheticEvent } from 'react'
 import type { LucideIcon } from 'lucide-react'
@@ -53,7 +54,7 @@ export function followItem(source: FollowSource, value: string, label: string): 
 }
 /** Puts artworks in a folder, or takes them out. `then` runs once one was picked. */
 export function folderItem(arts: Art[], then?: () => void): Item {
-  const { folders, places } = useLibrary.getState(), all = [...new Set(arts.map(a => places[a.key]))], now = all.length === 1 ? all[0] : undefined, shared = Object.values(useAlbums.getState().albums)
+  const { folders, places } = useLibrary.getState(), all = [...new Set(arts.map(a => places[a.key]))], now = all.length === 1 ? all[0] : undefined, shared = arts.some(fromSite) ? Object.values(useAlbums.getState().albums) : []
   const more: Item[] = [
     ...folders.filter(f => f.id !== now).map((f): Item => ({ label: f.name, icon: f.sfw ? ShieldCheck : Folder, run: () => putInFolder(arts, f.id) })),
     ...shared.map((a): Item => ({ label: a.name, icon: a.sfw ? ShieldCheck : FolderHeart, run: arts.length > 1 || a.sfw ? () => addAllToAlbum(a.id, arts) : doing(() => addAllToAlbum(a.id, arts), `Added to “${a.name}”.`) })),
@@ -61,18 +62,23 @@ export function folderItem(arts: Art[], then?: () => void): Item {
     ...(all.some(f => f) ? [{ label: 'Take out of the folder', icon: FolderMinus, run: () => putInFolder(arts, null) }] : [])]
   return { label: arts.length > 1 ? `Put ${arts.length} in a folder` : now ? 'Move to another folder' : 'Put in a folder', icon: Folder, more: then ? more.map(i => ({ ...i, run: () => { then(); return i.run!() } })) : more }
 }
+const nameOf = (a: Art) => (a.artist ? `${a.title} by ${a.artist}` : a.title)
+export function saveItem(art: Art): Item {
+  const saved = useLibrary.getState().saved.has(art.key)
+  return { label: saved ? 'Remove from collection' : 'Save to collection', icon: saved ? StarOff : Star, run: () => toggleSave(art) }
+}
 export function artItems(art: Art, open?: () => void): Section[] {
-  const saved = useLibrary.getState().saved.has(art.key), film = !!art.video && readable(art.video), reachable = !!useCompanion.getState().version || !art.full.startsWith('https:')
+  const film = !!art.video && readable(art.video), reachable = !!useCompanion.getState().version || !art.full.startsWith('https:')
   return [
     [open && { label: 'Open with tags', icon: Maximize2, run: open },
-      { label: saved ? 'Remove from collection' : 'Save to collection', icon: saved ? StarOff : Star, run: () => toggleSave(art) },
+      saveItem(art),
       folderItem([art]),
-      shareItem({ attachment: { art } }), followItem(art.source, art.artistKey, art.artist)],
-    [film && { label: 'Download video', icon: FolderDown, run: doing(() => complete(art).then(a => savePicture(a.video!, `${a.title} by ${a.artist}`))) },
-      reachable && !art.video && { label: 'Download picture', icon: FolderDown, run: doing(() => complete(art).then(a => savePicture(a.full, `${a.title} by ${a.artist}`))) },
+      art.source !== 'own' && shareItem({ attachment: { art } }), art.source !== 'own' && followItem(art.source, art.artistKey, art.artist)],
+    [film && { label: 'Download video', icon: FolderDown, run: doing(() => complete(art).then(a => savePicture(a.video!, nameOf(a)))) },
+      reachable && !art.video && { label: 'Download picture', icon: FolderDown, run: doing(() => complete(art).then(a => savePicture(a.full, nameOf(a)))) },
       reachable && canCopyPictures() && { label: 'Copy picture', icon: Images, run: doing(() => complete(art).then(a => copyPicture(a.full)), 'Picture copied.') },
       reachable && !art.video && !matchMedia(PHONE).matches && { label: 'Use as background', icon: Wallpaper, run: () => wearing(complete(art).then(a => picture(a.full))) },
-      copyItem('Copy link', art.url), windowItem(art.url)],
+      !!art.url && copyItem('Copy link', art.url), !!art.url && windowItem(art.url)],
   ]
 }
 export const openOne = (art: Art) => () => openArt([art], 0)

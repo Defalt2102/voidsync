@@ -26,5 +26,14 @@ export const setSpotify = (client: string | null) => api('PUT', '/admin/spotify'
 export const setDiscordFriends = (on: boolean) => api('PUT', '/admin/discord-friends', { on })
 /** The token stays on the server, which looks for new Windows programs with it. */
 export const setGithub = (key: string | null) => api('PUT', '/admin/desktop', { key })
+/** Fills in GitHub's form for the app that writes issues, and goes there. It comes back by itself. */
+export async function makeIssues() {
+  const { to, manifest } = await api<{ to: string; manifest: string }>('POST', '/admin/issues'), form = document.createElement('form'), field = document.createElement('input')
+  Object.assign(form, { method: 'post', action: to }); Object.assign(field, { type: 'hidden', name: 'manifest', value: manifest })
+  form.append(field); document.body.append(form); form.submit()
+}
+export const checkIssues = () => api('POST', '/admin/issues/check')
+export const dropIssues = () => api('DELETE', '/admin/issues')
+export const sendOlder = () => api('POST', '/admin/suggestions/issues')
 export const setYoutube = (key: string | null) => api('PUT', '/admin/youtube', { key })
 export const maintain = (on: boolean, message?: string) => api('PUT', '/admin/maintenance', { on, message })

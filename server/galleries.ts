@@ -125,7 +125,7 @@ export function galleries(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof file
     const { n, last } = db.prepare('SELECT count(*) n, coalesce(max(pos), 0) last FROM gallery_pics WHERE gallery_id = ?').get(g.id) as any
     if (n >= MAX_PICS || find(g.id, id)) return
     const file = fileOf(a.src), copy = file && uploads.again(file, g.id, owner)
-    if (file ? !copy : a.kind !== 'art') return
+    if (file ? !copy : a.kind !== 'art' && !/^https:/.test(a.src)) return
     const data = { src: copy ? `/api/files/${copy}` : a.kind === 'art' ? a.art?.full ?? a.src : a.src, w: a.w, h: a.h, title: a.title.slice(0, 300), ...(a.explicit && { explicit: true }), ...(a.kind === 'art' && { link: a.link, ...(a.art && { art: a.art, explicit: a.art.explicit ?? a.explicit }) }) }
     db.prepare('INSERT INTO gallery_pics (gallery_id, id, data, by, pos) VALUES (?, ?, ?, ?, ?)').run(g.id, id, JSON.stringify(data), by, Math.floor(last) + 1)
     send(g.id, id, toPic(find(g.id, id)))

@@ -95,6 +95,10 @@ export function openDb(path: string): DB {
       created INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS files_user ON files(user_id);
+    -- Guest links, see guests.ts.
+    CREATE TABLE IF NOT EXISTS guest_links (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, board TEXT NOT NULL, until INTEGER NOT NULL);
+    -- The Finance Planner, see finance.ts.
+    CREATE TABLE IF NOT EXISTS finance (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (user_id, id));
     -- Note Delivery, see captures.ts.
     CREATE TABLE IF NOT EXISTS captures (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, text TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS captures_user ON captures(user_id);

@@ -3,9 +3,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { RotateCcw, Search } from 'lucide-react'
 import { demos } from '../components/showcase/changes.tsx'
 import { demosOf, type DemoId } from '../components/showcase/which.ts'
-import { marked } from '../components/WhatsNew.tsx'
+import { marked, Small } from '../components/WhatsNew.tsx'
 import { Toggle } from '../components/ui.tsx'
-import { parseNotes, type Part, type Release } from '../lib/notes.ts'
+import { editionOf, isSmall, parseNotes, type Part, type Release } from '../lib/notes.ts'
 import type { BlockProps } from './registry.ts'
 import './patchnotes.css'
 
@@ -49,12 +49,13 @@ export function View({ config }: BlockProps) {
     const ro = new ResizeObserver(fit); ro.observe(el); fit()
     return () => ro.disconnect()
   }, [])
+  const now = all ? (editionOf(all, __VERSION__) ?? all[0])?.version : undefined
   const words = plain(q.trim()).split(/\s+/).filter(Boolean)
   const list = useMemo(() => {
     if (!all || !words.length) return all ?? []
     const has = (s: string) => words.every(w => plain(s).includes(w))
     return all.flatMap(r => {
-      if (has(r.version)) return [r]
+      if (has(`${r.version} ${r.date ?? ''}`)) return [r]
       const parts = r.parts.flatMap(p => { if (p.title && has(p.title)) return [p]; const points = p.points.filter(x => has([p.title, x.text, ...x.more].join(' '))); return points.length ? [{ ...p, points }] : [] })
       return parts.length ? [{ ...r, parts }] : []
     })
@@ -72,12 +73,12 @@ export function View({ config }: BlockProps) {
   return (
     <div className="patchnotes" ref={root}>
       <header><span><Search size={14} /><input type="search" value={q} placeholder="Search changes" aria-label="Search changes" onChange={e => setQ(e.target.value)} /></span>
-        <select aria-label="Go to version" value={list.some(r => r.version === at) ? at : list[0]?.version ?? ''} onChange={e => jump(e.target.value)}>{list.map(r => <option key={r.version} value={r.version}>{r.version}</option>)}</select></header>
+        <select aria-label="Go to an edition" value={list.some(r => r.version === at) ? at : list[0]?.version ?? ''} onChange={e => jump(e.target.value)}>{list.map(r => <option key={r.version} value={r.version}>{r.date ? `${r.version}, ${r.date.replace(/^(\w{3})\w*|, \d+$/g, '$1')}` : r.version}</option>)}</select></header>
       <div className="scroll" ref={box} onScroll={read}>
         {list.map(r => (
           <article key={r.version} data-version={r.version}>
-            <h3>Version {r.version}{r.version === __VERSION__ && <em>You’re on it</em>}</h3>
-            {r.parts.map((p, i) => <Section key={i} version={r.version} p={p} still={config.demos === false} />)}
+            <h3>{r.date ?? `Version ${r.version}`}{r.date && <small>{r.version}</small>}{r.version === now && <em>You’re on it</em>}</h3>
+            {r.parts.map((p, i) => isSmall(p) ? <Small key={`${i}${!!words.length}`} p={p} open={words.length > 0} /> : <Section key={i} version={r.version} p={p} still={config.demos === false} />)}
           </article>))}
         {all && !list.length && <p className="dim nothing">No change mentions that.</p>}
         {failed && <p className="dim nothing">The notes didn’t load. Reload the page to try again.</p>}

@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { fold, tx, type DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
 import { friendIds, memberIds, type Hub } from './hub.ts'
-import { asArt, filesOf, oneArt, oneFile, stack, stacked } from './stack.ts'
+import { asArt, asAway, filesOf, oneArt, oneAway, oneFile, stack, stacked } from './stack.ts'
 import { gif } from './gifs.ts'
 import { jointFor, newCode, NOUN, type JointKind } from './joint.ts'
 import { findUser, toUser, watcherIds } from './users.ts'
@@ -25,7 +25,7 @@ const MUTED: Muted[] = ['no', 'pings', 'all']
 const MAX_PINS = 50
 const outgoing = z.object({
   body: words.default(''),
-  attachment: z.union([oneFile, stack, z.object({ gif }), oneArt, z.object({ list: z.number().int().positive() }), z.object({ room: z.number().int().positive() }), z.object({ album: z.number().int().positive() }), z.object({ drawing: z.number().int().positive() }), z.object({ countdown: z.number().int().positive() }), z.object({ game: z.number().int().positive() }), z.object({ tier: z.number().int().positive() }), z.object({ duel: z.number().int().positive() }), z.object({ desk: z.number().int().positive() }), z.object({ poll }), z.object({ sticker: z.string().max(40) }), z.object({ tour: z.number().int().positive() })]).optional(),
+  attachment: z.union([oneFile, stack, z.object({ gif }), oneArt, oneAway, z.object({ list: z.number().int().positive() }), z.object({ room: z.number().int().positive() }), z.object({ album: z.number().int().positive() }), z.object({ drawing: z.number().int().positive() }), z.object({ countdown: z.number().int().positive() }), z.object({ game: z.number().int().positive() }), z.object({ tier: z.number().int().positive() }), z.object({ duel: z.number().int().positive() }), z.object({ desk: z.number().int().positive() }), z.object({ poll }), z.object({ sticker: z.string().max(40) }), z.object({ tour: z.number().int().positive() })]).optional(),
   replyTo: z.number().int().positive().optional(),
 }).refine(m => m.body || m.attachment, 'Write something first.')
 const oneEmoji = new RegExp('^\\p{RGI_Emoji}$', 'v')
@@ -144,6 +144,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
 
   /** Someone said yes to a request of `other`. */
   function befriended(me: number, other: number) {
+    hub.circlesChanged()
     hub.unnotify(me, `friend:${other}`)
     hub.notify([other], { key: `friend:${me}`, kind: 'friend', by: me, go: 'friends' })
   }
@@ -180,6 +181,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     db.prepare('DELETE FROM friendships WHERE (requester = ? AND addressee = ?) OR (requester = ? AND addressee = ?)').run(me, other, other, me)
     hub.unnotify(me, `friend:${other}`); hub.unnotify(other, `friend:${me}`)
     hub.send([me, other], { t: 'social' })
+    hub.circlesChanged()
     res.status(204).end()
   })
 
@@ -308,7 +310,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     const members = memberIds(db, c.id)
     requireWritable(c, me, members)
     if (replyTo && !messageIn(c.id, replyTo)) throw new HttpError(404, 'The message you’re replying to is gone.')
-    const attachment: Attachment | null = !a ? null : 'stack' in a ? tx(db, () => stacked(a.stack, (file, thumb) => files.claim(file, me, c.id, thumb))) : 'file' in a ? { ...files.claim(a.file, me, c.id, a.thumb), ...(a.explicit && { explicit: true }) } : 'gif' in a ? { kind: 'gif', ...a.gif } : 'list' in a ? invite('list', a.list, me) : 'room' in a ? invite('room', a.room, me) : 'album' in a ? invite('album', a.album, me) : 'drawing' in a ? invite('drawing', a.drawing, me) : 'countdown' in a ? invite('countdown', a.countdown, me) : 'game' in a ? invite('game', a.game, me) : 'tier' in a ? invite('tier', a.tier, me) : 'duel' in a ? invite('duel', a.duel, me) : 'desk' in a ? invite('desk', a.desk, me) : 'poll' in a ? { kind: 'poll', ...a.poll } : 'sticker' in a ? hub.sticker(a.sticker, me) : 'tour' in a ? { ...invite('desk', a.tour, me), kind: 'tour', title: hub.startTour(a.tour, me) } as Attachment : asArt(a.art)
+    const attachment: Attachment | null = !a ? null : 'stack' in a ? tx(db, () => stacked(a.stack, (file, thumb) => files.claim(file, me, c.id, thumb))) : 'file' in a ? { ...files.claim(a.file, me, c.id, a.thumb), ...(a.explicit && { explicit: true }) } : 'away' in a ? asAway(a) : 'gif' in a ? { kind: 'gif', ...a.gif } : 'list' in a ? invite('list', a.list, me) : 'room' in a ? invite('room', a.room, me) : 'album' in a ? invite('album', a.album, me) : 'drawing' in a ? invite('drawing', a.drawing, me) : 'countdown' in a ? invite('countdown', a.countdown, me) : 'game' in a ? invite('game', a.game, me) : 'tier' in a ? invite('tier', a.tier, me) : 'duel' in a ? invite('duel', a.duel, me) : 'desk' in a ? invite('desk', a.desk, me) : 'poll' in a ? { kind: 'poll', ...a.poll } : 'sticker' in a ? hub.sticker(a.sticker, me) : 'tour' in a ? { ...invite('desk', a.tour, me), kind: 'tour', title: hub.startTour(a.tour, me) } as Attachment : asArt(a.art)
     res.status(201).json(put(c, me, members, body, attachment, replyTo))
   })
   function put(c: any, me: number, members: number[], body: string, attachment: Attachment | null = null, replyTo?: number): Message {

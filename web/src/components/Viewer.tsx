@@ -1,10 +1,12 @@
 /** The overlay for articles, posts, videos and shared pictures. */
 import { lazy, Suspense, useEffect, useRef } from 'react'
-import { AppWindow, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { AppWindow, ChevronLeft, ChevronRight, Copy, X } from 'lucide-react'
 import { openWindow } from '../lib/inside.ts'
 import { useOverlay } from '../lib/overlay.ts'
 import { useRemoteImage } from '../lib/remoteImage.ts'
-import { useUI, type View } from '../state/ui.ts'
+import { canCopyPictures, copyPicture } from '../lib/save.ts'
+import { errorText } from '../lib/api.ts'
+import { toast, useUI, type View } from '../state/ui.ts'
 import { postIn } from '../lib/posts.ts'
 import { IconButton } from './ui.tsx'
 import { XPost } from './XPost.tsx'
@@ -49,6 +51,7 @@ export function Viewer() {
         {all.length > 1 && <><IconButton className="step" label="Previous" onClick={() => go(-1)}><ChevronLeft size={24} /></IconButton><IconButton className="step next" label="Next" onClick={() => go(1)}><ChevronRight size={24} /></IconButton></>}
         <div className="tools">
           {all.length > 1 && <span className="count">{at + 1} of {all.length}</span>}
+          {view.kind === 'image' && view.src.startsWith('/') && canCopyPictures() && <IconButton label="Copy picture" onClick={() => void copyPicture(view.src).then(() => toast('Picture copied.'), e => toast(errorText(e)))}><Copy size={18} /></IconButton>}
           {outside && <IconButton label="Open the original in a small window" onClick={() => openWindow(outside)}><AppWindow size={18} /></IconButton>}
           <IconButton label="Close" onClick={close}><X size={20} /></IconButton>
         </div>

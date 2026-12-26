@@ -24,6 +24,12 @@
 .gallery .take { position: absolute; right: 6px; top: 6px; width: 30px; height: 30px; border-radius: 50%; background: #0c0716b8; color: #fff; opacity: 0; scale: .7; transition: .3s var(--spring) }
 .gallery li:is(:hover, :focus-within) .take { opacity: 1; scale: 1 }
 @media (hover: none) { .gallery .take { display: none } }
+/* Below the button for removing, so both fit on narrow pictures. */
+.gallery .pic-star { position: absolute; right: 6px; bottom: 6px; opacity: 0; scale: .7; transform-origin: 100% 100%; transition: opacity .3s, scale .3s var(--spring) }
+.gallery .pic-star .save { display: block; width: 32px; height: 32px; border-radius: 50%; background: #0c0716b8; color: #fff; overflow: visible }
+.gallery .pic-star .save.on svg { color: #ffb56b }
+.gallery li:is(:hover, :focus-within) .pic-star, .gallery .pic-star:has(.on) { opacity: 1; scale: 1 }
+@media (hover: none) { .gallery .pic-star { opacity: 1; scale: 1 } }
 .gallery .covered img { filter: blur(22px) }
 .gallery .covered .take { display: none }
 .gallery .cover { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; color: #fff; font-weight: 600; background: #0c071680 }

@@ -1,4 +1,4 @@
-import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useId, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { X } from 'lucide-react'
 import type { Mode, User } from '../../../shared/types.ts'
@@ -24,11 +24,13 @@ export function Avatar({ user, online, size = 34 }: { user: Pick<User, 'displayN
 export const bannerStyle = (u?: Pick<User, 'banner'>): any => (u?.banner ? { '--banner': u.banner.startsWith('#') ? `linear-gradient(${u.banner}, ${u.banner})` : `url("${u.banner}")` } : undefined)
 
 export function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, ReactNode][]; onChange: (v: T) => void }) {
+  // Of its own, as several blocks may show the same choice.
+  const id = useId()
   return (
     <div className="segmented" role="radiogroup" aria-label={label}>
       {options.map(([v, text]) => (
         <button key={v} type="button" role="radio" aria-checked={v === value} onClick={() => onChange(v)}>
-          {v === value && <motion.span layoutId={`seg-${label}`} className="seg-thumb" transition={spring} />}
+          {v === value && <motion.span layoutId={`seg-${id}`} layoutDependency={value} className="seg-thumb" transition={spring} />}
           <span>{text}</span>
         </button>
       ))}

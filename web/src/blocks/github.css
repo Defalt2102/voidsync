@@ -1,0 +1,16 @@
+.github { height: 100%; display: flex; flex-direction: column; padding-top: 12px; gap: 8px }
+.github > .segmented { margin: 0 14px }
+.github > .scroll { flex: 1; min-height: 0; padding: 0 6px 10px }
+.github .entry { display: flex; gap: 11px; padding: 10px 9px; border-radius: 12px; transition: background .15s }
+.github .entry:hover { background: var(--raised) }
+.github .entry + .entry { box-shadow: 0 -1px 0 var(--line) }
+.github .entry > svg { flex: none; margin-top: 2px; color: var(--dim) }
+.github .issue > svg { color: oklch(var(--al) .15 150) }
+.github .pull > svg { color: oklch(var(--al) .15 250) }
+.github .release > svg { color: var(--ember) }
+.github .entry > span { flex: 1; min-width: 0; display: grid; gap: 1px }
+.github .entry b { color: var(--ink); font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere }
+.github .entry :is(small, time) { color: var(--dim); font-size: 12.5px }
+.github .entry time { flex: none }
+.github .entry em { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px }
+.github .entry em i { font-style: normal; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: color-mix(in srgb, var(--l) 24%, transparent); color: color-mix(in srgb, var(--l) 45%, var(--ink)) }

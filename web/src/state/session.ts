@@ -11,7 +11,7 @@ import { openProfile, toast, useUI } from './ui.ts'
 
 interface Session { me: Me | null; ready: boolean; error?: string; features: Features; theme: Theme; /** The hue of the accent colour. */ accent: number; look: Look; /** Light mode, on this device only: see `worn`. */ light: boolean; /** Why VoidSync is closed right now. */ closed: string | null }
 export const useSession = create<Session>(() => ({
-  me: null, ready: false, closed: null, features: { demo: false, serverFeeds: false, holodex: false, discord: false, klipyKey: null, maxUpload: 50 * 1048576, relay: false, maintenance: false, spotify: null, songs: false, discordFriends: false },
+  me: null, ready: false, closed: null, features: { demo: false, serverFeeds: false, holodex: false, discord: false, klipyKey: null, maxUpload: 50 * 1048576, relay: false, stations: false, maintenance: false, spotify: null, songs: false, discordFriends: false },
   theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
   accent: Number(document.documentElement.style.getPropertyValue('--hue') || ACCENT),
   look: readLook(remembered()), light: 'light' in document.documentElement.dataset,
@@ -68,6 +68,8 @@ const outcomes: Record<string, string> = {
   expired: 'That took too long. Try linking Discord again.', failed: 'Discord didn’t confirm the link. Try again in a moment.',
 }
 function returned() {
+  const made = new URLSearchParams(location.search).get('issues')
+  if (made) { history.replaceState(null, '', '/'); toast(made === 'ready' ? 'Suggestions become issues from now on.' : 'That didn’t work out yet. See “Suggestions on GitHub”.'); useUI.setState({ panel: 'admin' }); return }
   const result = new URLSearchParams(location.search).get('discord')
   if (!result) return
   history.replaceState(null, '', '/')

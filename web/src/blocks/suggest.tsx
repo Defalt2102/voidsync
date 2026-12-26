@@ -38,4 +38,4 @@ export function View() {
     </div>
   )
 }
-export function Settings() { return <p className="dim">What you send is kept on this server, with your name, for whoever runs and builds it. You can take it back until someone has looked at it.</p> }
+export function Settings() { return <p className="dim">What you send is kept on this server, with your name, for whoever runs and builds it. If they’ve set it up, it also becomes an issue in VoidSync’s GitHub project, without your name. You can take it back until someone has looked at it.</p> }

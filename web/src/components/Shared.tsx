@@ -1,6 +1,6 @@
 /** Shared boards: the tab beside your own boards, and what it opens. */
 import { useEffect, useRef, useState } from 'react'
-import { LayoutDashboard, UserPlus, UsersRound } from 'lucide-react'
+import { DoorOpen, LayoutDashboard, UserPlus, UsersRound } from 'lucide-react'
 import type { Desk } from '../../../shared/types.ts'
 import { lookAt, useSeen } from '../lib/seeing.ts'
 import { switchBoard, useBoard } from '../state/board.ts'
@@ -40,6 +40,7 @@ export function SharedList() {
         onBlur={() => { if (draft?.trim() && draft.trim() !== now.name) void deskCall('PATCH', String(now.id), { name: draft.trim() }); setDraft(null) }} />
         <button type="button" className={`btn ${share ? 'on' : 'primary'}`} aria-expanded={share} onClick={() => setShare(!share)}><UserPlus size={16} />Invite</button></div>
       {share && <Share kit={kit} it={now} />}
+      <button type="button" className="btn ghost leave" onClick={() => useUI.setState({ guests: keyOf(now.id), shared: false, places: false })}><DoorOpen size={16} />Let a guest look</button>
       {leaving ? <div className="row"><button type="button" className="btn danger" onClick={() => void deskCall('DELETE', `${now.id}/members/${me}`)}>{last ? 'Delete it with its blocks' : 'Leave'}</button><button type="button" className="btn" onClick={() => setLeaving(false)}>Stay</button></div>
         : <button type="button" className="btn ghost leave" onClick={() => setLeaving(true)}>{last ? 'Delete this board' : 'Leave this board'}</button>}
     </section>}

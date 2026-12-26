@@ -35,7 +35,7 @@ const slim = (a: Art): Art => ({ ...a, title: a.title.slice(0, 80), artist: a.ar
 
 export function View({ block, config, setConfig }: BlockProps) {
   const desk = deskId(block.board), me = useSession(s => s.me!), saved = config.from !== 'tags', every = everyOf(config)
-  const pool = usePool(config.folder, saved), epoch = useEpoch(e => e.n), walled = useWalled(s => s['cdn.donmai.us'])
+  const pool = usePool(config.folder, saved, !!desk), epoch = useEpoch(e => e.n), walled = useWalled(s => s['cdn.donmai.us'])
   const [own, setOwn] = useState<Show | null>(null), [ownRun, setOwnRun] = useState<Run>({ at: 0, since: serverNow() }), [error, setError] = useState(''), [, tick] = useState(0), busy = useRef(false)
   const show: Show | null = desk ? config.show ?? null : own, run: Run = desk ? config.run ?? { at: 0, since: 0 } : ownRun, pics = show?.pics ?? []
   const setRun = (r: Run) => (desk ? setConfig({ run: r }) : setOwnRun(r))
@@ -121,7 +121,7 @@ function Slide({ art, veil, onIn, onBroken }: { art: Art; veil: boolean; onIn: (
   const covered = veil && !bare
   return (
     <div className={`slide s${side} ${ready || failed ? 'in' : ''}`} data-explicit={art.explicit || undefined}>
-      {failed ? <span className="dim">This picture didn’t load</span> : <><img className="haze" src={src} alt="" aria-hidden draggable={false} referrerPolicy="no-referrer" /><img className={`main ${covered ? 'veiled' : ''}`} src={src} alt={`${art.title} by ${art.artist}`} draggable={false} referrerPolicy="no-referrer" onError={onError} onLoad={() => setReady(true)} /></>}
+      {failed ? <span className="dim">This picture didn’t load</span> : <><img className="haze" src={src} alt="" aria-hidden draggable={false} referrerPolicy="no-referrer" /><img className={`main ${covered ? 'veiled' : ''}`} src={src} alt={art.artist ? `${art.title} by ${art.artist}` : art.title} draggable={false} referrerPolicy="no-referrer" onError={onError} onLoad={() => setReady(true)} /></>}
       {covered && !failed && <button type="button" className="uncover" onClick={() => setBare(true)}><EyeOff size={17} />Explicit. Click to see it</button>}
     </div>
   )

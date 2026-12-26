@@ -1,0 +1,62 @@
+.finance { height: 100%; display: flex; flex-direction: column; padding-top: 12px }
+.finance > .segmented { margin: 0 14px }
+.finance .page { flex: 1; min-height: 0; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 14px }
+.finance .page > * { flex: none }
+.finance .sum { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; transition: filter .2s }
+.finance.hush .sum, .finance.hush .jot span { filter: blur(7px); user-select: none }
+.finance small { color: var(--dim); font-size: 12.5px }
+.finance small .sum { font-weight: 600 }
+.finance .months { display: flex; align-items: center; justify-content: space-between }
+.finance .months h3 { font-size: 15px }
+.finance .total { display: grid; justify-items: center; text-align: center }
+.finance .total > .sum { font: 400 32px/1.3 var(--display); letter-spacing: -.01em; color: var(--accent) }
+.finance .total.minus > .sum { color: var(--bad) }
+.finance .flow { display: flex; gap: 3px; height: 14px; border-radius: 99px; background: var(--raised); overflow: hidden }
+.finance .flow i { flex: 0 1 0; min-width: 0; transition: flex-grow .7s var(--ease) }
+.finance :is(.flow, .legend) .b { --c: var(--accent) }
+.finance :is(.flow, .legend) .s { --c: var(--ember) }
+.finance :is(.flow, .legend) .l { --c: color-mix(in srgb, var(--accent) 26%, var(--raised)) }
+.finance .flow i { background: var(--c) }
+.finance .legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+.finance .legend dt { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 12.5px }
+.finance .legend dt::before { content: ''; width: 8px; height: 8px; border-radius: 3px; background: var(--c) }
+.finance .jot { position: relative; display: flex; gap: 8px }
+.finance .jot input { flex: 1; min-width: 0 }
+.finance .jot span { position: absolute; right: 62px; top: 50%; translate: 0 -50%; color: var(--dim); font-size: 12.5px; pointer-events: none; background: var(--raised); padding: 2px 4px; border-radius: 6px }
+.finance section { display: grid; gap: 4px }
+.finance h4 { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; color: var(--dim); padding-bottom: 2px }
+.finance ul { display: grid }
+.finance li { display: flex; align-items: center; gap: 11px; padding: 8px 0; min-width: 0 }
+.finance li + li { border-top: 1px solid var(--line) }
+.finance li > span, .finance li .line { flex: 1; min-width: 0; display: grid; text-align: left }
+.finance li b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.finance .line b svg { margin-left: 6px; color: var(--accent) }
+.finance li.near small { color: var(--ember) }
+.finance li.paused > :not(.icon-btn) { opacity: .5 }
+.finance li .icon-btn { width: 28px; height: 28px; margin-right: -5px }
+.finance li.open { display: block }
+.finance .mark { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: oklch(var(--al) .15 var(--h)); background: oklch(var(--al) .15 var(--h) / .16) }
+.finance .meter { height: 7px; border-radius: 99px; background: var(--raised); overflow: hidden }
+.finance .meter i { display: block; height: 100%; width: calc(var(--p) * 100%); min-width: calc(min(1, var(--p) * 1000) * 7px); border-radius: 99px; background: oklch(var(--al) .15 var(--h, var(--hue))); transition: width .7s var(--ease) }
+.finance .meter.over i { background: var(--bad) }
+.finance .budgets li > div { flex: 1; min-width: 0; display: grid; gap: 5px }
+.finance .budgets .line { display: flex; align-items: baseline; gap: 8px }
+.finance .budgets .line small { flex: 1; text-align: right }
+.finance .limit { display: flex; gap: 8px; padding-top: 4px }
+.finance .limit input { flex: 1; min-width: 0 }
+.finance .hintline { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px; border-radius: 13px; border: 1.5px dashed var(--line); color: var(--dim); font-weight: 600; font-size: 14px; transition: color .2s, border-color .2s }
+.finance .hintline:hover { color: var(--accent); border-color: var(--accent) }
+.finance .entry { display: grid; gap: 12px; padding: 14px; border-radius: 15px; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); box-shadow: 0 0 0 1px var(--line) }
+.finance .entry h3 { font-size: 15px }
+.finance .entry .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 10px }
+.finance .entry label > span { display: block; font-size: 12.5px; color: var(--dim); margin-bottom: 4px }
+.finance .entry :is(input:not([type=checkbox]), select) { width: 100%; min-width: 0 }
+.finance .entry .row { display: flex; flex-wrap: wrap; gap: 8px }
+.finance .entry .danger { margin-left: auto }
+.finance .goals li { display: grid; gap: 8px; padding: 12px 0 }
+.finance .goals .meter { height: 11px }
+.finance .goals .done b { color: var(--accent) }
+.finance .goals .of { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; font-size: 14px }
+.finance .goals .of form { display: flex; gap: 6px }
+.finance .goals .of input { width: 92px }
+.finance .nothing { text-align: center; padding: 24px 10px }

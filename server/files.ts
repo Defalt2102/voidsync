@@ -5,7 +5,7 @@ import { open, readdir, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { Router, type Request } from 'express'
+import { Router, type Request, type Response } from 'express'
 import { z } from 'zod'
 import type { DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
@@ -141,15 +141,24 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
 
   /** A background others get to see, as it's part of a theme someone hands around. */
   const inTheme = (id: string) => !!db.prepare('SELECT 1 FROM themes WHERE instr(data, ?)').get(id)
-  r.get('/files/:id', (req, res) => {
-    const id = parse(z.string().regex(/^[0-9a-f]{32}$/), req.params.id)
+  /** Whoever calls this has checked that it's allowed. */
+  function give(id: string, res: Response) {
+    const f = db.prepare('SELECT type FROM files WHERE id = ?').get(id) as any
+    if (!f) throw new HttpError(404, 'That file isn’t available.')
+    res.set({ 'Content-Type': f.type, 'Cache-Control': 'private, max-age=31536000, immutable' })
+    res.sendFile(id, { root: dir, cacheControl: false }, () => {})
+  }
+  /** Whether someone may load a file. */
+  function sees(id: string, me: number): boolean {
     const f = db.prepare('SELECT * FROM files WHERE id = ?').get(id) as any
     // Avatars are for everyone signed in, shared files only for people in that chat.
     // Earlier avatars only for the person they show.
-    const allowed = f && (f.gallery_id ? jointPeople(db, 'gallery', f.gallery_id).includes(req.user.id) : f.room_id ? jointPeople(db, 'room', f.room_id).includes(req.user.id) : f.conversation_id ? memberIds(db, f.conversation_id).includes(req.user.id) : f.role === 'sticker' || f.user_id === req.user.id || (f.role === 'back' ? inTheme(id) : findUser(db, f.user_id).avatar === id))
-    if (!allowed) throw new HttpError(404, 'That file isn’t available.')
-    res.set({ 'Content-Type': f.type, 'Cache-Control': 'private, max-age=31536000, immutable' })
-    res.sendFile(id, { root: dir, cacheControl: false }, () => {})
+    return !!f && !!(f.gallery_id ? jointPeople(db, 'gallery', f.gallery_id).includes(me) : f.room_id ? jointPeople(db, 'room', f.room_id).includes(me) : f.conversation_id ? memberIds(db, f.conversation_id).includes(me) : f.role === 'sticker' || f.user_id === me || (f.role === 'back' ? inTheme(id) : findUser(db, f.user_id).avatar === id))
+  }
+  r.get('/files/:id', (req, res) => {
+    const id = parse(z.string().regex(/^[0-9a-f]{32}$/), req.params.id)
+    if (!sees(id, req.user.id)) throw new HttpError(404, 'That file isn’t available.')
+    give(id, res)
   })
 
   const past = (userId: number) => (db.prepare('SELECT f.id FROM files f JOIN users u ON u.id = f.user_id WHERE f.user_id = ? AND f.conversation_id IS NULL AND f.gallery_id IS NULL AND f.room_id IS NULL AND f.role IS NULL AND f.used = 1 AND f.id IS NOT u.avatar ORDER BY f.created DESC').all(userId) as any[]).map(f => f.id as string)
@@ -247,5 +256,13 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     db.prepare('INSERT INTO files (id, user_id, gallery_id, role, type, size, w, h, used, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)').run(copy, userId, gallery, role, f.type, f.size, f.w, f.h, Date.now())
     return copy
   }
-  return { router: r, save, claim, claimForRoom, keepSound, release, keep, letGo, again }
+  /** A picture for someone's collection: a copy of their own, so it stays when it leaves the gallery. One that's a copy already is kept on. Null if it's gone. */
+  function collect(id: string, me: number): string | null {
+    const f = db.prepare("SELECT user_id, role, type FROM files WHERE id = ? AND type LIKE 'image/%'").get(id) as any
+    if (!f || !sees(id, me)) return null
+    if (f.role !== 'saved') return again(id, null, me, 'saved')
+    db.prepare('UPDATE files SET used = 1 WHERE id = ?').run(id)
+    return id
+  }
+  return { router: r, give, save, claim, claimForRoom, keepSound, release, keep, letGo, again, collect }
 }

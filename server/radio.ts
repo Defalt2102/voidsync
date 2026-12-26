@@ -138,9 +138,9 @@ export function radio(db: DB, hub: Hub, k: RadioKit) {
   /* ---------- Stations ---------- */
 
   r.post('/rooms/:id/station', (req, res) => {
-    const row = mine(req), p = parse(z.object({ url: link, title: songTitle, cover: z.string().max(500).regex(/^https:\/\/\S+$/).nullable() }), req.body)
+    const row = mine(req), p = parse(z.object({ url: link, title: songTitle, cover: z.string().max(500).regex(/^https:\/\/\S+$/).nullable(), entry: z.uuid().optional() }), req.body)
     if (!maySkip(row, req.user.id)) throw new HttpError(403, 'People vote on skipping here.')
-    const old = stationsOf(row), it: RoomVideo = { id: old.find(s => s.url === p.url)?.id ?? k.newId(), url: p.url, title: p.title, station: true, by: req.user.id, ...(p.cover && { cover: p.cover }) }
+    const old = stationsOf(row), it: RoomVideo = { id: old.find(s => s.url === p.url)?.id ?? k.newId(), url: p.url, title: p.title, station: true, by: req.user.id, ...(p.cover && { cover: p.cover }), ...(p.entry && { entry: p.entry }) }
     db.prepare('UPDATE rooms SET stations = ? WHERE id = ?').run(JSON.stringify([it, ...old.filter(s => s.url !== p.url)].slice(0, MAX_STATIONS)), row.id)
     k.start(row, it, req.user.id)
     k.changed(row.id)

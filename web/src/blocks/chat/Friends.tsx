@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Check, MessageCircle, UserMinus, UserPlus, X } from 'lucide-react'
 import type { Friend, User } from '../../../../shared/types.ts'
 import { showCard } from '../../components/ProfileCard.tsx'
@@ -8,7 +8,9 @@ import { api, errorText } from '../../lib/api.ts'
 import { fitsUser, inOrder, MANY } from '../../lib/crowd.ts'
 import { linkDiscord } from '../../lib/discord.ts'
 import { offer } from '../../lib/menu.ts'
-import { openDm, useSocial } from '../../state/social.ts'
+import { called, openDm, useSocial } from '../../state/social.ts'
+import { needStreams, useStreams } from '../../state/streams.ts'
+import { go } from '../../lib/go.ts'
 import { openProfile, toast } from '../../state/ui.ts'
 import { Seek } from './Seek.tsx'
 
@@ -35,6 +37,8 @@ export function Friends({ onOpen }: { onOpen: (id: number) => void }) {
   const message = (u: User) => openDm(u.id).then(onOpen, e => toast(errorText(e)))
   const [q, setQ] = useState(''), [linking, setLinking] = useState(false)
   const found = inOrder(friends.filter(f => fitsUser(q, f)), f => f.online), here = found.filter(f => f.online), away = found.filter(f => !f.online)
+  const lives = useStreams(s => s.lives), onAir = q ? [] : lives.filter(l => friends.some(f => f.id === l.user.id))
+  useEffect(needStreams, [])
   const busy = q ? [] : friends.filter(f => watching[f.id])
   // Removing someone is in the menu and on their profile, so nobody does it by accident.
   const friend = (u: Friend) => row(u, u.online, leaving === u.id ? 'Remove this friend?' : u.status || (u.online ? modes[u.mode] : `@${u.username}`), leaving === u.id
@@ -55,6 +59,8 @@ export function Friends({ onOpen }: { onOpen: (id: number) => void }) {
         <IconButton className="yes" label={`Accept ${u.displayName}`} onClick={() => attempt(api('POST', `/friends/${u.id}/accept`))}><Check size={17} /></IconButton>
         <IconButton label={`Decline ${u.displayName}`} onClick={() => remove(u)}><X size={17} /></IconButton></>))}
       {friends.length > MANY && <Seek value={q} onChange={setQ} label="Search friends" />}
+      {onAir.length > 0 && title('Live now')}
+      {onAir.map(l => <div className="person" key={l.peer}><Avatar user={l.user} online /><span className="grow"><b>{called(l.user)} <i className="live-tag">LIVE</i></b><small>{l.title || 'Streaming their screen'}</small></span><button type="button" className="btn primary" onClick={() => go(`streams:${l.user.id}`)}>Watch</button></div>)}
       {busy.length > 0 && title(busy.every(f => !watching[f.id].radio) ? 'Watching now' : busy.every(f => watching[f.id].radio) ? 'Listening now' : 'Watching and listening now')}
       {busy.map(u => <div className="person" key={`w${u.id}`}><Avatar user={u} online={u.online} /><span className="grow"><b>{watching[u.id].name}</b><small>{u.displayName} {watching[u.id].radio ? 'is listening to this radio' : 'is in this watchroom'}</small></span><button className="btn primary" onClick={() => attempt(joinFriend(u.id))}>Join</button></div>)}
       {here.length > 0 && title('Online', here.length)}{here.map(friend)}

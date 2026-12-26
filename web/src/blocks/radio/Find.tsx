@@ -78,7 +78,7 @@ export function Stations({ room, onPick }: { room: Room; onPick: (g: Genre) => P
     <div className="found">
       <Genres now={genre?.name} onPick={pick} />
       {error ? <p className="hint">{error}</p> : genre ? list ? <ul className="songs">{list.map(s => <StationRow key={s.id} room={room.id} s={s} on={now === s.url} />)}</ul> : <p className="hint">Looking for stations…</p>
-        : room.stations.length > 0 && <><h4>Last on</h4><ul className="songs">{room.stations.map(s => <StationRow key={s.id} room={room.id} s={{ name: nameOf(s), url: s.url, cover: s.cover ?? null }} on={now === s.url} />)}</ul></>}
+        : room.stations.length > 0 && <><h4>Last on</h4><ul className="songs">{room.stations.map(s => <StationRow key={s.id} room={room.id} s={{ id: s.entry, name: nameOf(s), url: s.url, cover: s.cover ?? null }} on={now === s.url} />)}</ul></>}
     </div>
   )
 }

@@ -24,3 +24,14 @@ export function day(t: number, now: number) {
   const d = new Date(t), days = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86_400_000), time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
   return `${!days ? 'Today' : days === 1 ? 'Tomorrow' : days > 0 && days < 7 ? d.toLocaleDateString('en', { weekday: 'long' }) : d.toLocaleDateString('en', { month: 'short', day: 'numeric' })}, ${time}`
 }
+/** How long until then: "2 d 4 h", "5 h 20 min" or "12 min". */
+export function left(t: number, now: number) {
+  const m = Math.max(1, Math.ceil((t - now) / 60_000)), h = Math.floor(m / 60), d = Math.floor(h / 24), two = (a: number, u: string, b: number, v: string) => `${a} ${u}${b ? ` ${b} ${v}` : ''}`
+  return d ? two(d, 'd', h % 24, 'h') : h ? two(h, 'h', m % 60, 'min') : `${m} min`
+}
+/** When a show goes on, with the time left first, as narrow blocks cut off the end. Null for one that's over. */
+export function goesOn(s: Show, now: number): string | null {
+  if (s.next) return s.next.at > now ? `Episode ${s.next.episode} in ${left(s.next.at, now)}, ${day(s.next.at, now)}` : `Episode ${s.next.episode} is airing now`
+  if (s.state === 'soon') return s.starts ? `Starts ${s.starts}` : 'No date yet'
+  return s.state === 'paused' ? 'On a break' : s.state === 'airing' ? 'No date for the next episode yet' : null
+}

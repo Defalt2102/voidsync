@@ -7,6 +7,7 @@ import { CompanionGuide } from './components/CompanionGuide.tsx'
 import { Closed, NewPassword } from './components/Gates.tsx'
 import { ContextMenu } from './components/ContextMenu.tsx'
 import { DiscordOffer } from './components/DiscordOffer.tsx'
+import { GuestDoor } from './components/GuestDoor.tsx'
 import { Hints } from './components/Hint.tsx'
 import { Lightbox } from './components/Lightbox.tsx'
 import { Phone, usePhone } from './components/Phone.tsx'
@@ -23,6 +24,7 @@ import { Toasts } from './components/Toasts.tsx'
 import { TryingOn } from './components/Themes.tsx'
 import { TourStrip } from './components/TourStrip.tsx'
 import { LiveStrip } from './components/LiveStrip.tsx'
+import { useTuned } from './state/tuned.ts'
 import { TopBar } from './components/TopBar.tsx'
 import { Viewer } from './components/Viewer.tsx'
 import { VoidDock } from './components/VoidDock.tsx'
@@ -47,6 +49,9 @@ import { boot, useSession, worn } from './state/session.ts'
 import { loadSocial, useDeskUnread, useUnread } from './state/social.ts'
 import { toast } from './state/ui.ts'
 
+const StreamPip = lazy(() => part(() => import('./components/StreamPip.tsx')))
+/** What someone watches goes on where there's no block for it. */
+function Pip() { const on = useTuned(s => !s.views && Object.keys(s.all).length > 0); return on ? <Suspense><StreamPip /></Suspense> : null }
 const RadioPlayer = lazy(() => part(() => import('./components/RadioPlayer.tsx')))
 /** Plays on whichever board you are, once you've tuned in to a radio. */
 function Tuner() { const on = useRadio(s => !!s.tuned); return on ? <Suspense><RadioPlayer /></Suspense> : null }
@@ -78,7 +83,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion={still ? 'always' : 'user'}>
-      {id && WIDGET ? <><Widget /><Tuner /><SidePanel /><Hints /><Lightbox /><Viewer /><SendTo /><Renew /><ContextMenu /><ProfileCard /></> : id ? <><Canvas /><TopBar /><VoidDock /><div className="strips"><TryingOn /><TourStrip /><LiveStrip /></div><Places /><Tuner /><Templates /><QuickSearch /><SidePanel /><Hints /><Lightbox /><Viewer /><WhatsNew /><Welcome /><SendTo /><Connections /><Renew /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
+      {id && WIDGET ? <><Widget /><Tuner /><SidePanel /><Hints /><Lightbox /><Viewer /><SendTo /><Renew /><ContextMenu /><ProfileCard /></> : id ? <><Canvas /><TopBar /><VoidDock /><div className="strips"><TryingOn /><TourStrip /><LiveStrip /></div><Places /><Tuner /><Pip /><Templates /><GuestDoor /><QuickSearch /><SidePanel /><Hints /><Lightbox /><Viewer /><WhatsNew /><Welcome /><SendTo /><Connections /><Renew /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
         <main className="offline"><p>{error}</p><button className="btn primary" onClick={() => void boot()}>Try again</button></main>
       )}
       <Toasts />

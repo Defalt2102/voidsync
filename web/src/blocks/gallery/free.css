@@ -21,6 +21,8 @@
 .pinboard .corner.c2 { left: 100%; top: 100%; cursor: nwse-resize }
 .pinboard .corner.c3 { left: 0; top: 100%; cursor: nesw-resize }
 .pinboard .frame .turn { left: 50%; top: calc(100% + 24px / var(--s)); width: 26px; height: 26px; margin: -13px; display: grid; place-items: center; border: 0; background: var(--accent); color: var(--accent-ink); cursor: grab }
+/* As big as ever, too. */
+.pinboard .pic-star { right: calc(10px / var(--s)); bottom: calc(10px / var(--s)); zoom: calc(1 / var(--s)); cursor: pointer }
 .pinboard .who { position: absolute; left: 0; bottom: calc(100% + 6px / var(--s)); padding: 3px 9px; border-radius: 99px; background: oklch(.62 .17 var(--h)); color: #fff; font-weight: 650; white-space: nowrap; scale: calc(1 / var(--s)); transform-origin: 0 100% }
 .pinboard li[data-by] .see { box-shadow: 0 0 0 calc(2px / var(--s)) oklch(.62 .17 var(--h)) }
 .gallery .layouts { display: flex; gap: 1px; padding: 2px; border-radius: 12px; background: var(--raised) }

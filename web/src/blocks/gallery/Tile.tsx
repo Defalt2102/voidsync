@@ -1,7 +1,9 @@
 /** One picture of a gallery, in either layout. */
-import { useState, type MouseEvent } from 'react'
+import { useState, type MouseEvent, type SyntheticEvent } from 'react'
 import { EyeOff, Link2, Play } from 'lucide-react'
 import type { Gallery, Pic } from '../../../../shared/types.ts'
+import { SaveButton } from '../../components/SaveButton.tsx'
+import { starOf } from '../../lib/star.ts'
 import { useThumb } from '../../lib/thumb.ts'
 import { called } from '../../state/social.ts'
 
@@ -16,4 +18,9 @@ export function Tile({ pic: p, it, hidden, full, onOpen }: { pic: Pic; it: Galle
       {/^https:/.test(p.src) && <span className="linked" title="Its website doesn’t hand out copies, so this one is only there as long as it is on that site."><Link2 size={13} /></span>}
     </button>
   )
+}
+/** The star in its corner. Pressing it neither moves nor opens the picture. */
+export function PicStar({ pic, hidden }: { pic: Pic; hidden: boolean }) {
+  const art = hidden ? null : starOf(pic), keep = (e: SyntheticEvent) => e.stopPropagation()
+  return art && <span className="pic-star" onPointerDown={keep} onDoubleClick={keep} onKeyDown={keep}><SaveButton art={art} /></span>
 }

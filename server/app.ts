@@ -22,6 +22,11 @@ import { discordBots } from './discordbot.ts'
 import { emotes } from './emotes.ts'
 import { files } from './files.ts'
 import { captures } from './captures.ts'
+import { finance } from './finance.ts'
+import { guests } from './guests.ts'
+import { calendars } from './ical.ts'
+import { issues } from './issues.ts'
+import { outside } from './outside.ts'
 import { gifs } from './gifs.ts'
 import { csrfGuard, HttpError } from './http.ts'
 import { Hub } from './hub.ts'
@@ -49,11 +54,13 @@ import { createFeeds } from '../sources/index.ts'
 import { keys } from '../sources/keys.ts'
 import { contactIds, findUser, toUser } from './users.ts'
 import { songs } from './songs.ts'
+import { page } from './page.ts'
+import { stations, type Outside } from './stations.ts'
 import { desktop } from './desktop.ts'
 import { Watcher } from '../sources/watcher.ts'
 import type { Me } from '../shared/types.ts'
 
-export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: boolean; serverFeeds?: boolean; discordGateway?: string; discordApi?: string; githubApi?: string; /** How long a song has to play before arrows write it down, see wires.ts. */ listened?: number; youtubeApi?: string; pushService?: RegExp; /** What the build left behind, see release.ts. */ release?: string }) {
+export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: boolean; serverFeeds?: boolean; discordGateway?: string; discordApi?: string; githubApi?: string; /** Tests answer for Google, Apple and Outlook. */ calendarFetch?: typeof fetch; /** And for radio stations. */ stations?: Outside; /** How long a song has to play before arrows write it down, see wires.ts. */ listened?: number; youtubeApi?: string; pushService?: RegExp; /** What the build left behind, see release.ts. */ release?: string }) {
   const db = openDb(o.dbPath)
   // Browsers load feeds themselves, unless this server was told to.
   const feeds = o.demo ? createFeeds(samples) : o.serverFeeds ? createFeeds() : null
@@ -77,9 +84,9 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
         imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
         mediaSrc: ["'self'", 'blob:', 'https:'],
         fontSrc: ["'self'", 'data:'],
-        connectSrc: ["'self'", 'ws:', 'wss:', 'https://api.klipy.com', /* Internet radio stations. */ 'https://*.api.radio-browser.info', 'https://danbooru.donmai.us', /* Videos, see web/public/sw.js. */ 'https://cdn.donmai.us', 'https://*.gelbooru.com', 'https://graphql.anilist.co', /* Titles of videos in a playlist. */ 'https://www.youtube-nocookie.com', 'https://accounts.spotify.com', 'https://api.spotify.com', 'https://open.spotify.com'],
+        connectSrc: ["'self'", 'ws:', 'wss:', 'https://api.klipy.com', /* Internet radio stations. */ 'https://*.api.radio-browser.info', 'https://danbooru.donmai.us', /* Videos, see web/public/sw.js. */ 'https://cdn.donmai.us', 'https://*.gelbooru.com', 'https://graphql.anilist.co', 'https://api.github.com', /* Free games and events in games, see web/src/lib/games.ts. */ 'https://www.gamerpower.com', 'https://api.ennead.cc', /* Titles of videos in a playlist. */ 'https://www.youtube-nocookie.com', 'https://accounts.spotify.com', 'https://api.spotify.com', 'https://open.spotify.com'],
         frameSrc: ['https://www.youtube-nocookie.com', 'https://player.twitch.tv', 'https://clips.twitch.tv', 'https://player.kick.com', 'https://player.vimeo.com', 'https://player.bilibili.com', 'https://embed.nicovideo.jp', 'https://syndication.twitter.com', 'https://platform.twitter.com', 'https://x.com', 'https://w.soundcloud.com', 'https://open.spotify.com', 'https://sdk.scdn.co'],
-        objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"],
+        objectSrc: ["'none'"], baseUri: ["'self'"], /* The form that makes the app for suggestions, see issues.ts. */ formAction: ["'self'", 'https://github.com'], frameAncestors: ["'none'"],
       },
     },
     // YouTube's player refuses to run without a referrer.
@@ -106,6 +113,8 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   boss.hooks.works = finder.works
   const program = desktop(db, hub, join(data, 'desktop'), boss.changed, o.githubApi)
   boss.hooks.desktop = program.view
+  const tracker = issues(db, boss.changed, o.githubApi)
+  boss.hooks.issues = tracker.view
   const emoji = emotes(hub, process.env.DISCORD_BOT_TOKEN, o.discordGateway)
   wires(db, hub, o.listened)
   const bots = discordBots(db, hub, { token: process.env.DISCORD_BOT_TOKEN, demo: o.demo, api: o.discordApi })
@@ -113,9 +122,10 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   const guides = tours(db, hub)
   const fresh = release(db, hub, o.release ?? join(import.meta.dirname, '../dist/release.json'))
   const api = express.Router()
-  api.use(csrfGuard, express.json({ limit: '300kb' }), boss.gate, router)
+  const visitors = guests(db, hub, uploads.give)
+  api.use(csrfGuard, express.json({ limit: '300kb' }), boss.gate, router, visitors.open)
   seeing(db, hub)
-  api.use(requireUser, boss.router, program.router, fresh.router, bots.router, pushes.router, bell.router, board(db, hub), uploads.router, social(db, hub, uploads, boss.discordFriends), gifs(db, hub), captures(db, hub), lists(db, hub), rooms(db, hub, uploads), finder.router, roomChat(db, hub, uploads), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), themes(db, hub), stickers(db, hub, uploads), guides.router, streams(db, hub), tiers(db, hub), duels(db, hub), watchlist(db, hub), suggestions(db, hub, join(data, 'suggestions.jsonl')), activity(db, hub), people(db, hub), emoji.router, discord(db, hub, changed, boss.discordFriends).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify, () => !!boss.youtube(), boss.discordFriends), ...(relaying(feeds) ? [relay()] : []))
+  api.use(requireUser, boss.router, visitors.router, program.router, tracker.router, fresh.router, bots.router, pushes.router, bell.router, board(db, hub, uploads), uploads.router, social(db, hub, uploads, boss.discordFriends), gifs(db, hub), captures(db, hub), finance(db, hub), calendars(o.calendarFetch), outside(), lists(db, hub), rooms(db, hub, uploads), stations(db, !!o.stations || (!o.demo && process.env.RELAY !== '0'), o.stations), finder.router, roomChat(db, hub, uploads), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), themes(db, hub), stickers(db, hub, uploads), guides.router, streams(db, hub), tiers(db, hub), duels(db, hub), watchlist(db, hub), suggestions(db, hub, join(data, 'suggestions.jsonl'), tracker), activity(db, hub), people(db, hub), emoji.router, discord(db, hub, changed, boss.discordFriends).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify, () => !!boss.youtube(), boss.discordFriends), ...(relaying(feeds) ? [relay()] : []))
   // For what happens for everyone at once, such as slideshows on shared boards.
   api.get('/clock', (_req, res) => { res.json({ now: Date.now() }) })
   api.use(() => { throw new HttpError(404, 'There’s nothing at this address.') })
@@ -124,10 +134,10 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   const dist = join(import.meta.dirname, '../dist')
   if (existsSync(dist)) {
     app.use('/assets', express.static(join(dist, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }))
-    app.use(express.static(dist))
+    app.use(express.static(dist, { index: false }))
     // Android's "Share" is taken by web/public/sw.js. This is for when that isn't there yet.
     app.post('/share', (_req, res) => { res.redirect(303, '/?share') })
-    app.get('/{*path}', (_req, res) => { res.sendFile(join(dist, 'index.html')) })
+    app.get('/{*path}', page(join(dist, 'index.html')))
   }
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
@@ -139,6 +149,6 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
 
   const server = createServer(app)
   hub.attach(server)
-  server.on('close', () => { emoji.stop(); bots.stop(); boss.stop(); bell.stop(); fresh.stop(); guides.stop(); program.stop() })
+  server.on('close', () => { emoji.stop(); bots.stop(); boss.stop(); bell.stop(); fresh.stop(); guides.stop(); program.stop(); tracker.stop() })
   return { server, db, bell, program }
 }

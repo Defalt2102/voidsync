@@ -38,6 +38,8 @@ interface UI {
   wires: true | string | null
   /** Templates for boards. */
   templates: boolean
+  /** The board guests are let in to, while that window is open. */
+  guests: string | null
   /** The list of shared boards, bottom left. */
   shared: boolean
   /** On a phone: the chat over the blocks, and which one. */
@@ -47,7 +49,7 @@ interface UI {
   /** On a phone: the list of boards. */
   places: boolean
 }
-export const useUI = create<UI>(() => ({ online: true, toasts: [], panel: null, section: null, voidOpen: false, spot: null, drag: null, lightbox: null, viewer: null, notes: false, wires: null, welcome: false, search: false, guide: false, discord: false, templates: false, shared: false, chat: null, friends: false, places: false }))
+export const useUI = create<UI>(() => ({ online: true, toasts: [], panel: null, section: null, voidOpen: false, spot: null, drag: null, lightbox: null, viewer: null, notes: false, wires: null, welcome: false, search: false, guide: false, discord: false, templates: false, guests: null, shared: false, chat: null, friends: false, places: false }))
 export const openProfile = (section: Section | null = null) => useUI.setState({ panel: 'profile', section })
 whenStatus(online => useUI.setState({ online }))
 

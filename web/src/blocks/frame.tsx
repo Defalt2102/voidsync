@@ -7,6 +7,7 @@ import { SaveButton } from '../components/SaveButton.tsx'
 import { errorText } from '../lib/api.ts'
 import { copyItem, offer, openOne, windowItem, type Section } from '../lib/menu.ts'
 import { maybePictures, sourcesIn, type Source } from '../lib/pictures.ts'
+import { starOf } from '../lib/star.ts'
 import { useEnough, useThumb } from '../lib/thumb.ts'
 import { canCopyPictures, copyPicture, savePicture } from '../lib/save.ts'
 import { deskId } from '../state/desks.ts'
@@ -27,9 +28,9 @@ function usePick(id: string) {
   return { pick: () => file.current!.click(), input: <input ref={file} type="file" hidden accept="image/*,video/*,.mkv" onChange={e => { const f = e.target.files![0]; e.target.value = ''; if (f) void fill(id, { file: f }) }} /> }
 }
 
-/** The star. Only artworks can go into the collection, not people's own files. */
+/** The star. People's own videos have none. */
 export function Head({ block }: BlockProps) {
-  const art = useFrame(block)?.pics.at(-1)?.art
+  const pic = useFrame(block)?.pics.at(-1), art = pic && starOf(pic)
   return art ? <SaveButton art={art} /> : null
 }
 

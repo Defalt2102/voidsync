@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { createContext, runInContext } from 'node:vm'
 import { createApp } from '../server/app.ts'
 import { fits, inSoundCloud, inSpotify, songsIn, videoIn } from '../web/src/lib/songpages.ts'
-import { clean } from '../web/src/lib/stations.ts'
+import { clean } from '../web/src/lib/stationlist.ts'
 import { sniffSound } from '../shared/media.ts'
 
 const video = (videoId: string, title: string, length?: string, by = 'Someone') => ({ videoRenderer: { videoId, title: { runs: [{ text: title }] }, ...(length && { lengthText: { simpleText: length } }), ownerText: { runs: [{ text: by }] }, secret: 'mail@example.org' } })

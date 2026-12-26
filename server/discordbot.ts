@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { Router } from 'express'
 import { z } from 'zod'
 import { boardOfBlock, linksTo } from '../shared/bots.ts'
-import type { Art, Block, Bot } from '../shared/types.ts'
+import type { Art, Block, Bot, SiteArt } from '../shared/types.ts'
 import { YOUNG } from '../sources/gelbooru.ts'
 import { MINORS } from '../sources/pixiv.ts'
 import type { DB } from './db.ts'
@@ -63,8 +63,8 @@ export function discordBots(db: DB, hub: Hub, o: { /** The bot emotes come from.
   /** Young characters are only ever fine in general pictures, as in the feeds. */
   const fine = (a: Art) => a.explicit === false || !a.tags.some(t => (a.source === 'pixiv' ? MINORS.test(t) : YOUNG.has(t)))
   /** Oldest first. Null for a folder that's gone. */
-  function artsIn(me: number, folder: Bot['links'][number]['folder']): { name: string; arts: Art[] } | null {
-    const read = (rows: unknown[]) => (rows as any[]).map(x => JSON.parse(x.data) as Art).filter(fine)
+  function artsIn(me: number, folder: Bot['links'][number]['folder']): { name: string; arts: SiteArt[] } | null {
+    const read = (rows: unknown[]) => (rows as any[]).map(x => JSON.parse(x.data) as Art).filter((a): a is SiteArt => a.source !== 'own' && fine(a))
     if (folder === 'all') return { name: 'Everything', arts: read(db.prepare('SELECT data FROM saves WHERE user_id = ? ORDER BY created, rowid').all(me)) }
     if (folder === 'none') return { name: 'Unsorted', arts: read(db.prepare('SELECT data FROM saves WHERE user_id = ? AND folder IS NULL ORDER BY created, rowid').all(me)) }
     if (typeof folder === 'number') {
@@ -75,7 +75,7 @@ export function discordBots(db: DB, hub: Hub, o: { /** The bot emotes come from.
     return f ? { name: f.name, arts: read(db.prepare('SELECT data FROM album_arts WHERE album_id = ? ORDER BY created, rowid').all(id)) } : null
   }
   function pool(b: Row, blocks = blocksOf(b.user_id)) {
-    const arts = new Map<string, Art>(), links = linksTo(b.block, blocks).map(l => {
+    const arts = new Map<string, SiteArt>(), links = linksTo(b.block, blocks).map(l => {
       const f = artsIn(b.user_id, l.folder)
       for (const a of f?.arts ?? []) arts.set(a.key, a)
       return { ...l, name: f?.name ?? null, count: f?.arts.length ?? 0 }
@@ -138,7 +138,7 @@ export function discordBots(db: DB, hub: Hub, o: { /** The bot emotes come from.
   const smaller = (u: string) => u.replace(/^(https:\/\/img\d\.gelbooru\.com\/)(?:samples\/(.+)\/sample_|images\/(.+)\/(?=\w{32}\.jpg$))/, '$1thumbnails/$2$3/thumbnail_')
   const load = { danbooru: danbooruImage, gelbooru: gelbooruImage, pixiv: pixivImage }
   /** The picture, or a smaller one if it's too large. Null if the site doesn't have it anymore. */
-  async function pictureOf(a: Art): Promise<Blob | null> {
+  async function pictureOf(a: SiteArt): Promise<Blob | null> {
     const demo = o.demo && a.full.match(/^\/api\/demo\/art\/(\d+)-(\d{2,4})x(\d{2,4})\.svg$/)
     if (demo) return new Blob([svg(demo[1], +demo[2], +demo[3])], { type: 'image/svg+xml' })
     let last: unknown = null
@@ -154,9 +154,9 @@ export function discordBots(db: DB, hub: Hub, o: { /** The bot emotes come from.
   }
 
   const plain = (s: string) => s.replace(/[\\*_~`|<>[\]]/g, '\\$&')
-  const artistUrl = (a: Art) => (a.source === 'pixiv' ? /^\d+$/.test(a.artistKey) && `https://www.pixiv.net/users/${a.artistKey}`
+  const artistUrl = (a: SiteArt) => (a.source === 'pixiv' ? /^\d+$/.test(a.artistKey) && `https://www.pixiv.net/users/${a.artistKey}`
     : a.artistKey && `https://${a.source === 'danbooru' ? 'danbooru.donmai.us/posts?' : 'gelbooru.com/index.php?page=post&s=list&'}tags=${encodeURIComponent(a.artistKey).replace(/[()]/g, c => (c === '(' ? '%28' : '%29'))}`)
-  function message(a: Art, picture: Blob, nonce: string) {
+  function message(a: SiteArt, picture: Blob, nonce: string) {
     const site = SITES[a.source], file = `voidsync-${a.key.replace(/\W+/g, '-')}.${({ 'image/jpeg': 'jpg', 'image/svg+xml': 'svg' } as Record<string, string>)[picture.type] ?? picture.type.slice(6)}`
     const artist = a.artist.trim().slice(0, 200), url = artistUrl(a), button = (label: string, url: string) => ({ type: 2, style: 5, label, url })
     const form = new FormData()

@@ -142,7 +142,7 @@ function Face({ i, veiled }: { i: TierItem; veiled?: boolean }) {
 
 type From = 'characters' | 'shows' | 'saved'
 function Add({ it, onDone }: { it: TierList; onDone: () => void }) {
-  const [from, setFrom] = useState<From>('characters'), [q, setQ] = useState(''), [found, setFound] = useState<NewItem[] | null>(null), [error, setError] = useState(''), [folder, setFolder] = useState<PoolFolder>('all'), pool = usePool(folder, from === 'saved'), had = new Set(it.items.map(sameAs))
+  const [from, setFrom] = useState<From>('characters'), [q, setQ] = useState(''), [found, setFound] = useState<NewItem[] | null>(null), [error, setError] = useState(''), [folder, setFolder] = useState<PoolFolder>('all'), pool = usePool(folder, from === 'saved', true), had = new Set(it.items.map(sameAs))
   useEffect(() => {
     if (from === 'saved') return
     let on = true

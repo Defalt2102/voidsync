@@ -17,7 +17,7 @@ import { hinting } from '../../components/Hint.tsx'
 import { Clock } from './When.tsx'
 import { Reacted } from './Reacted.tsx'
 import { splitPosts } from '../../lib/posts.ts'
-import { Attachment } from './Attachment.tsx'
+import { Attachment, isMedia, MediaActions } from './Attachment.tsx'
 import { Poll } from './Poll.tsx'
 import { PostCard } from './PostCard.tsx'
 
@@ -50,9 +50,11 @@ export const Message = memo(function Message({ m, owner, lead, group, people, re
     !!m.body && copyItem('Copy message', inWords(m.body)), (mine || owner) && { label: 'Delete message', icon: Trash2, danger: true, run: () => setSure(true) }]]
   const blocked = useSocial(s => s.blocked.some(b => b.id === m.userId)), [shown, setShown] = useState(false)
   if (blocked && !shown) return <div className="msg lead" data-id={m.id}><button type="button" className="btn ghost dim" onClick={() => setShown(true)}>Message from someone you blocked. Show it</button></div>
-  // Under a post there's room for it, next to one it would be far away.
-  const post = posts.length > 0 || m.attachment?.kind === 'art'
+  // Under pictures and posts there's room for all buttons, next to them they'd be far away.
+  const post = posts.length > 0 || isMedia(m.attachment), [, look] = useState(0)
   const add = <button type="button" className="add" aria-label="Add a reaction" title="Add a reaction" onMouseDown={stay} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); on.pick(m, { x: r.x, y: r.bottom + 6, by: e.currentTarget }) }}><SmilePlus size={16} /></button>
+  const also = <>{!readOnly && <button type="button" aria-label="Reply" title="Reply" onMouseDown={stay} onClick={() => on.reply(m)}><Reply size={16} /></button>}
+    <button type="button" aria-label="More" title="More" onMouseDown={stay} onClick={e => openMenu(e.currentTarget, ...more(true))}><Ellipsis size={16} /></button></>
   const time = <Clock t={m.createdAt} />
   return (
     <div className={`msg ${mine ? 'mine' : ''} ${lead ? 'lead' : ''} ${m.mentions.includes(me) ? 'to-me' : ''}`} data-id={m.id} tabIndex={-1}
@@ -66,16 +68,14 @@ export const Message = memo(function Message({ m, owner, lead, group, people, re
         {rest && <p className={onlyEmotes(rest) ? 'big' : ''}>{linkify(rest, m.mentions.flatMap(id => people.get(id) ?? []), me, m.everyone)}{m.edited && <small className="edited">edited</small>}</p>}
         {posts.map(p => <PostCard key={p.id} post={p} />)}
         {m.attachment?.kind === 'poll' && <Poll m={m} a={m.attachment} people={people} readOnly={readOnly} />}
-        {m.attachment && <Attachment a={m.attachment} mine={mine} />}
-        {(m.reactions.length > 0 || (post && !readOnly)) && <div className="reactions">{m.reactions.map(r => {
+        {m.attachment && <Attachment a={m.attachment} mine={mine} onShow={() => look(n => n + 1)} />}
+        {(m.reactions.length > 0 || post) && <div className="reactions">{m.reactions.map(r => {
           const names = several(r.users.map(nameOf))
           return <button key={r.emoji} type="button" disabled={readOnly} aria-pressed={r.users.includes(me)} {...hinting(() => <Reacted chat={m.conversationId} id={m.id} emoji={r.emoji} people={people} />)} aria-label={`${inWords(r.emoji)} from ${names}`} onMouseDown={stay} onClick={() => void react(m, r.emoji)}>{withEmotes(r.emoji)}<b key={r.users.length}>{r.users.length}</b></button>
-        })}{post && !readOnly && add}</div>}
+        })}{post && <span className="acts">{!readOnly && add}{m.attachment && <MediaActions a={m.attachment} mine={mine} />}{(!readOnly || mine) && also}</span>}</div>}
         {sure && <div className="sure" role="alert"><span>Delete it for everyone?</span><button type="button" className="btn danger" autoFocus onClick={() => { setSure(false); void deleteMessage(m) }}>Delete</button><button type="button" className="btn" onClick={() => setSure(false)}>Keep</button></div>}
-        {!sure && (!readOnly || mine) && <div className="tools">
-          {!readOnly && <>{!post && add}
-          <button type="button" aria-label="Reply" title="Reply" onMouseDown={stay} onClick={() => on.reply(m)}><Reply size={16} /></button></>}
-          <button type="button" aria-label="More" title="More" onMouseDown={stay} onClick={e => openMenu(e.currentTarget, ...more(true))}><Ellipsis size={16} /></button>
+        {!sure && !post && (!readOnly || mine) && <div className="tools">
+          {!readOnly && add}{also}
         </div>}
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Drama, EyeOff, Film, Footprints, Wallpaper, FolderDown, FolderHeart, GalleryThumbnails, Hourglass, Images, ListChecks, ListOrdered, Maximize2, PencilLine, Play, RadioTower, Swords, TvMinimalPlay, UsersRound, type LucideIcon } from 'lucide-react'
+import { Copy, Drama, EyeOff, Film, Footprints, Wallpaper, FolderDown, FolderHeart, GalleryThumbnails, Hourglass, Images, ListChecks, ListOrdered, Maximize2, PencilLine, Play, RadioTower, Swords, TvMinimalPlay, UsersRound, type LucideIcon } from 'lucide-react'
 import type { Art, Attachment as Shared, Joint, Piece } from '../../../../shared/types.ts'
 import { SaveButton } from '../../components/SaveButton.tsx'
 import { errorText } from '../../lib/api.ts'
@@ -15,38 +15,54 @@ import { follow, nameIn, needTours, useTours } from '../../state/tours.ts'
 import { useSession } from '../../state/session.ts'
 import { toast } from '../../state/ui.ts'
 import { dragArt, dragPic } from '../../lib/drag.ts'
-import { artItems, offer, openOne, type Section } from '../../lib/menu.ts'
+import { artItems, copyItem, offer, openOne, type Section } from '../../lib/menu.ts'
 import { useThumb } from '../../lib/thumb.ts'
 import { wearing } from '../../lib/background.ts'
-import { picture, savePicture } from '../../lib/save.ts'
+import { canCopyPictures, copyPicture, picture, savePicture } from '../../lib/save.ts'
 import { show } from '../../lib/inside.ts'
 import { FavoriteGif } from './GifPicker.tsx'
 import { Sent, stickerItem } from './Stickers.tsx'
 import { Stack } from './Stack.tsx'
 
+const copied = (src: string) => void copyPicture(src).then(() => toast('Picture copied.'), e => toast(errorText(e)))
 /** What a right-click on a shared file offers. */
-export const fileItems = (a: Extract<Piece, { kind: 'image' | 'video' }>, view: () => void): Section => [a.kind === 'image' && { label: 'View picture', icon: Maximize2, run: view },
+/** Where a picture opens. Some stay on their website. */
+export const placeOf = (a: { src: string }) => (a.src.startsWith('/') ? `${location.origin}${a.src}` : a.src)
+export const fileItems = (a: Extract<Piece, { kind: 'image' | 'video' }>, view: () => void): Section => !a.src.startsWith('/') ? [{ label: 'View picture', icon: Maximize2, run: view }, copyItem('Copy link', a.src)] : [a.kind === 'image' && { label: 'View picture', icon: Maximize2, run: view },
+  a.kind === 'image' && canCopyPictures() && { label: 'Copy picture', icon: Copy, run: () => copied(a.src) },
   { label: a.kind === 'video' ? 'Download video' : 'Download picture', icon: FolderDown, run: () => void savePicture(a.src, `VoidSync ${a.kind}`).catch(() => {}) },
   a.kind === 'image' && stickerItem(a.src, a.title), a.kind === 'image' && !isStacked() && { label: 'Use as background', icon: Wallpaper, run: () => wearing(picture(a.src)) }]
 const widthOf = (a: { w: number; h: number }) => Math.max(90, Math.min(300, a.w, (320 * a.w) / a.h))
 /** Shared media keeps its place while loading, so the chat never jumps. */
-export function Attachment({ a, mine }: { a: Shared; mine: boolean }) {
+export function Attachment({ a, mine, onShow }: { a: Shared; mine: boolean; /** Something was uncovered, so what's below it can be used. */ onShow?: () => void }) {
   const open = useSession(s => !!s.me?.explicit)
   if (a.kind === 'stack') return <Stack items={a.items} open={open || mine} />
-  if ('explicit' in a && a.explicit && !open && !mine) return <Veiled a={a} />
+  if ('explicit' in a && a.explicit && !open && !mine) return <Veiled a={a} onShow={onShow} />
   return <Bare a={a} />
 }
 /** What was uncovered stays so until the page is loaded again. */
 export const uncovered = new Set<string>()
+/** Pictures and videos. What can be done with them stands in a row under them, not on top. */
+export const isMedia = (a: Shared | null | undefined) => !!a && ['art', 'image', 'video', 'gif', 'sticker', 'stack'].includes(a.kind)
+/** Keeping what someone shared, and more by its artist. Several in one message each have a star of their own, see Stack.tsx. */
+export function MediaActions({ a, mine }: { a: Shared; mine: boolean }) {
+  const open = useSession(s => !!s.me?.explicit)
+  if ('explicit' in a && a.explicit && !open && !mine && !uncovered.has((a as { src: string }).src)) return null
+  if (a.kind === 'gif') return <FavoriteGif gif={a} />
+  if (a.kind === 'image' && a.src.startsWith('/') && canCopyPictures()) return <button type="button" aria-label="Copy picture" title="Copy picture" onMouseDown={e => e.preventDefault()} onClick={() => copied(a.src)}><Copy size={15} /></button>
+  if (a.kind !== 'art' || !a.art) return null
+  const { art } = a
+  return <><SaveButton art={art} />{art.artistKey && <button type="button" className="works" aria-label="Check artist’s other works" title={`Check ${art.artist}’s other works`} onClick={() => showArtist(art)}><Images size={15} />Artist’s works</button>}</>
+}
 /** Explicit, and this person hasn't turned that on: blurred, with a warning. Nothing below reacts until it's uncovered. */
-function Veiled({ a }: { a: Shared & { src: string } }) {
+function Veiled({ a, onShow }: { a: Shared & { src: string }; onShow?: () => void }) {
   const [on, setOn] = useState(() => !uncovered.has(a.src))
   if (!on) return <Bare a={a} />
   return (
     <div className="veiled">
       <div inert aria-hidden><Bare a={a} /></div>
       <div className="warning"><EyeOff size={20} /><b>Explicit {a.kind === 'video' ? 'video' : 'image'}</b><small>For adults only</small>
-        <button type="button" className="btn" onClick={() => { uncovered.add(a.src); setOn(false) }}>Show it</button></div>
+        <button type="button" className="btn" onClick={() => { uncovered.add(a.src); setOn(false); onShow?.() }}>Show it</button></div>
     </div>
   )
 }
@@ -74,8 +90,6 @@ function Post({ art }: { art: Art }) {
         <span className="pic" style={{ aspectRatio: Math.max(0.62, art.w / art.h) }}>{failed ? <small>The picture didn’t load</small> : <img ref={ref} src={src} alt="" draggable={false} referrerPolicy="no-referrer" onError={onError} />}{art.video && <span className="clip-mark"><Play size={24} /></span>}</span>
         <span className="about"><b>{art.title}</b><small>{art.artist}{art.tags.length > 0 && `, ${art.tags.length} tags`}</small></span>
       </button>
-      <SaveButton art={art} />
-      {art.artistKey && <div className="more-by"><button type="button" className="btn" title={`More by ${art.artist}`} onClick={() => showArtist(art)}><Images size={15} />Check artist’s other works</button></div>}
     </div>
   )
 }
@@ -137,13 +151,13 @@ function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' | 'album' | '
       <button type="button" className="btn" onClick={() => void savePicture(a.src, 'VoidSync video').catch(e => toast(errorText(e)))}>Download</button></div>)
   if (failed || gone) return <p className="dim">This {a.kind === 'video' ? 'video' : 'image'} isn’t available anymore.</p>
   const img = <img ref={ref} src={src} alt={a.title || 'Shared image'} draggable={false} referrerPolicy="no-referrer" onError={onError} />
-  const view = () => show({ kind: 'image', src: a.src, title: a.title, url: a.kind === 'art' ? a.link : `${location.origin}${a.src}` })
+  const view = () => show({ kind: 'image', src: a.src, title: a.title, url: a.kind === 'art' ? a.link : placeOf(a) })
   return (
     <div className="shared" style={{ width: widthOf(a), aspectRatio: `${a.w}/${a.h}` }} draggable={a.kind !== 'video'}
       onDragStart={e => { if (a.kind !== 'video') dragPic(e, { src: a.src, title: a.title, ...('explicit' in a && a.explicit && { explicit: true }), ...(a.kind === 'art' && { link: a.link }) }) }}
       onContextMenu={e => { if (a.kind === 'image' || a.kind === 'video') offer(e, fileItems(a as Extract<Piece, { kind: 'image' | 'video' }>, view)) }}>
       {a.kind === 'video' ? <video src={a.src} controls preload="metadata" playsInline onLoadedMetadata={e => { if (!e.currentTarget.videoWidth) setGone(true) }} onError={() => setGone(true)} />
-        : a.kind === 'gif' ? <>{img}<FavoriteGif gif={a} /></>
+        : a.kind === 'gif' ? img
         : <button type="button" aria-label={a.title || 'View picture'} title={a.title} onClick={view}>{img}</button>}
     </div>
   )

@@ -2,14 +2,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
-import { Ban, Check, MessageCircle, NotebookPen, RadioTower, TvMinimalPlay, UserMinus, UserPlus, UsersRound } from 'lucide-react'
+import { Ban, Check, MessageCircle, NotebookPen, RadioTower, ScreenShare, TvMinimalPlay, UserMinus, UserPlus, UsersRound } from 'lucide-react'
 import type { Card, User } from '../../../shared/types.ts'
 import { api, errorText, get } from '../lib/api.ts'
+import { go } from '../lib/go.ts'
 import { layer, usePopover, type Spot } from '../lib/popover.ts'
 import { showChat } from '../state/board.ts'
 import { joinFriend } from '../state/rooms.ts'
 import { useSession } from '../state/session.ts'
 import { openDm, useSocial } from '../state/social.ts'
+import { needStreams, useStreams } from '../state/streams.ts'
 import { openProfile, toast } from '../state/ui.ts'
 import { Avatar, bannerStyle, modes } from './ui.tsx'
 import './profile-card.css'
@@ -32,6 +34,8 @@ function Profile({ user, at }: { user: User; at: Spot }) {
   const { id } = user, mine = id === me.id, kept = notes[id], friend = friends.some(f => f.id === id), barred = blocked.some(b => b.id === id)
   const [writing, setWriting] = useState(!!kept)
   // Whatever changed about them arrives with the friends list.
+  const live = useStreams(s => s.lives.find(l => l.user.id === id && id !== me.id))
+  useEffect(needStreams, [])
   useEffect(() => { let on = true; get<Card>(`/users/${id}/card`).then(c => on && setCard(c), e => on && setGone(errorText(e))); return () => { on = false } }, [id, friends, me])
   const el = usePopover(at, close, `${!!card}${writing}${asking}`)
   const u = card ?? user, here = mine || online.includes(id), groups = mine ? [] : conversations.filter(c => c.type === 'group' && c.members.some(m => m.id === id)), room = watching[id]
@@ -44,6 +48,7 @@ function Profile({ user, at }: { user: User; at: Spot }) {
       <p className="now"><i className={here ? u.mode : 'off'} />{u.status || (here ? modes[u.mode] : 'Offline')}</p>
       {gone && <p className="error">{gone}</p>}
       {card?.bio && <p className="bio">{card.bio}</p>}
+      {live && <div className="row watch"><ScreenShare size={17} /><span>{live.title || 'Streaming their screen'}</span><button type="button" className="btn primary" onClick={() => { close(); go(`streams:${id}`) }}>Watch</button></div>}
       {room && <div className="row watch">{room.radio ? <RadioTower size={17} /> : <TvMinimalPlay size={17} />}<span>{room.radio ? 'Listening to' : 'In'} {room.name}</span><button type="button" className="btn primary" onClick={() => { close(); attempt(joinFriend(id)) }}>Join</button></div>}
       {groups.length > 0 && <><span className="label">Groups you share</span><div className="to-chats">{groups.map(g => <button key={g.id} type="button" className="btn" onClick={() => { close(); showChat(g.id) }}><UsersRound size={14} />{g.name}</button>)}</div></>}
       {card && <small className="dim">Here since {new Date(card.since).toLocaleDateString('en', { month: 'long', year: 'numeric' })}</small>}

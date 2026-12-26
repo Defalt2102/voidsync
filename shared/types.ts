@@ -34,13 +34,21 @@ export interface Pages extends Pick<ReleaseInfo, 'version' | 'news'> { people: n
 /** The newest Windows program. `proof` is GitHub's word that it built it. */
 export interface Program { version: string; sha256: string; size: number; proof: string }
 export interface DesktopView { /** There's a token for GitHub. */ on: boolean; version: string | null; /** Why it couldn't look for a new one. */ trouble: string | null }
-export interface AdminView { desktop: DesktopView; users: AdminUser[]; /** What people see while VoidSync is closed. Null while it's open. */ maintenance: string | null; /** The client ID of the owner's Spotify app. */ spotify: string | null; /** Whether a YouTube key was entered. */ youtube: boolean; /** Whether the owner's Discord app may read friends lists. Null without one. */ discordFriends: boolean | null }
+/** `day`: only the day of its end is known. `from` lies ahead for what's coming up. */
+export interface FreeGame { id: string; title: string; store: string; image: string | null; worth: string | null; from: number; until: number | null; url: string; day?: true }
+export interface SteamMe { id: string; name: string; avatar: string; /** Whether the profile is public. */ open: boolean }
+export interface SteamFriend { id: string; name: string; avatar: string; state: 'in-game' | 'online' | 'offline'; game: string | null }
+export interface Deal { id: number; name: string; image: string | null; off: number; price: string | null; was: string | null; until: number | null; /** When it comes out, if it hasn't. */ soon: string | null; adult: boolean }
+/** Whether suggestions become issues, see server/issues.ts. */
+export interface IssuesView { on: boolean; slug: string | null; repo: string; trouble: string | null }
+export interface AdminView { issues: IssuesView; desktop: DesktopView; users: AdminUser[]; /** What people see while VoidSync is closed. Null while it's open. */ maintenance: string | null; /** The client ID of the owner's Spotify app. */ spotify: string | null; /** Whether a YouTube key was entered. */ youtube: boolean; /** Whether the owner's Discord app may read friends lists. Null without one. */ discordFriends: boolean | null }
 /** What the server can do, and the limits the browser should know. */
-export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean; maintenance: boolean; /** The client ID accounts link Spotify with. */ spotify: string | null; /** Songs can be searched through the server. */ songs: boolean; /** Linking Discord also asks for the friends list. */ discordFriends: boolean }
+export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean; /** Radio stations can be, too. */ stations: boolean; maintenance: boolean; /** The client ID accounts link Spotify with. */ spotify: string | null; /** Songs can be searched through the server. */ songs: boolean; /** Linking Discord also asks for the friends list. */ discordFriends: boolean }
 
 export interface Art {
   key: string
-  source: Source
+  /** `own` is a picture from a gallery that's no artwork from a site, see lib/star.ts. Only its owner ever gets to see it in a collection. */
+  source: Source | 'own'
   title: string
   artist: string
   /** What to follow: an artist tag on Danbooru and Gelbooru, a user id on Pixiv. */
@@ -57,6 +65,9 @@ export interface Art {
   /** Set if it's a video. `thumb` and `full` are then a still of it. */
   video?: string
 }
+
+/** One from a site, so not someone's own picture. */
+export type SiteArt = Art & { source: Source }
 
 export interface Tweet {
   id: string; handle: string; name: string; avatar?: string; text: string
@@ -85,7 +96,7 @@ export interface Follow { source: FollowSource; value: string; label: string }
 export type BlockType =
   | 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist' | 'room'
   | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess' | 'gallery' | 'frame'
-  | 'character' | 'tiers' | 'duel' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'season' | 'suggest' | 'patchnotes' | 'delivery'
+  | 'character' | 'tiers' | 'duel' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'season' | 'suggest' | 'patchnotes' | 'delivery' | 'finance' | 'gacha' | 'github' | 'steam' | 'free' | 'gcal' | 'applecal' | 'outlookcal'
   /** Only on shared boards: the one chat everyone there has. */
   | 'deskchat'
   /** Only for admins, and never on a shared board. */
@@ -105,7 +116,7 @@ export interface Block {
 
 export interface Gif { id: string; title: string; src: string; thumb: string; w: number; h: number }
 export type Attachment =
-  | { kind: 'image' | 'video'; src: string; /** A small copy, where that helps. */ thumb?: string; w: number; h: number; title: string; /** The sender said so. */ explicit?: boolean }
+  | { kind: 'image' | 'video'; /** On this server, or an address elsewhere for a picture whose website doesn't hand out copies. */ src: string; /** A small copy, where that helps. */ thumb?: string; w: number; h: number; title: string; /** The sender said so. */ explicit?: boolean }
   /** `art` is the whole post. Messages from before 1.7 don't have it. */
   | { kind: 'art'; src: string; w: number; h: number; title: string; link: string; art?: Art; explicit?: boolean }
   | ({ kind: 'gif' } & Gif)
@@ -136,7 +147,7 @@ export type Attachment =
 export type Piece = Extract<Attachment, { kind: 'image' | 'video' | 'art' }>
 /** How many of them. */
 export const MAX_STACK = 10
-export type Outgoing = { stack: Outgoing[] } | { file: string; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { tier: number } | { duel: number } | { desk: number } | { poll: { title: string; options: string[]; multi: boolean } } | { sticker: string } | { tour: number }
+export type Outgoing = { stack: Outgoing[] } | { file: string; explicit?: boolean } | { away: { src: string; w: number; h: number; title: string }; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { tier: number } | { duel: number } | { desk: number } | { poll: { title: string; options: string[]; multi: boolean } } | { sticker: string } | { tour: number }
 export interface Reaction { emoji: string; users: number[] }
 /** The message a reply answers, shortened. `kind` tells what was attached. */
 export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null }
@@ -166,6 +177,21 @@ export interface Friend extends User { online: boolean }
 export interface Suggested extends User { mutual: number }
 /** A watchroom a friend is in. */
 export interface Watching { id: number; name: string; radio?: boolean }
+export interface GuestLink { board: string; token: string; until: number; by: number; watching: number }
+export interface GuestPic { src: string; thumb?: string; w: number; h: number; title: string; video?: true }
+/** A block as a guest gets it. `shows` is null for what isn't for guests. */
+export interface GuestBlock extends Pick<Block, 'id' | 'type' | 'x' | 'y' | 'w' | 'h' | 'z' | 'title' | 'accent'> { shows: { pics?: GuestPic[]; [part: string]: unknown } | null }
+export interface GuestView { name: string; by: string; until: number; blocks: GuestBlock[] }
+/** What money goes to in the Finance Planner. */
+export const MONEY_GROUPS = ['home', 'food', 'transport', 'subs', 'fun', 'health', 'shopping', 'other'] as const
+export type MoneyGroup = (typeof MONEY_GROUPS)[number]
+export type Every = 'week' | 'month' | 'quarter' | 'year'
+/** Amounts are in cents. `day` is one day it's due, like 2026-03-09, `since` the month it was written down in. */
+interface Regular { name: string; amount: number; every: Every; day: string; since: string; paused?: boolean }
+export type MoneyItem = { id: string } & (
+  | ({ kind: 'bill'; group: MoneyGroup; remind: boolean } & Regular) | ({ kind: 'income' } & Regular)
+  | { kind: 'spent'; name: string; amount: number; day: string; group: MoneyGroup } | { kind: 'budget'; group: MoneyGroup; amount: number }
+  | { kind: 'goal'; name: string; amount: number; saved: number; day: string | null } | { kind: 'setup'; currency: string })
 /** A note written down in passing, waiting in Note Delivery. */
 export interface Capture { id: number; text: string; at: number }
 export interface Social { blocked: User[]; /** Names and notes only you see, by user. */ notes: Record<number, { nick: string; note: string }>; /** Friends in a watchroom who share that. */ watching: Record<number, Watching>; /** Friends and people in your groups who are here right now. */ online: number[]; suggested: Suggested[]; /** Linked to Discord before friends lists could be read, so linking again would find friends. */ askDiscord: boolean; friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[]; /** Those of shared boards. They’re kept apart so they never show up among your chats. */ deskChats: Conversation[] }
@@ -184,7 +210,7 @@ export interface AlbumArt { art: Art; /** Who added it. */ by: number | null }
 export interface RoomVideo {
   id: string; url: string; title?: string
   /** Who added it. */ by?: number
-  /** Internet radio: runs without an end, and isn't on the playlist. */ station?: boolean; cover?: string
+  /** Internet radio: runs without an end, and isn't on the playlist. `entry`: its id in the public directory. */ station?: boolean; cover?: string; entry?: string
   /** Only its name is known. Whoever can looks for it (`s`: how long it should be), see web/src/lib/songs.ts. */ find?: { q: string; s?: number }
   /** Nobody could play it, so it's passed over. `tries` counts the other versions that were looked for. */ broken?: boolean; tries?: number
   likes?: number[]; plays?: number
@@ -259,7 +285,7 @@ export interface FriendWatched { user: number; show: number; episode: number; st
 export interface Birthday { user: User; day: string }
 
 export type SuggestionState = 'new' | 'planned' | 'done' | 'declined'
-export interface Suggestion { id: string; at: number; by: number; name: string; kind: 'idea' | 'change' | 'bug'; /** The block it's about, if any. */ about: string; text: string; state: SuggestionState; version: string }
+export interface Suggestion { id: string; at: number; by: number; name: string; kind: 'idea' | 'change' | 'bug'; /** The block it's about, if any. */ about: string; text: string; state: SuggestionState; version: string; /** Meant for GitHub, see server/issues.ts. */ wanted?: true; /** Its issue's number there, and how that was left. */ issue?: number; issueState?: string }
 
 /** One of a user's canvases. The first is always `main`. */
 export interface BoardInfo { id: string; name: string }
@@ -292,8 +318,10 @@ export interface StickerPack { id: number; name: string; by: User; stickers: Sti
 /** What the guide of a tour sees, in canvas coordinates, and which group or block is in focus. */
 export interface View { x: number; y: number; w: number; h: number; focus: string | null }
 export interface Tour { desk: number; by: number; followers: number[]; view: View | null }
-/** Someone streaming their screen. `peer` stands for the browser it comes from. */
-export interface Live { stage: string; peer: string; user: User; title: string; height: number; fps: number; sound: boolean; mic: boolean; since: number; viewers: number[]; /** A small picture of what's on, now and then. */ preview: string | null }
+/** Who may see someone's stream. */
+export type Audience = { kind: 'everyone' } | { kind: 'friends' } | { kind: 'people'; people: number[] } | { kind: 'board'; desk: number }
+/** Someone streaming their screen. `peer` stands for the browser it comes from, `desk` for the shared board it's for, if any. */
+export interface Live { peer: string; desk?: number; user: User; title: string; height: number; fps: number; sound: boolean; mic: boolean; since: number; viewers: number; /** Only for the streamer, and on shared boards. */ who?: User[]; /** A small picture of what's on, now and then. */ preview: string | null }
 
 export type NoticeKind = 'live' | 'ping' | 'request' | 'friend' | 'group' | 'invite' | 'remind'
 /** A line under the bell. What it says: shared/notices.ts. */
@@ -305,11 +333,12 @@ export type ServerEvent =
   | { t: 'sticker-pack-gone'; id: number }
   | { t: 'tour'; desk: number; tour: Tour | null }
   | { t: 'tour-view'; desk: number; view: View }
-  /** Everyone who's live on this stage. */
-  | { t: 'streams'; stage: string; lives: Live[] }
-  /** This stream isn't wanted there, or not anymore. */
+  /** Someone you may watch is live, or something about it changed. */
+  | { t: 'stream-on'; live: Live }
+  | { t: 'stream-off'; peer: string }
+  /** The streamer isn't on that board, or not anymore. */
   | { t: 'stream-refused'; peer: string; elsewhere?: true }
-  | { t: 'stream-signal'; stage: string; by: number; peer: string; from: string; data: unknown }
+  | { t: 'stream-signal'; by: number; peer: string; from: string; data: unknown }
   /** `say`: a reminder they asked for, and they're here to see it. */
   | { t: 'notice'; notice: Notice; say?: boolean }
   /** Without a key, all of them. */
@@ -410,6 +439,10 @@ export type ServerEvent =
   | { t: 'folders'; folders: Folder[] }
   | { t: 'place'; key: string; folder: number | null }
   | { t: 'places'; keys: string[]; folder: number | null }
+  /** The Finance Planner, only to whom it belongs. */
+  | { t: 'finance'; id: string; item: MoneyItem | null }
+  /** A link that lets guests look at a board, see server/guests.ts. */
+  | { t: 'guests'; board: string; link: GuestLink | null }
   /** Note Delivery, see server/captures.ts. */
   | { t: 'capture'; capture: Capture } | { t: 'capture-gone'; id: number }
   | { t: 'gif'; id: string; gif: Gif | null }
@@ -433,6 +466,6 @@ export type ClientEvent =
   | { t: 'gallery-shift'; gallery: number; places: Record<string, Place> }
   | { t: 'view'; desk: number; view: View }
   /** Goes live, changes what's said about it, or, without `live`, stops. */
-  | { t: 'stream'; stage: string; peer: string; live: Pick<Live, 'height' | 'fps' | 'sound' | 'mic' | 'title'> | null }
-  | { t: 'stream-signal'; stage: string; to: number; peer: string; from: string; data: unknown }
+  | { t: 'stream'; peer: string; live: (Pick<Live, 'height' | 'fps' | 'sound' | 'mic' | 'title'> & { to: Audience }) | null }
+  | { t: 'stream-signal'; to: number; peer: string; from: string; data: unknown }
   | { t: 'cursor'; desk: number; x: number; y: number; hold: Held | null }

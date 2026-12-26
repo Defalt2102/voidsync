@@ -1,6 +1,8 @@
-/** Where a notification, a line under the bell or a shortcut of the app leads: `chat:5`, `desk:2`, `stream:2` (a shared board's stream), `friends`, `chats`, `bell`, `block:watchlist`, `watch:<url>`. */
-import { flyTo, playVideo, seek, showChat, showDeskChat, switchBoard, useBoard } from '../state/board.ts'
-import { useUI } from '../state/ui.ts'
+/** Where a notification, a line under the bell or a shortcut of the app leads: `chat:5`, `desk:2`, `streams:7` (what someone streams), `friends`, `chats`, `bell`, `block:watchlist`, `watch:<url>`. */
+import { addBlock, allBoards, flyTo, playVideo, seek, showChat, showDeskChat, switchBoard, useBoard } from '../state/board.ts'
+import { deskId } from '../state/desks.ts'
+import { useStreams } from '../state/streams.ts'
+import { toast, useUI } from '../state/ui.ts'
 import { asked } from './widget.ts'
 import { worker } from './worker.ts'
 
@@ -11,7 +13,13 @@ export function go(to: string) {
   if (kind === 'chats') showChat()
   if (kind === 'friends') { useUI.setState({ friends: true }); showChat() }
   if (kind === 'desk') showDeskChat(Number(what))
-  if (kind === 'stream') { switchBoard(`desk:${Number(what)}`); const b = Object.values(useBoard.getState().blocks).find(x => x.type === 'stream'); if (b) setTimeout(() => flyTo(b), 60) }
+  if (kind === 'streams') {
+    useStreams.setState({ wanted: Number(what) || null })
+    const b = seek(x => x.type === 'stream')
+    if (b) setTimeout(() => flyTo(b), 60)
+    // On a shared board it would be everyone's.
+    else { if (deskId(useBoard.getState().board)) switchBoard(allBoards()[0].id); if (addBlock('stream')) toast('User Streams is on your board now, to watch it there.') }
+  }
   if (kind === 'board') switchBoard(what)
   if (kind === 'watch') playVideo(what)
   if (kind === 'block') { const b = seek(x => x.type === what); if (b) setTimeout(() => flyTo(b), 60) }

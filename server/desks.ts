@@ -45,8 +45,8 @@ export function desks(db: DB, hub: Hub) {
   const { router: r, people } = joint<Desk>(db, hub, 'desk', {
     full: (base, d) => ({ ...base, blocks: (db.prepare('SELECT count(*) n FROM desk_blocks WHERE desk_id = ?').get(d.id) as any).n }),
     event: desk => ({ t: 'desk', desk }), gone: id => ({ t: 'desk-gone', id }),
-    joined: (id, user) => { for (const row of db.prepare('SELECT data, by FROM desk_blocks WHERE desk_id = ? AND by IS NOT NULL').all(id) as any[]) open(JSON.parse(row.data), row.by, [user]); hub.deskPeople(id); seat(id); hub.deskRadio(id); hub.stageChanged(id) },
-    left: (id, user) => { hub.deskPeople(id); seat(id); hub.deskRadio(id); hub.stageChanged(id); hub.send([user], { t: 'social', only: 'chats' }) },
+    joined: (id, user) => { for (const row of db.prepare('SELECT data, by FROM desk_blocks WHERE desk_id = ? AND by IS NOT NULL').all(id) as any[]) open(JSON.parse(row.data), row.by, [user]); hub.deskPeople(id); seat(id); hub.deskRadio(id); hub.circlesChanged() },
+    left: (id, user) => { hub.deskPeople(id); seat(id); hub.deskRadio(id); hub.circlesChanged(); hub.send([user], { t: 'social', only: 'chats' }) },
   })
   const limit = rateLimiter(600, 60_000, 'That’s a lot of changes at once. Wait a moment and try again.')
 
@@ -60,7 +60,6 @@ export function desks(db: DB, hub: Hub) {
     const patch = parse(z.object({ add: z.array(block).max(MAX_BLOCKS), change: z.array(z.object({ id, top: values, config: values })).max(MAX_BLOCKS), remove: z.array(id).max(MAX_BLOCKS) }), req.body)
     limit(String(me))
     if (patch.add.some(b => b.type === 'bot')) throw new HttpError(400, 'A Discord bot connection can’t be on a shared board.')
-    if (!req.user.admin && patch.add.some(b => b.type === 'stream')) throw new HttpError(403, 'Only admins can place a stream.')
     const find = db.prepare('SELECT data FROM desk_blocks WHERE desk_id = ? AND id = ?'), placed: Block[] = [], talked = chatting(d.id)
     const upsert = tx(db, () => {
       for (const x of patch.remove) db.prepare('DELETE FROM desk_blocks WHERE desk_id = ? AND id = ?').run(d.id, x)
@@ -90,7 +89,6 @@ export function desks(db: DB, hub: Hub) {
     for (const b of placed) open(b, me, on)
     if (chatting(d.id) !== talked) seat(d.id, true)
     if (upsert.some(b => b.type === 'radio' && !b.config.room)) hub.deskRadio(d.id, true)
-    if (patch.remove.length) hub.stageChanged(d.id)
     // A gallery or frame placed here becomes everyone's, or a copy of it does.
     for (const b of placed) if (jointOf(b)?.[0] === 'gallery') try {
       const { id } = hub.gallery(me, b.id, d.id, b.config.id as number)

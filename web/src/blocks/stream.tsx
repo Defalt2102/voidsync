@@ -1,63 +1,77 @@
-/** Streams: admins show their screen, others tune in. Several at once, one of them large if someone likes. */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Eye, LogOut, Maximize, Mic, MicOff, Minimize, MonitorUp, PictureInPicture2, ScreenShare, Settings2, Square, SquareStack, Volume1, Volume2, VolumeX } from 'lucide-react'
+/**
+ * User Streams: people show their screen to whom they chose, others tune in. All in a grid, or one large with the others in a
+ * strip below. What's being watched lives in state/tuned.ts, one's own stream in state/streams.ts.
+ */
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { ChevronDown, Eye, LogOut, Maximize, Mic, MicOff, Minimize, MonitorOff, MonitorUp, PanelBottomClose, PanelBottomOpen, PictureInPicture2, ScreenShare, SlidersHorizontal, User as UserIcon, UsersRound, Volume2, VolumeX } from 'lucide-react'
 import type { Live } from '../../../shared/types.ts'
+import { showCard } from '../components/ProfileCard.tsx'
 import { Avatar, IconButton, Segmented, Toggle } from '../components/ui.tsx'
 import { errorText } from '../lib/api.ts'
-import { openMenu } from '../lib/menu.ts'
-import { useNow } from '../lib/time.ts'
+import { several } from '../lib/crowd.ts'
+import { offer, openMenu, type Section } from '../lib/menu.ts'
+import { onStage, type Spot } from '../lib/stage.ts'
 import { deskId } from '../state/desks.ts'
 import { useSession } from '../state/session.ts'
-import { called, useSocial } from '../state/social.ts'
-import { nameIn } from '../state/tours.ts'
-import { canStream, goLive, HEIGHTS, needStreams, RATES, setMic, setQuality, setSound, stageOf, stopStream, switchSource, usual, useStreams, watch, type Quality, type Seeing } from '../state/streams.ts'
+import { called } from '../state/social.ts'
+import { audienceOn, canStream, goLive, HEIGHTS, needStreams, RATES, READ, remember, setMic, setQuality, setSound, stopStream, switchSource, usual, useStreams, wording, type Quality } from '../state/streams.ts'
+import { enlarge, hush, tuneIn, tuneOut, useTuned, type Tuned } from '../state/tuned.ts'
 import { toast } from '../state/ui.ts'
 import type { BlockProps } from './registry.ts'
+import { Loudness, Said, Screen } from './stream/Screen.tsx'
+import { Who } from './stream/Who.tsx'
 import './stream.css'
 
 const attempt = (p: Promise<unknown>) => void p.catch(e => toast(errorText(e)))
 const sizeName = (h: number) => (h ? `${h}p` : 'Source')
-const NONE: Live[] = []
+const inWords = (q: Quality) => (q.sharp ? 'text stays readable' : `${sizeName(q.height)} ${q.fps} fps`)
 
 export function View({ block }: BlockProps) {
-  const stage = stageOf(block.board), lives = useStreams(s => s.lives[stage] ?? NONE), mine = useStreams(s => s.mine), loaded = useStreams(s => s.loaded), me = useSession(s => s.me!)
-  const [open, setOpen] = useState(false), [on, setOn] = useState<string[]>([]), [big, setBig] = useState<string | null>(null), here = mine?.stage === stage
+  const lives = useStreams(s => s.lives), mine = useStreams(s => s.mine), loaded = useStreams(s => s.loaded), wanted = useStreams(s => s.wanted), chosen = useStreams(s => s.who), tuned = useTuned(s => s.all), big = useTuned(s => s.big), desk = deskId(block.board)
+  const [form, setForm] = useState<'options' | 'who' | null>(null), [alone, setAlone] = useState(false), [busy, setBusy] = useState(false), box = useRef<HTMLDivElement>(null), { full, flip } = useFull(box), { idle, ...moves } = useIdle()
   useEffect(needStreams, [])
-  useEffect(() => { setOn(o => (o.some(p => !lives.some(l => l.peer === p)) ? o.filter(p => lives.some(l => l.peer === p)) : o)) }, [lives])
-  const show = big && lives.some(l => l.peer === big) ? big : null, list = show ? [...lives].sort((a, b) => Number(b.peer === show) - Number(a.peer === show)) : lives, can = me.admin && canStream()
+  useEffect(() => { useTuned.setState(s => ({ views: s.views + 1 })); return () => useTuned.setState(s => ({ views: s.views - 1 })) }, [])
+  // Someone clicked on "is live" somewhere else.
+  useEffect(() => { const l = wanted && lives.find(l => l.user.id === wanted); if (l) { useStreams.setState({ wanted: null }); if (l.peer !== mine?.peer) tuneIn(l) } }, [wanted, lives])
+  // Those that just ended stay until they're closed. The ones for this board come first.
+  const ended = Object.values(tuned).filter(t => t.now === 'ended' && !lives.some(l => l.peer === t.live.peer)).map(t => t.live)
+  const rank = (l: Live) => Number(l.peer === big) * 4 + Number(!!tuned[l.peer]) * 2 + Number(!!desk && l.desk === desk)
+  const list = [...lives, ...ended].sort((a, b) => rank(b) - rank(a) || a.since - b.since), large = !!big && list[0]?.peer === big, can = canStream(), who = audienceOn(chosen, block.board), nobody = who.kind === 'people' && !who.people.length
+  // As on Discord: one click, and the browser asks what to share. Everything else was set before.
+  const share = () => { if (nobody) return setForm('options'); setBusy(true); attempt(goLive(who, '', usual()).finally(() => setBusy(false))) }
+  const options: Section[] = mine ? own(mine, () => setForm('who')) : [[{ label: 'Stream options', icon: SlidersHorizontal, run: () => setForm('options') }]]
+  if (form && !(form === 'who' && !mine)) return <div className="live-block" ref={box}>{form === 'who' ? <div className="live-form"><Who board={block.board} /><div className="row"><button type="button" className="btn primary" onClick={() => setForm(null)}>Done</button></div></div> : <Options board={block.board} onDone={() => setForm(null)} />}</div>
   return (
-    <div className="live-block">
-      {open && !here ? <GoLive stage={stage} desk={!!deskId(block.board)} onDone={() => setOpen(false)} />
-        : !list.length ? <div className="live-empty"><ScreenShare size={28} /><p className="dim">{!loaded ? 'Looking who’s live…' : 'Nobody is live right now. Streams show up here by themselves.'}</p>{can && <button type="button" className="btn primary" onClick={() => setOpen(true)}><MonitorUp size={16} />Go live</button>}</div>
-        : <div className={`live-tiles ${show ? 'one-big' : ''}`} data-n={Math.min(list.length, 5)}>{list.map(l => l.peer === mine?.peer
-          ? <Own key={l.peer} live={l} big={show === l.peer} onBig={list.length > 1 ? () => setBig(show === l.peer ? null : l.peer) : undefined} />
-          : on.includes(l.peer) ? <Watching key={l.peer} live={l} big={show === l.peer} onBig={list.length > 1 ? () => setBig(show === l.peer ? null : l.peer) : undefined} onLeave={() => setOn(on.filter(p => p !== l.peer))} />
-          : <Preview key={l.peer} live={l} onWatch={() => setOn([...on, l.peer])} />)}</div>}
-      {!open && list.length > 0 && !here && can && <button type="button" className="btn go-live" onClick={() => setOpen(true)}><MonitorUp size={15} />Go live too</button>}
+    <div className={`live-block ${full ? 'full' : ''} ${large && (alone || list.length < 2) ? 'sole' : ''} ${idle ? 'idle' : ''}`} ref={box} {...moves}>
+      {list.length ? <Stage list={list} large={large} alone={alone} full={full} flip={flip} onWho={() => setForm('who')} />
+        : <div className="live-empty"><ScreenShare size={30} /><b>{loaded ? 'Nobody is live' : 'Looking who’s live…'}</b><p className="dim">{can ? 'Share your screen, or wait for someone else. Streams show up here by themselves.' : 'Streams show up here by themselves.'}</p>
+          {can && <><button type="button" className="btn primary" disabled={busy} onClick={share}><MonitorUp size={16} />Share your screen</button><small className="dim">For {wording(who)}, {inWords(usual())}. <button type="button" className="as-link" onClick={() => setForm('options')}>Change</button></small></>}</div>}
+      {list.length > 0 && <div className="live-bar">
+        {mine && <IconButton label={mine.mic ? 'Turn microphone off' : 'Turn microphone on'} aria-pressed={mine.mic} className={mine.mic ? '' : 'off'} onClick={() => void setMic(!mine.mic)}>{mine.mic ? <Mic size={18} /> : <MicOff size={18} />}</IconButton>}
+        {can && <span className={`live-share ${mine ? 'on' : ''}`}><IconButton label={mine ? 'Stop streaming' : `Share your screen with ${wording(who)}`} disabled={busy} onClick={mine ? stopStream : share}>{mine ? <MonitorOff size={18} /> : <MonitorUp size={18} />}</IconButton><IconButton label={mine ? 'Your stream' : 'Stream options'} onClick={e => (mine ? openMenu(e.currentTarget, ...options) : setForm('options'))}><ChevronDown size={14} /></IconButton></span>}
+        {large && list.length > 1 && <IconButton label={alone ? 'Show the others' : 'Hide the others'} onClick={() => setAlone(!alone)}>{alone ? <PanelBottomOpen size={18} /> : <PanelBottomClose size={18} />}</IconButton>}
+        {large && tuned[big] && <IconButton label="Stop watching" className="leave" onClick={() => tuneOut(big)}><LogOut size={18} /></IconButton>}
+      </div>}
     </div>
   )
 }
 
-const Badge = ({ live, height }: { live: Live; height?: number }) => <span className="live-badge"><b>LIVE</b><small>{height || live.height}p {live.fps} fps</small></span>
-function Lasting({ since }: { since: number }) { const m = Math.max(0, Math.floor((useNow() - since) / 60_000)); return <>{m < 1 ? 'just started' : m < 60 ? `for ${m} min` : `for ${Math.floor(m / 60)} h ${m % 60} min`}</> }
-/** Who's watching, by name when pointing at it. */
-function Viewers({ live }: { live: Live }) {
-  const me = useSession(s => s.me!), desk = live.stage === 'admins' ? 0 : Number(live.stage.slice(5)), friends = useSocial(s => s.friends)
-  const names = live.viewers.map(v => { if (v === me.id) return 'You'; const f = friends.find(f => f.id === v); return f ? called(f) : nameIn(desk, v) })
-  return <span className="live-eyes" title={names.length ? `Watching: ${names.join(', ')}` : 'Nobody is watching yet'}><Eye size={14} />{live.viewers.length}</span>
-}
-const Name = ({ live }: { live: Live }) => <span className="live-who"><Avatar user={live.user} size={26} /><span><b>{called(live.user)}</b><small>{live.title || <Lasting since={live.since} />}</small></span></span>
+/** The menu of one's own stream. */
+const own = (m: NonNullable<ReturnType<typeof useStreams.getState>['mine']>, onWho: () => void): Section[] => [[
+  { label: 'Share something else', icon: MonitorUp, run: () => attempt(switchSource()) },
+  { label: 'Stream quality', icon: SlidersHorizontal, more: [
+    ...HEIGHTS.map(h => ({ label: `${sizeName(h)}${!m.sharp && h === m.height ? ' (now)' : ''}`, run: () => void setQuality({ height: h, sharp: false, fps: m.sharp ? 30 : m.fps }) })),
+    ...RATES.map(f => ({ label: `${f} fps${!m.sharp && f === m.fps ? ' (now)' : ''}`, run: () => void setQuality({ fps: f, sharp: false, height: m.sharp ? 1080 : m.height }) })),
+    { label: `Better readability${m.sharp ? ' (now)' : ''}`, run: () => void setQuality(READ) }] },
+  !!m.heard && { label: m.sound ? 'Stop sending its sound' : 'Send its sound', icon: m.sound ? VolumeX : Volume2, run: () => setSound(!m.sound) },
+  { label: 'Who can watch', icon: UsersRound, run: onWho }],
+  [{ label: 'Stop streaming', icon: MonitorOff, danger: true, run: stopStream }]]
 
-function Preview({ live, onWatch }: { live: Live; onWatch: () => void }) {
-  return <article className="live-tile preview">{live.preview && <img src={live.preview} alt="" draggable={false} />}<Badge live={live} />
-    <button type="button" className="btn primary" onClick={onWatch}>Watch stream</button><footer><Name live={live} /><Viewers live={live} /></footer></article>
-}
-
-/** Full screen with the buttons, not just the picture. */
-function useFull() {
-  const el = useRef<HTMLElement>(null), [full, setFull] = useState(false)
+/** Full screen for the whole stage, with its strip and buttons. */
+function useFull(el: React.RefObject<HTMLElement | null>) {
+  const [full, setFull] = useState(false)
   useEffect(() => { const f = () => setFull(!!el.current && document.fullscreenElement === el.current); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f) }, [])
-  return { el, full, flip: () => attempt(full ? document.exitFullscreen() : el.current!.requestFullscreen()) }
+  return { full, flip: () => attempt(document.fullscreenElement === el.current ? document.exitFullscreen() : el.current!.requestFullscreen()) }
 }
 /** The buttons hide while nobody moves the mouse. */
 function useIdle() {
@@ -65,80 +79,100 @@ function useIdle() {
   useEffect(() => () => clearTimeout(timer.current), [])
   return { idle, onPointerMove: () => { if (idle) setIdle(false); clearTimeout(timer.current); timer.current = window.setTimeout(setIdle, 2600, true) }, onPointerLeave: () => { clearTimeout(timer.current); setIdle(false) } }
 }
-function Tile({ live, height, children, note, buttons, onBig, big }: { live: Live; height?: number; children: ReactNode; note?: ReactNode; buttons: ReactNode; onBig?: () => void; big: boolean }) {
-  const { el, full, flip } = useFull(), { idle, ...moves } = useIdle()
+
+interface Look { live: Live; at: Spot | null; big: boolean; full: boolean; flip: () => void }
+function Stage({ list, large, alone, full, flip, onWho }: { list: Live[]; large: boolean; alone: boolean; full: boolean; flip: () => void; onWho: () => void }) {
+  const mine = useStreams(s => s.mine), tuned = useTuned(s => s.all), box = useRef<HTMLDivElement>(null), [size, setSize] = useState({ w: 0, h: 0 })
+  useLayoutEffect(() => {
+    const el = box.current!, read = () => setSize({ w: el.clientWidth, h: el.clientHeight }), o = new ResizeObserver(read)
+    read(); o.observe(el)
+    return () => o.disconnect()
+  }, [])
+  const { spots, more, rest, height } = onStage(list.length, large, size.w, size.h, alone)
   return (
-    <article ref={el} className={`live-tile ${big ? 'big' : ''} ${idle ? 'idle' : ''}`} {...moves} onDoubleClick={e => { if (!(e.target as Element).closest('button, input')) flip() }}>
-      {children}<Badge live={live} height={height} />{note && <div className="live-note">{note}</div>}
-      <footer><Name live={live} /><Viewers live={live} /><span className="live-buttons">{buttons}
-        {onBig && !full && <IconButton label={big ? 'Show all the same size' : 'Make this one large'} onClick={onBig}>{big ? <SquareStack size={16} /> : <Square size={16} />}</IconButton>}
-        <IconButton label={full ? 'Leave full screen' : 'Full screen'} onClick={flip}>{full ? <Minimize size={16} /> : <Maximize size={16} />}</IconButton></span></footer>
+    <div className={`live-stage ${large ? 'large' : ''}`} ref={box}>
+      <div style={{ height }}>
+        {list.map((l, i) => { const p = { live: l, at: spots[i] ?? null, big: large && !i, full, flip }; return l.peer === mine?.peer ? <Own key={l.peer} {...p} onWho={onWho} /> : tuned[l.peer] ? <Watching key={l.peer} {...p} t={tuned[l.peer]} /> : <Preview key={l.peer} {...p} /> })}
+        {rest && <button type="button" className="live-more" style={place(rest)} onClick={() => enlarge(null)} title="Show all">+{more}</button>}
+      </div>
+    </div>
+  )
+}
+const place = (s: Spot | null): CSSProperties => (s ? { left: s.x, top: s.y, width: s.w, height: s.h } : { display: 'none' })
+
+/** Who's watching: faces for whoever may know them, else only how many. */
+function Viewers({ live }: { live: Live }) {
+  const me = useSession(s => s.me!.id), names = live.who?.map(u => (u.id === me ? 'You' : called(u))) ?? []
+  return <span className="live-eyes" title={names.length ? `Watching: ${several(names)}` : live.viewers ? `${live.viewers} watching` : 'Nobody is watching yet'}>{live.who?.slice(0, 3).map(u => <Avatar key={u.id} user={u} size={20} />)}<Eye size={14} />{live.viewers}</span>
+}
+function Tile({ live, at, big, full, flip, height, children, buttons, menu, onOpen, kind = '' }: Look & { height?: number; children: ReactNode; buttons?: ReactNode; menu: Section[]; onOpen?: () => void; kind?: string }) {
+  // One click makes it large or puts it back, two are for full screen.
+  const wait = useRef(0), el = useRef<HTMLElement>(null)
+  useEffect(() => () => clearTimeout(wait.current), [])
+  const onPlain = (f: () => void) => (e: React.MouseEvent) => { if (!(e.target as Element).closest('button, input, .live-note')) f() }
+  return (
+    <article ref={el} className={`live-tile ${big ? 'big' : ''} ${kind}`} style={place(at)} aria-label={`${called(live.user)}’s stream`}
+      onClick={onPlain(() => { clearTimeout(wait.current); wait.current = window.setTimeout(onOpen ?? (() => enlarge(big ? null : live.peer)), 210) })}
+      onDoubleClick={onPlain(() => { clearTimeout(wait.current); if (!onOpen) { if (!full) enlarge(live.peer); flip() } })}
+      onContextMenu={e => offer(e, ...menu, [{ label: 'Profile', icon: UserIcon, run: () => { if (el.current) showCard(live.user, el.current) } }])}>
+      {children}
+      <span className="live-badge"><small>{height || live.height}P {live.fps}FPS</small><b>LIVE</b></span>
+      {live.title && <span className="live-title">{live.title}</span>}
+      <footer><span className="live-who"><ScreenShare size={14} />{called(live.user)}</span><Viewers live={live} /><span className="live-buttons">{buttons}{!onOpen && <IconButton label={full ? 'Leave full screen' : 'Full screen'} onClick={() => { if (!full) enlarge(live.peer); flip() }}>{full ? <Minimize size={17} /> : <Maximize size={17} />}</IconButton>}</span></footer>
     </article>
   )
 }
-
-const VOLUME = 'voidsync-stream-volume'
-const volumes = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(VOLUME) ?? '{}') } catch { return {} } }
-function Watching({ live, big, onBig, onLeave }: { live: Live; big: boolean; onBig?: () => void; onLeave: () => void }) {
-  const video = useRef<HTMLVideoElement>(null), [now, setNow] = useState<Seeing>('connecting'), [turn, setTurn] = useState(0), [height, setHeight] = useState(0), [quiet, setQuiet] = useState(false), [volume, setVolume] = useState(() => volumes()[live.user.id] ?? 1)
-  useEffect(() => {
-    const v = video.current!
-    const stop = watch(live, s => { if (v.srcObject !== s) { v.srcObject = s; v.play().catch(() => { v.muted = true; setQuiet(true); void v.play().catch(() => {}) }) } }, setNow)
-    return () => { stop(); v.srcObject = null }
-  }, [live.peer, turn])
-  useEffect(() => { const v = video.current!; v.volume = volume; v.muted = quiet }, [volume, quiet])
-  const loud = (n: number) => { setVolume(n); setQuiet(!n); try { localStorage.setItem(VOLUME, JSON.stringify({ ...volumes(), [live.user.id]: n })) } catch { /* private mode */ } }
+function Preview(p: Look) {
+  const { live } = p, on = () => tuneIn(live)
+  return <Tile {...p} kind="preview" onOpen={on} menu={[[{ label: 'Watch stream', icon: ScreenShare, run: on }]]}>{live.preview && <img src={live.preview} alt="" draggable={false} />}<button type="button" className="btn watch" onClick={on}>Watch stream</button></Tile>
+}
+function Watching({ t, ...p }: Look & { t: Tuned }) {
+  const { live } = p, video = useRef<HTMLVideoElement>(null), [height, setHeight] = useState(0), on = t.now === 'on'
   const out = () => attempt(document.pictureInPictureElement === video.current ? document.exitPictureInPicture() : video.current!.requestPictureInPicture())
-  const silent = quiet || !volume, Icon = silent ? VolumeX : volume < 0.5 ? Volume1 : Volume2
   return (
-    <Tile live={live} height={height} big={big} onBig={onBig}
-      note={now === 'connecting' ? <>Tuning in…</> : now === 'full' ? <>This stream has as many viewers as it can take.<button type="button" className="btn" onClick={() => setTurn(turn + 1)}>Try again</button></> : now === 'failed' ? <>No way through to {called(live.user)}’s browser. A strict network on either side can cause that.<button type="button" className="btn" onClick={() => setTurn(turn + 1)}>Try again</button></> : undefined}
-      buttons={<>
-        <span className="live-volume"><IconButton label={silent ? 'Sound on' : 'Mute'} onClick={() => (silent ? loud(volume || 1) : setQuiet(true))}><Icon size={16} /></IconButton><input type="range" min={0} max={1} step={0.05} value={silent ? 0 : volume} aria-label={`Volume of ${called(live.user)}`} onChange={e => loud(+e.target.value)} /></span>
-        {document.pictureInPictureEnabled && <IconButton label="Pop out" onClick={out}><PictureInPicture2 size={16} /></IconButton>}
-        <IconButton label="Stop watching" onClick={onLeave}><LogOut size={16} /></IconButton></>}>
-      {live.preview && now !== 'on' && <img src={live.preview} alt="" draggable={false} />}
-      <video ref={video} autoPlay playsInline onResize={e => setHeight(e.currentTarget.videoHeight)} onLoadedMetadata={e => setHeight(e.currentTarget.videoHeight)} />
+    <Tile {...p} height={height} kind={t.now === 'ended' ? 'over' : ''} menu={[[on && { label: t.quiet ? 'Sound on' : 'Mute', icon: t.quiet ? Volume2 : VolumeX, run: () => hush(live.peer) }, on && document.pictureInPictureEnabled && { label: 'Pop out', icon: PictureInPicture2, run: out }], [{ label: 'Stop watching', icon: LogOut, danger: true, run: () => tuneOut(live.peer) }]]}
+      buttons={on && <><Loudness t={t} />{document.pictureInPictureEnabled && <IconButton label="Pop out" onClick={out}><PictureInPicture2 size={17} /></IconButton>}</>}>
+      {live.preview && !on && t.now !== 'ended' && <img className="dimmed" src={live.preview} alt="" draggable={false} />}
+      <Screen stream={t.stream} at={video} onSize={setHeight} /><Said t={t} />
     </Tile>
   )
 }
-function Own({ live, big, onBig }: { live: Live; big: boolean; onBig?: () => void }) {
-  const mine = useStreams(s => s.mine)!, video = useRef<HTMLVideoElement>(null)
-  useEffect(() => { video.current!.srcObject = mine.stream; void video.current!.play().catch(() => {}) }, [mine.stream])
-  const quality = (by: Element) => openMenu(by, HEIGHTS.map(h => ({ label: `${sizeName(h)}${h === mine.height ? ' (now)' : ''}`, run: () => setQuality({ height: h }) })), RATES.map(f => ({ label: `${f} fps${f === mine.fps ? ' (now)' : ''}`, run: () => setQuality({ fps: f }) })), [{ label: mine.sharp ? 'Smoother picture' : 'Sharper text', run: () => setQuality({ sharp: !mine.sharp }) }])
-  return (
-    <Tile live={live} big={big} onBig={onBig} buttons={<>
-      <IconButton label={mine.mic ? 'Turn microphone off' : 'Turn microphone on'} aria-pressed={mine.mic} onClick={() => void setMic(!mine.mic)}>{mine.mic ? <Mic size={16} /> : <MicOff size={16} />}</IconButton>
-      {mine.heard && <IconButton label={mine.sound ? 'Stop sending sound' : 'Send sound'} aria-pressed={mine.sound} onClick={() => setSound(!mine.sound)}>{mine.sound ? <Volume2 size={16} /> : <VolumeX size={16} />}</IconButton>}
-      <IconButton label="Quality" onClick={e => quality(e.currentTarget)}><Settings2 size={16} /></IconButton>
-      <IconButton label="Share something else" onClick={() => attempt(switchSource())}><MonitorUp size={16} /></IconButton>
-      <button type="button" className="btn danger" onClick={stopStream}>Stop</button></>}>
-      <video ref={video} muted autoPlay playsInline />
-    </Tile>
-  )
+/** One's own picture rests while they're busy elsewhere, so a game keeps the computer for itself. Others see it all the same. */
+function useHere() {
+  const [here, setHere] = useState(true)
+  useEffect(() => { const f = () => setTimeout(() => setHere(document.hasFocus()), 50); f(); addEventListener('focus', f); addEventListener('blur', f); return () => { removeEventListener('focus', f); removeEventListener('blur', f) } }, [])
+  return here
+}
+function Own({ onWho, ...p }: Look & { onWho: () => void }) {
+  const mine = useStreams(s => s.mine)!, here = useHere()
+  return <Tile {...p} menu={own(mine, onWho)}><Screen stream={here ? mine.stream : null} />{!here && <div className="live-note"><b>You’re still live</b><span>This preview rests while you’re elsewhere, to save power.</span></div>}</Tile>
 }
 
-function GoLive({ stage, desk, onDone }: { stage: string; desk: boolean; onDone: () => void }) {
-  const [q, setQ] = useState<Quality>(usual), [title, setTitle] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), set = (p: Partial<Quality>) => setQ({ ...q, ...p })
-  const start = () => { setBusy(true); setError(''); goLive(stage, title.trim(), q).then(ok => { if (ok) onDone() }, e => setError(errorText(e))).finally(() => setBusy(false)) }
+/** Everything that's set before going live. */
+function Options({ board, onDone }: { board?: string; onDone: () => void }) {
+  const who = audienceOn(useStreams(s => s.who), board), nobody = who.kind === 'people' && !who.people.length
+  const [q, keep] = useState<Quality>(usual), [title, setTitle] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), set = (p: Partial<Quality>) => { const n = { ...q, ...p }; keep(n); remember(n) }
+  const start = () => { setBusy(true); setError(''); goLive(who, title.trim(), q).then(ok => { if (ok) onDone() }, e => setError(errorText(e))).finally(() => setBusy(false)) }
   return (
     <form className="live-form" onSubmit={e => { e.preventDefault(); start() }}>
       <input value={title} maxLength={80} placeholder="What are you showing? (optional)" aria-label="Title" onChange={e => setTitle(e.target.value)} />
-      <Segmented label="Resolution" value={String(q.height)} options={HEIGHTS.map(h => [String(h), sizeName(h)])} onChange={h => set({ height: Number(h) })} />
-      <Segmented label="Frame rate" value={String(q.fps)} options={RATES.map(f => [String(f), `${f} fps`])} onChange={f => set({ fps: Number(f) })} />
-      <Segmented label="What matters more" value={q.sharp ? 'sharp' : 'smooth'} options={[['smooth', 'Smoother video'], ['sharp', 'Sharper text']]} onChange={v => set({ sharp: v === 'sharp' })} />
+      <Who board={board} />
+      <span className="label">Stream quality</span>
+      <Segmented label="What matters more" value={q.sharp ? 'sharp' : 'smooth'} options={[['smooth', 'Smoother video'], ['sharp', 'Better readability']]} onChange={v => set(v === 'sharp' ? READ : { sharp: false, height: 1080, fps: 30 })} />
+      {q.sharp ? <small className="dim">As large as your screen is, with 5 pictures a second. Text stays easy to read. For games and videos, take the other one.</small> : <>
+        <Segmented label="Resolution" value={String(q.height)} options={HEIGHTS.map(h => [String(h), sizeName(h)])} onChange={h => set({ height: Number(h) })} />
+        <Segmented label="Frame rate" value={String(q.fps)} options={RATES.map(f => [String(f), `${f} fps`])} onChange={f => set({ fps: Number(f) })} /></>}
       <Toggle label="Send its sound" hint="Tick “Also share audio” when your browser asks what to share." on={q.sound} onChange={sound => set({ sound })} />
       <Toggle label="Microphone" on={q.mic} onChange={mic => set({ mic })} />
-      <small className="dim">{desk ? 'Everyone on this board can watch.' : 'Only admins can watch here. Put the block on a shared board to show it to everyone there.'}</small>
       {error && <p className="error" role="alert">{error}</p>}
-      <div className="row"><button type="button" className="btn" onClick={onDone}>Cancel</button><button className="btn primary" disabled={busy}><MonitorUp size={16} />Choose what to share</button></div>
+      <div className="row"><button type="button" className="btn" onClick={onDone}>Back</button><button className="btn primary" disabled={busy || nobody} title={nobody ? 'Pick at least one friend first' : undefined}><MonitorUp size={16} />Share your screen</button></div>
     </form>
   )
 }
 
 export function Settings({ block }: BlockProps) {
   return <>
-    <p className="dim">{deskId(block.board) ? 'Admins can go live here, and everyone on this board can watch.' : 'Only admins see this block and what’s streamed here. On a shared board, everyone there can watch.'}</p>
-    <p className="dim">Picture and sound go straight from browser to browser. Each viewer adds to the upload of whoever streams, so with many viewers 720p looks better than 1080p.</p>
+    <Who board={block.board} />
+    <p className="dim">Picture and sound go straight from browser to browser, so a streamer and their viewers can find out each other’s IP address. Each viewer adds to the upload of whoever streams, so with many viewers 720p looks better than 1080p.</p>
   </>
 }

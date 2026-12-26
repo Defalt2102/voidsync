@@ -22,6 +22,8 @@ function setFollow(f: Follow, on: boolean) {
 function setSaves(saves: Art[]) { useLibrary.setState({ saves, saved: new Set(saves.map(a => a.key)) }) }
 function setSave(key: string, art: Art | null) {
   const { saves, saved } = useLibrary.getState()
+  // The server made a copy, which stays even if the gallery's picture goes.
+  if (art?.source === 'own' && saved.has(key)) return useLibrary.setState({ saves: saves.map(a => (a.key === key ? art : a)) })
   // One saved long ago, whose rating is known now.
   if (art && art.explicit !== undefined && saves.some(a => a.key === key && a.explicit === undefined)) return useLibrary.setState({ saves: saves.map(a => (a.key === key ? { ...a, explicit: art.explicit } : a)) })
   if (saved.has(key) === !!art) return

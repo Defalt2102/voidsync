@@ -1,7 +1,7 @@
 .patchnotes { height: 100%; display: flex; flex-direction: column }
 .patchnotes > header { flex: none; display: flex; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line) }
 .patchnotes > header span { position: relative; flex: 1; min-width: 0 } .patchnotes > header svg { position: absolute; left: 11px; top: calc(50% - 7px); color: var(--dim); pointer-events: none } .patchnotes > header input { width: 100%; padding-left: 32px }
-.patchnotes > header select { flex: none; width: auto; max-width: 104px }
+.patchnotes > header select { flex: none; width: auto; max-width: 150px }
 .patchnotes .scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden }
 .patchnotes article { padding: 0 18px 22px; content-visibility: auto; contain-intrinsic-size: auto 620px }
 .patchnotes article > h3 { display: flex; align-items: center; gap: 10px; padding: 18px 0 4px; font: 400 21px/1.2 var(--display) }
@@ -19,3 +19,5 @@
 .change-demo > small { display: flex; align-items: center; gap: 6px; padding: 6px 3px 0; color: var(--dim); font-size: 12.5px; font-weight: 550 } .change-demo > small svg { margin-left: auto; opacity: 0; transition: opacity .2s }
 .change-demo:is(:hover, :focus-visible) .stage { box-shadow: 0 0 0 2px var(--accent) } .change-demo:is(:hover, :focus-visible) > small svg { opacity: 1 }
 .patchnotes .nothing { padding: 40px 16px; text-align: center }
+.patchnotes article > h3 small { color: var(--dim); font: 500 13px/1.4 'Onest Variable', sans-serif }
+.patchnotes article > .bugfixes { padding-top: 12px }

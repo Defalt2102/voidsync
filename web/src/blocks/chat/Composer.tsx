@@ -9,13 +9,15 @@ import { EmojiPicker } from '../../components/EmojiPicker.tsx'
 import { IconButton, spring } from '../../components/ui.tsx'
 import { errorText } from '../../lib/api.ts'
 import { artsIn, NOTE, PIC } from '../../lib/drag.ts'
+import { fetchSource } from '../../lib/pictures.ts'
+import { fromSite, starOf } from '../../lib/star.ts'
 import { useDraft } from '../../lib/drafts.ts'
 import { gifSent } from '../../lib/klipy.ts'
 import { sendLive } from '../../lib/live.ts'
 import type { Spot } from '../../lib/popover.ts'
 import { imageUrl } from '../../lib/remoteImage.ts'
 import { picture } from '../../lib/save.ts'
-import { filesIn, prepare, smallCopy, upload } from '../../lib/upload.ts'
+import { asPng, filesIn, prepare, smallCopy, upload } from '../../lib/upload.ts'
 import { useSession } from '../../state/session.ts'
 import { editMessage, gist, sendMessage } from '../../state/social.ts'
 import { isStacked, useBoard } from '../../state/board.ts'
@@ -67,12 +69,14 @@ export function Composer({ chatId, people, everyone, focus, reply, replyName, ed
   async function add(files: File[], explicit?: boolean) {
     if (files.length + live.current.length > 10) toast('You can share up to 10 files at once.')
     await Promise.all(files.slice(0, 10 - live.current.length).map(async f => {
+      // They stay in the order they were chosen in, whichever is ready first.
+      const key = ++keys
       try {
-        const r = await prepare(f)
+        const r = await prepare(f).then(r => asPng(r, max))
         if (r.blob.size > max) { URL.revokeObjectURL(r.preview); throw new Error(`“${f.name}” is too big. The limit is ${Math.floor(max / 1048576)} MB.`) }
         if (r.video && !r.preview) toast(`Your browser can’t play “${f.name}”. You can still share it, and others can download it.`)
-        const key = ++keys, stop = new AbortController()
-        setItems(all => [...all, { key, preview: r.preview, video: r.video, part: 0, explicit, stop }])
+        const stop = new AbortController()
+        setItems(all => [...all, { key, preview: r.preview, video: r.video, part: 0, explicit, stop }].sort((x, y) => x.key - y.key))
         try {
           const send = (b: Blob, w: number, h: number, part?: (n: number) => void) => upload<{ id: string }>('POST', `/${room ? 'rooms' : 'conversations'}/${chatId}/files?w=${w}&h=${h}`, b, part, stop.signal)
           const { id } = await send(r.blob, r.w, r.h, part => patch(key, { part })), small = r.video ? null : await smallCopy(r)
@@ -82,6 +86,22 @@ export function Composer({ chatId, people, everyone, focus, reply, replyName, ed
         } catch (e) { if (!stop.signal.aborted) { remove(key); throw e } }
       } catch (e) { toast(errorText(e)) }
     }))
+  }
+  /** A picture its website didn't hand out a copy of when it came into the gallery. It's shown from there, unless a copy works now. */
+  async function fromAway(p: Pic) {
+    if (live.current.length > 9) return toast('You can share up to 10 at once.')
+    const item: Item = { key: ++keys, preview: p.src, video: false, part: 0, explicit: p.explicit, stop: new AbortController() }
+    // An artwork is worth more than its picture.
+    const art = p.art && starOf(p)
+    if (art && fromSite(art)) return setItems(all => [...all, { ...item, preview: imageUrl(art.thumb), part: 1, explicit: art.explicit, out: { art } }])
+    setItems(all => [...all, item])
+    try {
+      const r = await fetchSource({ urls: [p.src], title: p.title })
+      if (item.stop.signal.aborted) return
+      if ('src' in r) return patch(item.key, { part: 1, out: { away: { src: r.src, w: r.w, h: r.h, title: p.title ?? '' } } })
+      remove(item.key); if (r.preview) URL.revokeObjectURL(r.preview)
+      await add([new File([r.blob], p.title || 'picture', { type: r.blob.type })], p.explicit)
+    } catch { if (!item.stop.signal.aborted) { remove(item.key); toast('This picture didn’t load. Its website may have removed it.') } }
   }
   useImperativeHandle(ref, () => ({
     focus: focusBox,
@@ -95,8 +115,7 @@ export function Composer({ chatId, people, everyone, focus, reply, replyName, ed
       const pic = data.getData(PIC)
       if (pic) {
         const p = JSON.parse(pic) as Pic
-        // One that only lives on another website goes as its link.
-        if (/^https:/.test(p.src)) return setText(t => (t ? `${t} ${p.src}` : p.src).slice(0, most))
+        if (/^https:/.test(p.src)) return void fromAway(p)
         return void picture(p.src).then(b => add([new File([b], p.title || 'picture', { type: b.type })], p.explicit), e => toast(errorText(e)))
       }
       // Dragging a post can bring a picture along. The post is worth more.
@@ -135,7 +154,7 @@ export function Composer({ chatId, people, everyone, focus, reply, replyName, ed
     try {
       // Pictures and videos share one message, posts from X get one each. The text goes with the first.
       if (!all.length) await post(chatId, body, undefined, to?.id)
-      const outs = all.filter(i => i.out).map(i => ('file' in i.out! ? { ...i.out, explicit: !!i.explicit } : i.out!))
+      const outs = all.filter(i => i.out).map(i => ('file' in i.out! || 'away' in i.out! ? { ...i.out, explicit: !!i.explicit } : i.out!))
       if (outs.length) { await post(chatId, body, outs.length > 1 ? { stack: outs } : outs[0], to?.id); said = true; for (const i of all) if (i.out) remove(i.key) }
       for (const i of all) {
         if (i.post) {

@@ -59,12 +59,14 @@ export function wires(db: DB, hub: Hub, listened = LISTENED) {
   }
 
   const said = new Map<string, number>()
-  hub.live = (user, stage, name, title) => {
-    const desk = stage.startsWith('desk:') ? +stage.slice(5) : null, chats = new Set<number>()
+  hub.live = (user, desk, audience, title) => {
+    const chats = new Set<number>(), name = desk && (db.prepare('SELECT name FROM desks WHERE id = ?').get(desk) as any)?.name
     each(find('live', [user]), f => {
-      if (f.desk && f.desk !== desk) return
+      if (f.desk && !behind(f).includes(user)) return
       const chat = f.to.type === 'deskchat' ? (db.prepare('SELECT id FROM conversations WHERE desk_id = ?').get(f.desk) as any)?.id : f.arrow.chat, key = `${user}/${chat}`
       if (!Number.isSafeInteger(chat) || chats.has(chat) || (said.get(key) ?? 0) > Date.now() - AGAIN) return
+      // Not where nobody could watch.
+      if (!(f.desk ? behind(f) : jointMembers(chat)).some(u => audience.has(u))) return
       chats.add(chat); said.set(key, Date.now())
       hub.say(chat, user, `I’m live${desk && desk !== f.desk ? ` on “${name}”` : ''}${title ? `: ${title}` : f.desk ? '. Come and watch' : ''}`)
     })

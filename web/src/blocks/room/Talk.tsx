@@ -14,7 +14,7 @@ import { deleteNote, seeNotes, useNotes } from '../../state/notes.ts'
 import { useSession } from '../../state/session.ts'
 import { called, useSocial } from '../../state/social.ts'
 import { Clock } from '../chat/When.tsx'
-import { Attachment } from '../chat/Attachment.tsx'
+import { Attachment, MediaActions } from '../chat/Attachment.tsx'
 import { Composer, type Handle } from '../chat/Composer.tsx'
 import { linkify } from '../chat/Message.tsx'
 
@@ -53,7 +53,7 @@ export function Talk({ room, apart, onApart, onClose }: { room: Room; /** In its
 }
 
 const Note = memo(function Note({ n, room, from, mine, can, lead }: { n: RoomNote; room: number; from?: User; mine: boolean; can: boolean; lead: boolean }) {
-  const blocked = useSocial(s => s.blocked.some(b => b.id === n.userId)), [shown, setShown] = useState(false), who = from ?? former
+  const blocked = useSocial(s => s.blocked.some(b => b.id === n.userId)), [shown, setShown] = useState(false), [, look] = useState(0), who = from ?? former
   if (blocked && !shown) return <div className="wr-note lead"><button type="button" className="btn ghost dim" onClick={() => setShown(true)}>Message from someone you blocked. Show it</button></div>
   const text = inWords(n.body)
   return (
@@ -62,7 +62,7 @@ const Note = memo(function Note({ n, room, from, mine, can, lead }: { n: RoomNot
       <div>
         {lead && <small><b>{from ? called(from) : who.displayName}</b><Clock t={n.createdAt} /></small>}
         {n.body && <p className={onlyEmotes(n.body) ? 'big' : ''}>{linkify(n.body, [], 0)}</p>}
-        {n.attachment && <Attachment a={n.attachment} mine={mine} />}
+        {n.attachment && <><Attachment a={n.attachment} mine={mine} onShow={() => look(n => n + 1)} />{(n.attachment.kind === 'art' || n.attachment.kind === 'image' || n.attachment.kind === 'gif') && <div className="reactions"><span className="acts"><MediaActions a={n.attachment} mine={mine} /></span></div>}</>}
       </div>
       {can && <IconButton className="bin" label="Delete message" onClick={() => void deleteNote(room, n.id)}><Trash2 size={14} /></IconButton>}
     </div>

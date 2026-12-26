@@ -113,7 +113,7 @@ test('going live is said in the chat, not twice in a row', async () => {
   await place(boss, block('st', 'stream', arrow('ch', { does: 'live', chat })), block('ch', 'chat'))
   await boss.call('PATCH', `/desks/${desk}/blocks`, { add: [block('ds', 'stream', arrow('dc', { does: 'live' })), block('dc', 'deskchat')], change: [], remove: [] })
   const ws = new WebSocket(base.replace('http', 'ws').replace('/api', '/ws'), { headers: boss.headers() }); await new Promise(r => ws.once('open', r))
-  const go = async (peer: string, on = true) => { ws.send(JSON.stringify({ t: 'stream', stage: `desk:${desk}`, peer, live: on ? { height: 720, fps: 30, sound: false, mic: false, title: 'Drawing' } : null })); await wait(80) }
+  const go = async (peer: string, on = true) => { ws.send(JSON.stringify({ t: 'stream', peer, live: on ? { to: { kind: 'board', desk }, height: 720, fps: 30, sound: false, mic: false, title: 'Drawing' } : null })); await wait(80) }
   await go('peer-0001'); await go('peer-0001', false); await go('peer-0002')
   const said = async (id: number) => (await b.call('GET', `/conversations/${id}/messages`)).body.map((m: any) => [m.userId, m.body])
   assert.deepEqual(await said(chat), [[boss.id, 'I’m live on “Ours”: Drawing']])

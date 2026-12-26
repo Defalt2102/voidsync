@@ -10,12 +10,16 @@ import { setReminders, useCompanion } from './companion.ts'
 import { everything, playVideo, useBoard } from '../state/board.ts'
 import { needBirthdays, useBirthdays } from '../state/birthdays.ts'
 import { deskId } from '../state/desks.ts'
+import { currencyOf, needFinance, show, useFinance } from '../state/finance.ts'
 import { countdowns } from '../state/joints.ts'
 import { useSession } from '../state/session.ts'
 import { called } from '../state/social.ts'
 import { canPush, pushOn, usePush } from '../state/push.ts'
 import { toast } from '../state/ui.ts'
 import { api } from './api.ts'
+import { CALS, calsOf, eventsOf, needCalendar, useCalendars } from './calendars.ts'
+import { dayEnds, energy, GAMES, listOf, open } from './gacha.ts'
+import { dateOf, dayOf, nextDue } from './money.ts'
 import { canRemind } from './reminding.ts'
 import { needWatchlist, useWatchlist } from '../state/watchlist.ts'
 
@@ -57,8 +61,30 @@ function collect(blocks: Block[]): Reminder[] {
     add(`birthday-${user.id}-${new Date(when).getFullYear()}`, when, 0, `It’s ${name}’s birthday today`, undefined, 'Time for a message!')
     if (cakes.includes('both')) add(`birthday-${user.id}-${new Date(when).getFullYear()}-before`, when, 1440, `Tomorrow is ${name}’s birthday`, undefined, 'One day left to think of something.')
   }
+  for (const b of blocks) if (b.type === 'gacha' && Number(b.config.remind)) for (const m of listOf(b.config)) {
+    const now = Date.now(), end = dayEnds(m, now), min = Number(b.config.remind), { name } = GAMES[m.id], e = energy(m, now), hours = min / 60, text = `The day ends in ${hours === 1 ? 'an hour' : `${hours} hours`}`
+    // Today's if something's open, and the days after in case VoidSync isn't opened until then.
+    for (let d = open(m, now).length ? 0 : 1; d < 4; d++) add(`gacha-${m.id}-${end + d * 86_400_000}`, end + d * 86_400_000, min, `${name}: dailies are still open`, undefined, text)
+    if (e) add(`gacha-${m.id}-full-${e.full}`, e.full, 0, `${name}: ${GAMES[m.id].energy![0]} is full`, undefined, 'Time to spend it.')
+  }
+  for (const b of blocks) if (wantsCals(b)) {
+    const min = Number(b.config.remind), now = Date.now()
+    for (const e of eventsOf(calsOf(b.config), useCalendars.getState(), now, now + 14 * 86_400_000).slice(0, 60)) {
+      // Whole days begin at midnight, which is no time to be told.
+      const at = e.allDay ? new Date(e.start).setHours(9) : e.start, how = e.allDay && min < 1440 ? 0 : min
+      if (e.start >= now - 86_400_000) add(`${b.type}-${e.id.slice(0, 300)}`, at, how, e.title, undefined, [e.allDay ? (how ? 'Tomorrow' : 'Today') : before(how), e.place].filter(Boolean).join(', ').slice(0, 200))
+    }
+  }
+  if (blocks.some(b => b.type === 'finance')) {
+    const { items } = useFinance.getState(), now = dayOf(new Date())
+    for (const i of Object.values(items)) if (i.kind === 'bill' && i.remind && !i.paused) {
+      // The morning before. Once that's over, it's about the next time.
+      for (const from of [now, dayOf(new Date(Date.now() + 2 * 86_400_000))]) { const day = nextDue(i, from), at = day && dateOf(day).setHours(9); if (at && at - 86_400_000 > Date.now()) { add(`bill-${i.id}-${day}`, at, 1440, `${i.name} is due tomorrow`, undefined, show(i.amount, currencyOf(items))); break } }
+    }
+  }
   return [...all.values()].sort((a, b) => a.at - b.at).slice(0, 200)
 }
+const wantsCals = (b: Block) => (CALS as string[]).includes(b.type) && (b.config.remind ?? 'off') !== 'off'
 /** Of shows that are followed without a reminder. Only what's known anyway, so nothing is loaded for it. Undefined if that isn't sure. */
 function quietly(asked: Reminder[]) {
   const { loaded, items } = useWatchlist.getState(), { shows } = useShows.getState(), on = Object.values(items).filter(i => i.state === 'watching')
@@ -76,6 +102,10 @@ function soon() {
     if (due && !countdowns.use.getState().loaded) return countdowns.need()
     if (blocks.some(b => b.type === 'birthdays') && !useBirthdays.getState().loaded) return needBirthdays()
     if (blocks.some(b => b.type === 'watchlist' && b.config.remind) && !useWatchlist.getState().loaded) return needWatchlist()
+    if (blocks.some(b => b.type === 'finance') && !useFinance.getState().loaded) return needFinance()
+    const cals = blocks.filter(wantsCals).flatMap(b => calsOf(b.config))
+    cals.forEach(c => needCalendar(c.url))
+    if (cals.some(c => { const k = useCalendars.getState()[c.url]; return !k?.cal && !k?.gone })) return
     const shows = awaited(blocks).map(w => w.id)
     if (shows.some(id => !useShows.getState().shows[id])) return needShows(shows)
     const list = collect(blocks), key = JSON.stringify(list), episodes = quietly(list), all = JSON.stringify([list, episodes])
@@ -86,6 +116,10 @@ function soon() {
 useBoard.subscribe((s, p) => { if (s.blocks !== p.blocks || s.elsewhere !== p.elsewhere || s.loaded !== p.loaded) soon() })
 countdowns.use.subscribe(soon)
 useBirthdays.subscribe(soon)
+useCalendars.subscribe(soon)
+// Reminders also follow changes in a calendar no block shows right now, and new days.
+setInterval(soon, 10 * 60_000)
+useFinance.subscribe(soon)
 useWatchlist.subscribe((s, p) => { if (s.items !== p.items) soon() })
 useShows.subscribe((s, p) => { if (s.shows !== p.shows) soon() })
 useCompanion.subscribe((s, p) => { if (s.version !== p.version || s.starts !== p.starts) { told = ''; soon() } if (s.open && s.open !== p.open) playVideo(s.open.url) })

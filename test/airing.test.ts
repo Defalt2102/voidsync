@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { openDb } from '../server/db.ts'
 import { oneList } from '../server/onelist.ts'
-import { behind, day, sections } from '../web/src/lib/airing.ts'
+import { behind, day, goesOn, left, sections } from '../web/src/lib/airing.ts'
 import type { Show } from '../web/src/lib/releases.ts'
 
 const T = 1_800_000_000_000, H = 3600_000
@@ -20,6 +20,14 @@ test('watchlist: out now, coming up and the rest', () => {
   assert.deepEqual([names(sections('watching', [item(1, 3), item(2, 0)], {})), names(sections('finished', [item(1, 3)], shows)), sections('watching', [], shows)], [[['', [2, 1]]], [['', [1]]], []])
   assert.deepEqual([behind({ episode: 3 }, shows[1]), behind({ episode: 9 }, shows[1]), behind({ episode: 0 })], [1, 0, 0])
   const noon = new Date(2026, 5, 10, 12).getTime(); assert.deepEqual([noon, noon + 24 * H, noon + 48 * H, noon + 480 * H].map(t => day(t, noon)), ['Today, 12:00', 'Tomorrow, 12:00', 'Friday, 12:00', 'Jun 30, 12:00'])
+})
+test('watchlist: how long until the next episode', () => {
+  const min = 60_000
+  assert.deepEqual([52 * H, 48 * H, 36 * H, 5 * H + 20 * min, H, 12 * min, 1].map(t => left(T + t, T)), ['2 d 4 h', '2 d', '1 d 12 h', '5 h 20 min', '1 h', '12 min', '1 min'])
+  const next = { episode: 5, at: T + 52 * H }
+  assert.match(goesOn(show(1, { next, last: { episode: 4, at: T - H } }), T)!, /^Episode 5 in 2 d 4 h, /)
+  assert.equal(goesOn(show(1, { next }), next.at + min), 'Episode 5 is airing now')
+  assert.deepEqual([show(1, {}), show(1, { state: 'paused' }), show(1, { state: 'soon', starts: 'April 2027' }), show(1, { state: 'finished' })].map(s => goesOn(s, T)), ['No date for the next episode yet', 'On a break', 'Starts April 2027', null])
 })
 test('the release tracker of older versions becomes the watchlist, and nothing gets lost', () => {
   const db = openDb(':memory:'), block = (id: string, type: string, config: object, more: object = {}) => ({ id, type, x: 10, y: 20, w: 264, h: 240, z: 1, config, ...more })

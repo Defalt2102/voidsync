@@ -1,0 +1,54 @@
+.cal { height: 100%; display: flex; flex-direction: column; gap: 10px; padding-top: 12px }
+.cal.pad { display: block }
+.cal > .segmented { margin: 0 14px }
+.cal .page { flex: 1; min-height: 0; padding: 0 14px 16px; display: flex; flex-direction: column; gap: 14px }
+.cal .page > * { flex: none }
+.cal h3 { display: flex; align-items: baseline; gap: 8px; font-size: 14.5px; font-weight: 650; margin-bottom: 6px }
+.cal small { color: var(--dim); font-size: 12.5px; font-weight: 450 }
+.cal ul { display: grid; gap: 6px }
+.cal li { border-radius: 12px; background: linear-gradient(90deg, oklch(var(--al) .14 var(--h) / .16), transparent 80%), var(--raised); box-shadow: inset 3px 0 0 oklch(var(--al) .14 var(--h)); overflow: hidden }
+.cal li.over { opacity: .5 }
+.cal li.on { box-shadow: inset 3px 0 0 oklch(var(--al) .14 var(--h)), 0 0 0 1px oklch(var(--al) .14 var(--h) / .6) }
+.cal li > button { width: 100%; display: flex; align-items: baseline; gap: 12px; padding: 9px 13px 9px 15px; text-align: left }
+.cal li time { flex: none; min-width: 52px; color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums }
+.cal li span { flex: 1; min-width: 0; display: grid }
+.cal li b { font-weight: 600; overflow-wrap: anywhere }
+.cal li small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.cal li em { height: 4px; margin-top: 7px; border-radius: 9px; background: var(--line); overflow: hidden }
+.cal li em i { display: block; height: 100%; width: calc(var(--p) * 100%); border-radius: 9px; background: oklch(var(--al) .14 var(--h)) }
+.cal .more { display: grid; gap: 7px; padding: 2px 14px 12px 79px; font-size: 13.5px }
+.cal .more p { display: flex; align-items: baseline; gap: 7px; overflow-wrap: anywhere }
+.cal .more svg { flex: none; align-self: center; color: var(--dim) }
+.cal .more .about span { display: block; white-space: pre-line; color: var(--dim); max-height: 220px; overflow: auto }
+.cal .more a { color: var(--accent); text-decoration: underline }
+.cal .further { align-self: center }
+.cal .nothing { text-align: center; padding: 26px 10px 8px }
+.cal .turn { display: flex; align-items: center; justify-content: space-between }
+.cal .turn button:not(.icon-btn) { font-weight: 650; padding: 5px 10px; border-radius: 9px }
+.cal .grid { container-type: inline-size; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px }
+.cal .grid > small { text-align: center }
+.cal .grid button { min-height: 46px; display: grid; align-content: start; justify-items: center; gap: 4px; padding: 5px 2px; border-radius: 11px; font-size: 13.5px; font-variant-numeric: tabular-nums; transition: background .15s }
+.cal .grid button:hover { background: var(--raised) }
+.cal .grid button[aria-pressed=true] { background: var(--raised); box-shadow: 0 0 0 1.5px var(--accent) }
+.cal .grid .other { opacity: .4 }
+.cal .grid .today span { display: grid; place-items: center; min-width: 24px; height: 24px; border-radius: 99px; background: var(--accent); color: var(--void); font-weight: 700 }
+.cal .grid span { min-height: 24px; line-height: 24px }
+.cal .grid i { display: flex; gap: 3px; width: 100%; justify-content: center; font-style: normal }
+.cal .grid i b { width: 6px; height: 6px; border-radius: 9px; background: oklch(var(--al) .14 var(--h)); font-size: 0 }
+.cal .grid u { display: none }
+@container (min-width: 620px) {
+  .cal .grid button { min-height: 92px }
+  .cal .grid i { flex-direction: column; justify-content: start; gap: 2px }
+  .cal .grid i b { width: auto; height: auto; padding: 1px 6px; border-radius: 6px; font-size: 11.5px; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: oklch(var(--al) .12 var(--h)); background: oklch(var(--al) .14 var(--h) / .2) }
+  .cal .grid u { display: block; text-decoration: none; font-size: 11.5px; color: var(--dim) }
+}
+.cal-add { display: grid; gap: 12px }
+.cal-add h3 { font-size: 16px; margin: 0 }
+.cal-add ol { display: grid; gap: 7px; padding-left: 20px; list-style: decimal; font-size: 14px }
+.cal-add li::marker { color: var(--accent); font-weight: 700 }
+.cal .cal-add li { background: none; box-shadow: none; overflow: visible; border-radius: 0 }
+.cal .cal-add ol { display: grid }
+.cal-add .btn { justify-self: start }
+.cal-one { display: flex; align-items: center; gap: 9px }
+.cal-one > button:first-child { flex: none; width: 24px; height: 24px; border-radius: 8px; background: oklch(var(--al) .14 var(--h)) }
+.cal-one input { flex: 1; min-width: 0 }

@@ -20,6 +20,8 @@ before(async () => {
 after(() => { for (const ws of sockets) ws.terminate(); for (const s of [server, service]) { s.close(); s.closeAllConnections() } })
 const sockets: WebSocket[] = []
 const wait = (ms = 120) => new Promise(r => setTimeout(r, ms))
+/** For what arrives by itself, which takes longer on a busy machine. */
+const until = async (there: () => boolean) => { for (let i = 0; i < 200 && !there(); i++) await wait(10) }
 
 let people = 0
 async function signUp(username: string) {
@@ -90,7 +92,7 @@ test('the bell: requests, groups, pings, invitations', async () => {
   await befriend(a, b, 'bell_b'); assert.deepEqual([await lines(a), await lines(b)], [[['friend', 'bell_b', '', 1, false]], []]); await befriend(a, c, 'bell_c')
   const { heard } = await b.live(), group = (await a.call('POST', '/conversations', { type: 'group', name: 'Crew', members: [b.id] })).body.id, say = (body: string, attachment?: object) => a.call('POST', `/conversations/${group}/messages`, { body, ...(attachment && { attachment }) })
   await a.call('POST', `/conversations/${group}/members`, { members: [b.id, c.id] }); assert.deepEqual([await lines(b), await lines(c)], [[['group', 'bell_a', 'Crew', 1, false]], [['group', 'bell_a', 'Crew', 1, false]]])
-  await say('no ping'); const m = (await say('@bell_b hi')).body; await say('@bell_b again'); await wait(20); assert.deepEqual((await lines(b))[0], ['ping', 'bell_a', 'Crew', 2, false]); assert.equal(heard.findLast(e => e.t === 'notice').notice.count, 2)
+  await say('no ping'); const m = (await say('@bell_b hi')).body; await say('@bell_b again'); const last = () => heard.findLast(e => e.t === 'notice')?.notice.count; await until(() => last() === 2); assert.deepEqual((await lines(b))[0], ['ping', 'bell_a', 'Crew', 2, false]); assert.equal(last(), 2)
   // Reading the chat takes care of it.
   await b.call('POST', `/conversations/${group}/read`); assert.deepEqual((await lines(b)).map(l => l[4]), [true, true]); await say('@bell_b new'); assert.deepEqual((await lines(b))[0].slice(3), [1, false])
   await a.call('DELETE', `/conversations/${group}/messages/${m.id}`); assert.deepEqual((await lines(b)).map(l => l[0]), ['group'])
