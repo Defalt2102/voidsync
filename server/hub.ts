@@ -50,7 +50,9 @@ export class Hub {
   planned: (s: Suggestion, by: number) => void = () => {}
   live: (userId: number, desk: number | null, audience: Set<number>, title: string) => void = () => {}
   /** What they do then. Set by social.ts, galleries.ts and lists.ts: a message from someone, a picture in the gallery of a block, an entry on a checklist. */
-  say: (conversation: number, userId: number, body: string) => void = () => {}
+  say: (conversation: number, userId: number, body: string, pictures?: { files: string[]; explicit: boolean }) => Message = () => { throw new Error('No chats here.') }
+  /** Takes a message back for everyone, for whoever may delete it. */
+  unsay: (conversation: number, message: number, userId: number) => void = () => {}
   addPicture: (owner: number, block: Block, desk: number | null, id: string, by: number, a: Extract<Attachment, { kind: 'image' | 'video' | 'art' }>) => void = () => {}
   addEntry: (list: number, id: string, text: string) => void = () => {}
   /** Set by seeing.ts. Who has something shared in view. */

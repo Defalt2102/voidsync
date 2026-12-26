@@ -1,6 +1,6 @@
 /** Everything VoidSync connects to: the category Connections in the settings. */
 import { DiscordData } from './DiscordData.tsx'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { alreadyIn } from '../../../sources/danbooru.ts'
 import type { Keys } from '../../../sources/keys.ts'
@@ -12,6 +12,7 @@ import { setKeys, useKeys } from '../state/keys.ts'
 import { useSession } from '../state/session.ts'
 import { toast, useUI } from '../state/ui.ts'
 import { linkSpotify, unlinkSpotify, useSpotify, wrongAddress } from '../state/spotify.ts'
+import { canCarry, connectHere, disconnect, loadCouriers, useCouriers } from '../state/couriers.ts'
 import { signInToPixiv, usePixivState } from '../state/pixiv.ts'
 import { signInToX, useX } from '../state/x.ts'
 import { outdated, updatable } from './CompanionGuide.tsx'
@@ -56,9 +57,23 @@ async function checkDanbooru(k: Keys) {
 function Companion({ version }: { version: string | null }) {
   const old = outdated(version), more = !old && updatable(version)
   return (
-    <Row name="Companion" text={old ? 'There’s a newer version.' : more ? 'Connected, and works. The newest one also lets you send pictures and links here from any site, with a right-click.' : version ? 'Connected. Feeds load from this browser.' : 'A small extension that lets your browser show Danbooru’s pictures, Pixiv, X, streams and news here.'}>
+    <Row name="Companion" text={old ? 'There’s a newer version.' : more ? 'Connected, and works. The newest one sends pictures and links from any site straight to one of your last four chats, with a right-click.' : version ? 'Connected. Feeds load from this browser.' : 'A small extension that lets your browser show Danbooru’s pictures, Pixiv, X, streams and news here.'}>
       {(!version || old || more) && <button className={`btn ${more ? '' : 'primary'}`} onClick={() => useUI.setState({ guide: true, panel: null })}>{old || more ? 'Update' : 'Set up'}</button>}</Row>
   )
+}
+
+/** Browsers whose right-click menu sends to chats. They show up here by themselves, see state/couriers.ts. */
+function Couriers() {
+  const list = useCouriers(s => s.list), version = useCompanion(s => s.version)
+  useEffect(() => { void loadCouriers().catch(() => {}) }, [])
+  const shown = list?.filter(c => c.on || (c.here && canCarry(version))) ?? []
+  const run = (job: Promise<unknown>) => void job.catch(e => toast(errorText(e)))
+  return shown.length > 0 && <>
+    <h3>Right-click to send</h3>
+    <p className="dim">In these browsers, the companion can put pictures and links into your chats. It can’t read them, and it doesn’t know your password. Signing out there ends it too.</p>
+    {shown.map(c => <Row key={c.id} name={c.here ? `${c.name} (this one)` : c.name} text={c.on ? `Last used ${new Date(c.used).toLocaleDateString('en', { month: 'long', day: 'numeric' })}` : 'Disconnected'}>
+      {c.on ? <button className="btn" onClick={() => run(disconnect(c))}>Disconnect</button> : <button className="btn" onClick={() => run(connectHere())}>Connect</button>}</Row>)}
+  </>
 }
 
 /** Whole songs in the radio, and what's playing in a Jam. */
@@ -87,6 +102,7 @@ export function Accounts() {
       </Row>
       {(discord !== null || features.discord) && <details className="discord-more"><summary>What VoidSync does with your Discord data</summary><DiscordData /></details>}
       <Spotify />
+      <Couriers />
       {!features.serverFeeds && !features.demo && <>
         <h3>Sites in this browser</h3>
         <p className="dim">Feeds load from your own browser and connection. Sign-ins and keys stay in this browser and never reach the VoidSync server.</p>

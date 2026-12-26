@@ -327,7 +327,11 @@ export type NoticeKind = 'live' | 'ping' | 'request' | 'friend' | 'group' | 'inv
 /** A line under the bell. What it says: shared/notices.ts. */
 export interface Notice { key: string; kind: NoticeKind; user?: User; what: string; text: string; /** Where a click leads: web/src/lib/go.ts. */ go: string; count: number; at: number; seen: boolean }
 
+/** A browser whose companion may send things to chats, see server/couriers.ts. `here` is the one that asks. */
+export interface Courier { id: number; name: string; used: number; on: boolean; here: boolean }
 export type ServerEvent =
+  /** One was connected or disconnected. */
+  | { t: 'couriers' }
   | { t: 'themes' }
   | { t: 'sticker-pack'; pack: StickerPack }
   | { t: 'sticker-pack-gone'; id: number }

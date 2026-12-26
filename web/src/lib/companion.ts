@@ -3,7 +3,7 @@ import { create } from 'zustand'
 
 /** `version` is null while no companion is connected to this page. `x` counts sign-ins and sign-outs on X.
  * `starts` counts when the companion was updated or restarted with this page open. */
-export const useCompanion = create<{ version: string | null; x: number; /** Counts what was sent here from other sites, see state/parcel.ts. */ sent: number; starts: number; /** A stream whose reminder was just clicked. */ open?: { url: string } }>(() => ({ version: null, x: 0, sent: 0, starts: 0 }))
+export const useCompanion = create<{ version: string | null; x: number; /** Counts what was sent here from other sites, see state/parcel.ts. */ sent: number; starts: number; /** A stream whose reminder was just clicked. */ open?: { url: string }; /** Where a notification about something sent leads. */ go?: { to: string }; /** Counts when its key for sending stopped working. */ keyless: number }>(() => ({ version: null, x: 0, sent: 0, starts: 0, keyless: 0 }))
 const waiting = new Map<number, { ok: (answer: any) => void; no: (e: Error) => void }>()
 let n = 0
 let channel = 'request'
@@ -22,6 +22,8 @@ window.addEventListener('message', e => {
     return useCompanion.setState(s => ({ version: String(d.version), starts: s.starts + (anew ? 1 : 0) }))
   }
   if (d?.voidsync === 'open' && typeof d.url === 'string') return useCompanion.setState({ open: { url: d.url } })
+  if (d?.voidsync === 'go' && typeof d.to === 'string') return useCompanion.setState({ go: { to: d.to } })
+  if (d?.voidsync === 'keyless') return useCompanion.setState(s => ({ keyless: s.keyless + 1 }))
   if (d?.voidsync === 'sent') return useCompanion.setState(s => ({ sent: s.sent + 1 }))
   if (d?.voidsync === 'x') return useCompanion.setState(s => ({ x: s.x + 1 }))
   // The extension was updated or removed. A fresh one announces itself again.
@@ -34,6 +36,7 @@ window.addEventListener('message', e => {
   if ('signedIn' in d) return w.ok(d.signedIn)
   if ('reminders' in d) return w.ok(d.reminders)
   if ('parcel' in d) return w.ok(d.parcel)
+  if ('courier' in d) return w.ok(d.courier)
   const body = d.base64 === undefined ? d.text : Uint8Array.from(atob(d.base64), c => c.charCodeAt(0))
   w.ok(new Response([204, 304].includes(d.status) ? null : body, { status: d.status, headers: { 'Content-Type': d.type, ...(d.url ? { 'X-Final-Url': d.url } : {}) } }))
 })
@@ -52,5 +55,7 @@ export const viaCompanion = (url: string, headers?: Record<string, string>, arti
 export const setReminders = (reminders: object[]) => ask<number>({ reminders })
 /** A picture or link sent from another site, once. Takes version 1.11. */
 export const takeSent = () => ask<{ picture?: { type: string; base64: string }; src?: string; link?: string; title?: string } | null>({ take: true })
+/** The latest chats for its right-click menu, and its key for sending there. Tells whether it has one for this person. Takes version 1.12. */
+export const tellCourier = (courier: { user: number; chats: { id: number; name: string }[]; key?: string }) => ask<boolean>({ courier })
 /** Gets X ready to be shown here, and tells whether you're signed in there. */
 export const prepareX = (theme: string) => ask<boolean>({ x: theme })

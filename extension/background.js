@@ -3,7 +3,8 @@
  * With your sign-ins, only the addresses below can be read, so a connected page
  * never gets at anything else on these sites, such as your messages or settings.
  * Articles are read without any sign-in, and never from your home network.
- * What you send to VoidSync with a right-click is the one thing read from other sites.
+ * What you send to VoidSync with a right-click is the one thing read from other sites. To send it, there's a key in here
+ * that can put something into your chats and nothing else. It never has your password, and can't read a message.
  */
 const ROUTES = [
   { host: 'danbooru.donmai.us', paths: /^\/(posts|autocomplete)\.json$/, cookies: true },
@@ -215,15 +216,19 @@ chrome.alarms.onAlarm.addListener(async ({ name }) => {
   const late = Date.now() - r.at > 5 * 60_000
   await chrome.notifications.create(name, { type: 'basic', iconUrl: 'icon.png', title: r.title, message: late ? `Was due at ${new Date(r.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : r.text })
 })
-/** Goes to the VoidSync page, which then plays the stream. */
+/** An open page of a connected VoidSync, the one used last. */
+async function pageOf(origin) {
+  return (await chrome.tabs.query({ url: `${origin.replace(/:\d+$/, '')}/*` })).filter(t => t.url && new URL(t.url).origin === origin).sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0]
+}
+/** Goes to the VoidSync page, which then plays the stream or shows the chat. */
 chrome.notifications.onClicked.addListener(async name => {
-  const origin = name.split(' ')[1], key = `shown ${name}`, r = (await chrome.storage.local.get(key))[key]
+  const [kind, origin, chat] = name.split(' '), key = `shown ${name}`, r = (await chrome.storage.local.get(key))[key], to = kind === 'sent' && `chat:${chat}`
   await chrome.notifications.clear(name)
   await chrome.storage.local.remove(key)
-  const tab = (await chrome.tabs.query({ url: `${origin.replace(/:\d+$/, '')}/*` })).filter(t => t.url && new URL(t.url).origin === origin).sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0]
-  if (!tab) return void chrome.tabs.create({ url: origin })
+  const tab = await pageOf(origin)
+  if (!tab) return void chrome.tabs.create({ url: to ? `${origin}/?go=${to}` : origin })
   await chrome.tabs.update(tab.id, { active: true }); await chrome.windows.update(tab.windowId, { focused: true })
-  if (r?.url) chrome.tabs.sendMessage(tab.id, { open: r.url }, { frameId: 0 }).catch(() => {})
+  if (to || r?.url) chrome.tabs.sendMessage(tab.id, to ? { go: to } : { open: r.url }, { frameId: 0 }).catch(() => {})
 })
 chrome.notifications.onClosed.addListener(name => void chrome.storage.local.remove(`shown ${name}`))
 
@@ -233,9 +238,22 @@ chrome.notifications.onClosed.addListener(name => void chrome.storage.local.remo
  */
 let parcel = null
 const SEND = { image: 'Send picture to VoidSync', link: 'Send link to VoidSync', page: 'Send this page to VoidSync' }
-async function menus(on) {
+/** With a key, the menu names the latest chats. Until then there's one entry, and the page asks where it goes. */
+let drawing = Promise.resolve()
+const menus = () => (drawing = drawing.then(drawMenus).catch(() => {}))
+async function drawMenus() {
+  const on = (await sites()).length > 0, to = await chosen(), contexts = Object.keys(SEND), documentUrlPatterns = ['http://*/*', 'https://*/*']
   await chrome.contextMenus.removeAll()
-  if (on) for (const [id, title] of Object.entries(SEND)) chrome.contextMenus.create({ id, title, contexts: [id], documentUrlPatterns: ['http://*/*', 'https://*/*'] })
+  if (!on) return
+  const add = (id, title, more) => chrome.contextMenus.create({ id, contexts, documentUrlPatterns, ...(title && { title }), ...more })
+  if (!to) return void Object.entries(SEND).forEach(([id, title]) => add(id, title, { contexts: [id] }))
+  add('send', 'Send to VoidSync')
+  // In titles, & marks a key and %s is what's selected.
+  for (const c of to.chats) add(`to ${to.origin} ${c.id}`, c.name.replace(/&/g, '&&').replace(/%s/g, '%\u200bs'), { parentId: 'send' })
+  add('line', '', { parentId: 'send', type: 'separator' })
+  add('choose', 'Somewhere else…', { parentId: 'send' })
+  // A picture that leads somewhere, such as the one of a video.
+  add('only link', 'Only the link…', { parentId: 'send', contexts: ['link'] })
 }
 const packed = async res => {
   const bytes = new Uint8Array(await res.arrayBuffer()), type = (res.headers.get('content-type') ?? '').split(';')[0]
@@ -258,22 +276,141 @@ async function pictureAt(url, tab, frame) {
   return (await chrome.scripting.executeScript({ target: { tabId: tab, frameIds: [frame ?? 0] }, func: fromPage, args: [url] }).catch(() => []))[0]?.result ?? null
 }
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  const id = String(info.menuItemId), what = SEND[id] ? id : id === 'only link' ? 'link' : info.mediaType === 'image' && info.srcUrl ? 'image' : info.linkUrl ? 'link' : 'page'
   // Asked first, while the click still counts. Usually it was allowed when connecting.
-  const may = info.menuItemId === 'image' ? chrome.permissions.request({ origins: ['https://*/*'] }).catch(() => false) : null
+  const may = what === 'image' ? chrome.permissions.request({ origins: ['https://*/*'] }).catch(() => false) : null
   await may
   const list = await sites()
   if (!list.length || !tab) return
-  const picture = info.menuItemId === 'image' ? await pictureAt(info.srcUrl, tab.id, info.frameId) : null
+  const [, origin, chat] = id.match(/^to (\S+) (\d+)$/) ?? []
+  const [picture, explicit] = what === 'image' ? await Promise.all([pictureAt(info.srcUrl, tab.id, info.frameId), chat ? isExplicit(info, tab) : false]) : [null, false]
   const page = info.pageUrl ?? tab.url, src = /^https?:/.test(info.srcUrl ?? '') ? info.srcUrl : undefined
   // With a picture goes the page it's from, or the post it leads to on sites that show many.
-  const link = info.menuItemId === 'link' ? info.linkUrl : info.menuItemId === 'image' ? (picture ? (/^https:\/\/(danbooru\.donmai\.us\/posts\/|gelbooru\.com\/index\.php\?.*s=view)/.test(info.linkUrl ?? '') ? info.linkUrl : page) : src ?? page) : page
-  const open = (await Promise.all(list.map(s => chrome.tabs.query({ url: `${s.replace(/:\d+$/, '')}/*` })))).flat().filter(t => t.url && list.includes(new URL(t.url).origin)).sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0]
-  parcel = { at: Date.now(), to: open ? new URL(open.url).origin : list[0], what: { ...(picture && { picture }), src, link, title: info.menuItemId === 'link' ? info.linkText ?? '' : (tab.title ?? '') } }
-  if (!open) return void chrome.tabs.create({ url: list[0] })
+  const link = what === 'link' ? info.linkUrl : what === 'image' ? (picture ? (/^https:\/\/(danbooru\.donmai\.us\/posts\/|gelbooru\.com\/index\.php\?.*s=view)/.test(info.linkUrl ?? '') ? info.linkUrl : page) : src ?? page) : page
+  const cargo = what !== 'image' ? { link } : picture ? { pictures: [picture], explicit } : null
+  if (chat && cargo && list.includes(origin) && await deliver(origin, Number(chat), cargo).then(() => true, () => false)) return
+  // Asked for, or the picture or the chat couldn't be reached: then it's decided in VoidSync.
+  const open = (await Promise.all(list.map(pageOf))).filter(Boolean).sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0]
+  await ask(open ? new URL(open.url).origin : list[0], open, { ...(picture && { picture }), src, link, title: what === 'link' ? info.linkText ?? '' : (tab.title ?? '') })
+})
+/** Opens VoidSync, which asks where it goes. */
+async function ask(to, open, what) {
+  parcel = { at: Date.now(), to, what }
+  if (!open) return void chrome.tabs.create({ url: to })
   await chrome.tabs.update(open.id, { active: true }); await chrome.windows.update(open.windowId, { focused: true })
   // A page with the companion's older script asks once it's loaded again.
   chrome.tabs.sendMessage(open.id, { sent: true }, { frameId: 0 }).catch(() => chrome.tabs.reload(open.id))
+}
+/** Whether a picture from Danbooru, Gelbooru or Pixiv is marked as explicit there, so it's blurred in the chat too. When they don't say, it's better blurred. */
+async function isExplicit(info, tab) {
+  const all = [info.linkUrl, info.srcUrl, info.pageUrl ?? tab.url].filter(Boolean).join(' '), signal = AbortSignal.timeout(8000)
+  const at = info.srcUrl.match(/^https:\/\/[^/]*(donmai\.us|gelbooru\.com|pximg\.net)\//)?.[1]
+  if (!at) return false
+  try {
+    if (at === 'donmai.us') return !/^(g|s)$/.test((await (await fetch(`https://danbooru.donmai.us/posts.json?tags=id:${all.match(/donmai\.us\/posts\/(\d+)/)[1]}`, { credentials: 'include', signal })).json())[0].rating)
+    if (at === 'gelbooru.com') return !/Rating:\s*(General|Sensitive|Safe)/i.test(await (await fetch(`https://gelbooru.com/index.php?page=post&s=view&id=${all.match(/[?&]id=(\d+)/)[1]}`, { credentials: 'omit', signal })).text())
+    return (await (await fetch(`https://www.pixiv.net/ajax/illust/${all.match(/\/(\d+)_\w+\.\w+/)[1]}`, { credentials: 'include', signal })).json()).body.xRestrict !== 0
+  } catch { return true }
+}
+
+/**
+ * Straight into a chat. For each VoidSync, `couriers` holds the key its page handed over, whom it's for, and the latest chats. The Windows
+ * program runs this too (`chrome.program`). It's signed in by itself, so it has no key.
+ */
+const couriers = async () => (await chrome.storage.local.get({ couriers: {} })).couriers
+let noting = Promise.resolve()
+/** One change after the other, as each reads what's there first. */
+const note = (origin, change) => (noting = noting.catch(() => {}).then(async () => {
+  const all = await couriers(), { [origin]: old, ...others } = all, now = change(old)
+  await chrome.storage.local.set({ couriers: now ? { ...others, [origin]: now } : others })
+  if (JSON.stringify(now?.chats) !== JSON.stringify(old?.chats)) await menus()
+}))
+const named = list => list.filter(c => Number.isInteger(c?.id) && c.id > 0 && typeof c.name === 'string' && c.name).slice(0, 4).map(c => ({ id: c.id, name: c.name.slice(0, 60) }))
+/** The VoidSync whose chats the menu shows. */
+async function chosen() {
+  const all = await couriers()
+  for (const origin of await sites()) if ((all[origin]?.key || chrome.program) && all[origin]?.chats?.length) return { origin, chats: all[origin].chats }
+}
+/** What a page says about its chats. Answers whether there's a key for this person. */
+async function introduce(origin, { user, chats, key }) {
+  if (!user) { await note(origin, () => null); return { courier: false } }
+  await note(origin, old => {
+    const has = typeof key === 'string' && /^[\w-]{43}$/.test(key) ? key : old?.user === user ? old.key : undefined
+    return has || chrome.program ? { user, key: has, chats: named(Array.isArray(chats) ? chats : []) } : null
+  })
+  return { courier: !!chrome.program || !!(await couriers())[origin]?.key }
+}
+async function call(origin, method, path, body, type = 'application/json') {
+  const key = (await couriers())[origin]?.key
+  if (!key && !chrome.program) throw new Error('No key.')
+  const res = await fetch(`${origin}/api${path}`, { method, body: body === undefined || type !== 'application/json' ? body : JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(60_000),
+    credentials: key ? 'omit' : 'include', headers: { ...(body !== undefined && { 'Content-Type': type }), ...(key && { Authorization: `Bearer ${key}` }) } })
+  if (res.status === 401) {
+    await note(origin, old => (old?.key === key ? null : old))
+    // Still signed in there? Then the page brings a new one.
+    const tab = await pageOf(origin)
+    if (tab) chrome.tabs.sendMessage(tab.id, { keyless: true }, { frameId: 0 }).catch(() => {})
+  }
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `VoidSync answered with an error (${res.status}).`)
+  return res.status === 204 ? null : res.json()
+}
+/** The latest chats, for when no page is open that says them. */
+async function fresh() {
+  await chrome.alarms.create('chats', { when: Date.now() + 15 * 60_000 })
+  const all = await couriers()
+  for (const origin of await sites()) if (all[origin]?.key || chrome.program) await call(origin, 'GET', '/carry').then(({ chats }) => note(origin, old => (old || chrome.program) && { ...old, chats: named(chats) }), () => {})
+}
+chrome.alarms.onAlarm.addListener(({ name }) => { if (name === 'chats') void fresh() })
+
+/** Pictures in chats are PNGs, which every program takes. What moves stays as it is. Null for what can't be read. Runs in a page in the Windows program. */
+async function ready({ type, base64 }) {
+  const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0)), blob = new Blob([bytes], { type }), img = await createImageBitmap(blob).catch(() => null)
+  if (!img) return null
+  const same = { type, base64, w: img.width, h: img.height }
+  if (/^image\/(png|gif)$/.test(type) || (/^image\/(webp|avif)$/.test(type) && /ANIM|ftypavis/.test(new TextDecoder('latin1').decode(bytes.subarray(0, 4096))))) return same
+  // Some browsers mix noise into what's drawn, against tracking. A picture must not go through that.
+  const probe = new OffscreenCanvas(16, 16).getContext('2d')
+  probe.fillStyle = '#3c5a78'; probe.fillRect(0, 0, 16, 16)
+  if (!probe.getImageData(0, 0, 16, 16).data.every((v, i) => v === [60, 90, 120, 255][i % 4])) return null
+  const s = type === 'image/jpeg' ? Math.min(1, 3000 / Math.max(img.width, img.height)) : 1, w = Math.max(1, Math.round(img.width * s)), h = Math.max(1, Math.round(img.height * s)), c = new OffscreenCanvas(w, h), g = c.getContext('2d')
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(img, 0, 0, w, h)
+  let out = await c.convertToBlob({ type: 'image/png' })
+  if (out.size > 20 * 1024 * 1024) out = await c.convertToBlob({ type: 'image/jpeg', quality: .92 })
+  const b = new Uint8Array(await out.arrayBuffer())
+  let raw = ''
+  for (let i = 0; i < b.length; i += 32768) raw += String.fromCharCode(...b.subarray(i, i + 32768))
+  return { type: out.type, base64: btoa(raw), w, h }
+}
+const PIECE = 900 * 1024
+async function upload(origin, chat, picture) {
+  const p = await (chrome.program ? chrome.program.page(ready, picture) : ready(picture))
+  if (!p) throw new Error('This picture can’t be read.')
+  const bytes = Uint8Array.from(atob(p.base64), c => c.charCodeAt(0)), path = `/conversations/${chat}/files?w=${Math.min(p.w, 20_000)}&h=${Math.min(p.h, 20_000)}`
+  if (bytes.length <= PIECE) return (await call(origin, 'POST', path, bytes, p.type)).id
+  const { id } = await call(origin, 'POST', '/uploads', { size: bytes.length })
+  for (let n = 0; n * PIECE < bytes.length; n++) await call(origin, 'PUT', `/uploads/${id}/${n}`, bytes.slice(n * PIECE, (n + 1) * PIECE), 'application/octet-stream')
+  return (await call(origin, 'POST', `${path}&from=${id}`)).id
+}
+/** `pictures` as one message, or a `link`. Fails if anything about it does, and then nothing was sent. */
+async function deliver(origin, chat, { pictures, explicit, link }) {
+  const files = []
+  for (const p of pictures ?? []) files.push(await upload(origin, chat, p))
+  const { message } = await call(origin, 'POST', `/carry/${chat}`, files.length ? { files, explicit: !!explicit } : { link })
+  const list = (await couriers())[origin]?.chats ?? [], to = list.find(c => c.id === chat)
+  if (to) void note(origin, old => old && { ...old, chats: [to, ...old.chats.filter(c => c !== to && c.id !== chat)] })
+  const about = { type: 'basic', iconUrl: 'icon.png', title: `Sent to ${to?.name ?? 'the chat'}`, message: files.length > 1 ? `${files.length} pictures` : files.length ? 'Your picture is there.' : link }, name = `sent ${origin} ${chat} ${message}`
+  // Firefox has no buttons on these, and refuses the whole thing.
+  await (async () => chrome.notifications.create(name, { ...about, buttons: [{ title: 'Undo' }] }))().catch(() => chrome.notifications.create(name, about))
+}
+chrome.notifications.onButtonClicked?.addListener(async name => {
+  const [kind, origin, chat, message] = name.split(' ')
+  if (kind !== 'sent') return
+  await chrome.notifications.clear(name)
+  const said = await call(origin, 'DELETE', `/carry/${chat}/${message}`).then(() => 'Taken back', e => e.message)
+  await chrome.notifications.create(`undone ${origin} ${message}`, { type: 'basic', iconUrl: 'icon.png', title: said, message: said === 'Taken back' ? 'It’s gone from the chat.' : 'Click to open VoidSync.' })
 })
+
 /** Handed over once, to the page it's meant for. */
 function handOver(origin) {
   if (!parcel || parcel.to !== origin) return { parcel: null }
@@ -290,7 +427,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       return (await sites()).includes(to) ? { to, url: await unwrap(m.leave).catch(() => m.leave) } : {}
     }
     if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || !(await sites()).includes(sender.origin)) return { error: 'This page isn’t connected.' }
-    return m.hello ? { version: chrome.runtime.getManifest().version } : m.take ? handOver(sender.origin) : m.x ? prepareX(sender, m.x) : Array.isArray(m.reminders) ? remember(sender.origin, m.reminders) : m.article ? article(m.url) : load(m)
+    return m.hello ? { version: chrome.runtime.getManifest().version } : m.take ? handOver(sender.origin) : m.courier ? introduce(sender.origin, m.courier) : m.x ? prepareX(sender, m.x) : Array.isArray(m.reminders) ? remember(sender.origin, m.reminders) : m.article ? article(m.url) : load(m)
   })().then(reply, e => reply({ error: e.message }))
   return true
 })
@@ -326,7 +463,8 @@ async function rules(list) {
 async function apply() {
   const list = await sites()
   await rules(list)
-  await menus(list.length > 0)
+  await menus()
+  void fresh()
   const matches = [...new Set(list.map(s => { const u = new URL(s); return `${u.protocol}//${u.hostname}/*` }))]
   await chrome.scripting.unregisterContentScripts()
   const x = { matches: [`${X}/*`], allFrames: true, runAt: 'document_start' }
@@ -366,6 +504,7 @@ chrome.action.onClicked.addListener(async tab => {
     if (key) await empty(key)
     const { [u.origin]: _, ...others } = await reminders()
     await chrome.storage.local.set({ jars: rest, reminders: others })
+    await note(u.origin, () => null)
     await plan()
     await chrome.tabs.reload(tab.id)
   }

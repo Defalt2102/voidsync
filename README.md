@@ -40,7 +40,7 @@ npm start        # http://localhost:3000
 - **Watchrooms** to watch videos together, shared the same way. Playing, pausing and jumping happen for everyone. YouTube, Vimeo, Twitch videos and video files stay in step.
 - **As an app** on Android and Windows, with its own icon and window: open *VoidSync as an app* in your profile. Pictures and links from other Android apps can be shared straight into it.
 - **Notifications** for messages, pings, friend requests and reminders, even while VoidSync is closed, and a **bell** that keeps what you missed.
-- **Send to VoidSync:** right-click a picture, link or page on any site and choose a chat, folder or board. Takes the companion.
+- **Send to VoidSync:** right-click a picture, link or page on any site and pick one of your last four chats, or somewhere else: another chat, a folder or a board. Takes the companion.
 - **Everything is live.** New posts, messages and layout changes reach every open tab and device by themselves.
 - Accounts with cookie sessions, dark and light mode, keyboard control, and a layout for phones: one block at a time, swipe to the next.
 
@@ -67,7 +67,7 @@ Updates work the same way and replace the old version. To connect the companion 
 
 It also shows the reminders you set for streams and countdowns, even while VoidSync is closed.
 
-The companion only answers pages you connect this way. With your sign-ins it reads a short, fixed list of addresses ([background.js](extension/background.js)); articles are read without any sign-in. From other sites it only reads what you right-click and send to VoidSync. Connect only VoidSync servers you trust.
+The companion only answers pages you connect this way. With your sign-ins it reads a short, fixed list of addresses ([background.js](extension/background.js)); articles are read without any sign-in. From other sites it only reads what you right-click and send to VoidSync. For sending, it holds a key that can put something into your chats and nothing else: it can’t read messages, and it never has your password. Your profile lists these browsers under Settings, Connections, where you can disconnect them. Connect only VoidSync servers you trust.
 
 | Source | Without an account | With your account |
 | --- | --- | --- |
