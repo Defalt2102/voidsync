@@ -318,8 +318,10 @@ export interface StickerPack { id: number; name: string; by: User; stickers: Sti
 /** What the guide of a tour sees, in canvas coordinates, and which group or block is in focus. */
 export interface View { x: number; y: number; w: number; h: number; focus: string | null }
 export interface Tour { desk: number; by: number; followers: number[]; view: View | null }
-/** Someone streaming their screen. `peer` stands for the browser it comes from. */
-export interface Live { stage: string; peer: string; user: User; title: string; height: number; fps: number; sound: boolean; mic: boolean; since: number; viewers: number[]; /** A small picture of what's on, now and then. */ preview: string | null }
+/** Who may see someone's stream. */
+export type Audience = { kind: 'everyone' } | { kind: 'friends' } | { kind: 'people'; people: number[] } | { kind: 'board'; desk: number }
+/** Someone streaming their screen. `peer` stands for the browser it comes from, `desk` for the shared board it's for, if any. */
+export interface Live { peer: string; desk?: number; user: User; title: string; height: number; fps: number; sound: boolean; mic: boolean; since: number; viewers: number; /** Only for the streamer, and on shared boards. */ who?: User[]; /** A small picture of what's on, now and then. */ preview: string | null }
 
 export type NoticeKind = 'live' | 'ping' | 'request' | 'friend' | 'group' | 'invite' | 'remind'
 /** A line under the bell. What it says: shared/notices.ts. */
@@ -331,11 +333,12 @@ export type ServerEvent =
   | { t: 'sticker-pack-gone'; id: number }
   | { t: 'tour'; desk: number; tour: Tour | null }
   | { t: 'tour-view'; desk: number; view: View }
-  /** Everyone who's live on this stage. */
-  | { t: 'streams'; stage: string; lives: Live[] }
-  /** This stream isn't wanted there, or not anymore. */
+  /** Someone you may watch is live, or something about it changed. */
+  | { t: 'stream-on'; live: Live }
+  | { t: 'stream-off'; peer: string }
+  /** The streamer isn't on that board, or not anymore. */
   | { t: 'stream-refused'; peer: string; elsewhere?: true }
-  | { t: 'stream-signal'; stage: string; by: number; peer: string; from: string; data: unknown }
+  | { t: 'stream-signal'; by: number; peer: string; from: string; data: unknown }
   /** `say`: a reminder they asked for, and they're here to see it. */
   | { t: 'notice'; notice: Notice; say?: boolean }
   /** Without a key, all of them. */
@@ -463,6 +466,6 @@ export type ClientEvent =
   | { t: 'gallery-shift'; gallery: number; places: Record<string, Place> }
   | { t: 'view'; desk: number; view: View }
   /** Goes live, changes what's said about it, or, without `live`, stops. */
-  | { t: 'stream'; stage: string; peer: string; live: Pick<Live, 'height' | 'fps' | 'sound' | 'mic' | 'title'> | null }
-  | { t: 'stream-signal'; stage: string; to: number; peer: string; from: string; data: unknown }
+  | { t: 'stream'; peer: string; live: (Pick<Live, 'height' | 'fps' | 'sound' | 'mic' | 'title'> & { to: Audience }) | null }
+  | { t: 'stream-signal'; to: number; peer: string; from: string; data: unknown }
   | { t: 'cursor'; desk: number; x: number; y: number; hold: Held | null }

@@ -1,6 +1,11 @@
 # Patch notes
 
-## Next
+## 1.81.0 (December 26, 2026)
+<!-- tags: User Streams, Copy pictures, PNG pictures -->
+
+### User Streams
+- **Everyone can stream their screen now**, not only admins. The block is called User Streams and shows everyone who’s live for you, on any board
+- **You choose who can watch:** everyone here, your friends, friends you pick or a shared board. Set it beforehand in the block, or change it while you’re live
 
 ### Chat
 - **Pictures you send can be copied**, with the button under them, by right-click or in the large view. They’re sent as PNG now, so other programs take them

@@ -67,13 +67,13 @@ export function board(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof files>, 
   const release = (rows: { data: string }[]) => { for (const x of rows) filesIn(JSON.parse(x.data)).forEach(uploads.letGo) }
 
   r.get('/board', (req, res) => {
-    res.json((db.prepare('SELECT data FROM blocks WHERE user_id = ?').all(req.user.id) as any[]).map(b => JSON.parse(b.data)).filter(b => (b.type !== 'bot' && b.type !== 'stream') || req.user.admin))
+    res.json((db.prepare('SELECT data FROM blocks WHERE user_id = ?').all(req.user.id) as any[]).map(b => JSON.parse(b.data)).filter(b => b.type !== 'bot' || req.user.admin))
   })
   // Per-block patches, so two devices editing different blocks never overwrite each other.
   r.patch('/board', (req, res) => {
     const patch = parse(z.object({ upsert: z.array(block).max(MAX_AT_ONCE), remove: z.array(z.string().max(40)).max(MAX_AT_ONCE) }), req.body)
     const me = req.user.id
-    if (!req.user.admin && patch.upsert.some(b => b.type === 'bot' || b.type === 'stream')) throw new HttpError(403, 'Only admins can use this block.')
+    if (!req.user.admin && patch.upsert.some(b => b.type === 'bot')) throw new HttpError(403, 'Only admins can use this block.')
     if (patch.upsert.some(b => b.type === 'deskchat')) throw new HttpError(400, 'A Shared-Chat only works on a shared board.')
     tx(db, () => {
       const del = db.prepare('DELETE FROM blocks WHERE user_id = ? AND id = ?')

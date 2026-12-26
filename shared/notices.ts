@@ -7,6 +7,6 @@ export function headline(n: Pick<Notice, 'kind' | 'what' | 'count'>, name: strin
   if (n.kind === 'friend') return `You and ${name} are friends now`
   if (n.kind === 'group') return `${name} added you to ${n.what}`
   if (n.kind === 'invite') return `${name} invited you to “${n.what}”`
-  if (n.kind === 'live') return `${name} is live on ${n.what}`
+  if (n.kind === 'live') return `${name} is live${n.what ? ` on ${n.what}` : ''}`
   return n.what
 }

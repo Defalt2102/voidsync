@@ -34,7 +34,7 @@ export const meta: Record<BlockType, Meta> = {
   calendar: { name: 'Stream calendar', blurb: 'What your channels have planned', w: 384, h: 528, minW: 264, minH: 240, config: { remind: {}, ahead: '10' } },
   pick: { name: 'Random pick', blurb: 'A surprise picture, now and then', w: 408, h: 504, minW: 240, minH: 240, config: { from: 'tags', tags: ['scenery'], hide: [], timer: false, every: 5, unit: 'm' } },
   activity: { name: 'Friend activity', blurb: 'What friends saved and watched', w: 384, h: 528, minW: 264, minH: 240, config: {} },
-  stream: { name: 'Stream', blurb: 'Show your screen, live', w: 624, h: 432, minW: 288, minH: 240, config: {} },
+  stream: { name: 'User Streams', blurb: 'Show your screen, or watch who’s live', w: 624, h: 432, minW: 288, minH: 240, config: {} },
   bot: { name: 'Discord Bot Connection', blurb: 'Posts your collection to a channel', w: 384, h: 528, minW: 288, minH: 240, config: {} },
   tiers: { name: 'Tier list', blurb: 'From S to F, alone or together', w: 624, h: 576, minW: 312, minH: 288, config: { id: null, size: 'm' } },
   duel: { name: 'Art duel', blurb: 'Which one is better? For up to 5', w: 648, h: 576, minW: 312, minH: 384, config: { id: null } },

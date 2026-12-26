@@ -1415,33 +1415,47 @@ test('tours: a card in the chat, followers see what the guide sees, nobody else 
   la.ws.close(); lb.ws.close()
 })
 
-test('streams: only admins go live, the board watches, strangers hear nothing', async () => {
-  const [a, b, c] = await Promise.all(['stra', 'strb', 'strc'].map(n => signUp(n)))
+test('user streams: each has its own audience, and strangers hear nothing', async () => {
+  const [a, b, c, x] = await Promise.all(['stra', 'strb', 'strc', 'strx'].map(n => signUp(n)))
+  for (const p of [b, x]) { await a.call('POST', '/friends', { username: p === b ? 'strb' : 'strx' }); await p.call('POST', `/friends/${a.id}/accept`) }
+  await a.call('PUT', `/users/${x.id}/block`)
   const d = (await a.call('POST', '/desks', { name: 'Show' })).body
-  await b.call('POST', '/desks/join', { code: d.code })
-  const block = { id: 'st', type: 'stream', x: 0, y: 0, w: 600, h: 400, z: 1, config: {} }, put = (x: Client) => x.call('PATCH', `/desks/${d.id}/blocks`, { add: [block], change: [], remove: [] }), stage = `desk:${d.id}`
-  assert.equal((await put(a)).status, 403); assert.equal((await a.call('PATCH', '/board', { upsert: [block], remove: [] })).status, 403)
-  db.prepare('UPDATE users SET admin = 1 WHERE id = ?').run(a.id)
-  const [la, lb, lc] = await Promise.all([a, b, c].map(listen)), live = { height: 1080, fps: 30, sound: true, mic: false, title: 'Game' }, on = { t: 'stream', stage, peer: 'peer-one-1', live }
-  // Not without a block there.
-  la.say(on); await la.next(e => e.t === 'stream-refused')
-  assert.equal((await put(a)).status < 300, true)
-  lb.say({ ...on, peer: 'peer-two-2' }); await lb.next(e => e.t === 'stream-refused')
-  la.say(on)
-  const [l] = (await lb.next(e => e.t === 'streams' && e.lives.length)).lives
-  assert.deepEqual([l.user.username, l.title, l.height, l.viewers], ['stra', 'Game', 1080, []])
-  assert.ok((await b.call('GET', '/notices')).body.some?.((n: any) => n.kind === 'live') ?? JSON.stringify((await b.call('GET', '/notices')).body).includes('live:'))
-  const sig = (to: number, peer: string, from: string, data: object) => ({ t: 'stream-signal', stage, to, peer, from, data })
-  lc.say(sig(a.id, 'peer-one-1', 'viewer-cc', { join: true })); lb.say(sig(a.id, 'peer-one-1', 'viewer-bb', { join: true }))
+  const block = { id: 'st', type: 'stream', x: 0, y: 0, w: 600, h: 400, z: 1, config: {} }
+  assert.equal((await a.call('PATCH', '/board', { upsert: [block], remove: [] })).status < 300, true); assert.equal((await a.call('PATCH', `/desks/${d.id}/blocks`, { add: [block], change: [], remove: [] })).status < 300, true)
+  const [la, lb, lc, lx] = await Promise.all([a, b, c, x].map(listen))
+  const live = (to: object) => ({ t: 'stream', peer: 'peer-one-1', live: { to, height: 1080, fps: 30, sound: true, mic: false, title: 'Game' } }), sig = (to: number, peer: string, from: string, data: object) => ({ t: 'stream-signal', to, peer, from, data })
+  const sees = async (p: Client) => (await p.call('GET', '/streams')).body.length, bell = async (p: Client) => JSON.stringify((await p.call('GET', '/notices')).body).includes('live:'), last = (l: any, t: string) => l.events.filter((e: any) => e.t === t).at(-1)
+  const settle = () => new Promise(r => setTimeout(r, 80))
+  // Friends only.
+  la.say(live({ kind: 'friends' }))
+  const { live: l } = await lb.next(e => e.t === 'stream-on')
+  assert.deepEqual([l.user.username, l.title, l.height, l.viewers, l.to, l.who], ['stra', 'Game', 1080, 0, undefined, undefined])
+  assert.deepEqual([await sees(a), await sees(b), await sees(c), await sees(x), await bell(b), await bell(c)], [1, 1, 0, 0, true, false])
+  lc.say(sig(a.id, 'peer-one-1', 'viewer-cc', { join: true })); lx.say(sig(a.id, 'peer-one-1', 'viewer-xx', { join: true })); lb.say(sig(a.id, 'peer-one-1', 'viewer-bb', { join: true }))
   const join = await la.next(e => e.t === 'stream-signal'); assert.deepEqual([join.by, join.from], [b.id, 'viewer-bb'])
-  assert.deepEqual((await lb.next(e => e.t === 'streams' && e.lives[0]?.viewers.length)).lives[0].viewers, [b.id])
   la.say(sig(b.id, 'viewer-bb', 'peer-one-1', { sdp: 1 })); assert.deepEqual((await lb.next(e => e.t === 'stream-signal')).data, { sdp: 1 })
-  assert.deepEqual((await c.call('GET', '/streams')).body, {}); assert.equal((await b.call('GET', '/streams')).body[stage].length, 1)
-  // Whoever leaves the board stops watching, and without the block nothing is on.
-  await b.call('DELETE', `/desks/${d.id}/members/${b.id}`)
-  assert.deepEqual((await la.next(e => e.t === 'stream-signal' && e.data.end)).from, 'viewer-bb'); assert.deepEqual((await b.call('GET', '/streams')).body, {})
-  await a.call('PATCH', `/desks/${d.id}/blocks`, { add: [], change: [], remove: ['st'] })
-  await la.next(e => e.t === 'stream-refused'); assert.deepEqual((await a.call('GET', '/streams')).body, {})
-  assert.equal(lc.events.some(e => String(e.t).startsWith('stream')), false)
-  for (const x of [la, lb, lc]) x.ws.close()
+  await settle()
+  // The streamer learns who watches, the others how many.
+  assert.deepEqual(last(la, 'stream-on').live.who.map((u: any) => u.id), [b.id]); assert.deepEqual([last(lb, 'stream-on').live.viewers, last(lb, 'stream-on').live.who], [1, undefined])
+  assert.equal([...lc.events, ...lx.events].some(e => String(e.t).startsWith('stream')), false)
+  // Everyone, but nobody who's blocked, and only friends get a notification.
+  la.say(live({ kind: 'everyone' })); await lc.next(e => e.t === 'stream-on')
+  assert.deepEqual([await sees(c), await sees(x), await bell(c)], [1, 0, false])
+  // Nobody picked: whoever watched is out, at once.
+  la.say(live({ kind: 'people', people: [] })); await lb.next(e => e.t === 'stream-off'); await lc.next(e => e.t === 'stream-off')
+  assert.deepEqual((await la.next(e => e.t === 'stream-signal' && e.data.end)).from, 'viewer-bb'); assert.deepEqual([await sees(b), await bell(b)], [0, false])
+  // Only friends can be picked.
+  la.say(live({ kind: 'people', people: [b.id, c.id, x.id] })); await settle()
+  assert.deepEqual([await sees(b), await sees(c), await sees(x)], [1, 0, 0])
+  // Not friends anymore.
+  await b.call('DELETE', `/friends/${a.id}`); assert.equal(await sees(b), 0)
+  // A shared board: joining and leaving it counts at once.
+  la.say(live({ kind: 'board', desk: d.id })); await settle(); assert.equal(await sees(c), 0)
+  await c.call('POST', '/desks/join', { code: d.code }); assert.equal((await lc.next(e => e.t === 'stream-on')).live.desk, d.id); assert.equal(await sees(c), 1)
+  await c.call('DELETE', `/desks/${d.id}/members/${c.id}`); assert.equal(await sees(c), 0)
+  // Not to a board one isn't on.
+  lc.say({ ...live({ kind: 'board', desk: d.id }), peer: 'peer-ccc-3' }); await lc.next(e => e.t === 'stream-refused')
+  await a.call('DELETE', `/desks/${d.id}/members/${a.id}`); await la.next(e => e.t === 'stream-refused'); assert.equal(await sees(a), 0)
+  assert.equal(lx.events.some(e => String(e.t).startsWith('stream')), false)
+  for (const p of [la, lb, lc, lx]) p.ws.close()
 })

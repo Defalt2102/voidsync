@@ -43,12 +43,14 @@ export function people(db: DB, hub: Hub) {
     hub.unnotify(id, `friend:${me}`)
     db.prepare('DELETE FROM friendships WHERE (requester = ?1 AND addressee = ?2) OR (requester = ?2 AND addressee = ?1)').run(me, id)
     hub.send([me, id], { t: 'social' })
+    hub.circlesChanged()
     res.status(204).end()
   })
   r.delete('/users/:id/block', (req, res) => {
     const me = req.user.id, id = idOf(req.params.id)
     db.prepare('DELETE FROM barred WHERE user_id = ? AND other = ?').run(me, id)
     hub.send([me, id], { t: 'social' })
+    hub.circlesChanged()
     res.status(204).end()
   })
   return r

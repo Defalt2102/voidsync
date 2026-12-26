@@ -3,12 +3,12 @@
  * viewer. The server only says who's live (server/stream.ts). A stream lives here, not in the block, so it goes on on other boards.
  */
 import { create } from 'zustand'
-import type { Live } from '../../../shared/types.ts'
+import type { Audience, Live } from '../../../shared/types.ts'
 import { get } from '../lib/api.ts'
 import { line, receive, stereo, type Hearing, type Signal } from '../lib/cast.ts'
 import { onLive, onReconnect, sendLive } from '../lib/live.ts'
 import { upload } from '../lib/upload.ts'
-import { deskId } from './desks.ts'
+import { deskId, desks } from './desks.ts'
 import { useSession } from './session.ts'
 import { toast } from './ui.ts'
 
@@ -24,17 +24,36 @@ export function usual(): Quality {
 }
 const remember = (q: Quality) => { try { localStorage.setItem(KEY, JSON.stringify(q)) } catch { /* private mode */ } }
 
-export interface Mine extends Quality { peer: string; stage: string; title: string; stream: MediaStream; /** Whether what's shared has sound at all. */ heard: boolean }
-export const useStreams = create<{ lives: Record<string, Live[]>; loaded: boolean; mine: Mine | null }>(() => ({ lives: {}, loaded: false, mine: null }))
+export interface Mine extends Quality { peer: string; to: Audience; title: string; stream: MediaStream; /** Whether what's shared has sound at all. */ heard: boolean }
+/** `lives` is everyone this person may watch. `who` is whom they show theirs, once they chose. `wanted`: someone whose stream was asked for from elsewhere. */
+export const useStreams = create<{ lives: Live[]; loaded: boolean; mine: Mine | null; who: Audience | null; wanted: number | null }>(() => ({ lives: [], loaded: false, mine: null, who: null, wanted: null }))
 export const canStream = () => !!navigator.mediaDevices?.getDisplayMedia && 'RTCPeerConnection' in window
-export const stageOf = (board: string | null | undefined) => { const d = deskId(board ?? undefined); return d ? `desk:${d}` : 'admins' }
+
+const WHO = () => `voidsync-stream-who-${useSession.getState().me?.id}`
+function chosen(): Audience | null {
+  try { const a = JSON.parse(localStorage.getItem(WHO()) ?? 'null'); return a && (['everyone', 'friends'].includes(a.kind) || (a.kind === 'people' && Array.isArray(a.people)) || (a.kind === 'board' && a.desk)) ? a : null } catch { return null }
+}
+/** Until someone chooses: those on the shared board they're on, or their friends. Never everyone unasked. */
+export function audienceOn(who: Audience | null, board: string | undefined): Audience {
+  const there = deskId(board)
+  if (who && (who.kind !== 'board' || desks.use.getState().all[who.desk])) return who
+  return there ? { kind: 'board', desk: there } : { kind: 'friends' }
+}
+/** Counts for the next stream, and at once for the one that's on. */
+export function setAudience(to: Audience) {
+  try { localStorage.setItem(WHO(), JSON.stringify(to)) } catch { /* private mode */ }
+  const { mine } = useStreams.getState()
+  useStreams.setState({ who: to, ...(mine && { mine: { ...mine, to } }) })
+  announce()
+}
 
 let asked = false
 export function needStreams() { if (!asked) { asked = true; void load() } }
-async function load() { try { useStreams.setState({ lives: await get<Record<string, Live[]>>('/streams'), loaded: true }) } catch { asked = false } }
+async function load() { try { useStreams.setState({ lives: await get<Live[]>('/streams'), loaded: true }) } catch { asked = false } }
 /** Said again on every new connection, so a short break doesn't end it. */
 onReconnect(() => { announce(); if (asked) void load() })
-useSession.subscribe((s, p) => { if (s.me?.id !== p.me?.id) { stopStream(); asked = false; useStreams.setState({ lives: {}, loaded: false }) } })
+useSession.subscribe((s, p) => { if (s.me?.id !== p.me?.id) { stopStream(); asked = false; useStreams.setState({ lives: [], loaded: false, who: chosen(), wanted: null }) } })
+useStreams.setState({ who: chosen() })
 
 /* ---------- Being live ---------- */
 
@@ -46,7 +65,7 @@ const video = (m = useStreams.getState().mine) => m?.stream.getVideoTracks()[0]
 /** What others read under the picture. */
 function announce() {
   const m = useStreams.getState().mine, v = video(m)?.getSettings()
-  if (m) sendLive({ t: 'stream', stage: m.stage, peer: m.peer, live: { height: Math.max(1, Math.round(v?.height ?? (m.height || 1080))), fps: m.fps, sound: m.sound && m.heard, mic: m.mic, title: m.title } })
+  if (m) sendLive({ t: 'stream', peer: m.peer, live: { to: m.to, height: Math.max(1, Math.round(v?.height ?? (m.height || 1080))), fps: m.fps, sound: m.sound && m.heard, mic: m.mic, title: m.title } })
 }
 const size = (q: Quality): MediaTrackConstraints => ({ frameRate: { ideal: q.fps, max: q.fps }, ...(q.height && { height: { max: q.height }, width: { max: Math.round(q.height * 21 / 9) } }) })
 async function choose(q: Quality): Promise<MediaStream | null> {
@@ -78,7 +97,7 @@ function take(stream: MediaStream, q: Quality) {
 const drop = (s: MediaStream) => { for (const t of s.getTracks()) { t.onended = null; t.stop() } }
 
 /** Has to come from a click. False if the person changed their mind. */
-export async function goLive(stage: string, title: string, q: Quality): Promise<boolean> {
+export async function goLive(to: Audience, title: string, q: Quality): Promise<boolean> {
   const stream = await choose(q)
   if (!stream) return false
   stopStream()
@@ -87,7 +106,7 @@ export async function goLive(stage: string, title: string, q: Quality): Promise<
   void all.resume()
   take(stream, q)
   remember(q)
-  useStreams.setState({ mine: { ...q, mic: false, peer: crypto.randomUUID(), stage, title, stream, heard: stream.getAudioTracks().length > 0 } })
+  useStreams.setState({ mine: { ...q, mic: false, peer: crypto.randomUUID(), to, title, stream, heard: stream.getAudioTracks().length > 0 } })
   eye = Object.assign(document.createElement('video'), { muted: true, srcObject: stream, playsInline: true })
   void eye.play().catch(() => {})
   announce()
@@ -101,7 +120,7 @@ export function stopStream() {
   const { mine } = useStreams.getState()
   if (!mine) return
   clearInterval(clock)
-  sendLive({ t: 'stream', stage: mine.stage, peer: mine.peer, live: null })
+  sendLive({ t: 'stream', peer: mine.peer, live: null })
   for (const l of viewers.values()) l.pc.close()
   viewers.clear()
   drop(mine.stream)
@@ -176,7 +195,7 @@ async function answer(to: number, viewer: string, s: Signal) {
   if (s.end) { viewers.get(viewer)?.pc.close(); viewers.delete(viewer); return }
   if (s.join) {
     viewers.get(viewer)?.pc.close()
-    const send = (data: Signal) => sendLive({ t: 'stream-signal', stage: m.stage, to, peer: viewer, from: m.peer, data }), l = line(send), out = new MediaStream()
+    const send = (data: Signal) => sendLive({ t: 'stream-signal', to, peer: viewer, from: m.peer, data }), l = line(send), out = new MediaStream()
     viewers.set(viewer, l)
     l.pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(l.pc.connectionState) && viewers.get(viewer) === l) { l.pc.close(); viewers.delete(viewer) } }
     l.pc.addTrack(m.stream.getVideoTracks()[0], out)
@@ -197,7 +216,7 @@ export type Seeing = Hearing | 'full'
 const watching = new Map<string, (s: Signal & { full?: true }) => void>()
 /** Watches someone, until the returned function is called. */
 export function watch(live: Live, got: (s: MediaStream) => void, told: (s: Seeing) => void) {
-  const me = crypto.randomUUID(), r = receive(data => sendLive({ t: 'stream-signal', stage: live.stage, to: live.user.id, peer: live.peer, from: me, data }), got, told)
+  const me = crypto.randomUUID(), r = receive(data => sendLive({ t: 'stream-signal', to: live.user.id, peer: live.peer, from: me, data }), got, told)
   const again = onReconnect(() => setTimeout(r.join, 800))
   const stop = () => { watching.delete(me); again(); r.stop() }
   watching.set(me, s => { if (s.full) { stop(); told('full') } else r.hear(s) })
@@ -205,9 +224,10 @@ export function watch(live: Live, got: (s: MediaStream) => void, told: (s: Seein
 }
 
 onLive(e => {
-  if (e.t === 'streams') return useStreams.setState(s => ({ lives: { ...s.lives, [e.stage]: e.lives } }))
+  if (e.t === 'stream-on') return useStreams.setState(s => ({ lives: s.lives.some(l => l.peer === e.live.peer) ? s.lives.map(l => (l.peer === e.live.peer ? e.live : l)) : [...s.lives, e.live] }))
+  if (e.t === 'stream-off') return useStreams.setState(s => ({ lives: s.lives.filter(l => l.peer !== e.peer) }))
   const { mine } = useStreams.getState()
-  if (e.t === 'stream-refused' && mine?.peer === e.peer) { stopStream(); return toast(e.elsewhere ? 'You went live somewhere else, so this stream ended.' : 'Your stream ended. There’s no Stream block for it anymore, or you can’t stream there.') }
+  if (e.t === 'stream-refused' && mine?.peer === e.peer) { stopStream(); return toast(e.elsewhere ? 'You went live somewhere else, so this stream ended.' : 'Your stream ended, as you’re not on the board it was for anymore.') }
   if (e.t !== 'stream-signal' || !e.data || typeof e.data !== 'object') return
   if (mine?.peer === e.peer) void answer(e.by, e.from, e.data as Signal).catch(() => {})
   else watching.get(e.peer)?.(e.data as Signal)

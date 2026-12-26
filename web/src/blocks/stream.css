@@ -33,4 +33,7 @@
 @media (hover: none) { .live-volume input { width: 60px; opacity: 1 } }
 .go-live { position: absolute; right: 16px; top: 16px }
 .live-form { height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; padding: 10px }
-.live-form > .row { margin-top: auto; justify-content: end }
+.live-who-may { display: grid; gap: 8px }
+.live-pick { max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px }
+/* Always in sight, however long the form gets. */
+.live-form > .row { margin-top: auto; justify-content: end; position: sticky; bottom: -10px; z-index: 2; padding: 8px 0 10px; margin-bottom: -10px; background: var(--surface) }

@@ -30,7 +30,7 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
     <div className="segmented" role="radiogroup" aria-label={label}>
       {options.map(([v, text]) => (
         <button key={v} type="button" role="radio" aria-checked={v === value} onClick={() => onChange(v)}>
-          {v === value && <motion.span layoutId={`seg-${id}`} className="seg-thumb" transition={spring} />}
+          {v === value && <motion.span layoutId={`seg-${id}`} layoutDependency={value} className="seg-thumb" transition={spring} />}
           <span>{text}</span>
         </button>
       ))}

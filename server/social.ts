@@ -144,6 +144,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
 
   /** Someone said yes to a request of `other`. */
   function befriended(me: number, other: number) {
+    hub.circlesChanged()
     hub.unnotify(me, `friend:${other}`)
     hub.notify([other], { key: `friend:${me}`, kind: 'friend', by: me, go: 'friends' })
   }
@@ -180,6 +181,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     db.prepare('DELETE FROM friendships WHERE (requester = ? AND addressee = ?) OR (requester = ? AND addressee = ?)').run(me, other, other, me)
     hub.unnotify(me, `friend:${other}`); hub.unnotify(other, `friend:${me}`)
     hub.send([me, other], { t: 'social' })
+    hub.circlesChanged()
     res.status(204).end()
   })
 
