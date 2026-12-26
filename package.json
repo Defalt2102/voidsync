@@ -1,6 +1,6 @@
 {
   "name": "voidsync",
-  "version": "1.83.0",
+  "version": "1.84.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -43,5 +43,8 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "zustand": "^5.1.0"
+  },
+  "optionalDependencies": {
+    "sharp": "^0.35.6"
   }
 }

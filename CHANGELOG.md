@@ -1,5 +1,17 @@
 # Patch notes
 
+## 1.84.0 (December 26, 2026)
+<!-- tags: Send from Discord, Linked channels, Faster pictures -->
+
+### Discord
+- **Send messages from Discord to VoidSync.** Right-click one there (on a phone, hold it), choose Apps, then “Send to VoidSync”, and pick a chat, your notes or a folder. Only you see that, and there’s an Undo button for chats
+- **Add it once to your Discord account,** in your profile under Settings, Connections. It then works on every server and in private chats. VoidSync gets just the message you pick
+- **A group can share a channel on Discord.** Messages, pictures, replies, edits and deleted messages show up in both places right away. An admin sets it up, and a line above the chat always tells you
+- **What happens with your Discord data** now says all of this too, in the same place
+
+### Chat
+- **Pictures load as small previews,** so chats open faster and use less memory, older messages included. Click one to see it in full quality
+
 ## 1.83.0 (December 26, 2026)
 <!-- tags: Right-click to send, Last 4 chats, Undo sending -->
 

@@ -21,6 +21,13 @@ const OPEN: [string, RegExp][] = [
   ['POST', /^\/uploads$/], ['PUT', /^\/uploads\/[\da-f]{32}\/\d+$/], ['POST', /^\/conversations\/\d+\/files$/],
 ]
 
+/** The chats someone can write in, newest first. */
+export const latestChats = (db: DB, me: number, most: number) => db.prepare(`
+      SELECT c.id, coalesce(nullif(n.nick, ''), u.display_name, c.name) name FROM members m JOIN conversations c ON c.id = m.conversation_id
+        LEFT JOIN members o ON c.type = 'dm' AND o.conversation_id = c.id AND o.user_id != ?1 LEFT JOIN users u ON u.id = o.user_id LEFT JOIN notes n ON n.user_id = ?1 AND n.other = u.id
+      WHERE m.user_id = ?1 AND c.desk_id IS NULL AND (c.type != 'dm' OR EXISTS (SELECT 1 FROM friendships WHERE accepted = 1 AND ((requester = ?1 AND addressee = u.id) OR (requester = u.id AND addressee = ?1))))
+      ORDER BY coalesce((SELECT max(id) FROM messages WHERE conversation_id = c.id), 0) DESC, c.id DESC LIMIT ?2`).all(me, most) as unknown as { id: number; name: string }[]
+
 export function couriers(db: DB, hub: Hub, uploads: Router) {
   db.exec(`CREATE TABLE IF NOT EXISTS couriers (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -56,14 +63,7 @@ export function couriers(db: DB, hub: Hub, uploads: Router) {
   const carry = Router(), limit = rateLimiter(20, 60_000, 'That’s a lot at once. Wait a moment and try again.')
   /** What went out this way lately, for taking it back. */
   const lately = new Map<number, { chat: number; user: number; at: number }>()
-  carry.get('/carry', (req, res) => {
-    const me = req.user.id
-    res.json({ chats: db.prepare(`
-      SELECT c.id, coalesce(nullif(n.nick, ''), u.display_name, c.name) name FROM members m JOIN conversations c ON c.id = m.conversation_id
-        LEFT JOIN members o ON c.type = 'dm' AND o.conversation_id = c.id AND o.user_id != ?1 LEFT JOIN users u ON u.id = o.user_id LEFT JOIN notes n ON n.user_id = ?1 AND n.other = u.id
-      WHERE m.user_id = ?1 AND c.desk_id IS NULL AND (c.type != 'dm' OR EXISTS (SELECT 1 FROM friendships WHERE accepted = 1 AND ((requester = ?1 AND addressee = u.id) OR (requester = u.id AND addressee = ?1))))
-      ORDER BY coalesce((SELECT max(id) FROM messages WHERE conversation_id = c.id), 0) DESC, c.id DESC LIMIT ${SHOWN}`).all(me) })
-  })
+  carry.get('/carry', (req, res) => { res.json({ chats: latestChats(db, req.user.id, SHOWN) }) })
   // Either files that were uploaded for this chat, or an address. No words, so a key that got lost can't speak for anyone.
   const cargo = z.union([
     z.object({ files: z.array(z.string().regex(/^[\da-f]{32}$/)).min(1).max(MAX_STACK), explicit: z.boolean().default(false) }),

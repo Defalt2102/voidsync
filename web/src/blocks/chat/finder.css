@@ -32,3 +32,10 @@
 .badge.quiet { background: var(--raised); color: var(--dim) }
 .chat-row .person > svg { flex: none; color: var(--dim) }
 @container (max-width: 400px) { .thread > header .star { display: none } }
+/* A group that's linked with a Discord channel says so all the time. */
+.thread > .linked { flex: none; display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 13px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--dim) }
+.thread > .linked svg { flex: none; color: var(--accent) }
+.thread > .linked b { color: var(--ink); font-weight: 600 }
+.thread > .linked.bad, .thread > .linked.bad svg { color: var(--bad) }
+.msg .by .from { font-style: normal; font-weight: 500; font-size: 10px; padding: 0 5px; border-radius: 5px; border: 1px solid var(--line); color: var(--dim) }
+.link-discord select { flex: 1; min-width: 0 }

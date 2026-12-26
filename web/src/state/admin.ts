@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AdminView, Pages } from '../../../shared/types.ts'
+import type { AdminView, DiscordView, Pages } from '../../../shared/types.ts'
 import { api, get } from '../lib/api.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
 
@@ -35,5 +35,11 @@ export async function makeIssues() {
 export const checkIssues = () => api('POST', '/admin/issues/check')
 export const dropIssues = () => api('DELETE', '/admin/issues')
 export const sendOlder = () => api('POST', '/admin/suggestions/issues')
+/** What the Discord bot can see and do, and which chats are linked. Kept up to date by the same event as the rest. */
+export const useDiscord = create<{ view?: DiscordView }>(() => ({}))
+let asked = false
+export async function loadDiscord() { asked = true; useDiscord.setState({ view: await get<DiscordView>('/admin/discord') }) }
+onLive(e => { if (asked && e.t === 'admin') loadDiscord().catch(() => {}) })
+onReconnect(() => { if (asked) loadDiscord().catch(() => {}) })
 export const setYoutube = (key: string | null) => api('PUT', '/admin/youtube', { key })
 export const maintain = (on: boolean, message?: string) => api('PUT', '/admin/maintenance', { on, message })

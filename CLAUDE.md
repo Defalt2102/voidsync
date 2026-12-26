@@ -12,6 +12,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Feed parameters, poll intervals | `sources/index.ts` |
 | How the browser loads feeds, images | `web/src/lib/feeds.ts`, `remoteImage.ts` |
 | Pictures in blocks: which size, letting go of what's far away (`useThumb`: give its `ref` to an `img` that keeps its size) / how long feeds stay | `web/src/lib/thumb.ts`, `fit.ts` / `web/src/lib/fewer.ts` (both tested in `test/thumbs.test.ts`) |
+| Small copies of uploaded pictures (needs the optional package `sharp`) / which size the browser asks for | `server/previews.ts` / `web/src/lib/fit.ts` |
 | Light mode, for this device only: ask `worn` for the look that's really on, not `look` | `worn`, `setLight` in `web/src/state/session.ts`, `web/public/theme.js` |
 | Going around geo-blocks (server / client) | `server/relay.ts` / `web/src/lib/relay.ts` |
 | Browser extension / the page's side of it | `extension/` / `web/src/lib/companion.ts` |
@@ -145,7 +146,10 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Which links the streams block takes / live checks | `web/src/lib/channels.ts` / `sources/streams.ts` |
 | Profile picture: cropping, earlier ones | `web/src/components/AvatarCrop.tsx`, `ProfilePicture.tsx`, `web/src/lib/crop.ts` |
 | Stored files, avatars / favourite GIFs / sending big files in pieces (`PIECE`, proxies refuse more than 1 MB) | `server/files.ts` / `server/gifs.ts` / `/uploads` in `server/files.ts`, `inPieces` in `web/src/lib/upload.ts` |
-| Emotes from Discord servers (server / client) | `server/emotes.ts` (bot connection), `shared/emotes.ts` (how they're written) / `web/src/state/emotes.ts`, `web/src/components/Emote.tsx` |
+| The Discord bot's one connection and its requests: listen or ask there, never open another | `server/gateway.ts` |
+| Groups linked with a Discord channel: both directions, linking (tested in `test/bridge.test.ts`) / reading Discord's messages and files / who wrote it (`outside` in a message; people without an account stand behind `elsewhere`) / choosing the channel | `server/bridge.ts` / `server/fromdiscord.ts` / `server/users.ts`, `hub.bring` in `server/social.ts` / `chat/LinkDiscord.tsx`, `DiscordBot` in `web/src/components/Admin.tsx` |
+| “Send to VoidSync” in Discord's own menu | `server/discordmenu.ts` |
+| Emotes from Discord servers (server / client) | `server/emotes.ts`, `shared/emotes.ts` (how they're written) / `web/src/state/emotes.ts`, `web/src/components/Emote.tsx` |
 | Discord Bot Connection (`bot`): posting, schedule, token / the arrow's `folder`, which is what it posts from / the block | `server/discordbot.ts` (`voidsync.png` is the icon in the embed) / `shared/bots.ts`, `connect` in `web/src/state/arrows.ts` / `web/src/blocks/bot.tsx`, `web/src/state/bots.ts` |
 | The Windows program's new versions: getting them from GitHub with an admin's token, handing them out, telling the programs (`desktop` event) / the admin's part / downloading it | `server/desktop.ts` / `WindowsProgram` in `web/src/components/Admin.tsx` / `ForWindows` in `web/src/components/GetApp.tsx` |
 | Which blocks someone may add here | `offered` in `web/src/state/board.ts` |
@@ -184,7 +188,7 @@ Read only the files for the part you're changing. UI text is English, plain and 
 - The server runs TypeScript without a build step: no enums, no parameter properties, `.ts` in imports, `import type` for types.
 - Danbooru answers 403 to pictures inside other sites unless the referer is its own. Only the companion can set that, so without it `useWalled` (`remoteImage.ts`) explains instead of showing holes.
 - KLIPY is called from the browser only, never through the server or a cache. Its terms require it.
-- The server never fetches an address supplied by a user, except images and videos on `i.pximg.net`, `cdn.donmai.us` and `img*.gelbooru.com` (`server/image.ts`), the few fixed addresses in `server/relay.ts`, calendars at Google, iCloud and Outlook (`calendarAt` in `shared/calendars.ts`, never following on to elsewhere), what Epic gives away and Steam's public pages (`server/outside.ts`), the browser makers' push services (`SERVICES` in `server/push.ts`), Discord's API, radio stations that the public directory lists (`server/stations.ts`: public addresses only, checked after resolving the name and after each redirect, and nothing but sound), and this project's own releases and issues at `api.github.com` (`server/desktop.ts`, `server/issues.ts`). Bot tokens and those for GitHub stay in the database and never reach a browser. The relay never gets a key, cookie or sign-in.
+- The server never fetches an address supplied by a user, except images and videos on `i.pximg.net`, `cdn.donmai.us` and `img*.gelbooru.com` (`server/image.ts`), the few fixed addresses in `server/relay.ts`, calendars at Google, iCloud and Outlook (`calendarAt` in `shared/calendars.ts`, never following on to elsewhere), what Epic gives away and Steam's public pages (`server/outside.ts`), the browser makers' push services (`SERVICES` in `server/push.ts`), Discord's API and, for messages people send over or that are written in a linked channel, attachments at `cdn.discordapp.com` (`server/fromdiscord.ts`), radio stations that the public directory lists (`server/stations.ts`: public addresses only, checked after resolving the name and after each redirect, and nothing but sound), and this project's own releases and issues at `api.github.com` (`server/desktop.ts`, `server/issues.ts`). Bot tokens and those for GitHub stay in the database and never reach a browser. The relay never gets a key, cookie or sign-in.
 
 Check with `npm run typecheck`, `npm test`, `npm run build`. `npm run demo` runs without outside sources.
 

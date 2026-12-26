@@ -1,6 +1,6 @@
 import { Fragment, memo, useState, type MouseEvent, type ReactNode } from 'react'
 import { Ellipsis, Pencil, Pin, PinOff, Reply, SmilePlus, Trash2 } from 'lucide-react'
-import type { Message as Msg, User } from '../../../../shared/types.ts'
+import type { Message as Msg, Outsider, User } from '../../../../shared/types.ts'
 import { EVERYONE, mentionPattern } from '../../../../shared/mentions.ts'
 import { inWords } from '../../../../shared/emotes.ts'
 import { withEmotes } from '../../components/Emote.tsx'
@@ -41,11 +41,12 @@ export const Message = memo(function Message({ m, owner, lead, group, people, re
   const me = useSession(s => s.me!.id), mine = m.userId === me
   const [sure, setSure] = useState(false), online = useOnline(m.userId)
   const { posts, rest } = splitPosts(m.body)
-  const who = people.get(m.userId) ?? former
-  const nameOf = (id: number) => (id === me ? 'You' : people.get(id)?.displayName ?? former.displayName)
+  // People who only wrote on Discord have no profile here.
+  const known = people.get(m.userId), who = known ?? (m.outside ? { displayName: m.outside.name, hue: 275, avatar: m.outside.avatar } : former)
+  const nameOf = (id: number, outside?: Outsider) => (id === me ? 'You' : people.get(id)?.displayName ?? outside?.name ?? former.displayName)
   // Keeps the cursor in the message box.
   const stay = (e: MouseEvent) => e.preventDefault()
-  const more = (song = false): Section[] => [[song && radioItem(m.body), !readOnly && mine && (!!m.body || !!m.attachment) && m.attachment?.kind !== 'poll' && { label: 'Edit message', icon: Pencil, run: () => on.edit(m) },
+  const more = (song = false): Section[] => [[song && radioItem(m.body), !readOnly && mine && !m.outside && (!!m.body || !!m.attachment) && m.attachment?.kind !== 'poll' && { label: 'Edit message', icon: Pencil, run: () => on.edit(m) },
     !readOnly && { label: m.pinned ? 'Unpin message' : 'Pin message', icon: m.pinned ? PinOff : Pin, run: () => pinMessage(m, !m.pinned) },
     !!m.body && copyItem('Copy message', inWords(m.body)), (mine || owner) && { label: 'Delete message', icon: Trash2, danger: true, run: () => setSure(true) }]]
   const blocked = useSocial(s => s.blocked.some(b => b.id === m.userId)), [shown, setShown] = useState(false)
@@ -63,17 +64,17 @@ export const Message = memo(function Message({ m, owner, lead, group, people, re
         offer(e, [!readOnly && { label: 'Reply', icon: Reply, run: () => on.reply(m) }, !readOnly && { label: 'Add a reaction', icon: SmilePlus, run: () => on.pick(m, at) }, radioItem(m.body), ...more()[0]])
       }}>
       {!mine && group && (lead ? <button type="button" className="face-btn" aria-label={`Profile of ${who.displayName}`} disabled={!('id' in who)} onClick={e => 'id' in who && showCard(who, e.currentTarget)}><Avatar user={who} online={people.has(m.userId) ? online : undefined} size={26} /></button> : <i className="pad-avatar" />)}
-      <div className="bubble">{lead ? <small className="by" style={{ '--h': who.hue } as any}>{!mine && group && <b>{who.displayName}</b>}{time}</small> : <span className="later">{time}</span>}
-        {m.reply && <button type="button" className="quote" title="Go to this message" onClick={() => on.jump(m.reply!.id)}><b>{nameOf(m.reply.userId)}</b><span>{gist(m.reply)}</span></button>}
+      <div className="bubble">{lead ? <small className="by" style={{ '--h': who.hue } as any}>{!mine && group && <b>{who.displayName}</b>}{m.outside && <i className="from" title="Written on Discord">Discord</i>}{time}</small> : <span className="later">{time}</span>}
+        {m.reply && <button type="button" className="quote" title="Go to this message" onClick={() => on.jump(m.reply!.id)}><b>{nameOf(m.reply.userId, m.reply.outside)}</b><span>{gist(m.reply)}</span></button>}
         {rest && <p className={onlyEmotes(rest) ? 'big' : ''}>{linkify(rest, m.mentions.flatMap(id => people.get(id) ?? []), me, m.everyone)}{m.edited && <small className="edited">edited</small>}</p>}
         {posts.map(p => <PostCard key={p.id} post={p} />)}
         {m.attachment?.kind === 'poll' && <Poll m={m} a={m.attachment} people={people} readOnly={readOnly} />}
         {m.attachment && <Attachment a={m.attachment} mine={mine} onShow={() => look(n => n + 1)} />}
         {(m.reactions.length > 0 || post) && <div className="reactions">{m.reactions.map(r => {
-          const names = several(r.users.map(nameOf))
+          const names = several(r.users.map(u => nameOf(u)))
           return <button key={r.emoji} type="button" disabled={readOnly} aria-pressed={r.users.includes(me)} {...hinting(() => <Reacted chat={m.conversationId} id={m.id} emoji={r.emoji} people={people} />)} aria-label={`${inWords(r.emoji)} from ${names}`} onMouseDown={stay} onClick={() => void react(m, r.emoji)}>{withEmotes(r.emoji)}<b key={r.users.length}>{r.users.length}</b></button>
         })}{post && <span className="acts">{!readOnly && add}{m.attachment && <MediaActions a={m.attachment} mine={mine} />}{(!readOnly || mine) && also}</span>}</div>}
-        {sure && <div className="sure" role="alert"><span>Delete it for everyone?</span><button type="button" className="btn danger" autoFocus onClick={() => { setSure(false); void deleteMessage(m) }}>Delete</button><button type="button" className="btn" onClick={() => setSure(false)}>Keep</button></div>}
+        {sure && <div className="sure" role="alert"><span>{m.outside ? 'Delete it here for everyone? It stays on Discord.' : 'Delete it for everyone?'}</span><button type="button" className="btn danger" autoFocus onClick={() => { setSure(false); void deleteMessage(m) }}>Delete</button><button type="button" className="btn" onClick={() => setSure(false)}>Keep</button></div>}
         {!sure && !post && (!readOnly || mine) && <div className="tools">
           {!readOnly && add}{also}
         </div>}

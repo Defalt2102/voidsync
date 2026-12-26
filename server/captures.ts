@@ -9,16 +9,20 @@ import type { Capture } from '../shared/types.ts'
 
 const MAX_EACH = 500
 const text = z.string().trim().min(1, 'Write something first.').max(4000, 'Keep it under 4,000 characters.')
+export function jot(db: DB, hub: Hub, me: number, text: string, then?: number) {
+  const at = Math.min(then ?? Infinity, Date.now())
+  if ((db.prepare('SELECT count(*) n FROM captures WHERE user_id = ?').get(me) as any).n >= MAX_EACH) throw new HttpError(400, `${MAX_EACH} notes are waiting already. Drag some away first.`)
+  const capture: Capture = { id: Number(db.prepare('INSERT INTO captures (user_id, text, at) VALUES (?, ?, ?)').run(me, text, at).lastInsertRowid), text, at }
+  hub.send([me], { t: 'capture', capture })
+  return capture
+}
 export function captures(db: DB, hub: Hub) {
   const r = Router()
   r.get('/captures', (req, res) => { res.json(db.prepare('SELECT id, text, at FROM captures WHERE user_id = ? ORDER BY at DESC, id DESC').all(req.user.id)) })
   r.post('/captures', (req, res) => {
     // `at` is for putting one back.
-    const p = parse(z.object({ text, at: z.number().int().positive().optional() }), req.body), me = req.user.id, at = Math.min(p.at ?? Infinity, Date.now())
-    if ((db.prepare('SELECT count(*) n FROM captures WHERE user_id = ?').get(me) as any).n >= MAX_EACH) throw new HttpError(400, `${MAX_EACH} notes are waiting already. Drag some away first.`)
-    const capture: Capture = { id: Number(db.prepare('INSERT INTO captures (user_id, text, at) VALUES (?, ?, ?)').run(me, p.text, at).lastInsertRowid), text: p.text, at }
-    hub.send([me], { t: 'capture', capture })
-    res.status(201).json(capture)
+    const p = parse(z.object({ text, at: z.number().int().positive().optional() }), req.body)
+    res.status(201).json(jot(db, hub, req.user.id, p.text, p.at))
   })
   r.put('/captures/:id', (req, res) => {
     const p = parse(z.object({ text }), req.body), id = idOf(req.params.id), me = req.user.id

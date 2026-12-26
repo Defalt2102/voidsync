@@ -1,6 +1,6 @@
 /** Behind the member count: who's in a chat, and for groups, adding people, the code, and what only the owner can do. */
 import { useState } from 'react'
-import { Copy, Crown, Ellipsis, LogOut, Pencil, RefreshCw, UserPlus, UserMinus } from 'lucide-react'
+import { Copy, Crown, Ellipsis, Link2, LogOut, Pencil, RefreshCw, Unlink2, UserPlus, UserMinus } from 'lucide-react'
 import type { Conversation, User } from '../../../../shared/types.ts'
 import { showCard } from '../../components/ProfileCard.tsx'
 import { Avatar, IconButton, Toggle } from '../../components/ui.tsx'
@@ -11,10 +11,11 @@ import { copyText } from '../../lib/save.ts'
 import { useSession } from '../../state/session.ts'
 import { useSocial } from '../../state/social.ts'
 import { toast } from '../../state/ui.ts'
+import { LinkDiscord } from './LinkDiscord.tsx'
 import { PickFriends } from './PickFriends.tsx'
 import { Seek } from './Seek.tsx'
 
-type Part = 'add' | 'rename' | 'leave' | { remove: User } | { crown: User }
+type Part = 'add' | 'rename' | 'discord' | 'unlink' | 'leave' | { remove: User } | { crown: User }
 export function GroupInfo({ chat, onLeft }: { chat: Conversation; onLeft: () => void }) {
   const me = useSession(s => s.me)!
   const all = useSocial(s => s.friends), online = useSocial(s => s.online)
@@ -39,11 +40,15 @@ export function GroupInfo({ chat, onLeft }: { chat: Conversation; onLeft: () => 
       {group && <div className="row wrap">
         {mayAdd && <button type="button" className={`btn ${part === 'add' ? 'on' : ''}`} aria-expanded={part === 'add'} onClick={() => open('add')}><UserPlus size={15} />Add people</button>}
         {mine && <button type="button" className="btn" aria-expanded={part === 'rename'} onClick={() => open('rename')}><Pencil size={14} />Rename</button>}
+        {me.admin && !chat.discord && <button type="button" className="btn" aria-expanded={part === 'discord'} onClick={() => open('discord')}><Link2 size={14} />Link to Discord</button>}
+        {chat.discord && (me.admin || mine) && <button type="button" className="btn" onClick={() => open('unlink')}><Unlink2 size={14} />Unlink Discord</button>}
         <button type="button" className="btn" onClick={() => open('leave')}><LogOut size={14} />Leave</button>
       </div>}
       {part === 'leave' && ask(mine && chat.members.length > 1 ? 'Leave this group? It goes to whoever has been here longest. To choose, make someone else the owner first.' : 'Leave this group? You need a new invitation to come back.', 'Leave', () => void run(api('POST', `${path}/leave`), onLeft))}
       {part && typeof part === 'object' && ('remove' in part ? ask(`Remove ${part.remove.displayName} from the group?${chat.code ? ' The code changes too, so they can’t come back with it.' : ''}`, 'Remove', () => void run(api('DELETE', `${path}/members/${part.remove.id}`), done))
         : ask(`Make ${part.crown.displayName} the owner? You stay in the group as a member.`, 'Make owner', () => void run(api('PATCH', path, { owner: part.crown.id }), done)))}
+      {part === 'unlink' && ask(`Stop sharing this chat with #${chat.discord?.channel}? Messages that are here or on Discord stay.`, 'Unlink', () => void run(api('DELETE', `${path}/discord`), done))}
+      {part === 'discord' && <LinkDiscord chat={chat} onDone={done} />}
       {part === 'rename' && <form className="row" onSubmit={e => { e.preventDefault(); void run(api('PATCH', path, { name }), done) }}>
         <input autoFocus value={name} maxLength={50} aria-label="Group name" onChange={e => setName(e.target.value)} /><button className="btn primary" disabled={!name.trim() || name.trim() === chat.name}>Save</button></form>}
       {part === 'add' && mayAdd && <div className="adding">

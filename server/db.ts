@@ -308,7 +308,7 @@ export function openDb(path: string): DB {
     for (const [name, type] of Object.entries(columns)) if (!has.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
   }
   add('users', { birthday: 'TEXT', progress: 'INTEGER NOT NULL DEFAULT 1', look: 'TEXT', accent: 'INTEGER NOT NULL DEFAULT 300', admin: 'INTEGER NOT NULL DEFAULT 0', locked: 'INTEGER NOT NULL DEFAULT 0', must_change: 'INTEGER NOT NULL DEFAULT 0', receipts: 'INTEGER NOT NULL DEFAULT 1', mode: "TEXT NOT NULL DEFAULT 'on'", status: "TEXT NOT NULL DEFAULT ''", bio: "TEXT NOT NULL DEFAULT ''", watching: 'INTEGER NOT NULL DEFAULT 0', shares: "TEXT NOT NULL DEFAULT ''", explicit: 'INTEGER NOT NULL DEFAULT 0', seen_version: 'TEXT', avatar: 'TEXT', discord_id: 'TEXT', discord_name: 'TEXT', discord_banner: 'TEXT', discord_avatar: 'TEXT', discord_offered: 'INTEGER NOT NULL DEFAULT 0', discord_accent: 'INTEGER', discord_refresh: 'TEXT', discord_synced: 'INTEGER', /* Whether Discord lets us read their friends list. */ discord_friends: 'INTEGER NOT NULL DEFAULT 0' })
-  add('messages', { attachment: 'TEXT', reply_to: 'INTEGER', mentions: 'TEXT', everyone: 'INTEGER', edited: 'INTEGER', pinned: 'INTEGER' })
+  add('messages', { attachment: 'TEXT', reply_to: 'INTEGER', mentions: 'TEXT', everyone: 'INTEGER', edited: 'INTEGER', pinned: 'INTEGER', /* Written on Discord, see bridge.ts: by whom, as JSON. */ outside: 'TEXT' })
   add('saves', { folder: 'INTEGER REFERENCES folders(id) ON DELETE SET NULL' })
   add('folders', { sfw: 'INTEGER NOT NULL DEFAULT 0' })
   add('albums', { sfw: 'INTEGER NOT NULL DEFAULT 0' })

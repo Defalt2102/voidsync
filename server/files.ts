@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { copyFileSync, createWriteStream, linkSync, mkdirSync } from 'node:fs'
 import { open, readdir, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { Transform } from 'node:stream'
+import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { Router, type Request, type Response } from 'express'
 import { z } from 'zod'
@@ -11,6 +11,7 @@ import type { DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
 import { idOf, jointFor, jointPeople } from './joint.ts'
 import { memberIds } from './hub.ts'
+import { dropPreviews, preview, SIDES } from './previews.ts'
 import { findUser, toMe } from './users.ts'
 import { HEAD, PIECE, shareable, sniff, sniffSound } from '../shared/media.ts'
 import type { Attachment, Me } from '../shared/types.ts'
@@ -28,7 +29,7 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   const limit = rateLimiter(60, 10 * 60_000, 'That’s a lot of uploads. Wait a few minutes and try again.')
   /** People drop whole folders into a gallery. */
   const limitPics = rateLimiter(1200, 10 * 60_000, 'That’s a lot of pictures. Wait a few minutes and try again.')
-  const drop = async (id: string) => { db.prepare('DELETE FROM files WHERE id = ?').run(id); await rm(join(dir, id), { force: true }) }
+  const drop = async (id: string) => { db.prepare('DELETE FROM files WHERE id = ?').run(id); await rm(join(dir, id), { force: true }); await dropPreviews(join(dir, id)) }
 
   /** Files arriving in pieces, in any order. Forgotten after an hour without news. */
   const arriving = new Map<string, { user: number; size: number; got: Set<number>; seen: number }>()
@@ -113,6 +114,25 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     }
   }
 
+  /** Keeps something Discord sent, for someone's chat or collection. Null if it isn't a picture or video, or too much. */
+  async function bring(body: ReadableStream<Uint8Array>, o: { user: number; conversation: number | null; role?: 'saved'; w: number; h: number }): Promise<{ id: string; type: string } | null> {
+    const id = randomBytes(16).toString('hex'), path = join(dir, id), max = Math.min(maxUpload(), QUOTA - used(o.user))
+    let size = 0, head = Buffer.alloc(0)
+    try {
+      await pipeline(Readable.fromWeb(body as any), new Transform({
+        transform(chunk: Buffer, _enc, done) {
+          size += chunk.length
+          if (head.length < HEAD) head = Buffer.concat([head, chunk.subarray(0, HEAD)])
+          done(size > max ? tooBig(max) : null, chunk)
+        },
+      }), createWriteStream(path, { flags: 'wx' }))
+      const type = sniff(head)
+      if (!shareable(type) || !/^(image|video)\//.test(type)) throw new HttpError(415, 'Not a picture or video.')
+      db.prepare('INSERT INTO files (id, user_id, conversation_id, role, used, type, size, w, h, created) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?)').run(id, o.user, o.conversation, o.role ?? null, type, size, o.w, o.h, Date.now())
+      return { id, type }
+    } catch { await rm(path, { force: true }); return null }
+  }
+
   r.post('/conversations/:id/files', async (req, res) => {
     const id = parse(z.coerce.number().int().positive(), req.params.id)
     if (!memberIds(db, id).includes(req.user.id)) throw new HttpError(404, 'That chat doesn’t exist, or you’re not in it.')
@@ -159,6 +179,16 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     const id = parse(z.string().regex(/^[0-9a-f]{32}$/), req.params.id)
     if (!sees(id, req.user.id)) throw new HttpError(404, 'That file isn’t available.')
     give(id, res)
+  })
+
+  /** The same, no larger than it's shown. */
+  r.get('/files/:id/small/:side', async (req, res) => {
+    const id = parse(z.string().regex(/^[0-9a-f]{32}$/), req.params.id), side = Number(req.params.side)
+    if (!SIDES.includes(side) || !sees(id, req.user.id)) throw new HttpError(404, 'That file isn’t available.')
+    const { type } = db.prepare('SELECT type FROM files WHERE id = ?').get(id) as any, path = await preview(join(dir, id), type, side)
+    if (path === join(dir, id)) return give(id, res)
+    res.set({ 'Content-Type': 'image/webp', 'Cache-Control': 'private, max-age=31536000, immutable' })
+    res.sendFile(path, { cacheControl: false, dotfiles: 'allow' }, () => {})
   })
 
   const past = (userId: number) => (db.prepare('SELECT f.id FROM files f JOIN users u ON u.id = f.user_id WHERE f.user_id = ? AND f.conversation_id IS NULL AND f.gallery_id IS NULL AND f.room_id IS NULL AND f.role IS NULL AND f.used = 1 AND f.id IS NOT u.avatar ORDER BY f.created DESC').all(userId) as any[]).map(f => f.id as string)
@@ -213,7 +243,7 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     db.prepare("DELETE FROM files WHERE role = 'sticker' AND created < ? AND NOT EXISTS (SELECT 1 FROM stickers WHERE id = files.id AND gone = 0) AND NOT EXISTS (SELECT 1 FROM messages WHERE attachment LIKE '{\"kind\":\"sticker\"%' AND instr(attachment, files.id)) AND NOT EXISTS (SELECT 1 FROM room_notes WHERE attachment LIKE '{\"kind\":\"sticker\"%' AND instr(attachment, files.id))").run(Date.now() - DAY)
     const keep = new Set((db.prepare('SELECT id FROM files').all() as any[]).map(f => f.id))
     for (const name of await readdir(dir)) {
-      if (keep.has(name) || !/^[0-9a-f]{32}$/.test(name)) continue
+      if (keep.has(name.slice(0, 32)) || !/^[0-9a-f]{32}(\.\d+(\.part)?)?$/.test(name)) continue
       // An upload in progress has no row yet.
       const s = await stat(join(dir, name)).catch(() => null)
       if (s && s.mtimeMs < Date.now() - DAY) await rm(join(dir, name), { force: true })
@@ -264,5 +294,5 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     db.prepare('UPDATE files SET used = 1 WHERE id = ?').run(id)
     return id
   }
-  return { router: r, give, save, claim, claimForRoom, keepSound, release, keep, letGo, again, collect }
+  return { router: r, give, save, bring, pathOf, drop, claim, claimForRoom, keepSound, release, keep, letGo, again, collect }
 }

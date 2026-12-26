@@ -152,6 +152,15 @@ export function board(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof files>, 
     hub.send([req.user.id], { t: 'save', key: a.key, art: a })
     res.status(204).end()
   })
+  hub.collect = (me, a, folder) => {
+    if ((db.prepare('SELECT count(*) n FROM saves WHERE user_id = ?').get(me) as any).n >= 2000) throw new HttpError(400, 'Your collection is full (2,000 artworks). Remove some first.')
+    const file = `/api/files/${a.file}`, art: SavedArt = { key: `own:${a.file}`, source: 'own', title: a.title.slice(0, 500), artist: a.by.slice(0, 200), artistKey: '', tags: [], thumb: file, full: file, url: a.url, w: a.w, h: a.h, createdAt: new Date().toISOString(), explicit: a.explicit }
+    const into = folder && db.prepare('SELECT 1 FROM folders WHERE id = ? AND user_id = ? AND sfw = 0').get(folder, me) ? folder : null
+    db.prepare('UPDATE files SET used = 1 WHERE id = ? AND user_id = ?').run(a.file, me)
+    db.prepare('INSERT INTO saves (user_id, key, data, created, folder) VALUES (?, ?, ?, ?, ?)').run(me, art.key, JSON.stringify(art), Date.now(), into)
+    hub.send([me], { t: 'save', key: art.key, art })
+    if (into) hub.send([me], { t: 'place', key: art.key, folder: into })
+  }
   /** When each was saved, for the statistics. */
   r.get('/saves/dates', (req, res) => {
     const rows = db.prepare('SELECT key, created FROM saves WHERE user_id = ?').all(req.user.id) as any[]

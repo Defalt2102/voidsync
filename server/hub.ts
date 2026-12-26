@@ -1,7 +1,7 @@
 /** WebSocket hub: every live update to a browser goes through here. */
 import type { IncomingMessage, Server } from 'node:http'
 import { WebSocketServer, type WebSocket } from 'ws'
-import type { Activity, Attachment, Block, ClientEvent, Message, ServerEvent, Share, Suggestion, Watching } from '../shared/types.ts'
+import type { Activity, Attachment, Block, ClientEvent, Linked, Message, Outsider, ServerEvent, Share, Suggestion, User, Watching } from '../shared/types.ts'
 import { sessionFrom } from './auth.ts'
 import type { DB } from './db.ts'
 import { sameOrigin } from './http.ts'
@@ -53,6 +53,18 @@ export class Hub {
   say: (conversation: number, userId: number, body: string, pictures?: { files: string[]; explicit: boolean }) => Message = () => { throw new Error('No chats here.') }
   /** Takes a message back for everyone, for whoever may delete it. */
   unsay: (conversation: number, message: number, userId: number) => void = () => {}
+  /** For what's written elsewhere: a message by someone here or, without `userId`, an outsider. Changing one, and deleting one without asking who wants it. */
+  bring: (conversation: number, m: { userId: number | null; outside: Outsider; body: string; attachment: Attachment | null; replyTo?: number }) => Message | null = () => null
+  rewrite: (message: number, body: string) => void = () => {}
+  erase: (message: number) => void = () => {}
+  /** Set by bridge.ts. Hears of messages people wrote, changed and are about to delete. */
+  wrote: (conversation: number, message: Message, from: User) => void = () => {}
+  rewrote: (message: Message) => void = () => {}
+  erasing: (message: number) => void = () => {}
+  /** The Discord channel a chat is linked with. */
+  linked: (conversation: number) => Linked | undefined = () => undefined
+  /** Set by board.ts. Puts a picture into someone's collection. Its file is theirs already. */
+  collect: (userId: number, a: { file: string; w: number; h: number; title: string; by: string; url: string; explicit: boolean }, folder: number | null) => void = () => {}
   addPicture: (owner: number, block: Block, desk: number | null, id: string, by: number, a: Extract<Attachment, { kind: 'image' | 'video' | 'art' }>) => void = () => {}
   addEntry: (list: number, id: string, text: string) => void = () => {}
   /** Set by seeing.ts. Who has something shared in view. */

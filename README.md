@@ -101,6 +101,8 @@ Both are optional and set up once per server, in `.env`.
   1. Open your application at [discord.com/developers/applications](https://discord.com/developers/applications), or create one. Under *Bot*, press *Reset Token* and copy the token.
   2. Set `DISCORD_BOT_TOKEN` in `.env` and restart VoidSync. Treat the token like a password.
   3. The server log now shows an invite link. Open it and pick your server. You need the "Manage Server" permission there.
+- **"Send to VoidSync" in Discord:** uses the same bot and sets itself up when the server starts. People with a linked Discord account add it under *Settings*, *Connections*. Turn on *Public Bot* on the *Bot* page of your application, or only you can add it, and leave *Interactions Endpoint URL* empty.
+- **Groups linked with a Discord channel:** an admin opens the group, clicks its member count and picks *Link to Discord*. If the bot isn't allowed to yet, the button beside it invites it again with the permissions it needs. The bot turns on its *Message Content Intent* by itself, which lets it read messages, and only uses it while a group is linked. The channel gets a message that says it's linked. Bots, reactions and older messages aren't carried over.
 
   The bot needs no permissions and gets no messages. Invite it to more servers to add theirs. New, renamed and removed emotes show up at once.
 

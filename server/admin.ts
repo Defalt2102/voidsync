@@ -7,7 +7,7 @@ import { tx, type DB } from './db.ts'
 import { discordReady } from './discord.ts'
 import { HttpError, parse } from './http.ts'
 import type { Hub } from './hub.ts'
-import { findUser, toMe, toUser } from './users.ts'
+import { ELSEWHERE, findUser, toMe, toUser } from './users.ts'
 import type { AdminView, DesktopView, IssuesView } from '../shared/types.ts'
 
 const DEFAULT = 'VoidSync is being worked on. It’ll be back soon.'
@@ -57,7 +57,7 @@ export function admin(db: DB, hub: Hub) {
   const signOut = (id: number, why: string) => { db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id); hub.dropUser(id, why) }
 
   router.get('/admin', (_req, res) => {
-    const users = (db.prepare('SELECT * FROM users ORDER BY display_name COLLATE NOCASE').all() as any[]).map(r => ({ ...toUser(r), created: r.created, admin: !!r.admin, locked: !!r.locked, waiting: !!r.must_change }))
+    const users = (db.prepare('SELECT * FROM users WHERE username != ? ORDER BY display_name COLLATE NOCASE').all(ELSEWHERE) as any[]).map(r => ({ ...toUser(r), created: r.created, admin: !!r.admin, locked: !!r.locked, waiting: !!r.must_change }))
     res.json({ users, maintenance: closed, spotify, youtube: !!youtube, desktop: hooks.desktop(), issues: hooks.issues(), discordFriends: discordReady() ? discordFriends : null } satisfies AdminView)
   })
   router.post('/admin/users/:id/password', async (req, res) => {

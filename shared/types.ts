@@ -43,7 +43,7 @@ export interface Deal { id: number; name: string; image: string | null; off: num
 export interface IssuesView { on: boolean; slug: string | null; repo: string; trouble: string | null }
 export interface AdminView { issues: IssuesView; desktop: DesktopView; users: AdminUser[]; /** What people see while VoidSync is closed. Null while it's open. */ maintenance: string | null; /** The client ID of the owner's Spotify app. */ spotify: string | null; /** Whether a YouTube key was entered. */ youtube: boolean; /** Whether the owner's Discord app may read friends lists. Null without one. */ discordFriends: boolean | null }
 /** What the server can do, and the limits the browser should know. */
-export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean; /** Radio stations can be, too. */ stations: boolean; maintenance: boolean; /** The client ID accounts link Spotify with. */ spotify: string | null; /** Songs can be searched through the server. */ songs: boolean; /** Linking Discord also asks for the friends list. */ discordFriends: boolean }
+export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean; /** Radio stations can be, too. */ stations: boolean; maintenance: boolean; /** The client ID accounts link Spotify with. */ spotify: string | null; /** Songs can be searched through the server. */ songs: boolean; /** Linking Discord also asks for the friends list. */ discordFriends: boolean; /** The app people add to their Discord account for “Send to VoidSync” there. */ discordApp: string | null }
 
 export interface Art {
   key: string
@@ -150,8 +150,20 @@ export const MAX_STACK = 10
 export type Outgoing = { stack: Outgoing[] } | { file: string; explicit?: boolean } | { away: { src: string; w: number; h: number; title: string }; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { tier: number } | { duel: number } | { desk: number } | { poll: { title: string; options: string[]; multi: boolean } } | { sticker: string } | { tour: number }
 export interface Reaction { emoji: string; users: number[] }
 /** The message a reply answers, shortened. `kind` tells what was attached. */
-export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null }
-export interface Message { id: number; conversationId: number; userId: number; body: string; attachment: Attachment | null; createdAt: number; reply: Quote | null; reactions: Reaction[]; /** Who it pings. */ mentions: number[]; /** Its @everyone counts, as the group's owner wrote it. */ everyone?: true; edited: boolean; pinned: boolean; /** For a poll: who chose each option. */ votes?: number[][] }
+export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null; outside?: Outsider }
+/** Who wrote a message on Discord, in a channel that's linked with a chat. `userId` is theirs if they have an account here and are in the chat. */
+export interface Outsider { name: string; avatar: string | null }
+/** The Discord channel a chat is linked with. `trouble` says why nothing gets through. */
+export interface Linked { channel: string; server: string; trouble?: string }
+/** For admins: what the Discord bot can see and do. `links` are the chats that are linked. */
+export interface DiscordView {
+  on: boolean; connected: boolean; invite: string | null
+  /** Others can add it to their account. Null while that's unknown. */
+  open: boolean | null
+  servers: { id: string; name: string; channels: { id: string; name: string; taken: boolean }[] }[]
+  links: { chat: number; name: string; people: number; channel: string; server: string; trouble?: string }[]
+}
+export interface Message { id: number; conversationId: number; userId: number; body: string; attachment: Attachment | null; createdAt: number; reply: Quote | null; reactions: Reaction[]; /** Who it pings. */ mentions: number[]; /** Its @everyone counts, as the group's owner wrote it. */ everyone?: true; edited: boolean; pinned: boolean; /** For a poll: who chose each option. */ votes?: number[][]; outside?: Outsider }
 export type Muted = 'no' | 'pings' | 'all'
 export interface Conversation {
   id: number; type: 'dm' | 'group' | 'desk'; name: string | null; ownerId: number | null
@@ -164,6 +176,8 @@ export interface Conversation {
   members: User[]; last: Message | null; unread: number
   /** How many of the unread messages ping you. */
   pings: number
+  /** Everything in here also shows in a Discord channel, and the other way round. */
+  discord?: Linked
   /** Only yours. Others don't see it. */
   favorite: boolean
   /** Only yours too. `pings` still lets those through. */

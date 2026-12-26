@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react'
-import { ArrowDown, ArrowLeft, ChevronDown, Ellipsis, Pin, PinOff, Search, Star, UsersRound } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ChevronDown, Ellipsis, Link2, Pin, PinOff, Search, Star, UsersRound } from 'lucide-react'
 import type { Conversation, Message as Msg } from '../../../../shared/types.ts'
 import { EmojiPicker } from '../../components/EmojiPicker.tsx'
 import { showCard } from '../../components/ProfileCard.tsx'
@@ -132,6 +132,7 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
         <IconButton label="Chat options" onClick={e => openMenu(e.currentTarget, [muteItem(chat), !desk && { label: starred, icon: Star, run: () => setFavorite(chat.id, !chat.favorite) }])}><Ellipsis size={18} /></IconButton>
         {chat.type === 'group' && members}
       </header>
+      {chat.discord && <p className={`linked ${chat.discord.trouble ? 'bad' : ''}`} title={`${chat.discord.server}, #${chat.discord.channel}`}><Link2 size={14} /><span>{chat.discord.trouble ?? <>Also on Discord, in <b>#{chat.discord.channel}</b> on {chat.discord.server}. Everyone there sees this chat.</>}</span></p>}
       {info && <GroupInfo chat={chat} onLeft={onLeft} />}
       {pins.length > 0 && <Pins pins={pins} readOnly={readOnly} onJump={id => void jump(id)} />}
       {finding && <Finder chatId={chat.id} people={people} onClose={() => setFinding(false)} onJump={id => { setFinding(false); void jump(id) }} />}
@@ -141,7 +142,7 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
         {messages.map((m, i) => {
           const prev = messages[i - 1]
           const day = dayOf(m.createdAt) !== (prev && dayOf(prev.createdAt))
-          const lead = day || !!m.reply || prev.userId !== m.userId || m.createdAt - prev.createdAt > 5 * 60_000
+          const lead = day || !!m.reply || prev.userId !== m.userId || prev.outside?.name !== m.outside?.name || m.createdAt - prev.createdAt > 5 * 60_000
           return (
             <Fragment key={m.id}>
               {day && <Day t={m.createdAt} />}
@@ -155,8 +156,8 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
       <div className="foot">
       {!atEnd && <button type="button" className="to-end" aria-label="To the newest message" title="To the newest message" onClick={toEnd}><ArrowDown size={18} />{chat.unread > 0 && <b className="badge">{upTo99(chat.unread)}</b>}</button>}
       {readOnly ? <p className="readonly dim">You’re not friends anymore, so this chat is read-only.</p> : (
-        <Composer ref={composer} chatId={chat.id} people={others} everyone={owner} focus={focus} reply={reply} replyName={reply && (reply.userId === me.id ? 'yourself' : people.get(reply.userId)?.displayName ?? 'Former member')} onReply={setReply} onSent={() => { stick.current = true; setAtEnd(true); setLine(null) }}
-          editing={editing} onEdit={setEditing} onEditLast={() => { const m = messages.findLast(m => m.userId === me.id && m.body && m.attachment?.kind !== 'poll'); if (m) on.edit(m) }} />
+        <Composer ref={composer} chatId={chat.id} people={others} everyone={owner} focus={focus} reply={reply} replyName={reply && (reply.userId === me.id ? 'yourself' : people.get(reply.userId)?.displayName ?? reply.outside?.name ?? 'Former member')} onReply={setReply} onSent={() => { stick.current = true; setAtEnd(true); setLine(null) }}
+          editing={editing} onEdit={setEditing} onEditLast={() => { const m = messages.findLast(m => m.userId === me.id && !m.outside && m.body && m.attachment?.kind !== 'poll'); if (m) on.edit(m) }} />
       )}
       </div>
       {picking && <EmojiPicker at={picking.at} onClose={() => setPicking(null)} onPick={e => {
