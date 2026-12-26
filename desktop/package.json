@@ -1,7 +1,7 @@
 {
   "name": "voidsync-desktop",
   "productName": "VoidSync",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "VoidSync as a Windows program",
   "author": "VoidSync",
   "private": true,
@@ -49,6 +49,7 @@
       "perMachine": false,
       "deleteAppDataOnUninstall": false,
       "shortcutName": "VoidSync",
+      "include": "art/installer.nsh",
       "differentialPackage": false
     },
     "electronFuses": {

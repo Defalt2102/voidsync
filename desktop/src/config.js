@@ -16,6 +16,8 @@ const DEFAULTS = {
   keys: { show: 'Ctrl+Alt+V', mini: 'Ctrl+Alt+C', mute: 'Ctrl+Alt+S', shelf: 'Ctrl+Alt+B' },
   /** From the Note Delivery block: its keys, and what the dark screen looks like. */
   notes: { keys: [], hue: '', calm: false },
+  /** "Send to VoidSync" for pictures in the Explorer, see src/explorer.js, and the latest chats for it. */
+  explorer: true, couriers: {},
   /** The clipboard shelf watches what's copied. Nobody gets that without asking for it. */
   shelf: false,
   /** Blocks in windows of their own, by id. They come back with the program. */

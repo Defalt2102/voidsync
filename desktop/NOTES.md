@@ -1,5 +1,6 @@
-**VoidSync for Windows 1.4.0** brings a proper picker for User Streams: choose a window or a screen from live pictures, with or without the PC’s sound. Before, only the whole screen or a page of VoidSync could be streamed. It comes by itself, and needs VoidSync 1.82 on your server for the new streams. New in 1.3:
+**VoidSync for Windows 1.5.0:** right-click a picture file in the Explorer, choose “Send to VoidSync”, and pick one of your last four chats. It’s sent right away, also while VoidSync’s window is closed, and the notification has an Undo button. Several files at once become one message. On Windows 11 it’s under “Show more options”. You can turn it off in the settings of the program. Needs VoidSync 1.83 on your server. The program updates itself.
 
+From before:
 
 - **Write a note from anywhere in Windows**
   - Press the keys of your Note Delivery block, in any program: the screen goes dark, you type, and a black hole takes it to your board

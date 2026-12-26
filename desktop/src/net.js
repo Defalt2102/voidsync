@@ -34,5 +34,5 @@ export const fetchWith = (session, dress = () => ({})) => (input, init = {}) => 
       done(answer)
     })
   })
-  req.end(body == null ? undefined : String(body))
+  req.end(body == null ? undefined : body instanceof Uint8Array ? Buffer.from(body.buffer, body.byteOffset, body.byteLength) : String(body))
 })

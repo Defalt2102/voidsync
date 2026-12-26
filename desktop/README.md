@@ -30,6 +30,7 @@ It updates itself, once an admin entered a token for GitHub in VoidSync's admin 
 | Blocks in windows of their own | `openWidget` in `src/windows.js`, `web/src/lib/widget.ts` |
 | Choosing a window or screen to stream (radios still ask for a sound, told apart by `sharing`) | `pages/pick.*`, `pickScreen` in `src/windows.js`, `sources`, `permissions` in `src/main.js`, `src/page.js` |
 | Clipboard shelf: watching, what's left out / its window | `src/clips.js` / `pages/shelf.*`, `toggleShelf` in `src/windows.js` |
+| “Send to VoidSync” for picture files in the Explorer: the registry, what a start was asked to send / waiting for all files, sending / uninstalling | `src/explorer.js` (tested in `test/explorer.test.js`) / `inExplorer`, `carry` in `src/main.js` / `art/installer.nsh` |
 | Address, settings, "can't be reached" | `pages/`, `src/own.cjs`, `src/find.js`, `src/config.js` |
 
 ## Memory

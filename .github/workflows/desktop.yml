@@ -37,7 +37,7 @@ jobs:
           powershell -Command "Start-Process -Wait -FilePath '$(cygpath -w "$setup")' -ArgumentList '/S'"
           exe=$(cygpath -u "$LOCALAPPDATA")/Programs/voidsync-desktop/VoidSync.exe
           ls -la "$exe" "$(cygpath -u "$APPDATA")/Microsoft/Windows/Start Menu/Programs/" 
-          cd desktop && VOIDSYNC_EXE=$(cygpath -w "$exe") node --test test/smoke.test.js && VOIDSYNC_EXE=$(cygpath -w "$exe") node --test test/extras.test.js
+          cd desktop && VOIDSYNC_EXE=$(cygpath -w "$exe") node --test test/smoke.test.js && VOIDSYNC_EXE=$(cygpath -w "$exe") node --test test/extras.test.js && VOIDSYNC_EXE=$(cygpath -w "$exe") node --test test/explorer.test.js
       - name: The next version comes by itself
         run: |
           cd desktop
@@ -54,7 +54,9 @@ jobs:
         run: |
           dir=$(cygpath -u "$LOCALAPPDATA")/Programs/voidsync-desktop
           powershell -Command "Start-Process -Wait -FilePath '$(cygpath -w "$dir/Uninstall VoidSync.exe")' -ArgumentList '/S'"
-          for i in $(seq 20); do [ -e "$dir/VoidSync.exe" ] || exit 0; sleep 1; done; echo "Still there"; exit 1
+          for i in $(seq 20); do [ -e "$dir/VoidSync.exe" ] || break; sleep 1; done
+          [ ! -e "$dir/VoidSync.exe" ] || { echo "Still there"; exit 1; }
+          for k in 'VoidSync.SendTo' 'SystemFileAssociations\.jpg\shell\VoidSync'; do ! MSYS_NO_PATHCONV=1 reg query "HKCU\Software\Classes\$k" || { echo "Its menu is still there"; exit 1; }; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pictures, path: shots, if-no-files-found: ignore }

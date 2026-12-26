@@ -1,13 +1,15 @@
 /** VoidSync as a Windows program: the page comes from your own server, everything else a browser and the companion do is here. */
 import { app, BrowserWindow, ClipboardItem, Menu, Notification, Tray, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, powerMonitor, session, shell, webContents } from 'electron'
 import { spawn } from 'node:child_process'
-import { dirname, join } from 'node:path'
+import { readFile, stat } from 'node:fs/promises'
+import { basename, dirname, extname, join } from 'node:path'
 import tls from 'node:tls'
 import { fileURLToPath } from 'node:url'
 import { background } from './background.js'
 import { clips } from './clips.js'
 import { change, config } from './config.js'
 import { companion } from './companion.js'
+import { asked, TYPES, write } from './explorer.js'
 import { findServer } from './find.js'
 import { fetchWith } from './net.js'
 import { dress, openSites } from './sites.js'
@@ -40,6 +42,8 @@ else void app.whenReady().then(start)
 app.on('second-instance', (_e, args) => {
   if (args.includes('--shelf')) return win.toggleShelf()
   if (!config().home) return win.openSetup()
+  const parcel = asked(args)
+  if (parcel) return carry(parcel)
   if (args.includes('--note')) win.openNote(config().notes); else win.front()
 })
 app.on('before-quit', () => { win.quitting(); forget(); updates?.stop(); shelf?.stop() })
@@ -64,11 +68,14 @@ function start() {
     pages: {
       list: () => win.homes().filter(w => win.isHome(w.webContents.getURL())).map(w => ({ id: w.webContents.id, url: w.webContents.getURL(), main: w === win.mainWindow() })),
       send: (id, m) => win.homes().find(w => w.webContents.id === id)?.webContents.send('companion', m),
-      front: win.front,
+      front: win.front, go: win.goTo,
     },
+    page: async (f, ...a) => (await ringing(60_000)).executeJavaScript(`(${f})(...${JSON.stringify(a)})`),
+    chats: () => inExplorer(),
   })
   win.rules(helper.menu)
   helper.start()
+  inExplorer()
   messages()
   sleeping()
   for (const n of ['tray', 'tray-new', 'icon']) icons[n] = nativeImage.createFromPath(win.art(`${n}.png`))
@@ -157,8 +164,9 @@ function messages() {
   ipcMain.handle('own:get', own(settings))
   ipcMain.handle('own:set', own(what => {
     if ('start' in what) app.setLoginItemSettings({ openAtLogin: !!what.start, args: ['--hidden'] })
-    for (const k of ['tray', 'toasts', 'slim', 'update']) if (k in what) change({ [k]: !!what[k] })
+    for (const k of ['tray', 'toasts', 'slim', 'update', 'explorer']) if (k in what) change({ [k]: !!what[k] })
     if ('shelf' in what) keep(!!what.shelf)
+    if ('explorer' in what) inExplorer()
     if (what.update) void updates?.check()
     if (what.keys) { const keys = {}; for (const k of ['show', 'mini', 'mute', 'shelf']) keys[k] = String(what.keys[k] ?? config().keys[k]).slice(0, 60); change({ keys }); shortcuts() }
     drawTray()
@@ -216,6 +224,37 @@ function note() {
   if (here) here.webContents.send('write'); else if (config().home) win.openNote(config().notes)
 }
 
+/* ---------- Pictures from the Explorer, see src/explorer.js ---------- */
+
+function inExplorer() {
+  if (process.platform !== 'win32' || !app.isPackaged) return
+  void write({ exe: process.execPath, args: apart ? [`--user-data-dir=${apart}`] : [], chats: config().explorer ? helper.chats() : null })
+}
+/** Windows starts the program once for each file, so they're waited for and go out together. */
+let batch = null
+function carry({ to, file }) {
+  if (batch && batch.to !== to) batch.go()
+  if (!batch) { const b = batch = { to, files: [], go: () => { clearTimeout(b.timer); batch = null; void handOver(b) } } }
+  if (file && !batch.files.includes(file)) batch.files.push(file)
+  clearTimeout(batch.timer)
+  batch.timer = setTimeout(batch.go, 700)
+}
+async function handOver({ to, files }) {
+  try {
+    if (!files.length) throw new Error('That file isn’t there anymore.')
+    if (files.length > 10) throw new Error('A message can hold up to 10 pictures.')
+    const pictures = []
+    for (const f of files) {
+      if ((await stat(f)).size > 40 * 1024 * 1024) throw new Error(`“${basename(f)}” is bigger than 40 MB.`)
+      pictures.push({ type: TYPES[extname(f).toLowerCase()], base64: (await readFile(f)).toString('base64'), name: basename(f) })
+    }
+    if (to === 'choose') await helper.choose(pictures)
+    else await helper.deliver(to, pictures)
+  } catch (e) {
+    toast({ title: 'The picture wasn’t sent', body: /^(No key|Failed to fetch)|aborted/.test(e.message) ? 'VoidSync can’t be reached right now.' : /Sign in/.test(e.message) ? 'Open VoidSync and sign in first.' : e.message, to: to === 'choose' ? 'chats' : `chat:${to}`, always: true })
+  }
+}
+
 /* ---------- New versions of this program, see src/update.js ---------- */
 
 let updates = null
@@ -259,10 +298,11 @@ let splash = null
 async function begin() {
   const { home, after } = config(), fresh = after && Date.now() - after.at < 5 * 60_000
   if (after) change({ after: null })
-  const hidden = fresh ? after.hidden : process.argv.includes('--hidden')
+  const parcel = asked(process.argv), hidden = fresh ? after.hidden : !!parcel || process.argv.includes('--hidden')
   const open = () => { if (hidden && config().slim) void listen(); else if (!win.pages().length) win.openMain({ hidden }); win.openWidgets() }
   watchUpdates()
   if (!home) return win.openSetup()
+  if (parcel) { open(); return carry(parcel) }
   if (!updates || !config().update) return open()
   if (await updates.left()) { if (await putIn(hidden)) return }
   if (hidden) { open(); return void setTimeout(() => void updates.check(), 5000) }
@@ -326,7 +366,7 @@ app.on('child-process-gone', (_e, d) => {
   trouble.push(Date.now())
   if (trouble.length < 3 || Date.now() - trouble.at(-3) > 10 * 60_000 || process.argv.includes(CAREFUL)) return
   const hidden = !BrowserWindow.getAllWindows().some(w => w.isVisible())
-  app.relaunch({ args: [...process.argv.slice(1).filter(a => !['--hidden', '--note', '--shelf'].includes(a)), CAREFUL, ...(hidden ? ['--hidden'] : [])] })
+  app.relaunch({ args: [...process.argv.slice(1).filter(a => !['--hidden', '--note', '--shelf'].includes(a) && !a.startsWith('--send=')), CAREFUL, ...(hidden ? ['--hidden'] : [])] })
   app.quit()
 })
 
@@ -341,7 +381,7 @@ function listen() {
     home, cookies: s.cookies, ask: path => ask(home + path, { credentials: 'include', signal: AbortSignal.timeout(20_000) }),
     count: n => { unread = n; drawTray() },
     newer: () => void updates?.check(),
-    told: t => void told(t, path => ask(home + path, { credentials: 'include' })),
+    told: t => { void helper.fresh(); void told(t, path => ask(home + path, { credentials: 'include' })) },
     // Then it's as it was before: the page stays loaded.
     lost: () => { ear = null; if (!win.mainWindow()) { win.openMain({ hidden: true }); letGo(soonest.failed) } },
   })
@@ -385,10 +425,10 @@ function opened(w, hidden) {
 
 /** A small window nobody sees, for a few seconds: only pages can play sounds and read all kinds of pictures. */
 let bell = null, over = 0
-function ringing() {
+function ringing(ms = 8000) {
   if (!bell || bell.w.isDestroyed()) { const w = new BrowserWindow({ show: false, width: 200, height: 200, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false } }); w.webContents.on('will-navigate', e => e.preventDefault()); bell = { w, ready: w.loadFile(join(here, 'pages', 'ring.html')) } }
   clearTimeout(over)
-  over = setTimeout(() => { bell?.w.destroy(); bell = null }, 8000)
+  over = setTimeout(() => { bell?.w.destroy(); bell = null }, ms)
   const { w, ready } = bell
   return ready.then(() => w.webContents)
 }
