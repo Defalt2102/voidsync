@@ -1,4 +1,5 @@
 /** The blocks in the sidebar, and dragging them: the list makes room while you drag, and two that are held together become a group. Where things go: lib/rows.ts. */
+import { knob } from '../../lib/knobs.ts'
 import { useLayoutEffect, useRef, type PointerEvent as Press, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight, Pencil, Trash2, Ungroup } from 'lucide-react'
 import { create } from 'zustand'
@@ -19,7 +20,6 @@ import { arrange, rowsOf } from './places.ts'
 import { blockItems } from './Pane.tsx'
 import { fold, Part } from './Part.tsx'
 
-const HOLD = 3000
 interface Drag { id: string; group: boolean; rows: Row[]; /** The block it's being held on, on the way to a group. */ hold: string | null }
 const useDrag = create<{ now: Drag | null }>(() => ({ now: null }))
 const spotsIn = (list: HTMLElement): Spot[] => {
@@ -58,7 +58,7 @@ function grab(e: Press, id: string, group: boolean) {
       const other = useBoard.getState().blocks[t.hold]
       if (locked || !other || other.config.lock) return
       set({ hold: t.hold })
-      timer = setTimeout(() => { timer = undefined; set({ rows: put(useDrag.getState().now!.rows, id, t), hold: null }) }, HOLD)
+      timer = setTimeout(() => { timer = undefined; set({ rows: put(useDrag.getState().now!.rows, id, t), hold: null }) }, knob('group-hold'))
       return
     }
     letGo()
@@ -110,7 +110,7 @@ function useGliding(rows: Row[]) {
       const id = idOf(el), now = el.getBoundingClientRect().top - top, before = was.current.get(id), up = el.parentElement!.closest<HTMLElement>('[data-folder]'), d = before === undefined ? 0 : before - now
       seen.set(id, now); by.set(el, d)
       const own = d - ((up && by.get(up)) ?? 0)
-      if (!still && useDrag.getState().now && Math.abs(own) > 1) el.animate([{ transform: `translateY(${own}px)` }, { transform: 'none' }], { id: 'glide', duration: 220, easing: 'cubic-bezier(.2, .9, .3, 1)' })
+      if (!still && useDrag.getState().now && Math.abs(own) > 1) el.animate([{ transform: `translateY(${own}px)` }, { transform: 'none' }], { id: 'glide', duration: knob('glide'), easing: 'cubic-bezier(.2, .9, .3, 1)' })
     }
     was.current = seen
   }, [JSON.stringify(rows)])
@@ -120,13 +120,13 @@ function useGliding(rows: Row[]) {
 /** Who's in a watchroom or radio, right below it. */
 function Inside({ block }: { block: Block }) {
   const room = useRooms(s => s.rooms[block.config.room]), people = room?.members.filter(m => room.here.includes(m.id)) ?? []
-  return people.length > 0 && <ul className="inside">{people.slice(0, 8).map(u => <li key={u.id}><Avatar user={u} size={20} />{called(u)}</li>)}{people.length > 8 && <li className="dim">and {people.length - 8} more</li>}</ul>
+  return people.length > 0 && <ul className="inside">{people.slice(0, knob('people-inside')).map(u => <li key={u.id}><Avatar user={u} size={20} />{called(u)}</li>)}{people.length > knob('people-inside') && <li className="dim">and {people.length - knob('people-inside')} more</li>}</ul>
 }
 function BlockRow({ block, group }: { block: Block; group?: string }) {
   const on = useApp(s => s.at.kind === 'block' && s.at.id === block.id), { icon: Icon } = registry[block.type], carried = useDrag(s => s.now?.id === block.id), hold = useDrag(s => s.now?.hold === block.id)
   return (
     <li className={`${carried ? 'lifted' : ''} ${hold ? 'waits' : ''}`} data-seat={block.id} data-in={group}>
-      <button type="button" className="row-btn" aria-current={on} onPointerDown={e => grab(e, block.id, false)} style={{ '--hold': `${HOLD}ms`, ...(block.accent ? { '--hue': hueOf(block.accent) } : {}) } as object}
+      <button type="button" className="row-btn" aria-current={on} onPointerDown={e => grab(e, block.id, false)} style={{ '--hold': `${knob('group-hold')}ms`, ...(block.accent ? { '--hue': hueOf(block.accent) } : {}) } as object}
         onClick={() => open({ kind: 'block', id: block.id })} onContextMenu={e => offer(e, blockItems(block))}><Icon size={18} /><span>{block.title || meta[block.type].name}</span>{hold && <small>Hold to group</small>}</button>
       {(block.type === 'room' || block.type === 'radio') && <Inside block={block} />}
     </li>

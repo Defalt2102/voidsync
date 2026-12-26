@@ -2,6 +2,7 @@
  * Chats pinned to the screen. A pinned block leaves the canvas and floats in the browser's top layer,
  * where it stays above everything, videos in fullscreen included.
  */
+import { knob } from './knobs.ts'
 import { calm } from './calm.ts'
 import { useLayoutEffect, useSyncExternalStore, type PointerEvent as Press, type RefObject } from 'react'
 import type { Block } from '../../../shared/types.ts'
@@ -11,7 +12,7 @@ import { place } from './ghost.ts'
 /** Measured from the nearest edges, so it keeps its corner when the window changes its size. */
 interface Pin { x: number; y: number; w: number; h: number; right: boolean; bottom: boolean }
 export interface Edges { x: number; y: number }
-const MIN_W = 264, MIN_H = 240, MARGIN = 12, REACH = 56
+const MIN_W = 264, MIN_H = 240, MARGIN = 12
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
 
 function rectOf(p: Pin): Rect {
@@ -226,7 +227,7 @@ export function grabPin(e: Press, id: string, node: HTMLElement, edges: Edges | 
     if (!edges) {
       const still = ev && ev.timeStamp - last.t > 60, land = (at: number, v: number, size: number, max: number) => {
         const n = clamp(at + (still ? 0 : v * 180), 0, max - size)
-        return n < REACH ? MARGIN : n > max - size - REACH ? max - size - MARGIN : n
+        return n < knob('pin-edge') ? MARGIN : n > max - size - knob('pin-edge') ? max - size - MARGIN : n
       }
       now = { ...now, x: land(now.x, speed.x, now.w, innerWidth), y: land(now.y, speed.y, now.h, innerHeight) }
     }

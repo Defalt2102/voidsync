@@ -1,11 +1,12 @@
 /** What's behind the blocks: dots, a grid, stars or nothing, as chosen in the profile. All of them yield to the pointer and ripple when blocks land. Draws only while something moves. */
+import { knob } from './knobs.ts'
 import { calm } from './calm.ts'
 import { camera, GRID, onCamera } from '../state/board.ts'
 import { useSession, worn } from '../state/session.ts'
 
 /** Those with stars. What else is in them is drawn by Backdrop.tsx. */
 const SKIES = ['stars', 'nebula', 'aurora', 'retro']
-const LENS = 110, WAVE = 900
+const WAVE = 900
 const ripples: { x: number; y: number; t: number; power: number }[] = []
 let wake = () => {}
 export const ripple = (x: number, y: number, power = 1) => { ripples.push({ x, y, t: performance.now(), power }); wake() }
@@ -25,9 +26,9 @@ export function startDots(el: HTMLCanvasElement) {
     let glow = 0
     bx = gx; by = gy
     if (mouse.pull) {
-      const dx = gx - mouse.x, dy = gy - mouse.y, d2 = dx * dx + dy * dy
-      if (d2 < LENS * LENS) {
-        const d = Math.sqrt(d2) || 1, k = (1 - d / LENS) ** 2 * mouse.pull
+      const dx = gx - mouse.x, dy = gy - mouse.y, d2 = dx * dx + dy * dy, lens = knob('lens')
+      if (d2 < lens * lens) {
+        const d = Math.sqrt(d2) || 1, k = (1 - d / lens) ** 2 * mouse.pull
         bx += (dx / d) * k * 11; by += (dy / d) * k * 11; glow = k
       }
     }

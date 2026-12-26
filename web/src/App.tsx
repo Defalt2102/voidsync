@@ -52,6 +52,7 @@ import { loadNotices, useNotices } from './state/notices.ts'
 import { useRadio } from './state/radio.ts'
 import { boot, useSession, worn } from './state/session.ts'
 import { loadSocial, useUnread } from './state/social.ts'
+import { useSuite } from './state/suite.ts'
 import { toast } from './state/ui.ts'
 
 const AppMode = lazy(() => part(() => import('./components/app/AppMode.tsx')).then(m => ({ default: m.AppMode })))
@@ -61,6 +62,10 @@ function Pip() { const on = useTuned(s => !s.views && Object.keys(s.all).length 
 const RadioPlayer = lazy(() => part(() => import('./components/RadioPlayer.tsx')))
 /** Plays on whichever board you are, once you've tuned in to a radio. */
 function Tuner() { const on = useRadio(s => !!s.tuned); return on ? <Suspense><RadioPlayer /></Suspense> : null }
+
+const Suite = lazy(() => part(() => import('./dev/Suite.tsx')))
+/** For admins who use it, see dev/Suite.tsx. */
+function DevSuite() { const on = useSuite(s => s.open || s.changes.length > 0), admin = useSession(s => !!s.me?.admin); return on && admin ? <Suspense><Suite /></Suspense> : null }
 
 /** Boards, bottom left. On a phone, everything is at the bottom. */
 function Places() { useLooking(); return usePhone() ? <Phone /> : <Boards /> }
@@ -89,7 +94,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion={still ? 'always' : 'user'}>
-      {id && WIDGET ? <><Widget /><Tuner /><SidePanel /><Hints /><Lightbox /><Viewer /><SendTo /><Renew /><ContextMenu /><ProfileCard /><FullProfile /><SourceFinder /></> : id ? <>{app ? <Suspense><AppMode /></Suspense> : <><Canvas /><TopBar /></>}<VoidDock /><div className="strips"><TryingOn /><TourStrip /><LiveStrip /></div>{!app && <Places />}<Tuner /><Pip /><Templates /><GuestDoor /><QuickSearch /><SidePanel /><Hints /><Lightbox /><Viewer /><WhatsNew /><Welcome /><SendTo /><Connections /><Renew /><Pitch /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /><FullProfile /><SourceFinder /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
+      {id && WIDGET ? <><Widget /><Tuner /><SidePanel /><Hints /><Lightbox /><Viewer /><SendTo /><Renew /><ContextMenu /><ProfileCard /><FullProfile /><SourceFinder /></> : id ? <>{app ? <Suspense><AppMode /></Suspense> : <><Canvas /><TopBar /></>}<VoidDock /><div className="strips"><TryingOn /><TourStrip /><LiveStrip /></div>{!app && <Places />}<Tuner /><Pip /><Templates /><GuestDoor /><QuickSearch /><SidePanel /><Hints /><Lightbox /><Viewer /><WhatsNew /><Welcome /><SendTo /><Connections /><Renew /><Pitch /><DevSuite /><CompanionGuide /><DiscordOffer /><ContextMenu /><ProfileCard /><FullProfile /><SourceFinder /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
         <main className="offline"><p>{error}</p><button className="btn primary" onClick={() => void boot()}>Try again</button></main>
       )}
       <Toasts />

@@ -1,3 +1,4 @@
+import { knob } from '../lib/knobs.ts'
 import { memo, Suspense, useCallback, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { AppWindow, Boxes, Cable, CopyPlus, Focus, Lock, LockOpen, Spline, LayoutDashboard, Plus, Settings2, Trash2, Pin, PinOff, Ungroup } from 'lucide-react'
@@ -53,7 +54,7 @@ export function boardItem(b: Block): Item | null {
 export function neighbours(id: string) {
   const { blocks } = useBoard.getState(), v = viewRect(), own = new Set([id, ...membersOf(blocks, id).map(b => b.id)])
   const list = Object.values(blocks).filter(b => !own.has(b.id) && !b.config.pin && b.x < v.x + v.w && b.x + b.w > v.x && b.y < v.y + v.h && b.y + b.h > v.y)
-  return (r: Rect, alt: boolean, edges?: { x: number; y: number }): Aligned => (alt || !guiding() ? { lines: [] } : align(r, list, 7 / camera.s, GRID, edges))
+  return (r: Rect, alt: boolean, edges?: { x: number; y: number }): Aligned => (alt || !guiding() ? { lines: [] } : align(r, list, knob('snap') / camera.s, GRID, edges))
 }
 export const lockItem = (b: Block): Item => ({ label: b.config.lock ? 'Unlock' : 'Lock in place', icon: b.config.lock ? LockOpen : Lock, run: () => updateConfig(b.id, { lock: b.config.lock ? undefined : true }) })
 /** Says that a block can't go, and offers to change that. */

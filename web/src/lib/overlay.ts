@@ -10,11 +10,11 @@ export function useOverlay(ref: RefObject<HTMLDialogElement | null>, open: boole
   useEffect(() => {
     const d = ref.current!
     if (!open) return
-    if (!document.querySelector('.pinned')) { d.showModal(); focus(d); return () => d.close() }
+    if (!document.querySelector('.pinned, .devsuite')) { d.showModal(); focus(d); return () => d.close() }
     const before = document.activeElement as HTMLElement | null
     d.popover = 'manual'
     d.showPopover(); focus(d)
-    raisePins()
+    raisePins(); dispatchEvent(new Event('overlay'))
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.fullscreenElement) end.current() }
     addEventListener('keydown', key)
     return () => { removeEventListener('keydown', key); d.hidePopover(); d.popover = null; before?.focus?.({ preventScroll: true }) }

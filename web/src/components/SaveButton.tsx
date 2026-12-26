@@ -1,3 +1,4 @@
+import { knob } from '../lib/knobs.ts'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Star } from 'lucide-react'
 import type { Art } from '../../../shared/types.ts'
@@ -5,7 +6,6 @@ import { folderItem, openMenuAt } from '../lib/menu.ts'
 import { toggleSave, useLibrary } from '../state/library.ts'
 
 /** How long it's held until the folders open, in ms. The ring in overlays.css takes as long. */
-const HOLD = 500
 export function SaveButton({ art, labelled }: { art: Art; labelled?: boolean }) {
   const on = useLibrary(s => s.saved.has(art.key)), what = on ? 'Remove from collection' : 'Save to collection'
   const [burst, setBurst] = useState(0), [held, setHeld] = useState(false), stop = useRef<(() => void) | null>(null)
@@ -18,7 +18,7 @@ export function SaveButton({ art, labelled }: { art: Art; labelled?: boolean }) 
       open = true
       setHeld(false)
       openMenuAt(x + 8, y + 4, folderItem([art]).more!)
-    }, HOLD)
+    }, knob('star-hold'))
     // Letting go after that isn't a click, wherever it lands.
     const quiet = (c: Event) => { c.preventDefault(); c.stopImmediatePropagation() }
     const move = (m: globalThis.PointerEvent) => { if (m.pointerId === pointerId && !open && Math.hypot(m.clientX - x, m.clientY - y) > 12) end() }

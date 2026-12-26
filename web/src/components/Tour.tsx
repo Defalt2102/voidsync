@@ -1,4 +1,5 @@
 /** A tour in a few pages with small moving pictures: the big releases (Showcase.tsx) and the first steps (Welcome.tsx). Looks: showcase.css. */
+import { knob } from '../lib/knobs.ts'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, X } from 'lucide-react'
 import { calm } from '../lib/calm.ts'
@@ -8,7 +9,6 @@ import './showcase.css'
 /** `kind` is said above the title. `warm` pages are tinted differently. */
 export interface Page { id: string; name: string; kind: string; warm?: boolean; title: string; text: string; points: string[]; play: ReactNode }
 /** How long a page stays, in ms. */
-const STAY = 7500
 export function Tour<P extends Page>({ title, intro, groups, action, end, onClose }: {
   title: string; intro: string; groups: { name: string; pages: P[] }[]
   /** Something to do about the page that's shown. `hold` stops it from moving on by itself. */
@@ -18,7 +18,7 @@ export function Tour<P extends Page>({ title, intro, groups, action, end, onClos
   const pages = groups.flatMap(g => g.pages), dialog = useRef<HTMLDialogElement>(null), [at, setAt] = useState(-1), [auto, setAuto] = useState(!calm()), [still, setStill] = useState(false)
   const s = pages[at], last = at === pages.length - 1, go = (n: number) => { setAuto(false); setAt(Math.max(-1, Math.min(pages.length - 1, n))) }
   useEffect(() => { dialog.current!.showModal(); dialog.current!.querySelector<HTMLElement>('.hello .primary')?.focus() }, [])
-  useEffect(() => { if (!auto || still || last || at < 0) return; const t = setTimeout(() => setAt(at + 1), STAY); return () => clearTimeout(t) }, [auto, still, at])
+  useEffect(() => { if (!auto || still || last || at < 0) return; const t = setTimeout(() => setAt(at + 1), knob('tour-page')); return () => clearTimeout(t) }, [auto, still, at])
   // On the window: the button that was pressed last may be gone, and the focus with it.
   useEffect(() => { const key = (e: KeyboardEvent) => { if (e.key === 'ArrowRight') go(at + 1); if (e.key === 'ArrowLeft') go(at - 1) }; addEventListener('keydown', key); return () => removeEventListener('keydown', key) }, [at])
   return (

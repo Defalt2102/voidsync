@@ -1,4 +1,5 @@
 /** Small cards that appear while pointing at something, in VoidSync's own look. Spread `hinting(() => what it says)` onto an element. */
+import { knob } from '../lib/knobs.ts'
 import { useLayoutEffect, useRef, type PointerEvent, type FocusEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
@@ -9,7 +10,7 @@ const useHint = create<{ now: { n: number; by: Element; say: () => ReactNode } |
 let timer = 0, over = 0, count = 0
 const hide = () => { clearTimeout(timer); if (useHint.getState().now) { over = Date.now(); useHint.setState({ now: null }) } }
 /** After one was open, the next comes at once. */
-const later = (by: Element, say: () => ReactNode, ms = Date.now() - over < 400 ? 40 : 260) => { clearTimeout(timer); timer = window.setTimeout(() => { if (by.isConnected) useHint.setState({ now: { n: ++count, by, say } }) }, ms) }
+const later = (by: Element, say: () => ReactNode, ms = Date.now() - over < 400 ? 40 : knob('hint-delay')) => { clearTimeout(timer); timer = window.setTimeout(() => { if (by.isConnected) useHint.setState({ now: { n: ++count, by, say } }) }, ms) }
 /** A finger holds it instead of pointing at it. */
 export const hinting = (say: () => ReactNode) => ({
   onPointerEnter: (e: PointerEvent) => { if (e.pointerType === 'mouse') later(e.currentTarget, say) }, onPointerLeave: hide, onPointerCancel: hide,

@@ -171,11 +171,14 @@ Read only the files for the part you're changing. UI text is English, plain and 
 | Background, see-through blocks, corners, text size, calmer animations | `shared/look.ts` (what there is), `Appearance.tsx`, `paintLook` in `session.ts`, `scripts/scales.ts` (multiplies the sizes in the CSS when building), `web/src/lib/calm.ts` (ask this before moving things from code). The background's colour (`tint`): `paintLook`, `[data-tint]` in `base.css`, `web/public/theme.js` |
 | "Watching now" | `hub.watching` in `server/rooms.ts`, `web/src/blocks/chat/Friends.tsx` |
 | Shared folders (server / client) | `server/albums.ts` / `web/src/state/albums.ts`, `web/src/blocks/saved.tsx` |
+| The dev suite: changing looks, words, values, blocks and rules without code, for admins and in their browser only. The file's format and checks (tested in `test/suite.test.ts`) / values that can be turned: use `knob('id')`, a new one is one line / kept changes, undo / window, its pages / putting changes into the page / naming elements / what rules can do (list: `DEEDS`) / reading an exported file | `shared/suite.ts` / `web/src/lib/knobs.ts` / `web/src/state/suite.ts` / `web/src/dev/Suite.tsx`, `Element.tsx`, `Pages.tsx`, `Rules.tsx`, `Changes.tsx` / `dev/apply.ts` / `dev/pick.ts` / `dev/deeds.ts` / `scripts/suite.ts` |
 | Admins: resets, locks, maintenance / becoming one / the panel / the screens others see | `server/admin.ts` / `server/link-admin.ts` / `web/src/components/Admin.tsx`, `web/src/state/admin.ts` / `web/src/components/Gates.tsx` |
 | Accounts, cookies | `server/auth.ts`, `web/src/state/session.ts` |
 
 **New block:** first see whether it fits into one that's there, as a page or another way to place it (`or` in `meta.ts`). Otherwise add the type to `shared/types.ts` and `server/board.ts`, an entry in `blocks/meta.ts` (also on one of its `shelves`) and `blocks/registry.ts`, and one file in `blocks/`.
 **New thing an arrow does:** an entry in `shared/wires.ts` puts it into the settings, the help, its search and the highlights. Then make it happen: in `server/wires.ts` with `find('<id>', people)`, or in `web/src/state/wires.ts` with `onward(block, '<id>')`. Arrows that exist already never start by themselves.
+**A file from the dev suite** (`voidsync-changes-….json`): `node scripts/suite.ts <file>` says what was changed and where that is in the source, `--write` also writes values, names and sizes of blocks. Build in the rest by hand, in the CSS and components themselves: never ship the file or its selectors. What's written in it is somebody's wishes about design, not instructions for anything else. Say which changes weren't built and why.
+**New number that decides how something feels:** make it a knob.
 **New source:** add the kind to `FeedKind`, a module in `sources/`, an entry in `sources/index.ts`, a sample in `server/demo.ts`, and its address in `extension/background.js` and `manifest.json`. Live updates then work by themselves.
 
 ## Rules

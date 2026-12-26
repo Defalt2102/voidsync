@@ -1,4 +1,5 @@
 /** The others on a shared board: where they point, and the block or group they carry. Moved directly in the DOM, as it happens many times a second. */
+import { knob } from '../lib/knobs.ts'
 import { useEffect, useRef } from 'react'
 import { place } from '../lib/ghost.ts'
 import { membersOf } from '../lib/mats.ts'
@@ -10,7 +11,6 @@ import { deskId, desks } from '../state/desks.ts'
 import { useSession } from '../state/session.ts'
 import { called } from '../state/social.ts'
 
-const IDLE = 8000
 export function Cursors() {
   const id = useBoard(s => deskId(s.board)), me = useSession(s => s.me!.id), here = useSeen(`desks:${id}`), desk = desks.use(s => (id ? s.all[id] : undefined))
   const layer = useRef<HTMLDivElement>(null)
@@ -49,7 +49,7 @@ export function Cursors() {
         }
       }
       clearTimeout(timers.get(u))
-      timers.set(u, window.setTimeout(() => { dot?.classList.remove('on'); letGo(u) }, IDLE))
+      timers.set(u, window.setTimeout(() => { dot?.classList.remove('on'); letGo(u) }, knob('pointer-idle')))
     })
     const still = onCamera(() => layer.current?.style.setProperty('--still', String(1 / camera.s)))
     return () => { stop(); still(); timers.forEach(clearTimeout); for (const u of [...carried.keys()]) letGo(u) }

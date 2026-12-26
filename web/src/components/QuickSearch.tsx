@@ -1,4 +1,5 @@
 /** Ctrl+K: jumps to any block, chat, friend or board, adds blocks, and does what the menus do. */
+import { knob } from '../lib/knobs.ts'
 import { words } from '../lib/note.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AppWindow, Bell, Cable, Heart, LayoutGrid, LayoutDashboard, LayoutTemplate, Maximize, Moon, PanelsTopLeft, Plus, ScanSearch, Search, Sparkles, Sun, Undo2, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
@@ -79,7 +80,7 @@ function Finder({ onDone }: { onDone: () => void }) {
   const found = useMemo(() => {
     const whole = fold(q.trim()), words = whole.split(/\s+/).filter(Boolean)
     if (!words.length) return all.filter(h => h.kind !== 'Actions')
-    return all.map(h => ({ h, n: rank(h, words, whole) })).filter(x => x.n).sort((a, b) => b.n - a.n).slice(0, 40).map(x => x.h)
+    return all.map(h => ({ h, n: rank(h, words, whole) })).filter(x => x.n).sort((a, b) => b.n - a.n).slice(0, knob('search-results')).map(x => x.h)
   }, [q, all])
   useEffect(() => { list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }) }, [at])
   // Closed first: some of them open something of their own.

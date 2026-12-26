@@ -8,7 +8,8 @@ import { usePitch } from '../state/pitch.ts'
 import { useRenew } from '../state/renew.ts'
 import { spotifyRedirect } from '../state/spotify.ts'
 import { asText, KINDS, loadSuggestions, mark, STATES, takeBack, useSuggestions } from '../state/suggestions.ts'
-import { toast } from '../state/ui.ts'
+import { useSuite } from '../state/suite.ts'
+import { toast, useUI } from '../state/ui.ts'
 import { relative } from '../lib/time.ts'
 import { copyText, save } from '../lib/save.ts'
 import { Avatar } from './ui.tsx'
@@ -222,6 +223,8 @@ export function Admin() {
   const find = q.trim().toLowerCase().replace(/^@/, ''), shown = view.users.filter(u => u.username.toLowerCase().includes(find) || u.displayName.toLowerCase().includes(find))
   return (
     <>
+      <section className="admin-part"><h3>Dev suite</h3><p className="dim">Change how VoidSync looks and works, right here and without code. Only you see it. Export it as a file to have it built in.</p>
+        <button className="btn" onClick={() => { useSuite.setState({ open: true }); useUI.setState({ panel: null, section: null }) }}>Open the dev suite</button></section>
       <NewVersion />
       <Advert />
       <Maintenance message={view.maintenance} />

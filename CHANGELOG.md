@@ -1,5 +1,10 @@
 # Patch notes
 
+## Next
+
+### Bugfixes
+- Admins can try out changes to how VoidSync looks and works in their own browser
+
 ## 1.87.0 (December 26, 2026)
 <!-- tags: Black hole switch, Block groups, Live sorting, More room -->
 

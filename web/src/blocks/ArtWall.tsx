@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { heard, knob, turns } from '../lib/knobs.ts'
+import { useEffect, useMemo, useRef, useState, type RefObject, useSyncExternalStore } from 'react'
 import { Check, EyeOff, Play } from 'lucide-react'
 import type { Art } from '../../../shared/types.ts'
 import { SaveButton } from '../components/SaveButton.tsx'
@@ -8,8 +9,7 @@ import { useWalled } from '../lib/remoteImage.ts'
 import { NOTHING, useThumb } from '../lib/thumb.ts'
 import { openArt } from '../state/ui.ts'
 
-const target = { s: 120, m: 190, l: 300 } as const
-const GAP = 8
+const target = { s: 'wall-small', m: 'wall-medium', l: 'wall-large' } as const
 
 /** Masonry with absolute positions: only tiles near the viewport exist, and new work pushes old work aside smoothly. */
 /** Choosing several of them. `keys` is null while nobody does. */
@@ -28,10 +28,11 @@ export function ArtWall({ items, size, scroller, onEnd, veil, more, onLook, pick
     return () => { ro.disconnect(); el.removeEventListener('scroll', measure) }
   }, [scroller])
 
+  const turned = useSyncExternalStore(heard, turns)
   const layout = useMemo(() => {
-    const inner = view.width - GAP * 2
+    const GAP = knob('wall-gap'), inner = view.width - GAP * 2
     if (inner <= 0) return { tiles: [], height: 0 }
-    const n = Math.max(1, Math.round(inner / target[size]))
+    const n = Math.max(1, Math.round(inner / knob(target[size])))
     const w = (inner - GAP * (n - 1)) / n
     const cols = new Array<number>(n).fill(GAP)
     const tiles = items.map(art => {
@@ -42,7 +43,7 @@ export function ArtWall({ items, size, scroller, onEnd, veil, more, onLook, pick
       return t
     })
     return { tiles, height: Math.max(...cols) }
-  }, [items, size, view.width])
+  }, [items, size, view.width, turned])
 
   const [bare, uncover] = useState<Set<string>>(new Set()), hidden = (a: Art) => !!veil?.(a) && !bare.has(a.key)
   const open = (i: number) => { const seen = items.filter(a => !hidden(a)); openArt(seen, seen.indexOf(items[i])) }

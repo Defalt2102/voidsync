@@ -1,4 +1,5 @@
 /** The open block. Those opened just before stay loaded, so going back is instant, and what still plays moves into the corner instead of stopping. */
+import { knob } from '../../lib/knobs.ts'
 import { Suspense, useCallback, useEffect } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { AppWindow, CopyPlus, Ellipsis, Group as GroupIcon, LayoutDashboard, Maximize2, Settings2, Trash2, Ungroup, X } from 'lucide-react'
@@ -22,7 +23,7 @@ import { arrange, rowsOf } from './places.ts'
 
 /** Hidden ones, newest first, and those that play in the corner. */
 const useKept = create<{ behind: string[]; corner: string[] }>(() => ({ behind: [], corner: [] }))
-const BEHIND = 3, inBoard = (id: string) => { const s = useBoard.getState(); return s.blocks[id] ?? s.elsewhere[id] }
+const inBoard = (id: string) => { const s = useBoard.getState(); return s.blocks[id] ?? s.elsewhere[id] }
 /** Whether leaving it would stop something. */
 function plays(b: Block) {
   const room = useRooms.getState().rooms[b.config.room]
@@ -40,7 +41,7 @@ useApp.subscribe((s, p) => {
     if (b?.type === 'room') { if (plays(b)) corner.push(was) }
     // Being in them counts as being there, so they close.
     else if (b && b.type !== 'stream' && b.type !== 'radio') behind.unshift(was)
-    return { behind: behind.slice(0, BEHIND), corner }
+    return { behind: behind.slice(0, knob('kept-panes')), corner }
   })
 })
 

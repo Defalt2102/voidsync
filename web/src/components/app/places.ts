@@ -1,4 +1,5 @@
 /** Application mode: which board belongs to what's open. A group shows the blocks of its own board, everything else those of the board one was on. */
+import { knob } from '../../lib/knobs.ts'
 import { useEffect, useRef } from 'react'
 import type { Block, Conversation, Desk } from '../../../../shared/types.ts'
 import { api, errorText } from '../../lib/api.ts'
@@ -42,7 +43,7 @@ export function arrange(rows: Row[], id: string) {
   } else if (now !== was && at()[id].type !== 'group') { if (now) putOn(id, now); else takeOff(id) }
   // One block alone is no group.
   const left = was && now !== was ? at()[was] : undefined, on = left ? membersOf(at(), left.id) : []
-  if (left && on.length < 2) { to = to.flatMap(r => (r.id === left.id ? r.in!.map(x => ({ id: x })) : [r])); change(Object.fromEntries(on.map(b => [b.id, { group: undefined }]))); removeAll([left]) }
+  if (left && on.length < knob('group-min')) { to = to.flatMap(r => (r.id === left.id ? r.in!.map(x => ({ id: x })) : [r])); change(Object.fromEntries(on.map(b => [b.id, { group: undefined }]))); removeAll([left]) }
   const order = to.flatMap(r => [r.id, ...(r.in ?? [])])
   change(Object.fromEntries(order.flatMap((x, i) => (at()[x] && at()[x].config.seat !== i ? [[x, { config: { ...at()[x].config, seat: i } }]] : []))), true)
 }

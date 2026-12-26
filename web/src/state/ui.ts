@@ -1,3 +1,4 @@
+import { knob } from '../lib/knobs.ts'
 import { create } from 'zustand'
 import { whenStatus } from '../lib/live.ts'
 import type { Playable } from '../lib/video.ts'
@@ -63,6 +64,6 @@ export const dismiss = (id: number) => useUI.setState(s => ({ toasts: s.toasts.f
 export function toast(text: string, action?: Toast['action'], ms?: number) {
   const id = ++n
   useUI.setState(s => ({ toasts: [...s.toasts.filter(t => t.text !== text), { id, text, action, ms }].slice(-3) }))
-  setTimeout(() => dismiss(id), ms ?? (action ? 7000 : 4000))
+  setTimeout(() => dismiss(id), ms ?? knob(action ? 'toast-undo' : 'toast-time'))
 }
 export const openArt = (items: Art[], index: number) => useUI.setState({ lightbox: { items, index } })

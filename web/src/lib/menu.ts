@@ -2,6 +2,7 @@
  * The right-click menu. Whatever was clicked offers its actions while the event travels up,
  * so a picture in a block shows the picture's actions first and the block's below.
  */
+import { knob } from './knobs.ts'
 import { fromSite } from './star.ts'
 import { create } from 'zustand'
 import type { SyntheticEvent } from 'react'
@@ -44,7 +45,7 @@ export const windowItem = (url: string): Item => ({ label: 'Open the original in
 
 export function shareItem(what: { body?: string; attachment?: Outgoing }): Item | null {
   const { conversations, friends } = useSocial.getState(), me = useSession.getState().me!.id
-  const chats = recent(conversations).filter(c => writable(c, me, friends)).slice(0, 9)
+  const chats = recent(conversations).filter(c => writable(c, me, friends)).slice(0, knob('recent-chats'))
   return chats.length ? { label: 'Send to a chat', icon: Forward, more: chats.map(c => ({ label: titleOf(c, me), run: doing(() => sendMessage(c.id, what.body ?? '', what.attachment), `Sent to ${titleOf(c, me)}.`) })) } : null
 }
 export function followItem(source: FollowSource, value: string, label: string): Item | null {
