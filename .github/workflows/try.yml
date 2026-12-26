@@ -1,0 +1,19 @@
+name: Try the menu
+on: { push: { branches: [desktop], paths: ['.github/workflows/try.yml'] } }
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          cd desktop
+          Copy-Item art/icon.png "$env:RUNNER_TEMP\a b.png"; Copy-Item art/icon.png "$env:RUNNER_TEMP\a.gif"
+          node --input-type=module -e "import {write} from './src/explorer.js'; await write({exe: process.execPath, chats: [{id:1,name:'Tom & Jerry'},{id:2,name:'@ben'}]})"
+          $k = 'HKCU:\Software\Classes\SystemFileAssociations\.gif\shell\VariantB'
+          New-Item -Force "$k\shell\1\command" | Out-Null
+          Set-ItemProperty $k MUIVerb 'VoidSync B'; Set-ItemProperty $k SubCommands ''; Set-ItemProperty "$k\shell\1" MUIVerb 'ben'; Set-ItemProperty "$k\shell\1\command" '(default)' 'notepad.exe "%1"'
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/menu.ps1 "$env:RUNNER_TEMP\a b.png"
+          echo =====
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/menu.ps1 "$env:RUNNER_TEMP\a.gif"
