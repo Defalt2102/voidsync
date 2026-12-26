@@ -28,6 +28,7 @@ It updates itself, once an admin entered a token for GitHub in VoidSync's admin 
 | Picture cache: its limit on the disk, emptied from memory when minimised | `disk-cache-size` and `slim` in `src/main.js` |
 | Writing a note from anywhere: its window, keys (from the page: `know`) / the screen itself, the page's own one | `openNote` in `src/windows.js`, `note` and `shortcuts` in `src/main.js` / `pages/capture.*`, `web/src/lib/capture/` copied by `scripts/prepare.js` |
 | Blocks in windows of their own | `openWidget` in `src/windows.js`, `web/src/lib/widget.ts` |
+| Choosing a window or screen to stream (radios still ask for a sound, told apart by `sharing`) | `pages/pick.*`, `pickScreen` in `src/windows.js`, `sources`, `permissions` in `src/main.js`, `src/page.js` |
 | Clipboard shelf: watching, what's left out / its window | `src/clips.js` / `pages/shelf.*`, `toggleShelf` in `src/windows.js` |
 | Address, settings, "can't be reached" | `pages/`, `src/own.cjs`, `src/find.js`, `src/config.js` |
 

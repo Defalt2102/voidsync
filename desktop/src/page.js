@@ -75,6 +75,8 @@ if (!api.mini) {
   const live = new Set(), take = s => { for (const t of s.getTracks()) live.add(t); return s }
   const m = navigator.mediaDevices
   for (const name of ['getDisplayMedia', 'getUserMedia']) if (m?.[name]) { const f = m[name].bind(m); m[name] = (...a) => f(...a).then(take) }
+  // The radio takes the sound of something, with a tiny picture nobody sees. Streams want the picture.
+  if (m?.getDisplayMedia) { const f = m.getDisplayMedia; m.getDisplayMedia = async o => { await api.sharing(o?.video?.width === 160 ? 'sound' : 'picture'); return f(o) } }
   let sending = 0
   const send = XMLHttpRequest.prototype.send
   XMLHttpRequest.prototype.send = function (body) { if (body) { sending++; this.addEventListener('loadend', () => { sending-- }, { once: true }) } return send.call(this, body) }

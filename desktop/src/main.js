@@ -1,5 +1,5 @@
 /** VoidSync as a Windows program: the page comes from your own server, everything else a browser and the companion do is here. */
-import { app, BrowserWindow, ClipboardItem, Menu, Notification, Tray, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, powerMonitor, session, shell } from 'electron'
+import { app, BrowserWindow, ClipboardItem, Menu, Notification, Tray, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, powerMonitor, session, shell, webContents } from 'electron'
 import { spawn } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import tls from 'node:tls'
@@ -91,6 +91,13 @@ function start() {
 
 /* ---------- What pages may do ---------- */
 
+/** What each page said it's about to share. */
+const wants = new Map()
+/** Windows and screens that can be streamed, with a small picture of each. */
+async function sources() {
+  const all = await desktopCapturer.getSources({ types: ['window', 'screen'], thumbnailSize: { width: 400, height: 225 }, fetchWindowIcons: true })
+  return all.filter(s => s.id.startsWith('screen:') || (s.name && !s.thumbnail.isEmpty())).map(s => ({ id: s.id, name: s.name, kind: s.id.split(':')[0], picture: s.thumbnail.toDataURL(), icon: s.appIcon && !s.appIcon.isEmpty() ? s.appIcon.resize({ width: 32 }).toDataURL() : '' }))
+}
 function permissions(s) {
   const HOME = new Set(['notifications', 'media', 'display-capture', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen', 'pointerLock', 'background-sync', 'window-management', 'speaker-selection', 'persistent-storage'])
   // Players and other sites, in blocks and in windows of their own.
@@ -105,6 +112,11 @@ function permissions(s) {
   s.setDisplayMediaRequestHandler((req, answer) => {
     void (async () => {
       if (!req.frame || !win.isHome(req.frame.url)) return answer(null)
+      const from = webContents.fromFrame(req.frame)
+      if (wants.get(from?.id) === 'picture') {
+        const it = await win.pickScreen(BrowserWindow.fromWebContents(from), sources, req.audioRequested && process.platform === 'win32')
+        return answer(it ? { video: { id: it.id, name: it.name }, ...(it.sound && { audio: 'loopback' }) } : null)
+      }
       const which = await win.chooseSound(win.mainWindow())
       if (!which) return answer(null)
       if (which !== 'all') return answer({ video: which.webContents.mainFrame, audio: which.webContents.mainFrame, enableLocalEcho: true })
@@ -125,6 +137,7 @@ function messages() {
   })
   const fromHome = f => (e, ...a) => { if (e.senderFrame && e.senderFrame === e.sender.mainFrame && win.isOurs(e.sender.id) && win.isHome(e.senderFrame.url)) f(...a) }
   ipcMain.on('update', fromHome(() => void updates?.check()))
+  ipcMain.handle('sharing', (e, what) => { if (e.senderFrame && e.senderFrame === e.sender.mainFrame && win.isOurs(e.sender.id) && win.isHome(e.senderFrame.url)) wants.set(e.sender.id, what === 'picture' ? 'picture' : 'sound') })
   ipcMain.on('front', fromHome(() => win.front()))
   ipcMain.on('badge', fromHome((n, picture) => {
     unread = Number(n) || 0
@@ -167,6 +180,8 @@ function messages() {
       return r.ok ? '' : r.status === 401 ? 'Open VoidSync and sign in first.' : r.status === 404 ? 'Your VoidSync server needs a newer version for this.' : (await r.json().catch(() => ({}))).error || 'That didn’t work. Try again.'
     } catch { return 'VoidSync can’t be reached right now. Your text stays here.' }
   }))
+  ipcMain.handle('own:sources', e => win.picker(e.sender.id)?.list() ?? null)
+  ipcMain.on('own:pick', (e, what) => win.picker(e.sender.id)?.pick(what))
   ipcMain.on('own:done', own(() => win.closeNote()))
   ipcMain.handle('own:clip', own(async (what, id) => {
     if (what === 'on' || what === 'off') keep(what === 'on')

@@ -1,4 +1,4 @@
-**VoidSync for Windows 1.3.1** uses little memory next to the clock again, also when you open and close it often. It comes by itself. New in 1.3:
+**VoidSync for Windows 1.4.0** brings a proper picker for User Streams: choose a window or a screen from live pictures, with or without the PC’s sound. Before, only the whole screen or a page of VoidSync could be streamed. It comes by itself, and needs VoidSync 1.82 on your server for the new streams. New in 1.3:
 
 
 - **Write a note from anywhere in Windows**

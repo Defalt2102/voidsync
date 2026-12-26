@@ -20,6 +20,8 @@ if (top && home && location.origin === home) {
   const api = {
     mini: arg('voidsync-mini') === 'yes',
     front: () => ipcRenderer.send('front'),
+    /** Whether the page is about to take a picture of the screen or only sound. */
+    sharing: what => ipcRenderer.invoke('sharing', what),
     badge: (n, picture) => ipcRenderer.send('badge', n, picture),
     toast: t => ipcRenderer.send('toast', t),
     /** Whether anything can be heard, and for how long nobody touched the computer. */

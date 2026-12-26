@@ -317,6 +317,26 @@ export function rules(send) {
     c.on('did-create-window', (w, { url }) => { if (/^https?:/.test(url)) outside(w); else { filled.add(w); w.on('closed', () => filled.delete(w)); w.setMenuBarVisibility(false); w.webContents.setWindowOpenHandler(d => { if (/^https?:/.test(d.url)) outside(popup(d.url, d.features)); return { action: 'deny' } }) } })
   })
 }
+/** Which window or screen to stream, chosen from pictures. Resolves to `{ id, name, sound }`, or null. */
+let picking = null
+export function pickScreen(parent, sources, sound) {
+  picking?.w.close()
+  return new Promise(done => {
+    const w = new BrowserWindow({ ...base(), width: 760, height: 580, minWidth: 420, minHeight: 380, title: 'Share your screen', parent: parent ?? undefined, modal: !!parent, minimizable: false, maximizable: false, webPreferences: ownPage })
+    let known = []
+    const own = w.getMediaSourceId(), it = picking = {
+      w,
+      list: async () => { known = (await sources()).filter(s => s.id !== own); return { list: known, sound } },
+      pick: what => { const s = known.find(s => s.id === what?.id); if (!s) return; done({ id: s.id, name: s.name, sound: sound && !!what.sound }); w.close() },
+    }
+    w.setMenuBarVisibility(false)
+    w.once('ready-to-show', () => { if (!w.isDestroyed()) w.show() })
+    w.on('closed', () => { if (picking === it) picking = null; done(null); if (parent && !parent.isDestroyed()) parent.focus() })
+    w.webContents.on('will-navigate', e => e.preventDefault())
+    void w.loadFile(page('pick.html'))
+  })
+}
+export const picker = id => (picking?.w.webContents.id === id ? picking : null)
 /** Which sound to share, as Windows has no list like a browser's. Resolves to a window, `all`, or null. */
 export async function chooseSound(parent) {
   const windows = others().slice(0, 8), names = windows.map(w => w.getTitle().slice(0, 60))

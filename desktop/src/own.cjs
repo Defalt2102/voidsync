@@ -13,5 +13,8 @@ contextBridge.exposeInMainWorld('program', {
   dragClip: id => ipcRenderer.send('own:drag', id),
   // At once, as a drag only takes text while it begins.
   wholeClip: id => ipcRenderer.sendSync('own:whole', id),
+  // What to stream: windows and screens, and which one it is.
+  sources: () => ipcRenderer.invoke('own:sources'),
+  pick: what => ipcRenderer.send('own:pick', what),
   onClips: f => ipcRenderer.on('clips', (_e, s) => f(s)),
 })

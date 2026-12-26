@@ -1,0 +1,18 @@
+body { height: 100vh; display: flex; flex-direction: column; overflow: hidden }
+header { padding: 18px 22px 12px; display: grid; gap: 12px }
+header h1 { font-size: 19px }
+[role=tablist] { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--line) }
+[role=tab] { border: 0; min-height: 34px; border-radius: 9px }
+[role=tab][aria-selected=true] { background: var(--violet); color: #fff; font-weight: 600 }
+#list { flex: 1; overflow-y: auto; list-style: none; padding: 4px 22px 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; align-content: start; scrollbar-width: thin }
+#list button { width: 100%; padding: 8px; display: grid; gap: 7px; border-radius: 14px; border: 2px solid transparent; background: var(--top); text-align: left }
+#list button:hover { background: var(--line) }
+#list button[aria-pressed=true] { border-color: var(--violet) }
+#list .shot { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; border-radius: 8px; background: #000 }
+#list span { display: flex; align-items: center; gap: 7px; font-size: 13.5px; min-width: 0 }
+#list span b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#list span img { width: 16px; height: 16px; flex: none }
+#none { flex: 1; padding: 60px 30px; text-align: center }
+#list[hidden], #none[hidden], #sound[hidden] { display: none }
+footer { display: flex; align-items: center; justify-content: end; gap: 10px; padding: 14px 22px; border-top: 1px solid var(--line); background: var(--top) }
+#sound { margin-right: auto; display: flex; align-items: center; gap: 11px; font-size: 14px; line-height: 1.3; cursor: pointer }
