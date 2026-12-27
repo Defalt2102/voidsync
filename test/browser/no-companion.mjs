@@ -16,6 +16,13 @@ run(async ({ mk, shot }) => {
   ok('all six are there', await there() === 6, [await there(), asked, direct]); ok('tried directly first', direct.length > 0); await shot(b, 'phone')
   await b.locator('.piece .open').first().click(); await b.waitForSelector('dialog.lightbox[open] img'); await b.waitForFunction(() => document.querySelector('dialog.lightbox[open] img').naturalWidth > 1).catch(() => {})
   ok('and large', asked.some(u => u.includes('/original/')), asked); await shot(b, 'large')
+  // Opened, the site's copy gives way to the original. Its ending has to be found out: here it's the second one tried.
+  const hash = 'ab'.repeat(16), copy = { ...art(9), full: `https://cdn.donmai.us/sample/ab/ab/sample-${hash}.jpg` }, want = `https://cdn.donmai.us/original/ab/ab/${hash}.png`
+  await b.context().route(u => u.pathname === '/api/relay' && u.searchParams.get('u').endsWith(`${hash}.jpg`) && u.searchParams.get('u').includes('/original/'), r => r.fulfill({ status: 502, body: '{}' }))
+  await b.click('dialog.lightbox [aria-label=Close]'); await send({ art: copy }); await b.locator('.shared.post img').last().waitFor(); await b.waitForTimeout(500)
+  await b.locator('.shared.post .pic').last().click(); const shown = () => b.evaluate(() => { const i = document.querySelector('dialog.lightbox[open] img'); return i && new URL(i.src).searchParams.get('u') })
+  await b.waitForFunction(u => new URL(document.querySelector('dialog.lightbox[open] img')?.src || location).searchParams.get('u') === u, want, { timeout: 8000 }).catch(() => {}); ok('opens the original', await shown() === want, [await shown(), asked.slice(-4)])
+  await b.click('dialog.lightbox [aria-label=Close]')
   // When the server doesn't get through either, it says so, and nothing lies on top of it.
   dead = true; await b.reload(); await b.waitForTimeout(400); if (!await b.locator('.thread').count()) { await b.click('[aria-label^=Chats]'); await b.click('.chat-row') }
   await b.waitForSelector('text=This picture didn’t load'); ok('no star over the words', !await b.locator('.piece .save').count()); await shot(b, 'failed')

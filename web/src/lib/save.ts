@@ -8,6 +8,7 @@ import { slugged } from './details.ts'
 import { reach, relaysPicture, relayUrl } from './relay.ts'
 import { useCompanion } from './companion.ts'
 import { imageUrl, original } from './remoteImage.ts'
+import { found, wholes } from './whole.ts'
 
 export function save(blob: Blob, name: string) {
   const a = document.createElement('a')
@@ -42,8 +43,13 @@ export const last = (url: string) => { try { return called(decodeURIComponent(ne
 /** From Danbooru, Gelbooru or Pixiv, called the way it is when it's saved there. */
 export async function saveArt(art: Art, url: string, title = '') {
   if (art.source === 'own') return savePicture(url, title)
-  const [slug, named] = [await slugged(art), last(art.video ?? art.full)]
-  return savePicture(url, title, named && (slug ? `__${slug}__${named}` : named))
+  const slug = await slugged(art), as = (u: string) => { const named = last(u); return named && (slug ? `__${slug}__${named}` : named) }
+  // As it was posted, if that can be had.
+  if (!art.video) for (const u of wholes(art.full)) {
+    const b = await picture(u).catch(() => null)
+    if (b && /^image\//.test(b.type)) { found(art.full, u); return save(b, `${as(u) || 'Picture'}.${ending(b.type)}`) }
+  }
+  return savePicture(url, title, as(art.video ?? art.full))
 }
 /** Called `exact` if that's given, else what it was called when someone uploaded it, else what its website calls it, else after its title. */
 export async function savePicture(url: string, title = '', exact = '') {

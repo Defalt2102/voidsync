@@ -8,6 +8,8 @@
 - **Downloaded artworks** are called what Danbooru, Gelbooru and Pixiv call them
 
 ### Bugfixes
+- Artworks from Danbooru, Gelbooru and Pixiv open in full resolution instead of the site’s smaller copy, and download that way too
+- Messages in linked Discord channels show VoidSync’s logo for people without a picture, no longer Discord’s
 - A message that arrives in the very moment a chat opens no longer stays out until the next reload
 - Pictures and videos you download keep the name they had when someone uploaded them, instead of “VoidSync image”. This counts for what’s uploaded from now on
 - Artworks sent in a chat now show on phones too, and anywhere else without the companion. They used to say “This picture isn’t available anymore”, although they were still there

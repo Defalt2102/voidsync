@@ -77,7 +77,7 @@ export function View({ block, config, setConfig }: BlockProps) {
     if (found.length) void add(found); else editor.current!.write(text)
   }
   const idAt = (e: MouseEvent) => (e.target as Element).closest<HTMLElement>('[data-pic]')?.dataset.pic
-  const view = (id: string) => { const p = it?.pics.find(p => p.id === id); if (p) useUI.setState({ viewer: { kind: 'image', src: imageUrl(p.src), url: p.link ?? p.src, title: p.title } }) }
+  const view = (id: string) => { const p = it?.pics.find(p => p.id === id); if (p) useUI.setState({ viewer: { kind: 'image', src: imageUrl(p.src), full: p.art?.full, url: p.link ?? p.src, title: p.title } }) }
   function menu(e: MouseEvent) {
     const id = idAt(e), p = id && it?.pics.find(p => p.id === id), ed = editor.current!
     if (!id) return

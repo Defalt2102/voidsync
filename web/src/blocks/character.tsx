@@ -91,7 +91,7 @@ export function View({ block, config: given }: BlockProps) {
   }
   const { over, on } = useIntake(f => void add(f), it?.id)
   const choose = (front: boolean) => { asFace.current = front; file.current!.click() }
-  const see = (p: Pic) => (veiled(p) ? setBare([...bare, p.id]) : useUI.setState({ viewer: { kind: 'image', src: imageUrl(p.src), url: p.link ?? p.src, title: p.title || String(config.name ?? '') } }))
+  const see = (p: Pic) => (veiled(p) ? setBare([...bare, p.id]) : useUI.setState({ viewer: { kind: 'image', src: imageUrl(p.src), full: p.art?.full, url: p.link ?? p.src, title: p.title || String(config.name ?? '') } }))
   function setOwn(o: Own, p: Partial<Own>) {
     const had = now()[OWN + o.id]
     // Someone took it away meanwhile. The first one is always there.

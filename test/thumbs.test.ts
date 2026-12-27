@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { fit, stepOf } from '../web/src/lib/fit.ts'
+import { fit, stepOf, originals } from '../web/src/lib/fit.ts'
 import { fewer } from '../web/src/lib/fewer.ts'
 
 const hash = '4872993a9486d3701c9ca621e9cef2af', at = (n: number, end = 'jpg') => `https://cdn.donmai.us/${n}x${n}/48/72/${hash}.${end}`
@@ -20,4 +20,12 @@ test('a long feed is cut at the end of a page and goes on from there', () => {
   // Nothing to win, or the end of a page is gone: it stays as it is.
   assert.equal(fewer(long, key, 250), long); assert.equal(fewer({ ...long, items: list(110) }, key, 0).items.length, 110)
   assert.equal(fewer({ ...long, ends: [] }, key, 0).items.length, 300)
+})
+
+test('the original’s address follows from the copy’s', () => {
+  const hash = '0123456789abcdef'.repeat(2)
+  assert.deepEqual(originals(`https://cdn.donmai.us/sample/01/23/sample-${hash}.jpg`), ['jpg', 'png', 'webp'].map(e => `https://cdn.donmai.us/original/01/23/${hash}.${e}`))
+  assert.equal(originals(`https://img4.gelbooru.com/samples/01/23/sample_${hash}.jpg`)[1], `https://img4.gelbooru.com/images/01/23/${hash}.png`)
+  assert.equal(originals('https://i.pximg.net/img-master/img/2026/01/02/03/04/05/12345_p0_master1200.jpg')[0], 'https://i.pximg.net/img-original/img/2026/01/02/03/04/05/12345_p0.jpg')
+  for (const u of [`https://cdn.donmai.us/original/01/23/${hash}.png`, `https://img4.gelbooru.com/images/01/23/${hash}.png`, '/api/files/abc', 'https://example.org/sample/01/23/x.jpg']) assert.deepEqual(originals(u), [])
 })
