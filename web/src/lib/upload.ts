@@ -1,6 +1,6 @@
 /** Gets files ready and sends them, with progress. */
 import { drawCut, type Cut } from './crop.ts'
-import { cleanJpeg, HEAD, PIECE, shareable, sniff } from '../../../shared/media.ts'
+import { called, cleanJpeg, HEAD, PIECE, shareable, sniff } from '../../../shared/media.ts'
 import { canDraw, mustDraw } from './honest.ts'
 import { ApiError, clientId } from './api.ts'
 
@@ -167,6 +167,8 @@ async function inPieces(blob: Blob, onProgress?: (loaded: number) => void, signa
     throw e
   } finally { signal?.removeEventListener('abort', off) }
 }
+/** For the address of an upload: what the file was called, so it's called that when someone saves it. */
+export const naming = (name?: string) => (name && called(name) ? `&name=${encodeURIComponent(called(name))}` : '')
 /** Sends a file to an address that takes one. `onProgress` gets how much of it is there, from 0 to 1. */
 export async function upload<T>(method: string, path: string, blob: Blob, onProgress?: (part: number) => void, signal?: AbortSignal): Promise<T> {
   const part = (loaded: number) => onProgress?.(Math.min(1, loaded / blob.size))

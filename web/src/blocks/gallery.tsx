@@ -95,7 +95,7 @@ function Wall({ it, size, free, onLayout }: { it: Gallery; size?: string; free: 
     return [
       [{ label: 'View picture', icon: Maximize2, run: () => setOpen(p.id) }, p.art && { label: p.art.video ? 'Play the video' : 'Show the artwork', icon: p.art.video ? Play : Images, run: openOne(p.art) }],
       star ? [saveItem(star), folderItem([star])] : [],
-      [{ label: 'Download picture', icon: FolderDown, run: () => say(savePicture(p.src, p.title || 'Picture')) }, canCopyPictures() && { label: 'Copy picture', icon: Images, run: () => say(copyPicture(p.src), 'Picture copied.') }, { label: 'Find its source', icon: ScanSearch, run: () => useUI.setState({ source: picture(p.src) }) }, !!p.link && copyItem('Copy link', p.link), !!p.link && windowItem(p.link)],
+      [{ label: 'Download picture', icon: FolderDown, run: () => say(savePicture(p.src, p.title)) }, canCopyPictures() && { label: 'Copy picture', icon: Images, run: () => say(copyPicture(p.src), 'Picture copied.') }, { label: 'Find its source', icon: ScanSearch, run: () => useUI.setState({ source: picture(p.src) }) }, !!p.link && copyItem('Copy link', p.link), !!p.link && windowItem(p.link)],
       free && a ? [{ label: 'Bring to front', icon: BringToFront, run: () => placePics(it.id, { [p.id]: { ...a, z: Math.max(...zs) + 1 } }) }, { label: 'Send to back', icon: SendToBack, run: () => placePics(it.id, { [p.id]: { ...a, z: Math.min(...zs) - 1 } }) }, a.r !== 0 && { label: 'Straighten', icon: RotateCcw, run: () => placePics(it.id, { [p.id]: { ...a, r: 0 } }) }] : [],
       [!free && i > 0 && { label: 'Move earlier', icon: ArrowLeft, run: () => movePic(it.id, p.id, at[i - 1].id) }, !free && i < at.length - 1 && { label: 'Move later', icon: ArrowRight, run: () => movePic(it.id, p.id, at[i + 2]?.id) },
         { label: p.explicit ? 'Not explicit' : 'Mark as explicit', icon: EyeOff, run: () => changePic(it.id, p.id, { explicit: !p.explicit }) }, { label: 'Remove picture', icon: Trash2, danger: true, run: () => removePic(it.id, p) }],
@@ -148,7 +148,7 @@ export function Show({ it, id, hidden, menu, onGo }: { it: Gallery; id: string |
           {p.art ? <button type="button" className="btn" onClick={() => { const { art } = p; close(); setTimeout(openOne(art!)) }}>{p.art.video ? <Play size={16} /> : <Images size={16} />}{p.art.video ? 'Play the video' : 'Show the artwork'}</button>
             : p.link && <a className="btn" href={p.link} target="_blank" rel="noreferrer"><ExternalLink size={16} />Where it’s from</a>}
           {star && <SaveButton art={star} labelled />}
-          <button type="button" className="btn" onClick={() => say(savePicture(p.src, p.title || 'Picture'))}><FolderDown size={16} />Download</button>
+          <button type="button" className="btn" onClick={() => say(savePicture(p.src, p.title))}><FolderDown size={16} />Download</button>
           <IconButton label="Remove picture" onClick={() => removePic(it.id, p)}><Trash2 size={17} /></IconButton></footer>
         <IconButton className="close" label="Close" onClick={close}><X size={20} /></IconButton></>}
     </dialog>

@@ -37,6 +37,11 @@ export function sniffSound(b: Uint8Array): string | null {
 /** What people can share. HEIC isn't among it, since hardly any browser shows it. */
 export const shareable = (type: string | null): type is string => !!type && type !== 'image/heic'
 const ENDINGS: Record<string, string> = { jpeg: 'jpg', 'svg+xml': 'svg', 'x-matroska': 'mkv', 'x-msvideo': 'avi', 'x-ms-wmv': 'wmv', ogg: 'ogv', '3gpp': '3gp', quicktime: 'mov', mpeg: 'mpg' }
+/** What a file was called, without its ending. Empty for names that say nothing, such as what a pasted picture gets. */
+export function called(name: string) {
+  const bare = name.replace(/\.(jpe?g|jfif|png|gif|webp|avif|bmp|svg|heic|mp4|m4v|mov|webm|mkv|avi|wmv|ogv|3gp|mpe?g|mp3|m4a|flac|wav|ogg|opus)$/i, '').replace(/[\p{Cc}\p{Cf}\\/:*?"<>|]+/gu, ' ').replace(/\s+/g, ' ').trim().replace(/^[. ]+/, '')
+  return /^(image|picture|video|unknown|blob|file)?$/i.test(bare) ? '' : [...bare].slice(0, 120).join('')
+}
 export const ending = (type: string) => { const t = type.split(';')[0].split('/')[1]; return t ? ENDINGS[t] ?? t : 'jpg' }
 
 /**

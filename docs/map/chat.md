@@ -5,7 +5,7 @@
 | Pictures sent in chats become PNG / copying a picture | `asPng` in `web/src/lib/upload.ts` / `copyPicture` in `web/src/lib/save.ts` |
 | Text someone was typing in a chat, kept through a reload | `web/src/lib/drafts.ts` |
 | What a drag carries into a chat | `web/src/lib/drag.ts`, `web/src/blocks/chat/Composer.tsx`, `Attachment.tsx` |
-| Friends, chats (server / client) | `server/social.ts` / `web/src/state/social.ts` |
+| Friends, chats (server / client) | `server/social.ts` / `web/src/state/social.ts` (what happens while a chat opens: `waiting`, tested in `test/browser/arrivals.mjs`) |
 | Chat list with search and filter, favourites / a group's look / its name and picture (`editItem` for menus) / friends, people you may know | `web/src/blocks/chat.tsx`, `chat/ChatRow.tsx` / `chat/GroupFace.tsx` / `chat/EditGroup.tsx`, `/conversations/:id/picture` in `server/social.ts` / `chat/Friends.tsx` |
 | Groups of people: members, adding, code, owner's rights (server / client) / starting or joining one | `owned`, `enter` in `server/social.ts` / `chat/GroupInfo.tsx` / `chat/NewGroup.tsx` |
 | Long lists of people: searching, ordering, shortening names, `99+` | `web/src/lib/crowd.ts`, `chat/Seek.tsx` |
@@ -19,7 +19,7 @@
 | Several pictures in one message (`stack`), pictures that stay on their website (`away`): server / how they're tiled | `server/stack.ts` / `chat/Stack.tsx` |
 | Times and days in chats / who reacted / the small cards while pointing at something (`hinting`, use it instead of `title` where it matters) | `chat/When.tsx` / `chat/Reacted.tsx` / `web/src/components/Hint.tsx` |
 | A group's “Media” page: every picture, video and GIF, by month | `chat/Media.tsx`, `find` with `what` in `server/social.ts` |
-| Editing, polls / search and shared media / pins, new-messages line / muting | `chat/Composer.tsx`, `chat/Poll.tsx` / `chat/Finder.tsx` / `chat/Thread.tsx` / `chat/mute.ts`, `loud` in `web/src/state/social.ts` |
+| Editing, polls / search and shared media / pins, new-messages line / muting | `chat/Composer.tsx`, `chat/Poll.tsx` / `chat/Finder.tsx` / `chat/Thread.tsx` / `chat/mute.ts`, `loud` in `web/src/state/social.ts` (what happens while a chat opens: `waiting`, tested in `test/browser/arrivals.mjs`) |
 | Emoji picker, floating things | `web/src/components/EmojiPicker.tsx`, `web/src/lib/emoji.json` (names from emojibase, MIT), `web/src/lib/popover.ts` |
 | Message box, uploads, GIF picker | `web/src/blocks/chat/Composer.tsx`, `GifPicker.tsx`, `web/src/lib/upload.ts`, `klipy.ts` |
 | Stickers and packs (server / client) | `server/stickers.ts` / `web/src/state/stickers.ts`, `web/src/blocks/chat/Stickers.tsx` |

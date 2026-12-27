@@ -30,7 +30,7 @@ const copied = (src: string) => void copyPicture(src).then(() => toast('Picture 
 export const placeOf = (a: { src: string }) => (a.src.startsWith('/') ? `${location.origin}${a.src}` : a.src)
 export const fileItems = (a: Extract<Piece, { kind: 'image' | 'video' }>, view: () => void): Section => !a.src.startsWith('/') ? [{ label: 'View picture', icon: Maximize2, run: view }, copyItem('Copy link', a.src)] : [a.kind === 'image' && { label: 'View picture', icon: Maximize2, run: view },
   a.kind === 'image' && canCopyPictures() && { label: 'Copy picture', icon: Copy, run: () => copied(a.src) },
-  { label: a.kind === 'video' ? 'Download video' : 'Download picture', icon: FolderDown, run: () => void savePicture(a.src, `VoidSync ${a.kind}`).catch(() => {}) },
+  { label: a.kind === 'video' ? 'Download video' : 'Download picture', icon: FolderDown, run: () => void savePicture(a.src, a.title).catch(() => {}) },
   a.kind === 'image' && { label: 'Find its source', icon: ScanSearch, run: () => useUI.setState({ source: picture(a.src) }) }, a.kind === 'image' && stickerItem(a.src, a.title), a.kind === 'image' && (!isStacked() || inApp()) && { label: 'Use as background', icon: Wallpaper, run: () => wearing(picture(a.src)) }]
 const widthOf = (a: { w: number; h: number }) => Math.max(90, Math.min(300, a.w, (320 * a.w) / a.h))
 /** Shared media keeps its place while loading, so the chat never jumps. */
@@ -150,7 +150,7 @@ function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' | 'album' | '
   if (failed && a.kind === 'art') return <p><a href={a.link} target="_blank" rel="noreferrer">{a.title || 'Open the artwork'}</a></p>
   if (gone && a.kind === 'video') return (
     <div className="shared invite"><Film size={22} /><span><b>Video</b><small>Can’t play here</small></span>
-      <button type="button" className="btn" onClick={() => void savePicture(a.src, 'VoidSync video').catch(e => toast(errorText(e)))}>Download</button></div>)
+      <button type="button" className="btn" onClick={() => void savePicture(a.src, a.title).catch(e => toast(errorText(e)))}>Download</button></div>)
   if (failed || gone) return <p className="dim">This {a.kind === 'video' ? 'video' : 'image'} {a.src.startsWith('/') ? 'isn’t available anymore' : 'didn’t load'}.</p>
   const img = <img ref={ref} src={src} alt={a.title || 'Shared image'} draggable={false} referrerPolicy="no-referrer" onError={onError} />
   const view = () => show({ kind: 'image', src: a.src, title: a.title, url: a.kind === 'art' ? a.link : placeOf(a) })

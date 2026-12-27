@@ -35,7 +35,7 @@ export async function loadMedia(list: Media[], uploads: Pick<ReturnType<typeof f
     if (!OURS.test(media.url)) continue
     const res = await load(media.url, { redirect: 'error', signal: AbortSignal.timeout(90_000), headers: { 'User-Agent': 'DiscordBot (VoidSync, 1.0)' } })
     if (!res.ok || !res.body) { await res.body?.cancel(); continue }
-    const file = await uploads.bring(res.body, { ...o, w: media.w, h: media.h })
+    const file = await uploads.bring(res.body, { ...o, w: media.w, h: media.h, name: media.name.replace(/^SPOILER_/, '') })
     if (file) got.push({ ...file, media })
   } catch { /* the message still comes, without this one */ }
   return got

@@ -13,7 +13,7 @@ import { idOf, jointFor, jointPeople } from './joint.ts'
 import { memberIds } from './hub.ts'
 import { dropPreviews, preview, SIDES } from './previews.ts'
 import { findUser, toMe } from './users.ts'
-import { HEAD, PIECE, shareable, sniff, sniffSound } from '../shared/media.ts'
+import { called, ending, HEAD, PIECE, shareable, sniff, sniffSound } from '../shared/media.ts'
 import type { Attachment, Me } from '../shared/types.ts'
 
 const MB = 1024 * 1024
@@ -87,8 +87,8 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   /** Streams the request body to disk, so big videos never sit in memory. With `from`, takes one that came in pieces. */
   async function save(req: Request, o: { conversation: number | null; gallery?: number; room?: number; role?: 'back' | 'sticker' | 'cover' | 'group'; max: number; type: RegExp; w: number; h: number; wrong: string; sound?: boolean }) {
     ;(o.gallery || o.role === 'sticker' ? limitPics : limit)(String(req.user.id))
-    const add = (id: string, type: string, size: number) => db.prepare('INSERT INTO files (id, user_id, conversation_id, gallery_id, room_id, role, used, type, size, w, h, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, req.user.id, o.conversation, o.gallery ?? null, o.room ?? null, o.role ?? null, o.role ? 1 : 0, type, size, o.w, o.h, Date.now())
+    const add = (id: string, type: string, size: number) => db.prepare('INSERT INTO files (id, user_id, conversation_id, gallery_id, room_id, role, used, type, size, w, h, created, name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, req.user.id, o.conversation, o.gallery ?? null, o.room ?? null, o.role ?? null, o.role ? 1 : 0, type, size, o.w, o.h, Date.now(), typeof req.query.name === 'string' ? called(req.query.name) || null : null)
     if (req.query.from) { const f = await whole(req, o); add(f.id, f.type, f.size); return f.id }
     if (Number(req.headers['content-length']) > o.max) throw tooBig(o.max)
     if (used(req.user.id) + (Number(req.headers['content-length']) || 0) > QUOTA) throw new HttpError(413, 'You’ve used up your 2 GB of uploads on this server.')
@@ -115,7 +115,7 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   }
 
   /** Keeps something Discord sent, for someone's chat or collection. Null if it isn't a picture or video, or too much. */
-  async function bring(body: ReadableStream<Uint8Array>, o: { user: number; conversation: number | null; role?: 'saved'; w: number; h: number }): Promise<{ id: string; type: string } | null> {
+  async function bring(body: ReadableStream<Uint8Array>, o: { user: number; conversation: number | null; role?: 'saved'; w: number; h: number; name?: string }): Promise<{ id: string; type: string } | null> {
     const id = randomBytes(16).toString('hex'), path = join(dir, id), max = Math.min(maxUpload(), QUOTA - used(o.user))
     let size = 0, head = Buffer.alloc(0)
     try {
@@ -128,7 +128,7 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
       }), createWriteStream(path, { flags: 'wx' }))
       const type = sniff(head)
       if (!shareable(type) || !/^(image|video)\//.test(type)) throw new HttpError(415, 'Not a picture or video.')
-      db.prepare('INSERT INTO files (id, user_id, conversation_id, role, used, type, size, w, h, created) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?)').run(id, o.user, o.conversation, o.role ?? null, type, size, o.w, o.h, Date.now())
+      db.prepare('INSERT INTO files (id, user_id, conversation_id, role, used, type, size, w, h, created, name) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)').run(id, o.user, o.conversation, o.role ?? null, type, size, o.w, o.h, Date.now(), called(o.name ?? '') || null)
       return { id, type }
     } catch { await rm(path, { force: true }); return null }
   }
@@ -163,8 +163,10 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   const inTheme = (id: string) => !!db.prepare('SELECT 1 FROM themes WHERE instr(data, ?)').get(id)
   /** Whoever calls this has checked that it's allowed. */
   function give(id: string, res: Response) {
-    const f = db.prepare('SELECT type FROM files WHERE id = ?').get(id) as any
+    const f = db.prepare('SELECT type, name FROM files WHERE id = ?').get(id) as any
     if (!f) throw new HttpError(404, 'That file isn’t available.')
+    // Read when it's saved, here (`nameIn` in web/src/lib/save.ts) and by the browser's own menu.
+    if (f.name) res.set('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(`${f.name}.${ending(f.type)}`).replace(/['()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`)
     res.set({ 'Content-Type': f.type, 'Cache-Control': 'private, max-age=31536000, immutable' })
     res.sendFile(id, { root: dir, cacheControl: false }, () => {})
   }
@@ -296,7 +298,7 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     if (used + f.size > QUOTA) throw new HttpError(413, 'You’ve used up your 2 GB of uploads on this server, so these pictures can’t be copied.')
     // Two names for the same file take no more room, where the disk can do that.
     try { linkSync(join(dir, id), join(dir, copy)) } catch { try { copyFileSync(join(dir, id), join(dir, copy)) } catch { return null } }
-    db.prepare('INSERT INTO files (id, user_id, gallery_id, role, type, size, w, h, used, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)').run(copy, userId, gallery, role, f.type, f.size, f.w, f.h, Date.now())
+    db.prepare('INSERT INTO files (id, user_id, gallery_id, role, type, size, w, h, used, created, name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)').run(copy, userId, gallery, role, f.type, f.size, f.w, f.h, Date.now(), f.name)
     return copy
   }
   /** A picture for someone's collection: a copy of their own, so it stays when it leaves the gallery. One that's a copy already is kept on. Null if it's gone. */

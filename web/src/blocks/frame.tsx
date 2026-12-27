@@ -73,7 +73,7 @@ function Media({ it, pic: p, wide, onReplace }: { wide: number; it: Gallery; pic
   const small = useEnough(wide, 720), { ref, src, failed, onError } = useThumb((small && p.thumb) || p.src, wide), hidden = !!p.explicit && !me.explicit && p.by !== me.id && !bare
   const menu = (): Section[] => [
     [!p.video && !hidden && { label: 'View picture', icon: Maximize2, run: () => setOpen(p.id) }, p.art && { label: 'Show the artwork', icon: Images, run: openOne(p.art) }],
-    [{ label: p.video ? 'Download video' : 'Download picture', icon: FolderDown, run: () => say(savePicture(p.src, p.title || 'Frame')) }, !p.video && canCopyPictures() && { label: 'Copy picture', icon: Images, run: () => say(copyPicture(p.src), 'Picture copied.') }, !p.video && { label: 'Find its source', icon: ScanSearch, run: () => useUI.setState({ source: picture(p.src) }) }, !!p.link && copyItem('Copy link', p.link), !!p.link && windowItem(p.link)],
+    [{ label: p.video ? 'Download video' : 'Download picture', icon: FolderDown, run: () => say(savePicture(p.src, p.title)) }, !p.video && canCopyPictures() && { label: 'Copy picture', icon: Images, run: () => say(copyPicture(p.src), 'Picture copied.') }, !p.video && { label: 'Find its source', icon: ScanSearch, run: () => useUI.setState({ source: picture(p.src) }) }, !!p.link && copyItem('Copy link', p.link), !!p.link && windowItem(p.link)],
     [{ label: 'Replace', icon: RefreshCw, run: onReplace }, { label: p.explicit ? 'Not explicit' : 'Mark as explicit', icon: EyeOff, run: () => { setBare(false); changePic(it.id, p.id, { explicit: !p.explicit }) } }],
   ]
   return (

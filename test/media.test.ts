@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cleanJpeg, ending, sniff } from '../shared/media.ts'
+import { called, cleanJpeg, ending, sniff } from '../shared/media.ts'
 import { toArt } from '../sources/danbooru.ts'
 import { parseList, parsePost } from '../sources/gelbooru.ts'
 
@@ -9,6 +9,9 @@ test('files are told apart by how they start', () => {
   for (const [start, type] of [['\0\0\0\x20ftypisom', 'video/mp4'], ['\0\0\0\x20ftypM4VH', 'video/mp4'], ['\0\0\0\x14ftypqt  ', 'video/mp4'], ['\0\0\0\x08wide', 'video/mp4'], ['\0\0\0\x20ftyp3gp5', 'video/3gpp'], ['\0\0\0\x20ftypM4A ', null], ['\0\0\0\x20ftypheic', 'image/heic'],
     ['\x1a\x45\xdf\xa3\x01\x42\x82\x88matroska', 'video/x-matroska'], ['\x1a\x45\xdf\xa3\x42\x82\x84webm', 'video/webm'], ['RIFF....AVI LIST', 'video/x-msvideo'], ['RIFF....WEBPVP8', 'image/webp'], ['RIFF....WAVE', null], ['\xff\xd8\xff\xdb', 'image/jpeg'], ['<html>', null], ['', null]] as const) assert.equal(sniff(bytes(start)), type, start)
   assert.deepEqual(['video/x-matroska', 'image/jpeg', 'video/mp4'].map(ending), ['mkv', 'jpg', 'mp4'])
+})
+test('names of files keep to what they say', () => {
+  assert.deepEqual(['Mond über Köln (2).png', 'image.png', '../../etc/passwd', 'Vol.12.jpg', 'Vol.12', 'a\r\nb.png', ''].map(called), ['Mond über Köln (2)', '', 'etc passwd', 'Vol.12', 'Vol.12', 'a b', ''])
 })
 test('photos lose the place they were taken, and keep how they are turned', () => {
   const seg = (m: number, d: string) => `\xff${String.fromCharCode(m, (d.length + 2) >> 8, (d.length + 2) & 255)}${d}`

@@ -3,6 +3,8 @@
 ## Next
 
 ### Bugfixes
+- A message that arrives in the very moment a chat opens no longer stays out until the next reload
+- Pictures and videos you download keep the name they had when someone uploaded them, instead of “VoidSync image”. This counts for what’s uploaded from now on
 - Artworks sent in a chat now show on phones too, and anywhere else without the companion. They used to say “This picture isn’t available anymore”, although they were still there
 - “Drop to save here” no longer stays over your collection after you drag an artwork out of it. All other places to drop things got the same protection
 - The line below a watchroom’s link box is one line again instead of a tall box that squeezed the video, and the time bar no longer runs into the edge

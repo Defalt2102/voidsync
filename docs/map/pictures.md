@@ -4,6 +4,7 @@
 | --- | --- |
 | Pictures in blocks: which size, letting go of what's far away (`useThumb`: give its `ref` to an `img` that keeps its size) / how long feeds stay | `web/src/lib/thumb.ts`, `fit.ts` / `web/src/lib/fewer.ts` (both tested in `test/thumbs.test.ts`) |
 | Small copies of uploaded pictures (needs the optional package `sharp`) / which size the browser asks for | `server/previews.ts` / `web/src/lib/fit.ts` |
+| What a download is called: kept with the upload (`naming`), sent along by the server (`give`), read when saving (`savePicture`); tested in `test/browser/names.mjs` | `web/src/lib/upload.ts` / `server/files.ts` / `web/src/lib/save.ts`, `called` in `shared/media.ts` |
 | Which files can be shared, told by their content; cleaning JPEGs | `shared/media.ts` |
 | Browsers that hand back noise or white instead of what was drawn (Firefox against tracking): ask `canDraw` before reading any canvas with a picture in it | `web/src/lib/honest.ts` |
 | The star on artworks, holding it to pick a folder | `web/src/components/SaveButton.tsx`, `folderItem` in `web/src/lib/menu.ts` |

@@ -207,6 +207,13 @@ test('shared files: only members see them, content decides the type, each is sen
   assert.equal((await raw(c, 'GET', `/files/${id}`)).status, 404)
 })
 
+test('a file keeps its name for whoever saves it', async () => {
+  const a = await signUp('name_a'), b = await signUp('name_b'), chat = await befriend(a, b)
+  const said = async (q: string) => { const { id } = await (await raw(a, 'POST', `/conversations/${chat}/files?w=1&h=1${q}`, PNG)).json() as { id: string }; await a.call('POST', `/conversations/${chat}/messages`, { attachment: { file: id } }); return (await fetch(`${base}/api/files/${id}`, { headers: { cookie: b.cookie() } })).headers.get('content-disposition') }
+  assert.equal(await said(`&name=${encodeURIComponent("Mond (über) K's.jpeg")}`), "inline; filename*=UTF-8''Mond%20%28%C3%BCber%29%20K%27s.png")
+  assert.equal(await said(''), null); assert.equal(await said('&name=image.png'), null); assert.equal(await said('&name=a&name=b'), null)
+})
+
 test('several pictures in one message: all or none are taken, and they go with it', async () => {
   const a = await signUp('stack_a'), b = await signUp('stack_b'), chat = await befriend(a, b)
   const up = async () => ((await (await raw(a, 'POST', `/conversations/${chat}/files?w=1&h=1`, PNG)).json()) as { id: string }).id

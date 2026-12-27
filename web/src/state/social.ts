@@ -90,13 +90,17 @@ export function openThread(id: number) {
   return () => { const n = open.get(id)! - 1; if (n) open.set(id, n); else open.delete(id) }
 }
 const loadPins = (id: number) => get<Message[]>(`/conversations/${id}/pins`).then(list => useSocial.setState(s => ({ pins: { ...s.pins, [id]: list } })), () => {})
+/** What happens in a chat while it's being opened. The answer on its way can't know about it, so it's done again after that. */
+const waiting = new Map<number, (() => void)[]>()
 /** The previous messages, or with `from`, all of them back to that one. */
 export async function loadOlder(id: number, from?: number) {
-  const first = useSocial.getState().threads[id]?.messages[0]
+  const first = useSocial.getState().threads[id]?.messages[0], opening = !useSocial.getState().threads[id] && !waiting.has(id)
+  if (opening) waiting.set(id, [])
   try {
     const older = await get<Message[]>(`/conversations/${id}/messages?${new URLSearchParams({ ...(first && { before: String(first.id) }), ...(from && { from: String(from) }) })}`)
     append(id, older, from ? undefined : older.length < 40)
-  } catch (e) { toast(errorText(e)) }
+    if (opening) for (const f of waiting.get(id)!) f()
+  } catch (e) { toast(errorText(e)) } finally { if (opening) waiting.delete(id) }
 }
 /** Older saves point at the server's copy of a picture. Others get the original address. */
 const portable = (o?: Outgoing): Outgoing | undefined => (o && 'art' in o ? { art: { ...o.art, thumb: original(o.art.thumb), full: original(o.art.full) } } : o)
@@ -207,7 +211,7 @@ function setTyping(conversationId: number, userId: number, until: number) {
 function received(m: Message, from: User) {
   const mine = from.id === useSession.getState().me?.id
   const s = useSocial.getState()
-  if (s.threads[m.conversationId]) { append(m.conversationId, [m]); trim(m.conversationId) }
+  if (s.threads[m.conversationId]) { append(m.conversationId, [m]); trim(m.conversationId) } else waiting.get(m.conversationId)?.push(() => append(m.conversationId, [m]))
   setTyping(m.conversationId, m.userId, 0)
   const c = chatOf(m.conversationId), me = useSession.getState().me!.id
   if (isBlocked(from.id)) return
@@ -223,6 +227,9 @@ function received(m: Message, from: User) {
 onLive(e => {
   if (flying && ['message', 'message-changed', 'favorite', 'muted', 'read', 'presence'].includes(e.t) || flying && e.t === 'social' && e.user) late = true
   if (e.t === 'message') received(e.message, e.from)
+  if (e.t === 'reactions') waiting.get(e.conversationId)?.push(() => setReactions(e.conversationId, e.messageId, e.reactions))
+  if (e.t === 'message-changed') waiting.get(e.message.conversationId)?.push(() => changed(e.message))
+  if (e.t === 'message-gone') waiting.get(e.conversationId)?.push(() => gone(e.conversationId, e.messageId))
   if (e.t === 'reactions') setReactions(e.conversationId, e.messageId, e.reactions)
   if (e.t === 'social' && e.user) { const u = e.user, { displayName } = u; useSocial.setState(s => { const { threads: _, pins: __, typing: ___, ...rest } = s; return renew(rest, { ...u, displayName: s.notes[u.id]?.nick || displayName }) }) }
   else if (e.t === 'social') void refresh()

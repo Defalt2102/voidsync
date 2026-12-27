@@ -1,5 +1,5 @@
 /** Saving and copying things to the person's own computer. */
-import { ending } from '../../../shared/media.ts'
+import { called, ending } from '../../../shared/media.ts'
 import { clip } from './clips.ts'
 import { canDraw } from './honest.ts'
 import { onServer } from './feeds.ts'
@@ -24,15 +24,23 @@ export async function copyText(text: string) {
   t.remove()
   if (!ok) throw new Error('Your browser didn’t allow copying.')
 }
+/** What each one was called when it was uploaded. The server says so along with it. */
+const names = new WeakMap<Blob, string>()
+function nameIn(res: Response) { try { return called(decodeURIComponent(res.headers.get('content-disposition')?.match(/filename\*=UTF-8''(\S+)/)?.[1] ?? '')) } catch { return '' } }
 export async function picture(url: string): Promise<Blob> {
   const u = original(url), failed = new Error('This picture couldn’t be loaded.')
   const res = await (/^https:/.test(u) && useCompanion.getState().version ? reach(u) : fetch(u.startsWith('https:') && relaysPicture(u) && !onServer() ? relayUrl(u) : imageUrl(u))).catch(() => { throw failed })
   if (!res.ok) throw failed
-  return res.blob()
+  const b = await res.blob(), name = nameIn(res)
+  if (name) names.set(b, name)
+  return b
 }
-export async function savePicture(url: string, title: string) {
+const last = (url: string) => { try { return called(decodeURIComponent(new URL(url).pathname.split('/').at(-1)!)) } catch { return '' } }
+/** Called what it was called when someone uploaded it, else after its title, else what its website calls it. */
+export async function savePicture(url: string, title = '') {
   const b = await (/\.(mp4|webm)$/.test(original(url)) ? clip(url) : picture(url)), type = ending(b.type)
-  save(b, `${title.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || 'picture'}.${type}`)
+  const named = names.get(b) || called(title).replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || (/^https:/.test(original(url)) && last(original(url))) || 'Picture'
+  save(b, `${named}.${type}`)
 }
 const inText = (b: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => no(new Error('This picture couldn’t be copied.')); r.readAsDataURL(b) })
 /** Clipboards only take PNG. Where none can be made, the picture goes along inside of a bit of HTML, as it is. Chats and blocks here take that, and so do many programs. */

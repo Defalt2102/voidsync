@@ -319,7 +319,7 @@ export function openDb(path: string): DB {
   // `desk_id`: chats shared boards had until 1.85. They're deleted when the server starts, see onelist.ts.
   // `closed` groups: only the owner adds people. `code` lets others join.
   add('conversations', { desk_id: 'INTEGER REFERENCES desks(id) ON DELETE CASCADE', code: 'TEXT', closed: 'INTEGER NOT NULL DEFAULT 0' })
-  add('files', { gallery_id: 'INTEGER REFERENCES gallerys(id) ON DELETE CASCADE', room_id: 'INTEGER REFERENCES rooms(id) ON DELETE CASCADE', /* `back` for a background, `sticker` for a sticker. */ role: 'TEXT' })
+  add('files', { gallery_id: 'INTEGER REFERENCES gallerys(id) ON DELETE CASCADE', room_id: 'INTEGER REFERENCES rooms(id) ON DELETE CASCADE', /* `back` for a background, `sticker` for a sticker. */ role: 'TEXT', /* What it was called on the computer it came from. */ name: 'TEXT' })
   add('games', { state: 'TEXT' })
   add('tiers', { rows: 'TEXT' })
   add('members', { favorite: 'INTEGER NOT NULL DEFAULT 0', muted: 'INTEGER NOT NULL DEFAULT 0' })
