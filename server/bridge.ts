@@ -66,12 +66,20 @@ export function bridge(db: DB, hub: Hub, line: Line, uploads: Pick<ReturnType<ty
   const plain = (s: string) => s.replace(/[\\*_~`|<>[\]()#]/g, '\\$&')
   /** Up to 80 characters in all. Discord doesn't take these words in names. */
   const signed = (u: Pick<User, 'displayName'>) => `${u.displayName.replace(/discord/gi, w => `${w.slice(0, 3)} ${w.slice(3)}`).replace(/clyde/gi, w => `${w.slice(0, 2)} ${w.slice(2)}`).slice(0, 69).trim() || 'Someone'} - VoidSync`
-  const short = (s: string) => { const one = s.replace(/\s+/g, ' '); return one.length > 80 ? `${one.slice(0, 79)}…` : one }
   /** Emotes count as their names here, but not there. */
   function pieces(text: string): string[] {
     const out: string[] = []
-    while (text.length > 2000) { const cut = Math.max(text.lastIndexOf('\n', 2000), text.lastIndexOf(' ', 2000)), at = cut > 1000 ? cut : 2000; out.push(text.slice(0, at)); text = text.slice(at).trimStart() }
+    while (text.length > 2000) { const line = text.lastIndexOf('\n', 2000), cut = line > 1000 ? line : text.lastIndexOf(' ', 2000), at = cut > 1000 ? cut : 2000; out.push(text.slice(0, at)); text = text.slice(at).trimStart() }
     return [...out, text]
+  }
+  /** The whole message this one answers, in small print, with a link to it. */
+  function quoteOf(l: Row, m: Message): string {
+    if (!m.reply) return ''
+    const { id, outside, userId, body, kind } = m.reply, to = twins(id)[0], name = plain(outside?.name ?? (db.prepare('SELECT display_name FROM users WHERE id = ?').get(userId) as any)?.display_name ?? 'someone')
+    // Addresses stay as they are, only without another preview. Every line needs its own mark, so long ones are split well below what fits into one message.
+    const lines = (body.trim() || (kind === 'image' ? 'a picture' : kind === 'video' ? 'a video' : 'a message')).split(/\n+/).flatMap(t => t.match(/\S.{0,600}(?=\s|$)|\S{1,600}/g) ?? [])
+      .map(t => t.split(/(https?:\/\/[^\s<>]+)/).map((x, i) => (i % 2 ? `<${x}>` : plain(x))).join(''))
+    return [`Reply to ${to ? `[${name}](<https://discord.com/channels/${l.guild}/${l.channel}/${to.discord}>)` : name}: ${lines[0]}`, ...lines.slice(1)].map(t => `-# ${t}`).join('\n')
   }
   /** Explicit things only go to channels for adults, and are covered there. */
   async function carried(a: Attachment | null, nsfw: boolean) {
@@ -113,11 +121,9 @@ export function bridge(db: DB, hub: Hub, line: Line, uploads: Pick<ReturnType<ty
   async function send(chat: number, m: Message, from: User) {
     const l = byChat(chat)
     if (!l || !db.prepare('SELECT 1 FROM messages WHERE id = ?').get(m.id)) return
-    const { words, added } = await carried(m.attachment, !!l.nsfw), to = m.reply && twins(m.reply.id)[0]
-    const quoted = m.reply && (m.reply.outside?.name ?? (db.prepare('SELECT display_name FROM users WHERE id = ?').get(m.reply.userId) as any)?.display_name ?? 'someone')
-    const quote = m.reply ? `-# Reply to ${plain(quoted)}: ${to ? `[${plain(short(m.reply.body) || 'message')}](<https://discord.com/channels/${l.guild}/${l.channel}/${to.discord}>)` : plain(short(m.reply.body))}` : ''
+    const { words, added } = await carried(m.attachment, !!l.nsfw)
     const avatar_url = await pictures.of(from)
-    const parts = pieces([quote, m.body, ...words].filter(Boolean).join('\n'))
+    const parts = pieces([quoteOf(l, m), m.body, ...words].filter(Boolean).join('\n'))
     for (const [i, content] of parts.entries()) {
       const payload = { content, username: signed(from), ...(avatar_url && { avatar_url }), allowed_mentions: { parse: [] } }, files = i === parts.length - 1 ? added : []
       let body: unknown = payload
@@ -138,7 +144,7 @@ export function bridge(db: DB, hub: Hub, line: Line, uploads: Pick<ReturnType<ty
     const l = byChat(m.conversationId), [first, ...more] = twins(m.id).filter(t => t.hook)
     if (!l || !first) return
     // Long ones stay in as many parts as they were sent in.
-    const { words } = await carried(m.attachment, !!l.nsfw), parts = pieces([m.body, ...words].filter(Boolean).join('\n'))
+    const { words } = await carried(m.attachment, !!l.nsfw), parts = pieces([quoteOf(l, m), m.body, ...words].filter(Boolean).join('\n'))
     for (const [i, t] of [first, ...more].entries()) await deliver(l, 'PATCH', `/messages/${t.discord}`, { content: parts[i] ?? '…', allowed_mentions: { parse: [] } })
   })
   hub.erasing = id => {
@@ -185,6 +191,11 @@ export function bridge(db: DB, hub: Hub, line: Line, uploads: Pick<ReturnType<ty
     }
   }
 
+  /** For people without a picture, VoidSync's own stands in. Some connections have none, and then show Discord's logo. */
+  async function dressed(l: Row) {
+    const path = `/webhooks/${l.hook}/${l.hook_token}`
+    try { if ((await line.ask('GET', path))?.avatar === null) await line.ask('PATCH', path, { avatar: icon }) } catch { /* messages get through all the same */ }
+  }
   const servers = new Map<string, { name: string; channels: Map<string, Channel> }>()
   const asChannel = (c: any): Channel => ({ id: String(c.id), name: String(c.name).slice(0, 100), nsfw: !!c.nsfw })
   line.listen((type, d) => {
@@ -193,6 +204,7 @@ export function bridge(db: DB, hub: Hub, line: Line, uploads: Pick<ReturnType<ty
       for (const id of servers.keys()) if (!now.has(id)) servers.delete(id)
       for (const l of all()) next(l.conversation_id, () => catchUp(l.conversation_id))
       void pictures.sweep()
+      for (const l of all()) void dressed(l)
       admins()
     } else if (type === 'REFUSED') for (const l of all()) tell(l.conversation_id)
     else if (type === 'GUILD_CREATE') {

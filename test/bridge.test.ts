@@ -35,6 +35,7 @@ const fake = createServer((req, res) => {
     if (path === '/applications/42/emojis') return emojisFail ? say(400, { code: 30008 }) : say(200, { id: String(++ids) })
     if (path.endsWith('/webhooks')) return say(200, { id: '900', token: 'hooktoken' })
     if (path.startsWith('/channels/70001/messages')) { const all = missed; missed = []; return say(200, all) }
+    if (path === '/webhooks/900/hooktoken' && req.method === 'GET') return say(200, { avatar: null })
     if (path.startsWith('/webhooks/900/hooktoken') && req.method === 'POST') return say(200, { id: String(++ids) })
     if (req.method === 'DELETE' || path.includes('/callback')) return say(204)
     say(200, {})
@@ -107,6 +108,7 @@ test('a message from here shows on Discord, and changes and goes there too', asy
   await bo.api('POST', `/conversations/${chat}/messages`, { body: 'hidden', attachment: { file: adult.id, explicit: true } })
   assert.equal((await until(() => hooked('POST').find(a => a.body.content.startsWith('hidden')))).files.length, 0)
 })
+test('a connection that lost its picture gets it back', async () => { assert.match((await until(() => hooked('PATCH').find(a => a.body.avatar))).body.avatar, /^data:image\/png/) })
 test('their profile picture goes along, once, and goes away with a new one', async () => {
   const say = async (body: string) => { await bo.api('POST', `/conversations/${chat}/messages`, { body }); return (await until(() => hooked('POST').find(a => a.body.content === body))).body.avatar_url }, made = () => asked.filter(a => a.path === '/applications/42/emojis'), gone = () => asked.filter(a => a.method === 'DELETE' && a.path.startsWith('/applications/42/emojis/')).map(a => a.path.split('/').at(-1))
   assert.equal(await say('no picture yet'), undefined)
@@ -118,6 +120,19 @@ test('their profile picture goes along, once, and goes away with a new one', asy
   await until(() => gone().includes(id))
   // Without it, the message comes all the same, and Discord isn't asked with every one.
   emojisFail = true; await bo.api('PUT', '/me/avatar', png); assert.equal(await say('refused'), undefined); const n = made().length; assert.equal(await say('still'), undefined); assert.equal(made().length, n); emojisFail = false
+})
+test('a reply brings along the whole message it answers', async () => {
+  const long = Array.from({ length: 90 }, (_, i) => `word${i}`).join(' '), text = `${long}\nsecond *line* https://example.org/a_b`
+  const { body: m } = await ada.api('POST', `/conversations/${chat}/messages`, { body: text }); await until(() => hooked('POST').find(a => a.body.content.startsWith('word0')))
+  const { body: re } = await bo.api('POST', `/conversations/${chat}/messages`, { body: 'true', replyTo: m.id }); assert.equal(re.reply.body, text)
+  const { content } = (await until(() => hooked('POST').find(a => a.body.content.endsWith('\ntrue')))).body, lines = content.split('\n')
+  assert.match(lines[0], /^-# Reply to \[ada\]\(<https:\/\/discord\.com\/channels\/700\/70001\/\d+>\): word0 /); assert.ok(content.includes('word89')); assert.equal(lines.at(-2), '-# second \\*line\\* <https://example.org/a_b>')
+  await bo.api('PATCH', `/conversations/${chat}/messages/${re.id}`, { body: 'very true' }); await until(() => hooked('PATCH').find(a => a.body.content === content.replace(/true$/, 'very true')))
+  // Longer than one message there can be: no line loses its mark.
+  const { body: huge } = await ada.api('POST', `/conversations/${chat}/messages`, { body: 'lorem ipsum '.repeat(166) }); await bo.api('POST', `/conversations/${chat}/messages`, { body: 'the end', replyTo: huge.id })
+  const last = await until(() => hooked('POST').find(a => a.body.content.endsWith('the end'))), all = hooked('POST'), parts = all.slice(all.findIndex(a => a.body.content.startsWith('-# Reply to [ada]') && a.body.content.includes('lorem')), all.indexOf(last) + 1)
+  assert.ok(parts.length > 1); for (const p of parts) { assert.ok(p.body.content.length <= 2000); assert.ok(p.body.content.split('\n').every((x: string) => x === 'the end' || x.startsWith('-# '))) }
+  assert.equal(parts.flatMap(p => p.body.content.match(/lorem ipsum/g) ?? []).length, 166)
 })
 test('a message from Discord shows here, with its author, pictures, changes and pings', async () => {
   const before = hooked('POST').length

@@ -164,6 +164,8 @@ button.person:hover, .person.on { background: var(--raised) }
 .msg.mine .quote { margin-left: auto }
 .quote:hover { background: color-mix(in srgb, var(--accent) 21%, transparent) }
 .quote > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+/* Linked with Discord: what's answered is shown in full on both sides. */
+.thread.linked .quote span { white-space: pre-wrap; overflow-wrap: anywhere }
 .quote b { color: var(--accent); font-weight: 600 }
 .quote span { color: var(--dim) }
 .msg.found { animation: found 1.6s var(--ease) }

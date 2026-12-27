@@ -38,7 +38,7 @@ const outsideOf = (r: any) => (r.outside ? { outside: JSON.parse(r.outside) as O
 function toMessages(db: DB, rows: any[]): Message[] {
   const among = (sql: string, ids: number[]) => (ids.length ? db.prepare(sql).all(JSON.stringify(ids)) as any[] : [])
   const quotes = new Map(among('SELECT * FROM messages WHERE id IN (SELECT value FROM json_each(?))', rows.map(r => r.reply_to).filter(Boolean)).map((q): [number, Quote] =>
-    [q.id, { id: q.id, userId: q.user_id, body: inWords(q.body).slice(0, 160), kind: q.attachment ? JSON.parse(q.attachment).kind : null, ...outsideOf(q) }]))
+    [q.id, { id: q.id, userId: q.user_id, body: inWords(q.body), kind: q.attachment ? JSON.parse(q.attachment).kind : null, ...outsideOf(q) }]))
   const reactions = new Map<number, Reaction[]>()
   for (const x of among('SELECT * FROM reactions WHERE message_id IN (SELECT value FROM json_each(?)) ORDER BY rowid', rows.map(r => r.id))) {
     const all = reactions.get(x.message_id) ?? [], same = all.find(r => r.emoji === x.emoji)

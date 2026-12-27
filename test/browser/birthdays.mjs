@@ -18,4 +18,8 @@ run(async ({ mk, db, shot }) => {
   put.run(id, other, 'Hi from over there', Date.now() - 5000, JSON.stringify({ name: 'Nova', avatar: null })); put.run(id, b.uid, 'Me too', Date.now() - 4000, JSON.stringify({ name: 'zoe on her phone', avatar: null })); put.run(id, a.uid, 'And me', Date.now() - 3000, JSON.stringify({ name: 'Mira!', avatar: null }))
   await a.reload(); await a.click('.chat-row >> text=Night owls'); await a.waitForSelector('.msg'); const by = await a.locator('.msg .by b').allInnerTexts()
   ok('names from Discord', String(by) === 'Discord - Nova,Discord - zoe on her phone,Discord - Mira!', by); await shot(a, 'both')
+  // What a reply answers: in full where the group is linked, in one line elsewhere.
+  const first = base.prepare("SELECT id FROM messages WHERE body = 'Hi from over there'").get().id; base.prepare('UPDATE messages SET body = ? WHERE id = ?').run('A long one that goes on and on. '.repeat(12), first)
+  await api(b, 'POST', `/conversations/${id}/messages`, { body: 'So true', replyTo: first }); const tall = async () => { await a.reload(); await a.waitForSelector('.chat-row, .quote'); if (!await a.locator('.quote').count()) await a.click('.chat-row >> text=Night owls'); await a.waitForSelector('.quote span'); return (await a.locator('.quote span').boundingBox()).height }
+  const one = await tall(); base.prepare("INSERT INTO discord_links VALUES (?, '1', 'general', '2', 'Void', '3', 'x', 0, NULL, NULL)").run(id); const all = await tall(); ok('replies in linked groups show all of it', one < 25 && all > 80, [one, all]); await shot(a, 'reply')
 })

@@ -127,7 +127,7 @@ function changed(m: Message) {
   useSocial.setState(s => {
     const t = s.threads[m.conversationId], pins = s.pins[m.conversationId]
     return {
-      ...(t && { threads: { ...s.threads, [m.conversationId]: { ...t, messages: t.messages.map(x => (x.id === m.id ? m : x.reply?.id === m.id ? { ...x, reply: { ...x.reply, body: inWords(m.body).slice(0, 160) } } : x)) } } }),
+      ...(t && { threads: { ...s.threads, [m.conversationId]: { ...t, messages: t.messages.map(x => (x.id === m.id ? m : x.reply?.id === m.id ? { ...x, reply: { ...x.reply, body: inWords(m.body) } } : x)) } } }),
       ...(pins && { pins: { ...s.pins, [m.conversationId]: !m.pinned ? pins.filter(x => x.id !== m.id) : pins.some(x => x.id === m.id) ? pins.map(x => (x.id === m.id ? m : x)) : [m, ...pins] } }),
     }
   })

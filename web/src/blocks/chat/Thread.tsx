@@ -126,7 +126,7 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
   const firstNew = line === null ? undefined : messages.find(m => m.id > line && m.userId !== me.id)?.id
   const members = <button className={`btn ghost members ${(flat ? side : info) ? 'open' : ''}`} aria-expanded={flat ? side : info} onClick={() => (flat ? beside() : setInfo(!info))}>{chat.members.length === 1 ? 'Only you' : <><UsersRound size={14} />{chat.members.length}<span className="word"> members</span></>}{here > 0 && <span className="here" title={`${here} online`}>{here}<span className="word"> online</span></span>}<ChevronDown size={15} /></button>
   return (
-    <div className={`thread ${flat ? 'flat' : ''} ${over ? 'over' : ''}`} onDragOver={e => { if (!readOnly && accepts(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(e) } }}
+    <div className={`thread ${flat ? 'flat' : ''} ${chat.discord ? 'linked' : ''} ${over ? 'over' : ''}`} onDragOver={e => { if (!readOnly && accepts(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(e) } }}
       onDragLeave={left}
       onDrop={e => { setOver(false); if (!readOnly && accepts(e)) { e.preventDefault(); composer.current?.drop(e.dataTransfer) } }}>
       {over && <div className="drop-here">Drop to share</div>}
