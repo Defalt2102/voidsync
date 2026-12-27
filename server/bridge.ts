@@ -64,8 +64,8 @@ export function bridge(db: DB, hub: Hub, line: Line, uploads: Pick<ReturnType<ty
   /* ---------- From here to Discord ---------- */
 
   const plain = (s: string) => s.replace(/[\\*_~`|<>[\]()#]/g, '\\$&')
-  /** Discord doesn't take these words in names. */
-  const signed = (u: Pick<User, 'displayName'>) => u.displayName.replace(/discord/gi, w => `${w.slice(0, 3)} ${w.slice(3)}`).replace(/clyde/gi, w => `${w.slice(0, 2)} ${w.slice(2)}`).slice(0, 80).trim() || 'Someone'
+  /** Up to 80 characters in all. Discord doesn't take these words in names. */
+  const signed = (u: Pick<User, 'displayName'>) => `${u.displayName.replace(/discord/gi, w => `${w.slice(0, 3)} ${w.slice(3)}`).replace(/clyde/gi, w => `${w.slice(0, 2)} ${w.slice(2)}`).slice(0, 69).trim() || 'Someone'} - VoidSync`
   const short = (s: string) => { const one = s.replace(/\s+/g, ' '); return one.length > 80 ? `${one.slice(0, 79)}…` : one }
   /** Emotes count as their names here, but not there. */
   function pieces(text: string): string[] {

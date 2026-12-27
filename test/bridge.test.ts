@@ -95,7 +95,7 @@ test('linking a group: admins only, and the bot sets itself up', async () => {
 test('a message from here shows on Discord, and changes and goes there too', async () => {
   const { body: m } = await bo.api('POST', `/conversations/${chat}/messages`, { body: 'Hello @everyone' })
   const out = await until(() => hooked('POST').find(a => a.body.content === 'Hello @everyone'))
-  assert.equal(out.body.username, 'bob'); assert.deepEqual(out.body.allowed_mentions, { parse: [] })
+  assert.equal(out.body.username, 'bob - VoidSync'); assert.deepEqual(out.body.allowed_mentions, { parse: [] })
   await bo.api('PATCH', `/conversations/${chat}/messages/${m.id}`, { body: 'Hello all' })
   await until(() => hooked('PATCH').find(a => a.body.content === 'Hello all'))
   await bo.api('DELETE', `/conversations/${chat}/messages/${m.id}`)

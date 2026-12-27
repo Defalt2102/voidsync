@@ -3,7 +3,7 @@
 ## Next
 
 - **Birthdays only you see:** add anyone to the Birthdays block, also people who aren’t on VoidSync. You’re reminded of them like of the others
-- **Linked Discord channels** show everyone’s profile picture from VoidSync, and messages from there are marked “Discord - Name” in the chat
+- **Linked Discord channels** show everyone’s profile picture and “Name - VoidSync”, and messages from there are marked “Discord - Name” in the chat
 - **Downloaded artworks** are called what Danbooru, Gelbooru and Pixiv call them
 
 ### Bugfixes
