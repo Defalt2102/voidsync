@@ -1,5 +1,6 @@
 /**
- * A way around geo-blocks. Browsers ask here only after a site turned them away directly, see web/src/lib/relay.ts.
+ * A way around geo-blocks, and to pictures sent in chats for phones, which have no companion. Browsers ask here only after
+ * a site turned them away directly, see web/src/lib/relay.ts and `lent` in remoteImage.ts.
  * It reads public posts and pictures from fixed addresses, without anyone's sign-in or key.
  */
 import { Router } from 'express'
@@ -7,7 +8,7 @@ import { z } from 'zod'
 import { getText } from '../sources/upstream.ts'
 import { headers } from '../sources/pixiv.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
-import { danbooruImage, pixivImage, passOn } from './image.ts'
+import { danbooruImage, gelbooruImage, pixivImage, passOn } from './image.ts'
 
 /** `query` lists what may be asked. Anything else, such as a key, is dropped. */
 const FEEDS = [
@@ -15,6 +16,7 @@ const FEEDS = [
   { name: 'Pixiv', host: 'www.pixiv.net', paths: /^\/(ranking\.php|ajax\/search\/artworks\/[^/]+|ajax\/user\/\d+(\/profile\/(all|illusts))?)$/, query: null, headers },
 ]
 const IMAGES: Record<string, typeof danbooruImage> = { 'cdn.donmai.us': danbooruImage, 'i.pximg.net': pixivImage }
+const imageOf = (host: string) => (Object.hasOwn(IMAGES, host) ? IMAGES[host] : /^img\d\.gelbooru\.com$/.test(host) ? gelbooruImage : null)
 const KEEP = 25_000, MOST = 60
 
 export function relay() {
@@ -26,7 +28,7 @@ export function relay() {
 
   r.get('/relay', async (req, res) => {
     const u = parse(z.url({ protocol: /^https$/, error: 'Not an address.' }).max(2000), req.query.u), url = new URL(u)
-    const image = Object.hasOwn(IMAGES, url.host) && !url.username ? IMAGES[url.host] : null
+    const image = url.username ? null : imageOf(url.host)
     if (image) {
       limitImages(String(req.user.id))
       const img = await image(url.href, req.headers.range)

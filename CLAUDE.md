@@ -41,7 +41,7 @@ A new part of the interface gets a check in `test/browser/`. `media.mjs` is a go
 - Avoid changes that need a new companion version or a new `.env` setting: each is work for every user or the owner. If there's no way around it, say why in the release notes, and keep older companions and `.env` files working.
 
 **Where things run**
-- Feeds load from the user's own browser and IP. The server does accounts, boards, chat and friends, and loads feeds only for `DEMO`, `SERVER_FEEDS=1`, or through `/api/relay` for people Danbooru or Pixiv is blocked for (`reach` in `lib/relay.ts` tries directly first). The relay never gets a key, cookie or sign-in.
+- Feeds load from the user's own browser and IP. The server does accounts, boards, chat and friends, and loads feeds only for `DEMO`, `SERVER_FEEDS=1`, or through `/api/relay` for people Danbooru or Pixiv is blocked for (`reach` in `lib/relay.ts` tries directly first) and for pictures in chats where there's no companion (`sent` in `lib/remoteImage.ts`). The relay never gets a key, cookie or sign-in.
 - **The server never fetches an address supplied by a user.** The few exceptions are fixed: read `docs/outside.md` before adding any request to it.
 - Bot tokens and those for GitHub stay in the database and never reach a browser.
 - The companion reads fixed addresses only, and never hands cookies to a page or holds a password: read the top of `docs/map/platform.md` before changing it.

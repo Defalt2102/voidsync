@@ -12,7 +12,7 @@ before(async () => {
   mock.method(globalThis, 'fetch', async (u: any, init: any) => {
     if (String(u).startsWith(base)) return real(u, init)
     asked.push({ url: String(u), headers: init?.headers })
-    return String(u).includes('cdn.') ? new Response('pic', { headers: { 'content-type': 'image/webp' } }) : new Response('[]', { headers: { 'content-type': 'text/html' } })
+    return /cdn\.|img3\./.test(String(u)) ? new Response('pic', { headers: { 'content-type': 'image/webp' } }) : new Response('[]', { headers: { 'content-type': 'text/html' } })
   })
   const res = await fetch(`${base}/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'relay', password: 'correct horse' }) })
   cookie = res.headers.get('set-cookie')!.split(';')[0]
@@ -33,4 +33,6 @@ test('relay: drops keys, shares answers, and never serves a page', async () => {
   const img = await ask('https://cdn.donmai.us/720x720/a.webp')
   assert.deepEqual([img.status, img.headers.get('content-type'), await img.text()], [200, 'image/webp', 'pic'])
   assert.equal(asked.at(-1)!.headers.Referer, 'https://danbooru.donmai.us/')
+  assert.equal((await ask('https://img3.gelbooru.com/thumbnails/a.jpg')).status, 200)
+  for (const u of ['https://img3.gelbooru.com.evil.com/a.jpg', 'https://gelbooru.com/a.jpg', 'https://x@img3.gelbooru.com/a.jpg']) assert.equal((await ask(u)).status, 400)
 })

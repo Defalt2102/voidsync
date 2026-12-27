@@ -51,7 +51,7 @@ export function Finder({ chatId, people, onJump, onClose }: { chatId: number; pe
 }
 type Shown = Extract<Attachment, { kind: 'image' | 'video' | 'gif' | 'art' }>
 function Tile({ a, mine, onOpen }: { a: Shown; mine: boolean; onOpen: () => void }) {
-  const small = (a.kind !== 'video' && a.kind !== 'art' && a.thumb) || a.src, { ref, src, failed, onError } = useThumb(small, 140), open = useSession(s => !!s.me?.explicit)
+  const small = (a.kind !== 'video' && a.kind !== 'art' && a.thumb) || a.src, { ref, src, failed, onError } = useThumb(small, 140, true), open = useSession(s => !!s.me?.explicit)
   const veil = 'explicit' in a && a.explicit && !open && !mine
   return (
     <button type="button" className={`tile ${veil ? 'blurred' : ''}`} aria-label={`Go to ${veil ? 'an explicit picture' : a.title || 'this picture'}`} title={veil ? 'Explicit' : a.title || undefined} onClick={onOpen}>

@@ -52,8 +52,8 @@ function Film({ art, dir, ref }: { art: Art; dir: number; ref?: Ref<HTMLDivEleme
   return <motion.div ref={ref} className="film" custom={dir} variants={slide} initial="enter" animate="in" exit="leave" transition={spring}><ArtVideo art={art} /></motion.div>
 }
 function Picture({ art, dir, ref }: { art: Art; dir: number; ref?: Ref<HTMLImageElement> }) {
-  const { src, onError } = useRemoteImage(art.full)
-  return <motion.img ref={ref} src={src} onError={onError} alt={art.title} referrerPolicy="no-referrer" style={{ aspectRatio: `${art.w}/${art.h}`, backgroundImage: `url("${imageUrl(art.thumb)}")` }}
+  const { src, onError } = useRemoteImage(art.full, true)
+  return <motion.img ref={ref} src={src} onError={onError} alt={art.title} referrerPolicy="no-referrer" style={{ aspectRatio: `${art.w}/${art.h}`, backgroundImage: `url("${imageUrl(art.thumb, true)}")` }}
     custom={dir} variants={slide} initial="enter" animate="in" exit="leave" transition={spring} />
 }
 
@@ -71,7 +71,7 @@ export function Lightbox() {
   useEffect(() => { if (open) setDir(0) }, [open])
   useOverlay(dialog, open, close)
   const next = box?.items[box.index + 1]
-  useEffect(() => { if (next) new Image().src = imageUrl(next.full) }, [next])
+  useEffect(() => { if (next) new Image().src = imageUrl(next.full, true) }, [next])
   const listed = box?.items[box.index], [art] = useDetailed(listed ? [listed] : [])
   useEffect(() => { if (listed) void look(listed) }, [listed])
   return (

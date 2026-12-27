@@ -11,6 +11,7 @@
 | Feed parameters, poll intervals | `sources/index.ts` |
 | How the browser loads feeds, images | `web/src/lib/feeds.ts`, `remoteImage.ts` |
 | Going around geo-blocks (server / client) | `server/relay.ts` / `web/src/lib/relay.ts` |
+| Pictures sent in chats, on phones and wherever there's no companion | `lent` in `web/src/lib/remoteImage.ts` (`sent` asks for it), tested in `test/browser/no-companion.mjs` |
 | Videos from Danbooru and Gelbooru: ways to them / the player / why it needs a service worker | `web/src/lib/clips.ts`, `fetchVideo` in `server/image.ts` / `web/src/components/ArtVideo.tsx` / `web/public/sw.js` |
 | Overlay for articles, posts, videos | `web/src/lib/inside.ts`, `web/src/components/Viewer.tsx`, `web/src/lib/article.ts` |
 | The real X in a block | `web/src/blocks/twitter/Live.tsx`, `web/src/state/x.ts`, `extension/x-frame.js` (looks, links), `x-page.js` (new posts), `background.js` (sign-in) |

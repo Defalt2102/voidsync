@@ -93,7 +93,7 @@ export function Composer({ chatId, people, everyone, focus, reply, replyName, ed
     const item: Item = { key: ++keys, preview: p.src, video: false, part: 0, explicit: p.explicit, stop: new AbortController() }
     // An artwork is worth more than its picture.
     const art = p.art && starOf(p)
-    if (art && fromSite(art)) return setItems(all => [...all, { ...item, preview: imageUrl(art.thumb), part: 1, explicit: art.explicit, out: { art } }])
+    if (art && fromSite(art)) return setItems(all => [...all, { ...item, preview: imageUrl(art.thumb, true), part: 1, explicit: art.explicit, out: { art } }])
     setItems(all => [...all, item])
     try {
       const r = await fetchSource({ urls: [p.src], title: p.title })
@@ -110,7 +110,7 @@ export function Composer({ chatId, people, everyone, focus, reply, replyName, ed
       const arts = artsIn(data)
       if (arts.length) {
         if (arts.length + live.current.length > 10) toast('You can share up to 10 at once.')
-        return setItems(all => [...all, ...arts.map((a): Item => ({ key: ++keys, preview: imageUrl(a.thumb), video: false, part: 1, stop: new AbortController(), explicit: a.explicit, out: { art: a } }))].slice(0, 10))
+        return setItems(all => [...all, ...arts.map((a): Item => ({ key: ++keys, preview: imageUrl(a.thumb, true), video: false, part: 1, stop: new AbortController(), explicit: a.explicit, out: { art: a } }))].slice(0, 10))
       }
       const pic = data.getData(PIC)
       if (pic) {

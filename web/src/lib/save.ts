@@ -2,7 +2,8 @@
 import { ending } from '../../../shared/media.ts'
 import { clip } from './clips.ts'
 import { canDraw } from './honest.ts'
-import { reach } from './relay.ts'
+import { onServer } from './feeds.ts'
+import { reach, relaysPicture, relayUrl } from './relay.ts'
 import { useCompanion } from './companion.ts'
 import { imageUrl, original } from './remoteImage.ts'
 
@@ -25,7 +26,7 @@ export async function copyText(text: string) {
 }
 export async function picture(url: string): Promise<Blob> {
   const u = original(url), failed = new Error('This picture couldn’t be loaded.')
-  const res = await (/^https:/.test(u) && useCompanion.getState().version ? reach(u) : fetch(imageUrl(u))).catch(() => { throw failed })
+  const res = await (/^https:/.test(u) && useCompanion.getState().version ? reach(u) : fetch(u.startsWith('https:') && relaysPicture(u) && !onServer() ? relayUrl(u) : imageUrl(u))).catch(() => { throw failed })
   if (!res.ok) throw failed
   return res.blob()
 }
