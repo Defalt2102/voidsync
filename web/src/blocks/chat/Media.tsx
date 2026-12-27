@@ -1,7 +1,7 @@
 /** Every picture of a group on one page, newest first, by month. In place of the messages, which stay where they are below it. */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, MessageSquare } from 'lucide-react'
-import type { Message, Piece, User } from '../../../../shared/types.ts'
+import { onDiscord, type Message, type Piece, type User } from '../../../../shared/types.ts'
 import { Avatar, IconButton } from '../../components/ui.tsx'
 import { errorText } from '../../lib/api.ts'
 import { show } from '../../lib/inside.ts'
@@ -76,7 +76,7 @@ export function Media({ chatId, people, onJump, onClose }: { chatId: number; peo
     if (art) { const arts = all.flatMap(x => (x.a.kind === 'art' && x.a.art ? [x.a.art] : [])); return openArt(arts, arts.indexOf(art)) }
     show({ ...viewOf(o.a), among: all.filter(x => !(x.a.kind === 'art' && x.a.art)).map(x => viewOf(x.a)) })
   }
-  const from = (m: Message) => { const u = people.get(m.userId); return m.outside ? { displayName: m.outside.name, hue: 0, avatar: m.outside.avatar } : u ?? { displayName: 'Former member', hue: 0, avatar: null } }
+  const from = (m: Message) => { const u = people.get(m.userId); return m.outside ? { displayName: onDiscord(m.outside), hue: 0, avatar: m.outside.avatar } : u ?? { displayName: 'Former member', hue: 0, avatar: null } }
   return (
     <section className="shared-media" aria-label="Media of this group" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }}>
       <div className="kinds"><IconButton label="Back to the messages" onClick={onClose}><ArrowLeft size={17} /></IconButton>

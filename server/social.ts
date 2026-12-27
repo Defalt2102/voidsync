@@ -11,6 +11,7 @@ import { ELSEWHERE, elsewhere, findUser, toUser, watcherIds } from './users.ts'
 import { inWords, isEmote } from '../shared/emotes.ts'
 import { meansEveryone, mentioned } from '../shared/mentions.ts'
 import type { Attachment, Conversation, Friend, Message, Muted, Outsider, Quote, Reaction, Social, Suggested, User } from '../shared/types.ts'
+import { onDiscord } from '../shared/types.ts'
 
 const MAX_GROUP = 100
 const TOO_LONG = 'Messages can be up to 2,000 characters.'
@@ -357,7 +358,7 @@ export function social(db: DB, hub: Hub, files: Pick<ReturnType<typeof import('.
   function tell(c: any, m: Message, from: User) {
     const go = `chat:${c.id}`, a = m.attachment, thing = a && a.kind in NOUN ? (a as { kind: JointKind; title: string }) : null
     const text = inWords(m.body).slice(0, 200) || (a ? `Sent ${thing ? `an invitation: ${thing.title}` : a.kind === 'poll' ? 'a poll' : a.kind === 'stack' ? `${a.items.length} ${a.items.some(i => i.kind === 'video') ? 'pictures and videos' : 'pictures'}` : a.kind === 'gif' ? 'a GIF' : a.kind === 'video' ? 'a video' : a.kind === 'sticker' ? 'a sticker' : a.kind === 'tour' ? `an invitation to a tour: ${a.title}` : 'a picture'}` : '')
-    const said = from.username === ELSEWHERE && m.outside ? `${m.outside.name}: ${text}` : text, what = c.type === 'dm' ? '' : c.name
+    const said = from.username === ELSEWHERE && m.outside ? `${onDiscord(m.outside)}: ${text}` : text, what = c.type === 'dm' ? '' : c.name
     for (const { id, muted } of db.prepare('SELECT user_id id, muted FROM members WHERE conversation_id = ?1 AND user_id != ?2 AND user_id NOT IN (SELECT user_id FROM barred WHERE other = ?2)').all(c.id, from.id) as any[]) {
       if (MUTED[muted] === 'all') continue
       if (m.mentions.includes(id)) hub.notify([id], { key: `chat:${c.id}`, kind: 'ping', by: from.id, what, text: said, go })

@@ -75,6 +75,8 @@ export interface Art {
   createdAt: string
   /** Missing on artwork saved before 1.16. */
   explicit?: boolean
+  /** Danbooru's: what it writes into the names of files, such as `some_one_original_drawn_by_someone`. */
+  slug?: string
   /** Set if it's a video. `thumb` and `full` are then a still of it. */
   video?: string
 }
@@ -163,6 +165,8 @@ export interface Reaction { emoji: string; users: number[] }
 export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null; outside?: Outsider }
 /** Who wrote a message on Discord, in a channel that's linked with a chat. `userId` is theirs if they have an account here and are in the chat. */
 export interface Outsider { name: string; avatar: string | null }
+/** What stands above a message written on Discord. */
+export const onDiscord = (o: Outsider) => `Discord - ${o.name}`
 /** The Discord channel a chat is linked with. `trouble` says why nothing gets through. */
 export interface Linked { channel: string; server: string; trouble?: string }
 /** For admins: what the Discord bot can see and do. `links` are the chats that are linked. */
@@ -296,7 +300,8 @@ export type WatchState = 'watching' | 'planned' | 'finished'
 export interface Watched { id: number; title: string; cover: string; total: number | null; state: WatchState; episode: number; at: number }
 /** How far a friend is. Nothing else about it, so nothing is given away. */
 export interface FriendWatched { user: number; show: number; episode: number; state: WatchState }
-export interface Birthday { user: User; day: string }
+/** `own` is one someone entered for themselves, by its number. Nobody else sees it, and its `user` is made up, with an `id` below zero. */
+export interface Birthday { user: User; day: string; own?: number }
 
 export type SuggestionState = 'new' | 'planned' | 'done' | 'declined'
 export interface Suggestion { id: string; at: number; by: number; name: string; kind: 'idea' | 'change' | 'bug'; /** The block it's about, if any. */ about: string; text: string; state: SuggestionState; version: string; /** Meant for GitHub, see server/issues.ts. */ wanted?: true; /** Its issue's number there, and how that was left. */ issue?: number; issueState?: string }
@@ -347,6 +352,7 @@ export type ServerEvent =
   | { t: 'circles'; circles: Circle[] }
   /** One was connected or disconnected. */
   | { t: 'couriers' }
+  | { t: 'birthdays' }
   | { t: 'themes' }
   | { t: 'sticker-pack'; pack: StickerPack }
   | { t: 'sticker-pack-gone'; id: number }

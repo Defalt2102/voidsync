@@ -37,5 +37,4 @@
 .thread > .linked svg { flex: none; color: var(--accent) }
 .thread > .linked b { color: var(--ink); font-weight: 600 }
 .thread > .linked.bad, .thread > .linked.bad svg { color: var(--bad) }
-.msg .by .from { font-style: normal; font-weight: 500; font-size: 10px; padding: 0 5px; border-radius: 5px; border: 1px solid var(--line); color: var(--dim) }
 .link-discord select { flex: 1; min-width: 0 }

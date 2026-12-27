@@ -39,4 +39,9 @@ export function preview(path: string, type: string, side: number): Promise<strin
   making.set(to, job)
   return job
 }
+/** A tiny square one as PNG, for Discord. Null without `sharp` or if it can't be read. */
+export async function face(path: string): Promise<Buffer | null> {
+  const make = await sharp
+  return make && turn(() => make(path, { failOn: 'none' }).rotate().resize(128, 128, { fit: 'cover' }).png().toBuffer().catch(() => null))
+}
 export const dropPreviews = async (path: string) => { for (const s of SIDES) await rm(`${path}.${s}`, { force: true }) }

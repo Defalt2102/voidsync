@@ -8,7 +8,7 @@ import { EVERYONE } from '../shared/mentions.ts'
 import { readFlair, writeFlair } from '../shared/flair.ts'
 import type { DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
-import { toMe } from './users.ts'
+import { dayOfYear, toMe } from './users.ts'
 import type { Me } from '../shared/types.ts'
 
 const COOKIE = 'voidsync_session'
@@ -63,7 +63,7 @@ const profile = z.object({
   offered: z.boolean().optional(),
   mode: z.enum(['on', 'away', 'dnd']).optional(),
   status: z.string().trim().max(80, 'Keep your status under 80 characters.').optional(),
-  birthday: z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/).refine(d => +d.slice(3) <= [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][+d.slice(0, 2) - 1], 'That month doesn’t have this day.').nullable().optional(),
+  birthday: dayOfYear.nullable().optional(),
   progress: z.boolean().optional(),
   bio: z.string().trim().max(300, 'Keep it under 300 characters.').optional(),
   view: z.enum(['canvas', 'app']).optional(),

@@ -1,7 +1,7 @@
 /** One chat in the list, with its star. */
 import { motion } from 'motion/react'
 import { BellOff, MailOpen, Star, StarOff } from 'lucide-react'
-import type { Conversation } from '../../../../shared/types.ts'
+import { onDiscord, type Conversation } from '../../../../shared/types.ts'
 import { Avatar, spring } from '../../components/ui.tsx'
 import { upTo99 } from '../../lib/crowd.ts'
 import { offer } from '../../lib/menu.ts'
@@ -17,7 +17,7 @@ export function ChatRow({ c, on, now, onOpen }: { c: Conversation; on: boolean; 
   const me = useSession(s => s.me!.id), other = c.members.find(m => m.id !== me)
   const here = useSocial(s => c.members.some(m => m.id !== me && s.online.includes(m.id)))
   // In a group it says who wrote.
-  const by = c.last && (c.last.userId === me ? 'You' : c.type === 'group' && c.members.find(m => m.id === c.last!.userId)?.displayName || c.last.outside?.name)
+  const by = c.last && (c.last.outside ? onDiscord(c.last.outside) : c.last.userId === me ? 'You' : c.type === 'group' && c.members.find(m => m.id === c.last!.userId)?.displayName)
   const star = () => void setFavorite(c.id, !c.favorite), label = c.favorite ? 'Remove from favourites' : 'Add to favourites'
   return (
     <motion.div layout="position" transition={spring} className={`chat-row ${c.favorite ? 'starred' : ''}`}

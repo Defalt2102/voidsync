@@ -9,7 +9,7 @@ import { offer, openMenu } from '../lib/menu.ts'
 import { write, type Kind } from '../lib/note.ts'
 import { sourcesIn, type Source } from '../lib/pictures.ts'
 import { imageUrl } from '../lib/remoteImage.ts'
-import { canCopyPictures, copyPicture, savePicture } from '../lib/save.ts'
+import { canCopyPictures, copyPicture, keepFile } from '../lib/save.ts'
 import { deskId } from '../state/desks.ts'
 import { addPictures, bindGallery, galleries, galleryOf, newPicId, useComing } from '../state/galleries.ts'
 import { useSession } from '../state/session.ts'
@@ -82,7 +82,7 @@ export function View({ block, config, setConfig }: BlockProps) {
     const id = idAt(e), p = id && it?.pics.find(p => p.id === id), ed = editor.current!
     if (!id) return
     offer(e, [{ label: 'View picture', icon: Maximize2, run: () => view(id) }, { label: 'Size', icon: Images, more: [{ label: 'Small', run: () => ed.resize(id, 's') }, { label: 'Medium', run: () => ed.resize(id, 'm') }, { label: 'Full width', run: () => ed.resize(id, undefined) }] },
-      !!p && { label: 'Download picture', icon: Download, run: () => savePicture(p.src, p.title).catch(x => toast(errorText(x))) }, !!p && canCopyPictures() && { label: 'Copy picture', icon: Images, run: () => copyPicture(p.src).then(() => toast('Picture copied.'), x => toast(errorText(x))) }, { label: 'Take out of the note', icon: Trash2, run: () => ed.drop(id) }])
+      !!p && { label: 'Download picture', icon: Download, run: () => keepFile(p).catch(x => toast(errorText(x))) }, !!p && canCopyPictures() && { label: 'Copy picture', icon: Images, run: () => copyPicture(p.src).then(() => toast('Picture copied.'), x => toast(errorText(x))) }, { label: 'Take out of the note', icon: Trash2, run: () => ed.drop(id) }])
   }
   const E = () => editor.current!, keep = (e: { preventDefault: () => void }) => e.preventDefault()
   const kind = (k: Kind, label: string, Icon: typeof List) => <IconButton label={label} aria-pressed={style?.k === k} onClick={() => E().become(k)}><Icon size={16} /></IconButton>

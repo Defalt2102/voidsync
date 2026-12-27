@@ -293,6 +293,9 @@ export function openDb(path: string): DB {
       p256dh TEXT NOT NULL, auth TEXT NOT NULL, origin TEXT NOT NULL, companion INTEGER NOT NULL, created INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS push_subs_user ON push_subs(user_id);
+    -- Birthdays someone entered for themselves, see people.ts.
+    CREATE TABLE IF NOT EXISTS own_birthdays (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, day TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS own_birthdays_user ON own_birthdays(user_id);
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `)
   // Columns added after 1.0. Older databases get them on the next start.

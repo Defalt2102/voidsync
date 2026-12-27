@@ -1,4 +1,5 @@
 /** How a user looks to others, and who gets to see changes to them. */
+import { z } from 'zod'
 import { readLook } from '../shared/look.ts'
 import type { DB } from './db.ts'
 import type { Me, Share, User } from '../shared/types.ts'
@@ -32,3 +33,5 @@ export const contactIds = (db: DB, id: number): number[] => (db.prepare(`
   SELECT addressee id FROM friendships WHERE requester = ?1 UNION SELECT requester FROM friendships WHERE addressee = ?1
   UNION SELECT b.user_id FROM members a JOIN members b ON b.conversation_id = a.conversation_id WHERE a.user_id = ?1 AND b.user_id != ?1
   ${JOINTS.map(k => `UNION SELECT b.user_id FROM ${k}_members a JOIN ${k}_members b ON b.${k}_id = a.${k}_id WHERE a.user_id = ?1 AND b.user_id != ?1`).join('\n  ')}`).all(id) as any[]).map(r => r.id)
+/** A birthday, without the year. */
+export const dayOfYear = z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/).refine(d => +d.slice(3) <= [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][+d.slice(0, 2) - 1], 'That month doesn’t have this day.')

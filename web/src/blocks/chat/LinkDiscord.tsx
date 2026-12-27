@@ -20,7 +20,7 @@ export function LinkDiscord({ chat, onDone }: { chat: Conversation; onDone: () =
       {v.servers.length > 0 && <div className="row">
         {v.servers.length > 1 && <select aria-label="Discord server" value={server} onChange={e => { setServer(e.target.value); setChannel('') }}><option value="">Pick a server</option>{v.servers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}
         <select aria-label="Channel" value={channel} disabled={!at} onChange={e => { setChannel(e.target.value); setError('') }}><option value="">Pick a channel{v.servers.length === 1 ? ` on ${at!.name}` : ''}</option>{at?.channels.map(c => <option key={c.id} value={c.id} disabled={c.taken}>#{c.name}{c.taken ? ' (linked)' : ''}</option>)}</select></div>}
-      <small>From then on, all {chat.members.length} members here see what’s written in the channel, and everyone in the channel sees what’s written here. Both places say so. Older messages stay where they are.</small>
+      <small>From then on, all {chat.members.length} members here see what’s written in the channel, and everyone in the channel sees what’s written here, both with names and profile pictures. Both places say so. Older messages stay where they are.</small>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row"><button className="btn primary" disabled={busy || !to}>{busy ? 'Linking…' : 'Link'}</button>
         {v.invite && <a className="btn" href={v.invite} target="_blank" rel="noreferrer">{v.servers.length ? 'Invite the bot again' : 'Invite the bot to your server'}</a>}<button type="button" className="btn ghost" onClick={onDone}>Cancel</button></div>

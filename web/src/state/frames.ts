@@ -2,6 +2,7 @@
 import { create } from 'zustand'
 import type { Pic } from '../../../shared/types.ts'
 import { api, errorText } from '../lib/api.ts'
+import { last } from '../lib/save.ts'
 import { fetchSource, type Source } from '../lib/pictures.ts'
 import { addBlock, everything, GRID, removeAll, roomFor, snap, updateBlock, useBoard, type Rect } from './board.ts'
 import { deskId } from './desks.ts'
@@ -40,7 +41,7 @@ export async function fill(block: string, source: Source, got?: Got) {
     const old = b.config.id ? galleries.use.getState().all[b.config.id]?.pics ?? [] : [], video = 'video' in got && got.video, ratio = got.w / got.h
     if ('blob' in got) useFilling.setState({ [block]: { preview: got.preview, video, part: 0 } })
     const id = await bindGallery(block, deskId(b.board), Number(b.config.id) || null, true)
-    const sent = 'src' in got ? { src: got.src } : await sendUp(id, got, part => useFilling.setState(s => (s[block] ? { [block]: { ...s[block], part } } : s)), 'file' in source ? source.file.name : undefined)
+    const sent = 'src' in got ? { src: got.src } : await sendUp(id, got, part => useFilling.setState(s => (s[block] ? { [block]: { ...s[block], part } } : s)), 'file' in source ? source.file.name : source.art || !source.urls[0]?.startsWith('https:') ? undefined : last(source.urls[0]))
     const meta = 'file' in source ? { title: source.file.name.slice(0, 300) } : { title: source.title, link: source.link, art: source.art }
     keepPic(id, await api<Pic>('POST', `/gallerys/${id}/pics`, { id: newPicId(), pos: Math.max(0, ...old.map(p => p.pos)) + 1, ...sent, w: got.w, h: got.h, explicit: source.explicit || undefined, ...meta }))
     const now = everything()[block]

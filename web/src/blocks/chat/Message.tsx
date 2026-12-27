@@ -1,6 +1,6 @@
 import { Fragment, memo, useState, type MouseEvent, type ReactNode } from 'react'
 import { Ellipsis, Pencil, Pin, PinOff, Reply, SmilePlus, Trash2 } from 'lucide-react'
-import type { Message as Msg, Outsider, User } from '../../../../shared/types.ts'
+import { onDiscord, type Message as Msg, type Outsider, type User } from '../../../../shared/types.ts'
 import { EVERYONE, mentionPattern } from '../../../../shared/mentions.ts'
 import { inWords } from '../../../../shared/emotes.ts'
 import { withEmotes } from '../../components/Emote.tsx'
@@ -44,7 +44,7 @@ export const Message = memo(function Message({ m, owner, lead, group, flat, peop
   const { posts, rest } = splitPosts(m.body)
   // People who only wrote on Discord have no profile here.
   const known = people.get(m.userId), who = known ?? (m.outside ? { displayName: m.outside.name, hue: 275, avatar: m.outside.avatar } : former)
-  const nameOf = (id: number, outside?: Outsider) => (id === me ? 'You' : people.get(id)?.displayName ?? outside?.name ?? former.displayName)
+  const nameOf = (id: number, outside?: Outsider) => (outside ? onDiscord(outside) : id === me ? 'You' : people.get(id)?.displayName ?? former.displayName)
   // Keeps the cursor in the message box.
   const stay = (e: MouseEvent) => e.preventDefault()
   const more = (song = false): Section[] => [[song && radioItem(m.body), !readOnly && mine && !m.outside && (!!m.body || !!m.attachment) && m.attachment?.kind !== 'poll' && { label: 'Edit message', icon: Pencil, run: () => on.edit(m) },
@@ -65,7 +65,7 @@ export const Message = memo(function Message({ m, owner, lead, group, flat, peop
         offer(e, [!readOnly && { label: 'Reply', icon: Reply, run: () => on.reply(m) }, !readOnly && { label: 'Add a reaction', icon: SmilePlus, run: () => on.pick(m, at) }, radioItem(m.body), ...more()[0]])
       }}>
       {(flat || (!mine && group)) && (lead ? <button type="button" className="face-btn" aria-label={`Profile of ${who.displayName}`} disabled={!('id' in who)} onClick={e => 'id' in who && showCard(who, e.currentTarget)}><Avatar user={who} online={people.has(m.userId) ? online : undefined} size={flat ? 40 : 26} /></button> : <i className="pad-avatar" />)}
-      <div className="bubble">{lead ? <small className="by" style={{ '--h': who.hue } as any}>{(flat || (!mine && group)) && <b><Named user={who} /></b>}{m.outside && <i className="from" title="Written on Discord">Discord</i>}{time}</small> : <span className="later">{time}</span>}
+      <div className="bubble">{lead ? <small className="by" style={{ '--h': who.hue } as any}>{(flat || m.outside || (!mine && group)) && <b><Named user={who} name={m.outside && onDiscord(m.outside)} /></b>}{time}</small> : <span className="later">{time}</span>}
         {m.reply && <button type="button" className="quote" title="Go to this message" onClick={() => on.jump(m.reply!.id)}><b>{nameOf(m.reply.userId, m.reply.outside)}</b><span>{gist(m.reply)}</span></button>}
         {rest && <p className={onlyEmotes(rest) ? 'big' : ''}>{linkify(rest, m.mentions.flatMap(id => people.get(id) ?? []), me, m.everyone)}{m.edited && <small className="edited">edited</small>}</p>}
         {posts.map(p => <PostCard key={p.id} post={p} />)}

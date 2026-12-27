@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { tx, type DB } from './db.ts'
 import type { files } from './files.ts'
 import { avatarOf, linkedUser, loadMedia, mediaOf, nameOf, wordsOf } from './fromdiscord.ts'
+import { faces } from './faces.ts'
 import { Refused, type Line } from './gateway.ts'
 import { HttpError, parse } from './http.ts'
 import { memberIds, type Hub } from './hub.ts'
@@ -38,7 +39,7 @@ export function bridge(db: DB, hub: Hub, line: Line, uploads: Pick<ReturnType<ty
     -- Which message here is which there. Those that came from Discord have no \`hook\`.
     CREATE TABLE IF NOT EXISTS discord_twins (discord TEXT PRIMARY KEY, message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE, hook INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS discord_twins_message ON discord_twins(message_id);`)
-  const r = Router(), all = () => db.prepare('SELECT * FROM discord_links').all() as unknown as Row[]
+  const r = Router(), pictures = faces(db, line, uploads.pathOf), all = () => db.prepare('SELECT * FROM discord_links').all() as unknown as Row[]
   const byChat = (id: number) => db.prepare('SELECT * FROM discord_links WHERE conversation_id = ?').get(id) as unknown as Row | undefined
   const byChannel = (id: string) => db.prepare('SELECT * FROM discord_links WHERE channel = ?').get(id) as unknown as Row | undefined
   const twin = (discord: string) => (db.prepare('SELECT message_id id FROM discord_twins WHERE discord = ?').get(discord) as any)?.id as number | undefined
@@ -115,9 +116,10 @@ export function bridge(db: DB, hub: Hub, line: Line, uploads: Pick<ReturnType<ty
     const { words, added } = await carried(m.attachment, !!l.nsfw), to = m.reply && twins(m.reply.id)[0]
     const quoted = m.reply && (m.reply.outside?.name ?? (db.prepare('SELECT display_name FROM users WHERE id = ?').get(m.reply.userId) as any)?.display_name ?? 'someone')
     const quote = m.reply ? `-# Reply to ${plain(quoted)}: ${to ? `[${plain(short(m.reply.body) || 'message')}](<https://discord.com/channels/${l.guild}/${l.channel}/${to.discord}>)` : plain(short(m.reply.body))}` : ''
+    const avatar_url = await pictures.of(from)
     const parts = pieces([quote, m.body, ...words].filter(Boolean).join('\n'))
     for (const [i, content] of parts.entries()) {
-      const payload = { content, username: signed(from), allowed_mentions: { parse: [] } }, files = i === parts.length - 1 ? added : []
+      const payload = { content, username: signed(from), ...(avatar_url && { avatar_url }), allowed_mentions: { parse: [] } }, files = i === parts.length - 1 ? added : []
       let body: unknown = payload
       if (files.length) {
         const form = new FormData()
@@ -190,6 +192,7 @@ export function bridge(db: DB, hub: Hub, line: Line, uploads: Pick<ReturnType<ty
       const now = new Set(d.guilds.map((g: any) => g.id))
       for (const id of servers.keys()) if (!now.has(id)) servers.delete(id)
       for (const l of all()) next(l.conversation_id, () => catchUp(l.conversation_id))
+      void pictures.sweep()
       admins()
     } else if (type === 'REFUSED') for (const l of all()) tell(l.conversation_id)
     else if (type === 'GUILD_CREATE') {

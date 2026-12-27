@@ -1,8 +1,10 @@
 /** Saving and copying things to the person's own computer. */
+import type { Art, Pic } from '../../../shared/types.ts'
 import { called, ending } from '../../../shared/media.ts'
 import { clip } from './clips.ts'
 import { canDraw } from './honest.ts'
 import { onServer } from './feeds.ts'
+import { slugged } from './details.ts'
 import { reach, relaysPicture, relayUrl } from './relay.ts'
 import { useCompanion } from './companion.ts'
 import { imageUrl, original } from './remoteImage.ts'
@@ -35,13 +37,22 @@ export async function picture(url: string): Promise<Blob> {
   if (name) names.set(b, name)
   return b
 }
-const last = (url: string) => { try { return called(decodeURIComponent(new URL(url).pathname.split('/').at(-1)!)) } catch { return '' } }
-/** Called what it was called when someone uploaded it, else after its title, else what its website calls it. */
-export async function savePicture(url: string, title = '') {
+/** What a website calls a file, by its address. */
+export const last = (url: string) => { try { return called(decodeURIComponent(new URL(url).pathname.split('/').at(-1)!)) } catch { return '' } }
+/** From Danbooru, Gelbooru or Pixiv, called the way it is when it's saved there. */
+export async function saveArt(art: Art, url: string, title = '') {
+  if (art.source === 'own') return savePicture(url, title)
+  const [slug, named] = [await slugged(art), last(art.video ?? art.full)]
+  return savePicture(url, title, named && (slug ? `__${slug}__${named}` : named))
+}
+/** Called `exact` if that's given, else what it was called when someone uploaded it, else what its website calls it, else after its title. */
+export async function savePicture(url: string, title = '', exact = '') {
   const b = await (/\.(mp4|webm)$/.test(original(url)) ? clip(url) : picture(url)), type = ending(b.type)
-  const named = names.get(b) || called(title).replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || (/^https:/.test(original(url)) && last(original(url))) || 'Picture'
+  const named = exact || names.get(b) || (/^https:/.test(original(url)) && last(original(url))) || called(title).replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || 'Picture'
   save(b, `${named}.${type}`)
 }
+/** One out of a gallery, frame or note. */
+export const keepFile = (p: Pick<Pic, 'src' | 'title' | 'art'>) => (p.art ? saveArt(p.art, p.src, p.title) : savePicture(p.src, p.title))
 const inText = (b: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => no(new Error('This picture couldn’t be copied.')); r.readAsDataURL(b) })
 /** Clipboards only take PNG. Where none can be made, the picture goes along inside of a bit of HTML, as it is. Chats and blocks here take that, and so do many programs. */
 export const canCopyPictures = () => !!navigator.clipboard && 'ClipboardItem' in window

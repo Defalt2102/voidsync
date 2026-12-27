@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { called, cleanJpeg, ending, sniff } from '../shared/media.ts'
-import { toArt } from '../sources/danbooru.ts'
+import { slugOf, toArt } from '../sources/danbooru.ts'
 import { parseList, parsePost } from '../sources/gelbooru.ts'
 
 const bytes = (s: string) => Uint8Array.from(s, c => c.charCodeAt(0)), joined = (p: Uint8Array[]) => Buffer.concat(p)
@@ -12,6 +12,12 @@ test('files are told apart by how they start', () => {
 })
 test('names of files keep to what they say', () => {
   assert.deepEqual(['Mond über Köln (2).png', 'image.png', '../../etc/passwd', 'Vol.12.jpg', 'Vol.12', 'a\r\nb.png', ''].map(called), ['Mond über Köln (2)', '', 'etc passwd', 'Vol.12', 'Vol.12', 'a b', ''])
+})
+test('pictures from Danbooru are called what they are called there', () => {
+  const of = (tag_string_character: string, tag_string_copyright: string, tag_string_artist: string) => slugOf({ tag_string_character, tag_string_copyright, tag_string_artist })
+  assert.equal(of('hakurei_reimu kirisame_marisa', 'touhou', 'some_one'), 'hakurei_reimu_and_kirisame_marisa_touhou_drawn_by_some_one')
+  assert.equal(of('ganyu_(genshin_impact)', 'genshin_impact vocaloid', 'a_(b)'), 'ganyu_genshin_impact_and_1_more_drawn_by_a_b')
+  assert.equal(of('', 'original', ''), 'original'); assert.equal(slugOf({}), '')
 })
 test('photos lose the place they were taken, and keep how they are turned', () => {
   const seg = (m: number, d: string) => `\xff${String.fromCharCode(m, (d.length + 2) >> 8, (d.length + 2) & 255)}${d}`

@@ -14,7 +14,7 @@ export function DiscordData() {
       <dt>What others see</dt>
       <dd>Your banner or profile colour, and your picture if you use it here. {friends ? 'Discord friends who are here can be suggested to you, and you to them, even if only one of you shares their list.' : 'If friend suggestions are turned on, Discord friends who share their list can see that you’re here.'} Your Discord name is only for you, except in linked channels, see below.</dd>
       <dt>Your messages on Discord</dt>
-      <dd>Only two kinds ever arrive here. A message you pick with “Send to VoidSync” goes where you send it. And an admin can link a group here with a Discord channel: what anyone writes in that channel then also shows in the group, with their Discord name and picture. If you’re in that group too, it shows as yours, so people there can tell which Discord account is yours. The channel and the group both say that they’re linked.</dd>
+      <dd>Only two kinds ever arrive here. A message you pick with “Send to VoidSync” goes where you send it. And an admin can link a group here with a Discord channel: what anyone writes in that channel then also shows in the group, with their Discord name and picture. If you’re in that group too, it shows as yours, so people there can tell which Discord account is yours. What you write in such a group goes to the channel too, with your name and profile picture from here. The channel and the group both say that they’re linked.</dd>
       <dt>Never asked for</dt>
       <dd>Your private messages, the list of your servers, your email address or password.</dd>
       <dt>When you unlink</dt>

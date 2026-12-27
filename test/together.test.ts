@@ -91,6 +91,17 @@ test('birthdays are for friends and groups', async () => {
   assert.equal((await a.call('GET', '/birthdays')).body.length, 1)
 })
 
+test('birthdays entered by hand are only for whoever entered them', async () => {
+  const a = await signUp('own_a'), b = await signUp('own_b'); await befriend(a, b, 'own_b')
+  assert.equal((await a.call('POST', '/birthdays', { name: 'Grandma', day: '02-29' })).status, 201)
+  for (const bad of [{ name: ' ', day: '01-01' }, { name: 'X', day: '02-30' }]) assert.equal((await a.call('POST', '/birthdays', bad)).status, 400)
+  const [it] = (await a.call('GET', '/birthdays')).body; assert.deepEqual([it.user.displayName, it.day, it.user.id], ['Grandma', '02-29', -it.own])
+  assert.deepEqual((await b.call('GET', '/birthdays')).body, [])
+  assert.equal((await b.call('PUT', `/birthdays/${it.own}`, { name: 'Mine now', day: '01-01' })).status, 404); await b.call('DELETE', `/birthdays/${it.own}`)
+  assert.equal((await a.call('PUT', `/birthdays/${it.own}`, { name: 'Granny', day: '03-01' })).status, 204); assert.equal((await a.call('GET', '/birthdays')).body[0].user.displayName, 'Granny')
+  await a.call('DELETE', `/birthdays/${it.own}`); assert.deepEqual((await a.call('GET', '/birthdays')).body, [])
+})
+
 test('suggestions end up in a file that admins can read', async () => {
   const a = await signUp('s_a'), b = await signUp('s_b'), boss = await signUp('s_boss')
   app.db.prepare('UPDATE users SET admin = 1 WHERE id = ?').run(boss.id)

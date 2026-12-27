@@ -12,6 +12,8 @@
 | Friend activity (server / client) | `server/activity.ts` (called through `hub.did`) / `web/src/state/activity.ts`, `web/src/components/Shares.tsx` |
 | Codes, members, sharing of what people own together, such as checklists (server / client) | `server/joint.ts` / `web/src/components/Joint.tsx` |
 | Who has something shared in view (server / client) | `server/seeing.ts` / `web/src/lib/seeing.ts` |
+| Birthdays entered by hand, only for yourself (`own`) | `/birthdays` in `server/people.ts`, `Entry` in `web/src/blocks/birthdays.tsx`, tested in `test/browser/birthdays.mjs` |
+| Profile pictures on messages that go to Discord | `server/faces.ts` (they're emojis of the application) |
 | Birthdays: entering, the block, reminders | `web/src/components/You.tsx`, `/birthdays` in `server/people.ts` / `web/src/state/birthdays.ts`, `web/src/blocks/birthdays.tsx` / `web/src/lib/reminders.ts` |
 | Suggestions: kept in `DATA_DIR/suggestions.jsonl` / the block / the admins' list, copy and download | `server/suggestions.ts` / `web/src/blocks/suggest.tsx`, `web/src/state/suggestions.ts` / `web/src/components/Admin.tsx` |
 | Suggestions as issues on GitHub, written by a GitHub App of the owner's (tested in `test/issues.test.ts`) / the admin's part | `server/issues.ts` / `Issues` in `web/src/components/Admin.tsx` |

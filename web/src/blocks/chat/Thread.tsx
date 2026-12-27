@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { ArrowDown, ArrowLeft, ChevronDown, CircleUserRound, Ellipsis, Images, Link2, Pin, PinOff, Search, Star, UsersRound } from 'lucide-react'
-import type { Conversation, Message as Msg } from '../../../../shared/types.ts'
+import { onDiscord, type Conversation, type Message as Msg } from '../../../../shared/types.ts'
 import { EmojiPicker } from '../../components/EmojiPicker.tsx'
 import { showCard } from '../../components/ProfileCard.tsx'
 import { PingOffer } from '../../components/Pings.tsx'
@@ -167,7 +167,7 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
       <div className="foot" inert={media}>
       {!atEnd && <button type="button" className="to-end" aria-label="To the newest message" title="To the newest message" onClick={toEnd}><ArrowDown size={18} />{chat.unread > 0 && <b className="badge">{upTo99(chat.unread)}</b>}</button>}
       {readOnly ? <p className="readonly dim">You’re not friends anymore, so this chat is read-only.</p> : (
-        <Composer ref={composer} chatId={chat.id} people={others} everyone={owner} focus={focus} reply={reply} replyName={reply && (reply.userId === me.id ? 'yourself' : people.get(reply.userId)?.displayName ?? reply.outside?.name ?? 'Former member')} onReply={setReply} onSent={() => { stick.current = true; setAtEnd(true); setLine(null) }}
+        <Composer ref={composer} chatId={chat.id} people={others} everyone={owner} focus={focus} reply={reply} replyName={reply && (reply.outside ? onDiscord(reply.outside) : reply.userId === me.id ? 'yourself' : people.get(reply.userId)?.displayName ?? 'Former member')} onReply={setReply} onSent={() => { stick.current = true; setAtEnd(true); setLine(null) }}
           editing={editing} onEdit={setEditing} onEditLast={() => { const m = messages.findLast(m => m.userId === me.id && !m.outside && m.body && m.attachment?.kind !== 'poll'); if (m) on.edit(m) }} />
       )}
       </div>

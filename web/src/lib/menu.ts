@@ -21,7 +21,7 @@ import { useCompanion } from './companion.ts'
 import { complete } from './details.ts'
 import { openInside, openWindow } from './inside.ts'
 import { wearing } from './background.ts'
-import { canCopyPictures, copyPicture, copyText, picture, savePicture } from './save.ts'
+import { canCopyPictures, copyPicture, copyText, picture, saveArt } from './save.ts'
 
 export interface Item { label: string; icon?: LucideIcon; run?: () => unknown; more?: Item[]; danger?: boolean }
 export type Section = (Item | false | undefined | null)[]
@@ -75,8 +75,8 @@ export function artItems(art: Art, open?: () => void): Section[] {
       saveItem(art),
       folderItem([art]),
       art.source !== 'own' && shareItem({ attachment: { art } }), art.source !== 'own' && followItem(art.source, art.artistKey, art.artist)],
-    [film && { label: 'Download video', icon: FolderDown, run: doing(() => complete(art).then(a => savePicture(a.video!, nameOf(a)))) },
-      reachable && !art.video && { label: 'Download picture', icon: FolderDown, run: doing(() => complete(art).then(a => savePicture(a.full, nameOf(a)))) },
+    [film && { label: 'Download video', icon: FolderDown, run: doing(() => complete(art).then(a => saveArt(a, a.video!, nameOf(a)))) },
+      reachable && !art.video && { label: 'Download picture', icon: FolderDown, run: doing(() => complete(art).then(a => saveArt(a, a.full, nameOf(a)))) },
       reachable && canCopyPictures() && { label: 'Copy picture', icon: Images, run: doing(() => complete(art).then(a => copyPicture(a.full)), 'Picture copied.') },
       reachable && !art.video && !matchMedia(PHONE).matches && { label: 'Use as background', icon: Wallpaper, run: () => wearing(complete(art).then(a => picture(a.full))) },
       !!art.url && copyItem('Copy link', art.url), !!art.url && windowItem(art.url)],

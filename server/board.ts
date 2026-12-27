@@ -29,7 +29,7 @@ export const art = z.object({
   title: z.string().max(500), artist: z.string().max(200), artistKey: z.string().max(200),
   tags: z.array(z.string().max(200)).max(80),
   thumb: image, full: image, url: https,
-  w: z.number(), h: z.number(), createdAt: z.string().max(40), explicit: z.boolean().optional(), video: https.optional(),
+  w: z.number(), h: z.number(), createdAt: z.string().max(40), explicit: z.boolean().optional(), video: https.optional(), slug: z.string().max(200).optional(),
 })
 /** Someone's own picture out of a gallery. */
 const link = z.string().max(2000).regex(/^https:\/\/[^\s"'\\<>]+$/), kept = z.union([z.string().regex(/^\/api\/files\/[0-9a-f]{32}$/), link])
