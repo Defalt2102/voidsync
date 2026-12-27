@@ -11,6 +11,7 @@ import { layer, usePopover, type Spot } from '../../lib/popover.ts'
 import { picture } from '../../lib/save.ts'
 import { useSession } from '../../state/session.ts'
 import { addStickers, dropPack, keepPack, needStickers, newPack, packOf, useStickers } from '../../state/stickers.ts'
+import { useOver } from '../../lib/over.ts'
 import { toast } from '../../state/ui.ts'
 import './stickers.css'
 
@@ -31,12 +32,12 @@ export function StickerTab({ onPick }: { onPick: (id: string) => void }) {
   )
 }
 function Pack({ pack, mine, onPick }: { pack: StickerPack; mine: boolean; onPick: (id: string) => void }) {
-  const file = useRef<HTMLInputElement>(null), [busy, setBusy] = useState(false), [over, setOver] = useState(false), [naming, setNaming] = useState<string | null>(null)
+  const file = useRef<HTMLInputElement>(null), [busy, setBusy] = useState(false), { over, set: setOver, left } = useOver(), [naming, setNaming] = useState<string | null>(null)
   const add = (files: File[]) => { if (!files.length) return; setBusy(true); attempt(addStickers(pack.id, files).finally(() => setBusy(false))) }
   const named = () => { const n = naming?.trim(); setNaming(null); if (n && n !== pack.name) attempt(api('PATCH', `/stickers/packs/${pack.id}`, { name: n })) }
   return (
     <section className={over ? 'over' : ''} aria-label={pack.name}
-      onDragOver={e => { if (mine && maybePictures(e.dataTransfer.types)) { e.preventDefault(); e.stopPropagation(); setOver(true) } }} onDragLeave={() => setOver(false)}
+      onDragOver={e => { if (mine && maybePictures(e.dataTransfer.types)) { e.preventDefault(); e.stopPropagation(); setOver(e) } }} onDragLeave={left}
       onDrop={e => {
         if (!mine) return
         e.preventDefault(); e.stopPropagation(); setOver(false)

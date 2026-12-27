@@ -16,6 +16,7 @@ import { ArtWall, sizes, type Picking } from './ArtWall.tsx'
 import type { BlockProps } from './registry.ts'
 import { Search, type Panel } from './saved/Search.tsx'
 import { Stats } from './saved/Stats.tsx'
+import { useOver } from '../lib/over.ts'
 import { Twins } from './saved/Twins.tsx'
 import './feed.css'
 import './saved.css'
@@ -35,10 +36,12 @@ function put(arts: Art[], to: Place) {
 }
 /** Takes artworks dropped on it, from this block or any other. */
 function useDrop(take: (arts: Art[]) => void, off = false) {
-  const [over, setOver] = useState(false)
+  const { over, set: setOver, left } = useOver()
+  // Its own artworks turn it off a moment after they were picked up, when they may already have been noticed.
+  useEffect(() => { if (off) setOver(false) }, [off])
   return { over: over && !off, on: off ? {} : {
-    onDragOver: (e: DragEvent) => { if ([ART, PIC].some(t => e.dataTransfer.types.includes(t))) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; setOver(true) } },
-    onDragLeave: (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) },
+    onDragOver: (e: DragEvent) => { if ([ART, PIC].some(t => e.dataTransfer.types.includes(t))) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; setOver(e) } },
+    onDragLeave: left,
     onDrop: (e: DragEvent) => {
       const { types } = e.dataTransfer, arts = starsIn(e.dataTransfer)
       setOver(false)

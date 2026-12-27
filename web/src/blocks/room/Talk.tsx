@@ -17,6 +17,7 @@ import { Clock } from '../chat/When.tsx'
 import { Attachment, MediaActions } from '../chat/Attachment.tsx'
 import { Composer, type Handle } from '../chat/Composer.tsx'
 import { Named } from '../../components/flair/Named.tsx'
+import { useOver } from '../../lib/over.ts'
 import { linkify } from '../chat/Message.tsx'
 
 const none: RoomNote[] = [], former = { displayName: 'Former member', hue: 0, avatar: null }
@@ -24,7 +25,7 @@ const accepts = (e: DragEvent) => ['Files', ART, PIC].some(t => e.dataTransfer.t
 
 export function Talk({ room, apart, onApart, onClose }: { room: Room; /** In its own window. */ apart?: boolean; onApart: () => void; onClose: () => void }) {
   const talk = useNotes(s => s[room.id]), me = useSession(s => s.me!.id), notes = talk?.notes ?? none, last = notes.at(-1)?.id
-  const list = useRef<HTMLDivElement>(null), stick = useRef(true), composer = useRef<Handle>(null), [over, setOver] = useState(false)
+  const list = useRef<HTMLDivElement>(null), stick = useRef(true), composer = useRef<Handle>(null), { over, set: setOver, left } = useOver()
   useLayoutEffect(() => { if (stick.current) list.current!.scrollTop = list.current!.scrollHeight }, [last, notes.length])
   useEffect(() => { seeNotes(room.id) }, [last, room.id])
   useEffect(() => {
@@ -33,8 +34,8 @@ export function Talk({ room, apart, onApart, onClose }: { room: Room; /** In its
     return () => ro.disconnect()
   }, [])
   return (
-    <aside className={`talk ${apart ? 'apart' : ''}`} aria-label="Room chat" onDragOver={e => { if (accepts(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true) } }}
-      onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) }} onDrop={e => { setOver(false); if (accepts(e)) { e.preventDefault(); composer.current?.drop(e.dataTransfer) } }}>
+    <aside className={`talk ${apart ? 'apart' : ''}`} aria-label="Room chat" onDragOver={e => { if (accepts(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(e) } }}
+      onDragLeave={left} onDrop={e => { setOver(false); if (accepts(e)) { e.preventDefault(); composer.current?.drop(e.dataTransfer) } }}>
       {over && <div className="drop-here">Drop to share</div>}
       <header><b>{apart ? room.name : 'Room chat'}</b><span className="grow" />
         {apart ? <IconButton label="Back into the watchroom" onClick={onApart}><PictureInPicture2 size={16} /></IconButton> : <>

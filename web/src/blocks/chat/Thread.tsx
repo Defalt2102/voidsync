@@ -22,6 +22,7 @@ import { Finder } from './Finder.tsx'
 import { Media } from './Media.tsx'
 import { muteItem } from './mute.ts'
 import { Named } from '../../components/flair/Named.tsx'
+import { useOver } from '../../lib/over.ts'
 import { openMenu } from '../../lib/menu.ts'
 
 const none: Msg[] = [], noPins: Msg[] = []
@@ -40,7 +41,7 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
   const [line, setLine] = useState<number | null>(() => (chat.unread ? chat.lastRead : null))
   const placed = useRef(line === null)
   useEffect(() => { if (chat.unread) setLine(l => (l === null || atEnd ? chat.lastRead : l)) }, [chat.unread > 0])
-  const [over, setOver] = useState(false)
+  const { over, set: setOver, left } = useOver()
   // Picking the chat again leads back to its messages.
   useEffect(() => setMedia(false), [chat.id, focus])
   const [info, setInfo] = useState(false)
@@ -125,8 +126,8 @@ export function Thread({ chat, focus, onBack, onLeft }: { chat: Conversation; fo
   const firstNew = line === null ? undefined : messages.find(m => m.id > line && m.userId !== me.id)?.id
   const members = <button className={`btn ghost members ${(flat ? side : info) ? 'open' : ''}`} aria-expanded={flat ? side : info} onClick={() => (flat ? beside() : setInfo(!info))}>{chat.members.length === 1 ? 'Only you' : <><UsersRound size={14} />{chat.members.length}<span className="word"> members</span></>}{here > 0 && <span className="here" title={`${here} online`}>{here}<span className="word"> online</span></span>}<ChevronDown size={15} /></button>
   return (
-    <div className={`thread ${flat ? 'flat' : ''} ${over ? 'over' : ''}`} onDragOver={e => { if (!readOnly && accepts(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true) } }}
-      onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) }}
+    <div className={`thread ${flat ? 'flat' : ''} ${over ? 'over' : ''}`} onDragOver={e => { if (!readOnly && accepts(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(e) } }}
+      onDragLeave={left}
       onDrop={e => { setOver(false); if (!readOnly && accepts(e)) { e.preventDefault(); composer.current?.drop(e.dataTransfer) } }}>
       {over && <div className="drop-here">Drop to share</div>}
       <header className={other?.banner ? 'bannered' : ''} style={bannerStyle(other)}>

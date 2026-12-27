@@ -12,6 +12,7 @@ import { setWatched } from '../state/watchlist.ts'
 import { toast, useUI } from '../state/ui.ts'
 import { IconButton } from './ui.tsx'
 import './source-finder.css'
+import { useOver } from '../lib/over.ts'
 import { scenesOf, type Scene } from '../lib/scenes.ts'
 
 const SITES = [
@@ -37,7 +38,7 @@ export function SourceFinder() {
   return <dialog ref={dialog} className="source-finder" aria-labelledby="source-title" onCancel={e => { e.preventDefault(); close() }} onClick={e => { if (e.target === e.currentTarget) close() }}>{asked && <Finder start={asked === true ? null : asked} onClose={close} />}</dialog>
 }
 function Finder({ start, onClose }: { start: Promise<Blob> | null; onClose: () => void }) {
-  const [file, setFile] = useState<{ file: File; url: string } | null>(null), [error, setError] = useState(''), [over, setOver] = useState(false), [busy, setBusy] = useState(!!start), [scenes, setScenes] = useState<Scene[] | 'busy' | null>(null), input = useRef<HTMLInputElement>(null)
+  const [file, setFile] = useState<{ file: File; url: string } | null>(null), [error, setError] = useState(''), { over, set: setOver, left } = useOver(), [busy, setBusy] = useState(!!start), [scenes, setScenes] = useState<Scene[] | 'busy' | null>(null), input = useRef<HTMLInputElement>(null)
   async function take(job: Promise<Blob>) {
     setBusy(true); setError(''); setScenes(null)
     try {
@@ -64,7 +65,7 @@ function Finder({ start, onClose }: { start: Promise<Blob> | null; onClose: () =
     } catch (e) { setScenes(null); setError(e instanceof TypeError ? 'trace.moe can’t be reached.' : errorText(e)) }
   }
   return (
-    <div className={`frame ${over ? 'over' : ''}`} onDragOver={e => { if (maybePictures(e.dataTransfer.types)) { e.preventDefault(); setOver(true) } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) }} onDrop={e => { if (!maybePictures(e.dataTransfer.types)) return; e.preventDefault(); setOver(false); from(sourcesIn(e.dataTransfer)) }}>
+    <div className={`frame ${over ? 'over' : ''}`} onDragOver={e => { if (maybePictures(e.dataTransfer.types)) { e.preventDefault(); setOver(e) } }} onDragLeave={left} onDrop={e => { if (!maybePictures(e.dataTransfer.types)) return; e.preventDefault(); setOver(false); from(sourcesIn(e.dataTransfer)) }}>
       <header><ScanSearch size={20} /><h2 id="source-title">Find a picture’s source</h2><IconButton label="Close" onClick={onClose}><X size={19} /></IconButton></header>
       <button type="button" className={`pick ${file ? 'has' : ''}`} data-first onClick={() => input.current!.click()}>{file ? <img src={file.url} alt="The picture you’re looking for" /> : <><ImageUp size={30} /><b>{busy ? 'Getting the picture…' : 'Drop, paste or choose a picture'}</b></>}</button>
       <input ref={input} type="file" hidden accept="image/*" onChange={e => { const f = e.target.files![0]; e.target.value = ''; if (f) void take(Promise.resolve(f)) }} />

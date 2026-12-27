@@ -27,6 +27,7 @@ import { useLinked, useSpotify } from '../state/spotify.ts'
 import { openProfile, toast } from '../state/ui.ts'
 import { Genres, Results, Stations } from './radio/Find.tsx'
 import { JamCard, JamStart } from './radio/Jam.tsx'
+import { useOver } from '../lib/over.ts'
 import type { BlockProps } from './registry.ts'
 import './radio.css'
 import './radio/jam.css'
@@ -80,7 +81,7 @@ const isLink = (s: string) => /^https?:\/\//i.test(s) || /^[\w-]+(\.[\w-]+)+(\/|
 const AUDIO = /\.(mp3|m4a|aac|flac|wav|ogg|oga|opus|webm|weba|mp4)$/i
 function Station({ room }: { room: Room }) {
   const { state, queue } = room, me = useSession(s => s.me!.id), song = songOf(room), here = room.members.filter(m => room.here.includes(m.id)), jam = room.jam
-  const [share, setShare] = useState(false), [text, setText] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [sending, setSending] = useState<string | null>(null), [over, setOver] = useState(false)
+  const [share, setShare] = useState(false), [text, setText] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [sending, setSending] = useState<string | null>(null), { over, set: setOver, left } = useOver()
   // Until someone picks a tab: the playlist, as soon as there's a song on it.
   const [chosen, setTab] = useState<'list' | 'stations'>(), tab = chosen ?? (queue.length ? 'list' : 'stations'), pick = useRef<HTMLInputElement>(null)
   const tuned = useRadio(s => s.tuned === room.id), { volume, blocked, preview, note } = useRadio(), casting = useCast(s => s.mine), cast = room.cast, limit = useSession(s => s.features.maxUpload)
@@ -136,7 +137,7 @@ function Station({ room }: { room: Room }) {
   const art = song?.cover ?? (typeof track === 'object' ? track?.cover : undefined)
   return (
     <div className={`joint radio ${over ? 'over' : ''}`} onContextMenu={e => offer(e, room.desk ? [] : [shareItem({ attachment: { room: room.id } }), copyItem('Copy code', room.code)])}
-      onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; setOver(true) } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) }}
+      onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; setOver(e) } }} onDragLeave={left}
       onDrop={e => { setOver(false); if (e.dataTransfer.files.length) { e.preventDefault(); e.stopPropagation(); void bring([...e.dataTransfer.files]) } }}>
       {room.desk ? <header><b className="name">{board ?? room.name}</b>{here.length > 0 && <span className="faces" title={`Listening: ${here.map(called).join(', ')}`}>{here.slice(0, 4).map(m => <Avatar key={m.id} user={m} size={24} />)}{here.length > 4 && <small>+{here.length - 4}</small>}</span>}</header>
         : <Head kit={kit} it={room} share={share} onShare={setShare} faces={jam ? undefined : { users: here, title: `Listening: ${here.map(called).join(', ')}` }} />}

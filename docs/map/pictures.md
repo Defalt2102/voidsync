@@ -19,3 +19,4 @@
 | A gallery's free layout: pictures, dragging, zoom / arithmetic / places, live moves | `web/src/blocks/gallery/Free.tsx` / `web/src/lib/pinboard.ts` / `placePics`, `useShifts` in `web/src/state/galleries.ts` |
 | Stored files, avatars / favourite GIFs / sending big files in pieces (`PIECE`, proxies refuse more than 1 MB) | `server/files.ts` / `server/gifs.ts` / `/uploads` in `server/files.ts`, `inPieces` in `web/src/lib/upload.ts` |
 | Shared folders (server / client) | `server/albums.ts` / `web/src/state/albums.ts`, `web/src/blocks/saved.tsx` |
+| “Drop here”: whether something is held over a drop zone, and that it ends (`useOver`, use it for every new one; tested in `test/browser/drag-out.mjs`) | `web/src/lib/over.ts` |

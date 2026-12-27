@@ -16,6 +16,7 @@ import { useSession } from '../state/session.ts'
 import { toast, useUI } from '../state/ui.ts'
 import { Editor, type Shown, type Style } from './note/Editor.ts'
 import { useNoteSync } from './note/sync.ts'
+import { useOver } from '../lib/over.ts'
 import type { BlockProps } from './registry.ts'
 import './note.css'
 
@@ -28,7 +29,7 @@ function pictures(data: DataTransfer): Source[] {
 
 export function View({ block, config, setConfig }: BlockProps) {
   const desk = deskId(block.board), all = galleries.use(s => s.all), loaded = galleries.use(s => s.loaded), from = Number(config.id) || null, it = galleryOf(all, block.id, desk), me = useSession(s => s.me!)
-  const page = useRef<HTMLDivElement>(null), editor = useRef<Editor | null>(null), [style, setStyle] = useState<Style | null>(null), [linking, setLinking] = useState<string | null>(null), [over, setOver] = useState(false), [bare, setBare] = useState<string[]>([]), file = useRef<HTMLInputElement>(null)
+  const page = useRef<HTMLDivElement>(null), editor = useRef<Editor | null>(null), [style, setStyle] = useState<Style | null>(null), [linking, setLinking] = useState<string | null>(null), { over, set: setOver, left } = useOver(), [bare, setBare] = useState<string[]>([]), file = useRef<HTMLInputElement>(null)
   const changed = useNoteSync(() => editor.current, block.id, desk, String(config.text ?? ''), Number(config.rev) || 0, text => setConfig({ text }))
   const say = useRef(changed)
   say.current = changed
@@ -91,7 +92,7 @@ export function View({ block, config, setConfig }: BlockProps) {
     <IconButton label="Bold (Ctrl+B)" aria-pressed={!!style?.b} onClick={() => E().mark('b')}><Bold size={16} /></IconButton><IconButton label="Italic (Ctrl+I)" aria-pressed={!!style?.i} onClick={() => E().mark('i')}><Italic size={16} /></IconButton><IconButton label="Crossed out (Ctrl+Shift+X)" className="less" aria-pressed={!!style?.s} onClick={() => E().mark('s')}><Strikethrough size={16} /></IconButton><IconButton label="Code (Ctrl+E)" className="less" aria-pressed={!!style?.c} onClick={() => E().mark('c')}><Code size={16} /></IconButton><i />
     <IconButton label="Link" aria-pressed={!!style?.href} onClick={() => setLinking(style?.href ?? '')}><Link2 size={16} /></IconButton><IconButton label="Picture" onClick={() => file.current!.click()}><ImagePlus size={16} /></IconButton></>), [style, linking])
   return (
-    <div className={`notepad ${over ? 'over' : ''}`} onDragOver={e => { if (['Files', ART, PIC, 'text/uri-list', 'text/html', 'text/plain'].some(t => e.dataTransfer.types.includes(t))) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; setOver(true) } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) }} onDrop={drop}>
+    <div className={`notepad ${over ? 'over' : ''}`} onDragOver={e => { if (['Files', ART, PIC, 'text/uri-list', 'text/html', 'text/plain'].some(t => e.dataTransfer.types.includes(t))) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; setOver(e) } }} onDragLeave={left} onDrop={drop}>
       <div ref={page} className="page" contentEditable suppressContentEditableWarning role="textbox" aria-multiline aria-label="Note" spellCheck={false} data-hint="Write anything. Start a line with # for a heading, - for a list, [] for a checkbox."
         onContextMenu={menu} onClick={e => { const id = idAt(e); if (id && pic(id).covered) setBare([...bare, id]) }} onDoubleClick={e => { const id = idAt(e); if (id && !pic(id).covered) view(id) }} onDragStart={e => { const p = it?.pics.find(p => p.id === idAt(e)); if (p) dragPic(e, p) }} />
       <input ref={file} type="file" hidden multiple accept="image/*" onChange={e => { const files = [...e.target.files!]; e.target.value = ''; void add(files.map(file => ({ file }))) }} />

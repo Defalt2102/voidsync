@@ -3,6 +3,7 @@
 ## Next
 
 ### Bugfixes
+- “Drop to save here” no longer stays over your collection after you drag an artwork out of it. All other places to drop things got the same protection
 - The line below a watchroom’s link box is one line again instead of a tall box that squeezed the video, and the time bar no longer runs into the edge
 - Buttons for the profile picture, a running stream and a few other places no longer lose their shape once a watchroom, frame or checklist was open
 

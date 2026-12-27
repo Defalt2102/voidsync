@@ -13,6 +13,7 @@ import { accents } from './BlockFrame.tsx'
 import { usePhone } from './Phone.tsx'
 import { Skins } from './Skins.tsx'
 import { Themes } from './Themes.tsx'
+import { useOver } from '../lib/over.ts'
 import { Segmented, Toggle } from './ui.tsx'
 
 export function Appearance() {
@@ -39,7 +40,7 @@ export function Appearance() {
 
 /** A picture, or a folder whose pictures take turns, and how much it steps back behind the blocks. */
 function OwnPicture({ look, set }: { look: Look; set: (p: Partial<Look>, wait?: number) => void }) {
-  const pic = look.pic ?? PIC, file = useRef<HTMLInputElement>(null), [busy, setBusy] = useState(false), [over, setOver] = useState(false)
+  const pic = look.pic ?? PIC, file = useRef<HTMLInputElement>(null), [busy, setBusy] = useState(false), { over, set: setOver, left } = useOver()
   const put = (p: Partial<typeof pic>, wait = 0) => set({ pic: { ...pic, ...p } }, wait)
   const take = (job: Promise<Blob>) => { setBusy(true); job.then(b => wearPicture(b)).catch(e => toast(errorText(e))).finally(() => setBusy(false)) }
   const drop = (e: DragEvent) => {
@@ -49,7 +50,7 @@ function OwnPicture({ look, set }: { look: Look; set: (p: Partial<Look>, wait?: 
     if (s) take(fetchSource(s).then(r => { if ('blob' in r) return r.blob; throw new Error('That website doesn’t hand out its picture. Save it first, then choose it here.') }))
   }
   return (
-    <div className={`own-back ${over ? 'over' : ''}`} onDragOver={e => { if (maybePictures(e.dataTransfer.types)) { e.preventDefault(); setOver(true) } }} onDragLeave={() => setOver(false)} onDrop={drop}>
+    <div className={`own-back ${over ? 'over' : ''}`} onDragOver={e => { if (maybePictures(e.dataTransfer.types)) { e.preventDefault(); setOver(e) } }} onDragLeave={left} onDrop={drop}>
       <input ref={file} type="file" hidden accept="image/*" onChange={e => { const [f] = e.target.files!; e.target.value = ''; if (f) take(Promise.resolve(f)) }} />
       <Segmented label="What to show" value={pic.folder ? 'folder' : 'file'} options={[['file', 'One picture'], ['folder', 'From my collection']]} onChange={v => put(v === 'folder' ? { folder: 'all', file: null } : { folder: null })} />
       {pic.folder ? <div className="row"><FolderSelect value={pic.folder} onChange={folder => put({ folder })} /><select aria-label="How often it changes" value={pic.every} onChange={e => put({ every: +e.target.value })}>{[[1, 'Every minute'], [10, 'Every 10 minutes'], [30, 'Every half hour'], [60, 'Every hour'], [1440, 'Every day']].map(([n, l]) => <option key={n} value={n}>{l}</option>)}</select></div>

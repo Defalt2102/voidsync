@@ -18,6 +18,7 @@ import { bindGallery, changePic, galleries, galleryOf } from '../state/galleries
 import { useSession } from '../state/session.ts'
 import { toast, useUI } from '../state/ui.ts'
 import { Show } from './gallery.tsx'
+import { useOver } from '../lib/over.ts'
 import type { BlockProps } from './registry.ts'
 import './frame.css'
 
@@ -55,11 +56,11 @@ export function View({ block, config, setConfig }: BlockProps) {
   )
 }
 function Empty({ id, onPick }: { id: string; onPick: () => void }) {
-  const [over, setOver] = useState(false)
+  const { over, set: setOver, left } = useOver()
   const take = (found: Source[]) => { if (found.length) void fill(id, found[0]); else toast('There’s no picture in what you dropped.') }
   return (
     <button type="button" className={`first ${over ? 'over' : ''}`} onClick={onPick}
-      onDragOver={(e: DragEvent) => { if (maybePictures(e.dataTransfer.types)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true) } }} onDragLeave={() => setOver(false)}
+      onDragOver={(e: DragEvent) => { if (maybePictures(e.dataTransfer.types)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(e) } }} onDragLeave={left}
       onDrop={(e: DragEvent) => { setOver(false); if (maybePictures(e.dataTransfer.types)) { e.preventDefault(); take(sourcesIn(e.dataTransfer)) } }}>
       <ImagePlus size={24} /><b>Drop a picture or video</b><small>Or click to choose</small></button>
   )
