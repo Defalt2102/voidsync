@@ -5,6 +5,7 @@
 - **Birthdays only you see:** add anyone to the Birthdays block, also people who aren’t on VoidSync. You’re reminded of them like of the others
 - **Linked Discord channels** show everyone’s profile picture and “Name - VoidSync”, and messages from there are marked “Discord - Name” in the chat
 - **Replies in linked groups** show the whole message they answer, here and on Discord
+- **Move the small watchroom in Application mode:** drag it by its title bar and pull its edges to resize it, like a pinned chat. It stays where you put it
 - **Zoom into pictures:** open one and click it to look closer. Drag to move around, use the wheel or two fingers to go further, and click again to go back
 - **Downloaded artworks** are called what Danbooru, Gelbooru and Pixiv call them
 

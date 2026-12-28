@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
 import type { Layout } from '../../../shared/types.ts'
+import type { Pin } from '../lib/pins.ts'
 import { part } from '../lib/fresh.ts'
 import { PHONE } from '../lib/phone.ts'
 import { dive } from '../lib/dive.ts'
@@ -20,9 +21,10 @@ interface App {
   /** What was open last: by `home` or `g5` for a group. */ last: Record<string, Place>
   /** The profile or the members on the right. */ side: boolean
   /** Parts of the sidebar that are folded. */ shut: string[]
+  /** Where the small players were dragged to, by block. The others stay in the corner. */ floats: Record<string, Pin>
   /** Whether friends who are offline are shown. Until someone chose, only while nobody is online. */ offline: boolean | null
 }
-const KEY = 'voidsync-app', start: App = { at: { kind: 'friends' }, focus: 0, home: 'main', last: {}, side: true, shut: [], offline: null }
+const KEY = 'voidsync-app', start: App = { at: { kind: 'friends' }, focus: 0, home: 'main', last: {}, side: true, shut: [], floats: {}, offline: null }
 const kept = (): Partial<App> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') } catch { return {} } }
 const narrow = matchMedia('(max-width: 1080px)')
 let wanted = true

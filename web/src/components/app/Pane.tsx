@@ -1,6 +1,6 @@
 /** The open block. Those opened just before stay loaded, so going back is instant, and what still plays moves into the corner instead of stopping. */
 import { knob } from '../../lib/knobs.ts'
-import { Suspense, useCallback, useEffect } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { AppWindow, CopyPlus, Ellipsis, Group as GroupIcon, LayoutDashboard, Maximize2, Settings2, Trash2, Ungroup, X } from 'lucide-react'
 import { create } from 'zustand'
@@ -11,9 +11,11 @@ import { registry, type ViewType } from '../../blocks/registry.ts'
 import { offer, openMenu, type Item } from '../../lib/menu.ts'
 import { parentOf, put } from '../../lib/rows.ts'
 import { carrying } from '../../lib/spring.ts'
+import { place } from '../../lib/ghost.ts'
+import { grabFloat, pinOf, rectOf } from '../../lib/pins.ts'
 import { canPopOut, popOut, useWidgets } from '../../lib/widget.ts'
 import { open, useApp } from '../../state/app.ts'
-import { allBoards, boardOf, duplicateBlock, moveToBoard, removeBlock, updateAnywhere, useBoard } from '../../state/board.ts'
+import { allBoards, boardOf, duplicateBlock, GRID, moveToBoard, removeBlock, updateAnywhere, useBoard, type Rect } from '../../state/board.ts'
 import { useRooms } from '../../state/rooms.ts'
 import { useSession } from '../../state/session.ts'
 import { BlockSettings } from '../BlockSettings.tsx'
@@ -64,18 +66,45 @@ export function Panes() {
   // Always in the same order: a player that's moved in the page starts over.
   return [...new Set([...(at ? [at] : []), ...behind, ...corner])].sort().map(id => <Pane key={id} id={id} mode={id === at ? 'open' : corner.includes(id) ? 'corner' : 'behind'} n={corner.indexOf(id)} />)
 }
+/** The small player is dragged by its head and sized at its edges, like a pinned chat. Until then it's where the CSS puts it. */
+const LEAST = { w: 240, h: 172 }, EDGES = [['e', 1, 0], ['s', 0, 1], ['w', -1, 0], ['n', 0, -1], ['se', 1, 1], ['nw', -1, -1], ['ne', 1, -1], ['sw', -1, 1]] as const
+const onSize = (f: () => void) => { addEventListener('resize', f); return () => removeEventListener('resize', f) }
+function useFloat(id: string, on: boolean) {
+  const el = useRef<HTMLElement>(null), stop = useRef<(() => void) | null>(null), pin = useApp(s => (on ? s.floats[id] : undefined))
+  useSyncExternalStore(onSize, () => (pin ? `${innerWidth},${innerHeight}` : ''))
+  const save = (r: Rect) => useApp.setState(s => ({ floats: { ...s.floats, [id]: pinOf(r) } })), at = pin && rectOf(pin, LEAST)
+  const now = () => { const b = el.current!.getBoundingClientRect(); return at ?? { x: b.x, y: b.y, w: b.width, h: b.height } }
+  useEffect(() => () => { stop.current?.(); stop.current = null }, [on])
+  // The block that opens is the same element, and React only takes back what it set itself.
+  useEffect(() => { if (!on) el.current?.classList.remove('floats', 'settled') }, [on])
+  return {
+    el, floats: !!at, style: at && { transform: place(at.x, at.y), width: at.w, height: at.h },
+    grab(e: PointerEvent, x = 0, y = 0) {
+      if (!on || e.button || (e.target as Element).closest('button')) return
+      e.preventDefault()
+      const node = el.current!, start = now()
+      stop.current = grabFloat(e, node, start, x || y ? { x, y } : null, { least: LEAST, save, onStart: () => { node.classList.add('floats', 'settled'); Object.assign(node.style, { transform: place(start.x, start.y), width: `${start.w}px`, height: `${start.h}px` }) } })
+    },
+    keys(e: KeyboardEvent) {
+      const d = ({ ArrowLeft: [-GRID, 0], ArrowRight: [GRID, 0], ArrowUp: [0, -GRID], ArrowDown: [0, GRID] } as Record<string, number[]>)[e.key]
+      if (!on || !d || e.target !== e.currentTarget) return
+      const r = now(); e.preventDefault(); save(rectOf(pinOf(e.shiftKey ? { ...r, w: r.w + d[0], h: r.h + d[1] } : { ...r, x: r.x + d[0], y: r.y + d[1] }), LEAST))
+    },
+  }
+}
 function Pane({ id, mode, n }: { id: string; mode: 'open' | 'corner' | 'behind'; n: number }) {
   const block = useBoard(s => s.blocks[id] ?? s.elsewhere[id]), usual = useSession(s => s.look.skin), settings = useBoard(s => s.settings === id), out = useWidgets(s => s.out.includes(id))
   const setConfig = useCallback((c: Record<string, unknown>) => updateAnywhere(id, c), [id])
   const board = useBoard(s => (block ? [...s.boards, ...s.desks].find(b => b.id === (block.board ?? 'main'))?.name : ''))
+  const small = mode === 'corner', float = useFloat(id, small)
   if (!block || block.type === 'group' || !registry[block.type]) return null
   const { icon: Icon, View, Head } = registry[block.type as ViewType], skin = isSkin(block.config.skin) ? block.config.skin : usual, title = block.title || meta[block.type].name
   const leave = () => useKept.setState(k => ({ corner: k.corner.filter(x => x !== id) }))
   return (
-    <article className={`block pane is-${mode} block-${block.type}`} data-block={id} data-skin={skin === 'plain' ? undefined : skin} aria-label={title} aria-hidden={mode === 'behind' || undefined} style={{ '--n': n, ...(block.accent && { '--hue': hueOf(block.accent) }) } as object}
+    <article ref={float.el} className={`block pane is-${mode} block-${block.type} ${float.floats ? 'floats' : ''}`} onAnimationEnd={e => { if (small && e.target === e.currentTarget) e.currentTarget.classList.add('settled') }} data-block={id} data-skin={skin === 'plain' ? undefined : skin} aria-label={title} aria-hidden={mode === 'behind' || undefined} style={{ '--n': n, ...float.style, ...(block.accent && { '--hue': hueOf(block.accent) }) } as object}
       onContextMenu={e => offer(e, blockItems(block))}>
       <div className="shell">
-        <header className="block-head"><Icon size={18} /><h2>{title}</h2>
+        <header className="block-head" onPointerDown={float.grab} onKeyDown={float.keys} {...(small && { tabIndex: 0, 'aria-label': `${title}. Arrow keys move it, with Shift they change its size` })}><Icon size={18} /><h2>{title}</h2>
           {mode === 'corner' ? <><IconButton label="Open it again" onClick={() => open({ kind: 'block', id })}><Maximize2 size={15} /></IconButton><IconButton label="Close" onClick={leave}><X size={16} /></IconButton></> : <>
             {Head && <Suspense fallback={null}><Head block={block} config={block.config} setConfig={setConfig} /></Suspense>}
             <IconButton label="More about this block" onClick={e => openMenu(e.currentTarget, blockItems(block))}><Ellipsis size={18} /></IconButton></>}
@@ -86,6 +115,7 @@ function Pane({ id, mode, n }: { id: string; mode: 'open' | 'corner' | 'behind';
         </Boundary></div>
         <footer className="pane-foot"><button type="button" className="btn ghost" aria-expanded={settings} onClick={() => useBoard.setState({ settings: settings ? null : id })}><Settings2 size={15} />Block settings</button>{canPopOut() && !out && <button type="button" className="btn ghost" onClick={() => popOut(block)}><AppWindow size={15} />Own window</button>}<span>{board}</span></footer>
       </div>
+      {small && EDGES.map(([k, x, y]) => <i key={k} className={`grip ${k}`} onPointerDown={e => float.grab(e, x, y)} />)}
     </article>
   )
 }

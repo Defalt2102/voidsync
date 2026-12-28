@@ -168,6 +168,11 @@ html:has(.carried) .app-mode .pane.is-behind.block-twitter { display: block; opa
 .app-mode .pane.is-open.block-frame .block-body { margin: 0; border-radius: 0 } .app-mode .pane.is-open.block-frame .block-body::after { display: none } .app-mode .pane.is-open.block-frame .block-settings { padding: 0 }
 /* What still plays, small, over whatever is open. */
 .app-mode .pane.is-corner { inset: auto 16px calc(76px + var(--n) * 262px) auto; width: 380px; height: 250px; z-index: 6; animation: tuner .4s var(--spring) }
+.app-mode .pane.is-corner .block-head { cursor: grab; touch-action: none } .app-mode .pane.is-corner.dragging .block-head { cursor: grabbing }
+/* Dragged somewhere else: anywhere in the window, also over what's beside the open block. */
+.app-mode .pane.is-corner.floats { position: fixed; inset: 0 auto auto 0; z-index: 7 }
+.app-mode .pane:not(.is-corner.settled) { transition: none }
+.app-main:has(> .pane.floats) { isolation: auto } .app-main:has(> .pane.floats) > :not(.is-corner, .is-behind) { isolation: isolate }
 .pane.is-corner .shell { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); overflow: hidden }
 .app-mode .pane.is-corner .block-head { height: 36px; padding: 0 4px 0 12px }
 .app-mode .pane.is-corner .block-head h2 { font-size: 13.5px }
