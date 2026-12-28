@@ -61,6 +61,8 @@ function start() {
     { label: 'Settings', accelerator: 'CmdOrCtrl+,', click: () => win.openSettings() },
     { label: 'Back', accelerator: 'Alt+Left', click: (_i, w) => { const h = w?.webContents.navigationHistory; if (h?.canGoBack()) h.goBack() } },
   ] }]))
+  // Reaching the server takes a moment. It's ready by the time a window asks.
+  if (config().home) s.preconnect({ url: config().home, numSockets: 4 })
   openSites(s, () => config().home, win.isOurs)
   permissions(s)
   helper = companion({

@@ -27,7 +27,7 @@ export const isOurs = id => homes().some(w => w.webContents.id === id)
 
 const base = () => ({
   icon: art('icon.png'), backgroundColor: dark, show: false, autoHideMenuBar: false,
-  webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true, autoplayPolicy: 'no-user-gesture-required' },
+  webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true, autoplayPolicy: 'no-user-gesture-required', /* Keeps the page's code ready to run from its first start on, as the page goes and comes back a lot. */ v8CacheOptions: 'bypassHeatCheck' },
 })
 const withPage = small => ({ ...base().webPreferences, preload: join(here, 'built', 'preload.cjs'), nodeIntegrationInSubFrames: true, additionalArguments: [`--voidsync-home=${config().home}`, `--voidsync-mini=${small ? 'yes' : 'no'}`] })
 

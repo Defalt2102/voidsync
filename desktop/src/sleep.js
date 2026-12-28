@@ -4,11 +4,11 @@
  * other windows, or holds something that's being written. Watchrooms and the radio are left alone, as others start those.
  */
 {
-  const LOOK = 5000, FAR = 20_000, HIDDEN = 60_000, IDLE = 15 * 60_000, STILL = 60_000
+  const LOOK = 5000, /** Taking a picture could be felt as a hitch, so it waits for a moment without the mouse and keys, but not forever. */ CALM = 3, LATE = 5 * 60_000, FAR = 20_000, HIDDEN = 60_000, IDLE = 15 * 60_000, STILL = 60_000
   /** Sites whose players are plain videos, so asking them is enough. Others may play where nobody can look. */
   const PLAIN = /(^|\.)(youtube(-nocookie)?\.com|twitch\.tv|vimeo\.com|kick\.com|bilibili\.com|nicovideo\.jp)$/
   const NAMES = [[/youtube/, 'YouTube'], [/twitch/, 'Twitch'], [/spotify/, 'Spotify'], [/(^|\.)x\.com$|twitter/, 'X'], [/vimeo/, 'Vimeo'], [/kick\.com/, 'Kick'], [/bilibili/, 'Bilibili'], [/nicovideo/, 'Niconico'], [/soundcloud/, 'SoundCloud']]
-  const known = new WeakMap(), of = el => known.get(el) ?? known.set(el, { near: Date.now(), still: '', at: 0, asleep: false }).get(el)
+  const known = new WeakMap(), of = el => known.get(el) ?? known.set(el, { near: Date.now(), still: '', at: 0, asleep: false, since: Date.now() }).get(el)
   const host = el => { try { const u = new URL(el.src); return /^https?:$/.test(u.protocol) && u.origin !== location.origin ? u.hostname : '' } catch { return '' } }
   let hidden = document.hidden ? Date.now() : 0, busy = false
   document.addEventListener('visibilitychange', () => { hidden = document.hidden ? Date.now() : 0 })
@@ -94,7 +94,7 @@
       if (el.isConnected && !s.asleep) sleep(el, s, was)
     }
     const old = shown.filter(([, s]) => !s.asleep && now - s.at > STILL && now - s.near < LOOK * 2).sort((a, b) => a[1].at - b[1].at)[0]
-    if (old) await snap(...old)
+    if (old && (p.idle >= CALM || (now - old[1].at > LATE && now - old[1].since > LATE))) await snap(...old)
   }
   setInterval(() => { if (busy) return; busy = true; void look().catch(() => {}).finally(() => { busy = false }) }, LOOK)
 }
