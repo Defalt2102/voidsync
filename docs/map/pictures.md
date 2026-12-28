@@ -18,6 +18,7 @@
 | Picking from the collection or a folder, for blocks that play or draw from it | `web/src/lib/pool.tsx` |
 | Pictures dropped, pasted or picked into a block | `web/src/lib/intake.ts` |
 | Galleries: one per block and board, copied when a block is copied or leaves a shared board, `bind` (server, addresses under `/gallerys` / client) / what can be dropped, and how it's copied | `server/galleries.ts`, `keep` in `server/files.ts` / `web/src/state/galleries.ts`, `web/src/blocks/gallery.tsx` / `web/src/lib/pictures.ts` |
+| A gallery in rows: only what's near the view is there, sliding, coming and going / the arithmetic. Tested with hundreds in `test/browser/gallery-many.mjs` | `web/src/blocks/gallery/Rows.tsx` / `seats`, `inside` in `web/src/lib/pinboard.ts` |
 | Frame (one picture or video, dropped on the canvas; kept as a gallery of one) | `web/src/state/frames.ts`, `web/src/blocks/frame.tsx`, `dropping` in `web/src/components/Canvas.tsx`, `shapeOf` in `BlockFrame.tsx` |
 | A gallery's free layout: pictures, dragging, zoom / arithmetic / places, live moves | `web/src/blocks/gallery/Free.tsx` / `web/src/lib/pinboard.ts` / `placePics`, `useShifts` in `web/src/state/galleries.ts` |
 | Stored files, avatars / favourite GIFs / sending big files in pieces (`PIECE`, proxies refuse more than 1 MB) | `server/files.ts` / `server/gifs.ts` / `/uploads` in `server/files.ts`, `inPieces` in `web/src/lib/upload.ts` |

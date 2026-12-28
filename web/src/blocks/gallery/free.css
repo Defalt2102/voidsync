@@ -3,7 +3,8 @@
 .pinboard.active { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent) }
 .pinboard[data-pan] { cursor: grabbing }
 .pinboard > ul { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0 }
-.pinboard li { position: absolute; left: 0; top: 0; cursor: move; transition: transform .45s var(--spring), width .45s var(--spring), opacity .2s; animation: laid .4s var(--spring) }
+.pinboard li { position: absolute; left: 0; top: 0; cursor: move; transition: transform .45s var(--spring), width .45s var(--spring), opacity .2s }
+.pinboard li:is(.fresh, .coming) { animation: laid .4s var(--spring) }
 @keyframes laid { from { opacity: 0; scale: .7 } }
 .pinboard li[data-by] { transition: transform .12s linear, width .12s linear }
 .pinboard li[data-grab] { transition: opacity .2s }

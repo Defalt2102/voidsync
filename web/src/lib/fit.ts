@@ -4,7 +4,7 @@ export function fit(url: string, side: number): string {
   const [, from, at, hash] = url.match(/^(https:\/\/cdn\.donmai\.us)\/720x720\/(\w\w\/\w\w)\/(\w{32})\.\w+$/) ?? []
   if (from) for (const n of [180, 360]) if (side <= n * 1.12) return `${from}/${n}x${n}/${at}/${hash}.jpg`
   // Uploads, see server/previews.ts.
-  if (/^\/api\/files\/[0-9a-f]{32}$/.test(url)) for (const n of [640, 1280]) if (side <= n * 1.12) return `${url}/small/${n}`
+  if (/^\/api\/files\/[0-9a-f]{32}$/.test(url)) for (const n of [240, 640, 1280]) if (side <= n * 1.12) return `${url}/small/${n}`
   return url
 }
 /** Where the picture as it was posted may be, going by the address of its site's reduced copy. Only the ending isn't in there. */

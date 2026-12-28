@@ -9,7 +9,7 @@ test('blocks take the smallest copy that still looks sharp', () => {
   assert.equal(fit(big, 100), at(180)); assert.equal(fit(big, 260), at(360)); assert.equal(fit(big, 400), at(360)); assert.equal(fit(big, 420), big)
   for (const other of [`https://img3.gelbooru.com/samples/48/72/sample_${hash}.jpg`, `https://i.pximg.net/c/540x540_70/img-master/x_master1200.jpg`, at(360)]) assert.equal(fit(other, 50), other)
   const file = `/api/files/${hash}`
-  assert.equal(fit(file, 320), `${file}/small/640`); assert.equal(fit(file, 960), `${file}/small/1280`); assert.equal(fit(file, 2000), file)
+  assert.equal(fit(file, 260), `${file}/small/240`); assert.equal(fit(file, 320), `${file}/small/640`); assert.equal(fit(file, 960), `${file}/small/1280`); assert.equal(fit(file, 2000), file)
   assert.deepEqual([0.2, 0.5, 0.9, 1, 1.1, 1.7, 9].map(stepOf), [0.5, 0.5, 1, 1, 1.25, 2, 4])
 })
 test('a long feed is cut at the end of a page and goes on from there', () => {

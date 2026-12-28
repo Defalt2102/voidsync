@@ -9,7 +9,7 @@ import { usePhone } from '../../components/Phone.tsx'
 import { carryDrop, carryOver, stopCarrying } from '../../lib/carry.ts'
 import { PIC, picData } from '../../lib/drag.ts'
 import { offer, type Section } from '../../lib/menu.ts'
-import { angle, around, fitting, inRows, missing, pull, zoomed, type Eye } from '../../lib/pinboard.ts'
+import { angle, around, fitting, inRows, inside, missing, pull, zoomed, type Box, type Eye } from '../../lib/pinboard.ts'
 import { hold, letGo, placePics, removePic, tellShift, useShifts, type Coming, type Spot } from '../../state/galleries.ts'
 import { called } from '../../state/social.ts'
 import { PicStar, Tile } from './Tile.tsx'
@@ -28,13 +28,32 @@ export function Free({ it, waiting, tools, hidden, menu, onOpen, onReveal }: { i
   const layers = useMemo(() => new Map([...it.pics].sort((a, b) => (a.at ?? rest[a.id]).z - (b.at ?? rest[b.id]).z).map((p, i) => [p.id, i + 1])), [it.pics, rest])
   const now = useRef({ it, rest, phone, loose, active }); now.current = { it, rest, phone, loose, active }
   const later = useRef(0)
+  /** The part of the board whose pictures are really there: what's in view, and as much again on every side. */
+  const [part, setPart] = useState<Box | null>(null), parted = useRef<Box | null>(null)
+  function reach(e: Eye) {
+    const r = root.current!, w = r.offsetWidth / e.s, h = r.offsetHeight / e.s, x = -e.x / e.s, y = -e.y / e.s, p = parted.current
+    if (p && x >= p.x && y >= p.y && x + w <= p.x + p.w && y + h <= p.y + p.h && w * 9 > p.w) return
+    setPart(parted.current = { x: x - w, y: y - h, w: w * 3, h: h * 3 })
+  }
+  /** Only new ones pop up, not those that come back into view. */
+  const known = useRef<Map<string, number> | null>(null), clock = Date.now(), first = !known.current, seen = (known.current ??= new Map())
+  for (const p of it.pics) if (!seen.has(p.id)) seen.set(p.id, first ? 0 : clock)
 
+  const sized = useRef(0)
+  function settle() {
+    if (sized.current !== eye.current.s) board.current!.style.setProperty('--s', String(sized.current = eye.current.s))
+    for (const li of board.current!.querySelectorAll<HTMLElement>('li[style*="--s:"]')) li.style.removeProperty('--s')
+  }
   function look(e: Eye, smooth = false) {
+    const was = eye.current.s
     eye.current = e
     const s = board.current!.style
     s.transition = smooth ? 'transform .5s var(--ease)' : ''
-    s.transform = `translate(${e.x}px,${e.y}px) scale(${e.s})`; s.setProperty('--s', String(e.s))
-    clearTimeout(later.current); later.current = window.setTimeout(() => setSharp(e.s), 200)
+    s.transform = `translate(${e.x}px,${e.y}px) scale(${e.s})`
+    // How far it's zoomed matters to the frame, stars and names, which stay as big as ever. Telling every picture on every frame is slow with hundreds, so until it settles only those that show one hear of it.
+    if (!sized.current || smooth) settle(); else if (was !== e.s) for (const li of board.current!.querySelectorAll<HTMLElement>('li:is(.picked, :hover, [data-by]), li:has(.pic-star .on)')) li.style.setProperty('--s', String(e.s))
+    reach(e)
+    clearTimeout(later.current); later.current = window.setTimeout(() => { settle(); setSharp(e.s) }, 200)
   }
   const everything = () => { const { it, rest } = now.current; return around(it.pics.map(p => ({ p, at: p.at ?? rest[p.id] }))) }
   function fit(smooth = true) { touched.current = false; setLoose(false); const r = root.current!; look(fitting(everything(), r.offsetWidth, r.offsetHeight), smooth) }
@@ -164,10 +183,11 @@ export function Free({ it, waiting, tools, hidden, menu, onOpen, onReveal }: { i
       <ul ref={board}>
         {it.pics.map(p => {
           const a = at(p), by = it.members.find(m => m.id === shifts[p.id]?.by), on = picked === p.id && !phone
+          if (!on && !by && !(part && inside(part, p, a))) return null
           return (
-            <li key={p.id} data-pic={p.id} data-by={by && ''} className={`${on ? 'picked' : ''} ${hidden(p) ? 'covered' : ''}`} style={{ ...style(a, by ? 99998 : layers.get(p.id)), aspectRatio: `${p.w}/${p.h}`, '--h': by?.hue } as CSSProperties}
+            <li key={p.id} data-pic={p.id} data-by={by && ''} className={`${on ? 'picked' : ''} ${clock - seen.get(p.id)! < 500 ? 'fresh' : ''} ${hidden(p) ? 'covered' : ''}`} style={{ ...style(a, by ? 99998 : layers.get(p.id)), aspectRatio: `${p.w}/${p.h}`, '--h': by?.hue } as CSSProperties}
               onPointerDown={e => grab(e, p, 'move')} onFocus={() => setPicked(p.id)} onKeyDown={e => keys(e, p)} onDoubleClick={() => { if (!phone && !hidden(p)) onOpen(p.id) }} onContextMenu={e => { setPicked(p.id); offer(e, ...menu(p)) }}>
-              <Tile pic={p} it={it} hidden={hidden(p)} full={a.w * sharp * devicePixelRatio > 860} onOpen={e => press(e, p)} />
+              <Tile pic={p} it={it} hidden={hidden(p)} full={a.w * sharp * devicePixelRatio > 860} side={Math.max(a.w, (a.w * p.h) / p.w) * sharp} onOpen={e => press(e, p)} />
               <PicStar pic={p} hidden={hidden(p)} />
               {by && <small className="who">{called(by)}</small>}
               {on && <div className="frame">{CORNERS.map((c, i) => <i key={i} className={`corner c${i}`} onPointerDown={e => grab(e, p, c)} />)}<i className="turn" title="Turn. Shift goes in steps" onPointerDown={e => grab(e, p, 'turn')}><RotateCw size={13} /></i></div>}

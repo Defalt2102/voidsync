@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { angle, around, beside, fitting, heightOf, inRows, missing, pull, zoomed } from '../web/src/lib/pinboard.ts'
+import { inside, seats, angle, around, beside, fitting, heightOf, inRows, missing, pull, zoomed } from '../web/src/lib/pinboard.ts'
 
 const pic = (id: string, w: number, h: number, at?: any) => ({ id, w, h, at }), near = (a: number, b: number, e = 0.1) => assert.ok(Math.abs(a - b) < e, `${a} isn't ${b}`)
 test('rows fill the width and keep every shape', () => {
@@ -32,4 +32,19 @@ test('turning, framing and zooming', () => {
 test('several new pictures stand around where they were dropped', () => {
   const all = [0, 1, 2, 3].map(i => beside({ x: 10, y: 20, tall: 100 }, i, 4, 1)); near(all.reduce((s, p) => s + p.x, 0) / 4, 10); near(all.reduce((s, p) => s + p.y, 0) / 4, 20)
   assert.equal(new Set(all.map(p => `${p.x} ${p.y}`)).size, 4)
+})
+
+test('rows fill the width, keep the order, and leave the last one as it is', () => {
+  const { all, height } = seats([1, 1.5, 0.7, 2, 1, 3.2, 0.5], 400, 100)
+  const rows = [...new Set(all.map(s => s.y))].map(y => all.filter(s => s.y === y))
+  assert.equal(all.length, 7); assert.equal(height, rows.length * 106 - 6)
+  for (const row of rows.slice(0, -1)) { const end = row.at(-1)!; assert.ok(Math.abs(end.x + end.w - 400) < 0.1) }
+  for (const row of rows) for (const [i, s] of row.entries()) if (i) assert.ok(Math.abs(s.x - row[i - 1].x - row[i - 1].w - 6) < 0.05)
+  assert.ok(rows.at(-1)!.at(-1)!.w <= 0.5 * 100 + 0.01)
+  // One wider than the block is made to fit, and nothing takes no room.
+  assert.equal(seats([5], 300, 100).all[0].w, 300); assert.equal(seats([], 300, 100).height, 0)
+})
+test('what reaches into a part of the board is there, also when turned', () => {
+  const box = { x: 0, y: 0, w: 100, h: 100 }, p = { w: 2, h: 1 }
+  assert.ok(inside(box, p, { x: 50, y: 50, w: 10, r: 0, z: 0 })); assert.ok(inside(box, p, { x: 140, y: 50, w: 100, r: 45, z: 0 })); assert.ok(!inside(box, p, { x: 300, y: 50, w: 100, r: 0, z: 0 }))
 })

@@ -1,6 +1,6 @@
 /** Pictures: yours alone on your own boards, everyone's on a shared one. Anything that is one can be dropped, pasted or picked. */
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { motion } from 'motion/react'
 import { ArrowLeft, ArrowRight, BringToFront, ChevronLeft, ChevronRight, ExternalLink, EyeOff, FolderDown, ImagePlus, Images, LayoutGrid, Maximize, Maximize2, Move, Play, RotateCcw, ScanSearch, SendToBack, Trash2, X } from 'lucide-react'
 import type { Gallery, Pic } from '../../../shared/types.ts'
 import { SaveButton } from '../components/SaveButton.tsx'
@@ -24,6 +24,7 @@ import { called } from '../state/social.ts'
 import { toast, useUI } from '../state/ui.ts'
 import { missing } from '../lib/pinboard.ts'
 import { Free, type Tools } from './gallery/Free.tsx'
+import { Rows } from './gallery/Rows.tsx'
 import { PicStar, Tile } from './gallery/Tile.tsx'
 import type { BlockProps } from './registry.ts'
 import './gallery.css'
@@ -85,7 +86,7 @@ function Wall({ it, size, free, onLayout }: { it: Gallery; size?: string; free: 
   /** Freely, they start out where they are now. */
   function change(layout: 'rows' | 'free') { if (layout === 'free') placePics(it.id, missing(it.pics, box.current!.offsetWidth - 16, HEIGHTS[size as 's'] ?? HEIGHTS.m), false); onLayout(layout) }
   const hidden = (p: Pic) => !!p.explicit && !me.explicit && p.by !== me.id && !bare.has(p.id)
-  const items = [...it.pics.map(p => ({ pos: p.pos, id: p.id, pic: p as Pic | null, c: null as (typeof waiting)[number] | null })), ...waiting.filter(c => !it.pics.some(p => p.id === c.id)).map(c => ({ pos: c.pos, id: c.id, pic: null, c }))].sort((a, b) => a.pos - b.pos)
+  const there = new Set(waiting.length ? it.pics.map(p => p.id) : []), items = [...it.pics.map(p => ({ pos: p.pos, id: p.id, pic: p as Pic | null, c: null as (typeof waiting)[number] | null })), ...waiting.filter(c => !there.has(c.id)).map(c => ({ pos: c.pos, id: c.id, pic: null, c }))].sort((a, b) => a.pos - b.pos)
   function overTile(e: DragEvent, id: string) {
     if (lifted.now ? lifted.now.gallery !== it.id : !maybePictures(e.dataTransfer.types)) return
     e.preventDefault()
@@ -112,19 +113,14 @@ function Wall({ it, size, free, onLayout }: { it: Gallery; size?: string; free: 
         <Pick className="icon-btn" label="Add pictures" onFiles={f => add(f)}><ImagePlus size={17} /></Pick></header>
       {free && items.length > 0 ? <Free it={it} waiting={waiting} tools={tools} hidden={hidden} menu={menu} onOpen={setOpen} onReveal={id => setBare(new Set([...bare, id]))} /> : <div className="scroll" ref={box}>
         {!items.length && <div className="pad"><Pick className="first" onFiles={f => add(f)}><ImagePlus size={30} /><b>Drop pictures here</b><small>From your computer, a block, a chat or another website. Or click to choose.</small></Pick></div>}
-        <ul className="pics" style={{ '--tall': `${HEIGHTS[size as 's'] ?? HEIGHTS.m}px` } as CSSProperties}><AnimatePresence initial={false}>
-          {items.map(({ id, pic: p, c }) => {
-            const ratio = Math.min(3.2, Math.max(0.45, p ? p.w / p.h : c!.w / c!.h))
-            return (
-              <motion.li key={id} layout="position" style={{ '--ratio': ratio } as any} className={`${mark?.id === id && lifted.now?.id !== id ? (mark.after ? 'after' : 'before') : ''} ${p && hidden(p) ? 'covered' : ''}`} transition={spring}
-                initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6, transition: { duration: 0.16 } }} onDragOver={(e: any) => overTile(e, id)}>
-                {p ? <div draggable={!hidden(p)} onDragStart={e => { lifted.now = { gallery: it.id, id }; dragPic(e, p); e.dataTransfer.effectAllowed = 'all' }} onContextMenu={e => offer(e, ...menu(p))}>
-                  <Tile pic={p} it={it} hidden={hidden(p)} onOpen={() => (hidden(p) ? setBare(new Set([...bare, p.id])) : setOpen(p.id))} />
-                  <IconButton className="take" label="Remove picture" onClick={() => removePic(it.id, p)}><X size={15} /></IconButton><PicStar pic={p} hidden={hidden(p)} /></div>
-                  : <div className="coming">{c!.preview && <img src={c!.preview} alt="" />}<progress value={c!.part} aria-label="Adding a picture" /></div>}
-              </motion.li>)
-          })}
-        </AnimatePresence></ul>
+        {items.length > 0 && <Rows tall={HEIGHTS[size as 's'] ?? HEIGHTS.m} onOver={overTile} left={id => { const g = galleries.use.getState().all[it.id]; return !!g && !g.pics.some(p => p.id === id) }}
+          items={items.map(({ id, pic: p, c }) => ({
+            id, ratio: Math.min(3.2, Math.max(0.45, p ? p.w / p.h : c!.w / c!.h)), className: `${mark?.id === id && lifted.now?.id !== id ? (mark.after ? 'after' : 'before') : ''} ${p && hidden(p) ? 'covered' : ''}`,
+            draw: side => p ? <div draggable={!hidden(p)} onDragStart={e => { lifted.now = { gallery: it.id, id }; dragPic(e, p); e.dataTransfer.effectAllowed = 'all' }} onContextMenu={e => offer(e, ...menu(p))}>
+              <Tile pic={p} it={it} hidden={hidden(p)} side={side} onOpen={() => (hidden(p) ? setBare(new Set([...bare, p.id])) : setOpen(p.id))} />
+              <IconButton className="take" label="Remove picture" onClick={() => removePic(it.id, p)}><X size={15} /></IconButton><PicStar pic={p} hidden={hidden(p)} /></div>
+              : <div className="coming">{c!.preview && <img src={c!.preview} alt="" />}<progress value={c!.part} aria-label="Adding a picture" /></div>,
+          }))} />}
       </div>}
       {over && <div className="drop-here">Drop to add</div>}
       <Show it={it} id={open} hidden={hidden} menu={menu} onGo={setOpen} />

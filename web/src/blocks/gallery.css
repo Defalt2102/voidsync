@@ -11,10 +11,14 @@
 .gallery .first:hover svg, .gallery.over .first svg { translate: 0 -5px }
 .gallery .drop-here { position: absolute; inset: auto 0 14px; z-index: 4; width: max-content; margin: auto; padding: 8px 16px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font-weight: 650; font-size: 13.5px; pointer-events: none; animation: pop .3s var(--spring) }
 .gallery.joint.over { box-shadow: inset 0 0 0 2px var(--accent); border-radius: 0 0 17px 17px }
-/* Rows of the same height. Each picture takes the width its shape asks for, and the last row isn't stretched. */
-.gallery .pics { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; margin: 0; list-style: none }
-.gallery .pics::after { content: ''; flex: 1000000 0 0 }
-.gallery .pics li { position: relative; flex: var(--ratio) 1 calc(var(--ratio) * var(--tall)); height: var(--tall); max-width: 100% }
+/* Rows of the same height. gallery/Rows.tsx says where each one goes. */
+.gallery .pics { position: relative; padding: 0; margin: 0; list-style: none }
+.gallery .pics li { position: absolute; left: 0; top: 0; transition: transform .45s var(--spring), width .45s var(--spring) }
+.gallery .pics.still li { transition: none }
+.gallery .pics li.gone { pointer-events: none }
+.gallery .pics li.fresh > div { animation: fresh-pic .4s var(--spring) backwards }
+.gallery .pics li.fresh > .coming { animation: fresh-pic .4s var(--spring) backwards, breathe 1.2s infinite alternate }
+@keyframes fresh-pic { from { opacity: 0; scale: .7 } }
 .gallery .pics li > div { position: relative; height: 100%; border-radius: 10px; overflow: hidden; background: var(--raised) }
 .gallery .pics li:is(.before, .after)::before { content: ''; position: absolute; z-index: 2; top: 4px; bottom: 4px; width: 4px; border-radius: 4px; background: var(--accent); left: -5px }
 .gallery .pics li.after::before { left: auto; right: -5px }

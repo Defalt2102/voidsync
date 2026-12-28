@@ -5,9 +5,9 @@
 import { rename, rm, stat } from 'node:fs/promises'
 
 /** The longer side. web/src/lib/fit.ts picks one. */
-export const SIDES = [640, 1280]
-/** Smaller files aren't worth it. */
-const ENOUGH = 80 * 1024
+export const SIDES = [240, 640, 1280]
+/** Smaller files aren't worth it, except for tiny ones: hundreds of those can be in view, and each takes the memory of its size. */
+const ENOUGH = 80 * 1024, TINY = 12 * 1024
 const sharp = import('sharp').then(m => { m.default.concurrency(1); m.default.cache(false); return m.default }, () => { console.log('Pictures are shown at full size: the package “sharp” is missing. Run npm install.'); return null })
 
 const making = new Map<string, Promise<string>>(), queue: (() => void)[] = []
@@ -25,10 +25,12 @@ export function preview(path: string, type: string, side: number): Promise<strin
     const make = await sharp
     if (!make || !/^image\/(png|jpeg|webp|avif)$/.test(type)) return path
     if (await stat(to).then(() => true, () => false)) return to
-    if (await stat(path).then(s => s.size < ENOUGH, () => true)) return path
+    if (await stat(path).then(s => s.size < (side < 640 ? TINY : ENOUGH), () => true)) return path
     return turn(async () => {
       try {
-        const img = make(path, { failOn: 'none' })
+        // From a larger copy, if there's one: that's much less to read.
+        const from = side < 640 && await stat(`${path}.640`).then(() => true, () => false) ? `${path}.640` : path
+        const img = make(from, { failOn: 'none' })
         if (((await img.metadata()).pages ?? 1) > 1) return path
         await img.rotate().resize(side, side, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toFile(`${to}.part`)
         await rename(`${to}.part`, to)
