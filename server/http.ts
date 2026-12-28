@@ -27,8 +27,13 @@ export function sameOrigin(origin: string | undefined, host: string | undefined)
   try { return new URL(origin).host === host } catch { return false }
 }
 
+/** Where VoidSync's page lives while it's open inside Discord, see discordroom.ts: Discord's proxy, at an address only this application has. */
+export const insideDiscord = (origin: string | undefined) => !!process.env.DISCORD_CLIENT_ID && origin === `https://${process.env.DISCORD_CLIENT_ID}.discordsays.com`
+/** One of our own pages, on this server or inside Discord. */
+export const ownPage = (origin: string | undefined, host: string | undefined) => sameOrigin(origin, host) || insideDiscord(origin)
+
 export function csrfGuard(req: Request, _res: Response, next: NextFunction) {
   const safe = req.method === 'GET' || req.method === 'HEAD'
-  if (!safe && !sameOrigin(req.headers.origin, req.headers.host)) throw new HttpError(403, 'Cross-site request refused.')
+  if (!safe && !ownPage(req.headers.origin, req.headers.host)) throw new HttpError(403, 'Cross-site request refused.')
   next()
 }

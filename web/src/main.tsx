@@ -12,6 +12,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import './lib/app.ts'
 import { part } from './lib/fresh.ts'
+import { INSTANCE } from './lib/discordframe.ts'
 import { GUEST } from './lib/guest.ts'
 import './lib/go.ts'
 import './lib/rest.ts'
@@ -20,4 +21,5 @@ import { boot } from './state/session.ts'
 
 const root = createRoot(document.getElementById('root')!)
 if (GUEST) { const Guest = lazy(() => part(() => import('./components/Guest.tsx').then(m => ({ default: m.Guest })))); root.render(<Suspense><Guest /></Suspense>) }
+else if (INSTANCE) { const InDiscord = lazy(() => part(() => import('./components/InDiscord.tsx').then(m => ({ default: m.InDiscord })))); root.render(<Suspense><InDiscord /></Suspense>) }
 else { void boot(); root.render(<App />) }

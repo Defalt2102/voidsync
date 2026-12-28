@@ -2,6 +2,7 @@
  * One way to steer every player a watchroom knows. YouTube, Vimeo and Twitch are told what to do by messages to their
  * frame, so none of their scripts run in this page. Others can only be shown (`playerFor` gives null).
  */
+import { YOUTUBE } from './discordframe.ts'
 import type { Playable } from './video.ts'
 
 export interface Reading {
@@ -53,7 +54,7 @@ export function filePlayer(el: HTMLMediaElement): Player {
 }
 
 type Site = 'youtube' | 'vimeo' | 'twitch' | 'soundcloud' | 'spotify'
-const ORIGIN: Record<Site, string> = { youtube: 'https://www.youtube-nocookie.com', vimeo: 'https://player.vimeo.com', twitch: 'https://player.twitch.tv', soundcloud: 'https://w.soundcloud.com', spotify: 'https://open.spotify.com' }
+const ORIGIN: Record<Site, string> = { youtube: YOUTUBE, vimeo: 'https://player.vimeo.com', twitch: 'https://player.twitch.tv', soundcloud: 'https://w.soundcloud.com', spotify: 'https://open.spotify.com' }
 /** Which way of steering fits, if any. Live channels and playlists run by themselves. */
 export function siteOf(v: Playable): Site | null {
   const u = new URL(v.src)

@@ -27,14 +27,14 @@ async function call(path: string, init: RequestInit) {
   }
   return body
 }
-const form = (path: string, fields: Record<string, string>) => call(path, {
+export const form = (path: string, fields: Record<string, string>) => call(path, {
   method: 'POST', body: new URLSearchParams({ client_id: process.env.DISCORD_CLIENT_ID!, client_secret: process.env.DISCORD_CLIENT_SECRET!, ...fields }),
 })
 const profile = z.object({
   id: z.string().regex(/^\d{5,25}$/), username: z.string(), global_name: z.string().nullish(),
   banner: z.string().regex(/^\w{10,60}$/).nullish().catch(null), avatar: z.string().regex(/^\w{10,60}$/).nullish().catch(null), accent_color: z.number().int().min(0).max(0xffffff).nullish().catch(null),
 })
-async function whoIs(tokens: any, ask: boolean) {
+export async function whoIs(tokens: any, ask: boolean) {
   const as = { headers: { Authorization: `Bearer ${tokens.access_token}` } }, may = String(tokens.scope ?? '').split(' ').includes(FRIENDS)
   // Null if it's turned off here, we may not see them, or can't right now. 1 is a friend, the others are requests and blocks.
   const friends = may && ask ? z.array(z.object({ id: z.string(), type: z.number() })).nullable().catch(null).parse(await call('/v10/users/@me/relationships', as).catch(() => null))?.filter(f => f.type === 1).map(f => f.id) ?? null : null
@@ -159,5 +159,5 @@ export function discord(db: DB, hub: Hub, changed: (me: Me) => void, askFriends:
     for (const u of due.filter(u => hub.online(u.id))) await refresh(u.id).catch(() => {})
   }
   setInterval(() => void sync(), 5 * 60_000).unref()
-  return { router: r, sync }
+  return { router: r, sync, store }
 }

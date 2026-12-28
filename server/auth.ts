@@ -12,6 +12,8 @@ import { dayOfYear, toMe } from './users.ts'
 import type { Me } from '../shared/types.ts'
 
 const COOKIE = 'voidsync_session'
+/** The same inside Discord, where a frame only keeps cookies of its own kind. */
+const FRAMED = 'voidsync_discord'
 const TTL = 30 * 24 * 3600_000
 const scryptAsync = promisify(scrypt) as (p: string, s: Buffer, n: number) => Promise<Buffer>
 const sha = (s: string) => createHash('sha256').update(s).digest('hex')
@@ -27,22 +29,22 @@ async function checkPassword(password: string, stored: string) {
 /** Compared against when a username is unknown, so both cases take the same time. */
 const decoy = hashPassword(randomBytes(12).toString('hex'))
 
-function readCookie(header = '') {
+function readCookie(header = '', name = COOKIE) {
   for (const part of header.split(';')) {
     const i = part.indexOf('=')
-    if (part.slice(0, i).trim() === COOKIE) return part.slice(i + 1).trim()
+    if (part.slice(0, i).trim() === name) return part.slice(i + 1).trim()
   }
 }
 
 /** Finds the signed-in user behind a Cookie header. Used by both HTTP and WebSocket. */
 export function sessionFrom(db: DB, cookieHeader?: string) {
-  const token = readCookie(cookieHeader)
+  const own = readCookie(cookieHeader), token = own ?? readCookie(cookieHeader, FRAMED)
   if (!token) return null
   const hash = sha(token)
   const row = db.prepare(
     'SELECT u.*, s.expires FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ? AND u.locked = 0',
   ).get(hash, Date.now()) as any
-  return row ? { user: toMe(row), hash, token, expires: row.expires as number } : null
+  return row ? { user: toMe(row), hash, token, expires: row.expires as number, framed: !own } : null
 }
 
 const credentials = z.object({
@@ -78,14 +80,21 @@ export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me:
   const limitLogin = rateLimiter(10, 15 * 60_000, 'Too many attempts. Wait 15 minutes and try again.')
   const limitRegister = rateLimiter(10, 3600_000, 'Too many new accounts from this address. Try again in an hour.')
 
-  const setCookie = (req: Request, res: Response, token: string) =>
-    res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: TTL, path: '/' })
+  const setCookie = (req: Request, res: Response, token: string, framed = false) => framed
+    ? res.cookie(FRAMED, token, { httpOnly: true, sameSite: 'none', secure: true, partitioned: true, maxAge: TTL, path: '/' })
+    : res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: TTL, path: '/' })
 
-  function start(req: Request, res: Response, userId: number) {
+  function start(req: Request, res: Response, userId: number, framed = false) {
     const token = randomBytes(32).toString('base64url')
     db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now())
     db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').run(sha(token), userId, Date.now() + TTL)
-    setCookie(req, res, token)
+    setCookie(req, res, token, framed)
+  }
+  /** Signs someone in inside Discord. Whoever was signed in there before no longer is. */
+  function enter(req: Request, res: Response, userId: number) {
+    const s = sessionFrom(db, req.headers.cookie)
+    if (s?.framed) { db.prepare('DELETE FROM sessions WHERE hash = ?').run(s.hash); on.signOut(s.hash) }
+    start(req, res, userId, true)
   }
 
   const signedIn = (req: Request, res: Response, next: NextFunction) => {
@@ -94,7 +103,7 @@ export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me:
     // Sliding expiry: active people stay signed in.
     if (s.expires - Date.now() < TTL / 2) {
       db.prepare('UPDATE sessions SET expires = ? WHERE hash = ?').run(Date.now() + TTL, s.hash)
-      setCookie(req, res, s.token)
+      setCookie(req, res, s.token, s.framed)
     }
     req.user = s.user
     req.sessionHash = s.hash
@@ -171,5 +180,5 @@ export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me:
     res.json(m)
   })
 
-  return { router, requireUser }
+  return { router, requireUser, enter }
 }

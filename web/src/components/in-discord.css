@@ -1,0 +1,15 @@
+/* VoidSync inside Discord: the watchroom fills the frame. */
+.in-discord { position: fixed; inset: 0; overflow: hidden; display: flex; flex-direction: column; background: var(--void); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
+.in-discord .ind-room { flex: 1; min-height: 0; display: flex; flex-direction: column }
+.in-discord .ind-room > .room { flex: 1; min-height: 0 }
+/* These need the canvas, or a window Discord doesn't allow. */
+.in-discord :is([aria-label="Focus"], .invite-room, [aria-label="Open the chat in its own window"]) { display: none }
+.in-discord .ind-door { margin: auto; padding: 24px; max-width: 440px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; text-wrap: pretty }
+.in-discord .ind-door img { width: 150px }
+.in-discord .ind-door h1 { font: 400 32px/1.1 var(--display) }
+.in-discord .ind-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px }
+.in-discord .ind-note { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 10px 16px 0; padding: 10px 12px 10px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--raised) }
+.in-discord .ind-note span { flex: 1 1 220px }
+/* Browsers fill a frame that isn't allowed with white. */
+.in-discord .ind-room.shut iframe { visibility: hidden }
+.in-discord .ind-test { position: absolute; right: 16px; bottom: 16px; z-index: 2 }

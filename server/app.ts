@@ -20,6 +20,7 @@ import { discord } from './discord.ts'
 import { discordBots } from './discordbot.ts'
 import { emotes } from './emotes.ts'
 import { bridge } from './bridge.ts'
+import { discordRoom } from './discordroom.ts'
 import { discordMenu } from './discordmenu.ts'
 import { gateway } from './gateway.ts'
 import { files } from './files.ts'
@@ -108,7 +109,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   const data = o.dbPath === ':memory:' ? mkdtempSync(join(tmpdir(), 'voidsync-')) : resolve(dirname(o.dbPath))
   const uploads = files(db, o.dbPath === ':memory:' ? data : join(data, 'files'), changed)
   const boss = admin(db, hub)
-  const { router, requireUser } = auth(db, {
+  const { router, requireUser, enter } = auth(db, {
     signOut: hash => hub.dropSession(hash),
     change: (me, seen) => {
       if (seen === 'look') return changed(me)
@@ -133,12 +134,13 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   const guides = tours(db, hub)
   const fresh = release(db, hub, o.release ?? join(import.meta.dirname, '../dist/release.json'))
   const api = express.Router()
+  const linking = discord(db, hub, changed, boss.discordFriends), inside = discordRoom(db, hub, line, { enter, store: linking.store, closed: boss.closed, joined: boss.changed })
   const visitors = guests(db, hub, uploads.give)
   const carriers = couriers(db, hub, uploads.router)
   // Before the guard: what has a key of its own comes from an extension, not from a page.
-  api.use(answers, express.json({ limit: '300kb' }), carriers.door, csrfGuard, boss.gate, router, visitors.open)
+  api.use(answers, express.json({ limit: '300kb' }), carriers.door, csrfGuard, boss.gate, router, inside.door, visitors.open)
   seeing(db, hub)
-  api.use(requireUser, boss.router, anime.router, visitors.router, program.router, tracker.router, fresh.router, pitch(db, hub, anime.on), bots.router, bridges.router, pushes.router, bell.router, board(db, hub, uploads), uploads.router, social(db, hub, uploads, boss.discordFriends), gifs(db, hub), captures(db, hub), carriers.router, finance(db, hub), calendars(o.calendarFetch), outside(), lists(db, hub), rooms(db, hub, uploads), stations(db, !!o.stations || (!o.demo && process.env.RELAY !== '0'), o.stations), finder.router, roomChat(db, hub, uploads), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), themes(db, hub), stickers(db, hub, uploads), guides.router, streams(db, hub), tiers(db, hub), watchlist(db, hub), suggestions(db, hub, join(data, 'suggestions.jsonl'), tracker), activity(db, hub), circles(db, hub, entriesOf(db)), profiles(db, hub, entriesOf(db), changed), people(db, hub), emoji.router, discord(db, hub, changed, boss.discordFriends).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify, () => !!boss.youtube(), boss.discordFriends, menu.app, anime.on), ...(relaying(feeds) ? [relay()] : []))
+  api.use(requireUser, boss.router, anime.router, visitors.router, program.router, tracker.router, fresh.router, pitch(db, hub, anime.on), bots.router, bridges.router, pushes.router, bell.router, board(db, hub, uploads), uploads.router, social(db, hub, uploads, boss.discordFriends), gifs(db, hub), captures(db, hub), carriers.router, finance(db, hub), calendars(o.calendarFetch), outside(), lists(db, hub), rooms(db, hub, uploads), stations(db, !!o.stations || (!o.demo && process.env.RELAY !== '0'), o.stations), finder.router, roomChat(db, hub, uploads), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), themes(db, hub), stickers(db, hub, uploads), guides.router, streams(db, hub), tiers(db, hub), watchlist(db, hub), suggestions(db, hub, join(data, 'suggestions.jsonl'), tracker), activity(db, hub), circles(db, hub, entriesOf(db)), profiles(db, hub, entriesOf(db), changed), people(db, hub), emoji.router, linking.router, inside.router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify, () => !!boss.youtube(), boss.discordFriends, menu.app, anime.on), ...(relaying(feeds) ? [relay()] : []))
   // For what happens for everyone at once, such as slideshows on shared boards.
   api.get('/clock', (_req, res) => { res.json({ now: Date.now() }) })
   api.use(() => { throw new HttpError(404, 'There’s nothing at this address.') })

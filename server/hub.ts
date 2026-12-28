@@ -4,7 +4,7 @@ import { WebSocketServer, type WebSocket } from 'ws'
 import type { Activity, Attachment, Block, ClientEvent, Linked, Message, Outsider, ServerEvent, Share, Suggestion, User, Watching } from '../shared/types.ts'
 import { sessionFrom } from './auth.ts'
 import type { DB } from './db.ts'
-import { sameOrigin } from './http.ts'
+import { ownPage } from './http.ts'
 import type { News } from './notices.ts'
 import type { PushMessage } from './push.ts'
 import { watcherIds } from './users.ts'
@@ -147,7 +147,7 @@ export class Hub {
     const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024, perMessageDeflate: { threshold: 2048 } })
     server.on('upgrade', (req: IncomingMessage, socket, head) => {
       // Vite's dev server has its own upgrade path; this server only knows /ws.
-      const session = req.url === '/ws' && sameOrigin(req.headers.origin, req.headers.host) ? sessionFrom(this.db, req.headers.cookie) : null
+      const session = req.url === '/ws' && ownPage(req.headers.origin, req.headers.host) ? sessionFrom(this.db, req.headers.cookie) : null
       // Someone with a temporary password chooses their own first.
       if (!session || session.user.mustChange || !this.welcome(session.user.id)) return socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n')
       wss.handleUpgrade(req, socket, head, ws => this.accept(ws, session.user.id, session.hash))

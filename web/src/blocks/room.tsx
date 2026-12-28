@@ -54,7 +54,7 @@ export function Settings(props: BlockProps) {
 
 /** From here on there's room for the chat without asking. Lower blocks can have it beside the picture a little earlier. */
 const WIDE = 760, TALL = 640, NARROW = 540
-function Inside({ room, blockId }: { room: Room; blockId: string }) {
+export function Inside({ room, blockId }: { room: Room; blockId: string }) {
   const { state, queue } = room, focused = useBoard(s => s.focus?.id === blockId), online = useUI(s => s.online), me = useSession(s => s.me)!
   const root = useRef<HTMLDivElement>(null), den = useRef<HTMLDivElement>(null), head = useRef<HTMLElement>(null), link = useRef<HTMLInputElement>(null), remote = useRef<Remote | null>(null)
   const [share, setShare] = useState(false), [text, setText] = useState(''), [error, setError] = useState(''), [tuning, setTuning] = useState(false), [reading, setReading] = useState(false)

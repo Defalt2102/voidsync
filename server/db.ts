@@ -337,6 +337,8 @@ export function openDb(path: string): DB {
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS conversations_code ON conversations(code)')
   // Friends on Discord who are both here, see discord.ts. Nobody else from those lists is kept.
   db.exec('CREATE TABLE IF NOT EXISTS discord_pals (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, other INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (user_id, other))')
+  // The watchroom of a channel on Discord, see discordroom.ts.
+  db.exec('CREATE TABLE IF NOT EXISTS discord_rooms (channel TEXT PRIMARY KEY, room_id INTEGER NOT NULL UNIQUE REFERENCES rooms(id) ON DELETE CASCADE)')
   // Finding words in chats: capitals and accents don't matter, and emotes count as their names.
   db.function('holds', { deterministic: true }, (text: any, q: any) => (text && fold(inWords(String(text))).includes(String(q)) ? 1 : 0))
   // What's looked for when something goes, which would otherwise mean reading a whole table.
