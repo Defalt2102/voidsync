@@ -1,5 +1,5 @@
 import { asToday, oneList } from './onelist.ts'
-import { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync, type StatementSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { inWords } from '../shared/emotes.ts'
@@ -14,6 +14,10 @@ export function openDb(path: string): DB {
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
     PRAGMA busy_timeout = 4000;
+    -- With WAL, this never harms the database. Only a power cut may take the last moments before it.
+    PRAGMA synchronous = NORMAL;
+    PRAGMA cache_size = -16000;
+    PRAGMA temp_store = MEMORY;
 
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY,
@@ -293,6 +297,7 @@ export function openDb(path: string): DB {
       p256dh TEXT NOT NULL, auth TEXT NOT NULL, origin TEXT NOT NULL, companion INTEGER NOT NULL, created INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS push_subs_user ON push_subs(user_id);
+    CREATE INDEX IF NOT EXISTS push_subs_session ON push_subs(session);
     -- Birthdays someone entered for themselves, see people.ts.
     CREATE TABLE IF NOT EXISTS own_birthdays (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, day TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS own_birthdays_user ON own_birthdays(user_id);
@@ -334,8 +339,35 @@ export function openDb(path: string): DB {
   db.exec('CREATE TABLE IF NOT EXISTS discord_pals (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, other INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (user_id, other))')
   // Finding words in chats: capitals and accents don't matter, and emotes count as their names.
   db.function('holds', { deterministic: true }, (text: any, q: any) => (text && fold(inWords(String(text))).includes(String(q)) ? 1 : 0))
+  // What's looked for when something goes, which would otherwise mean reading a whole table.
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS messages_reply ON messages(reply_to) WHERE reply_to IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS files_conversation ON files(conversation_id) WHERE conversation_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS files_gallery ON files(gallery_id) WHERE gallery_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS files_room ON files(room_id) WHERE room_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+    CREATE INDEX IF NOT EXISTS gallerys_owner ON gallerys(owner_id);
+    CREATE INDEX IF NOT EXISTS gallerys_desk ON gallerys(desk_id) WHERE desk_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS stickers_pack ON stickers(pack_id);
+    CREATE INDEX IF NOT EXISTS saves_folder ON saves(folder) WHERE folder IS NOT NULL;`)
   tx(db, () => { oneList(db); asToday(db) })
+  remember(db)
   return db
+}
+
+/** Getting a statement ready costs more than running most of them, so each stays ready for the next time. */
+const READY = 600
+function remember(db: DB) {
+  const ready = new Map<string, StatementSync>(), prepare = db.prepare.bind(db)
+  db.prepare = (sql: string, ...more: []) => {
+    const had = ready.get(sql)
+    if (had) return had
+    const made = prepare(sql, ...more)
+    // Those with a list of changing length in them come in many kinds. The oldest go.
+    if (ready.size >= READY) ready.delete(ready.keys().next().value!)
+    ready.set(sql, made)
+    return made
+  }
 }
 
 /** Runs fn in a transaction. fn must be synchronous. */

@@ -53,10 +53,10 @@ export function paintAccent(accent: number) {
   useSession.setState({ accent })
 }
 
-async function enter(me: Me) {
+async function enter(me: Me, early?: Promise<Features>) {
   paint(me.theme); paintAccent(me.accent); paintLook(me.look)
   if (me.mustChange) return useSession.setState({ me, ready: true, error: undefined })
-  const features = await get<Session['features']>('/features').catch(() => useSession.getState().features)
+  const features = await (early ?? get<Features>('/features')).catch(() => useSession.getState().features)
   useSession.setState({ me, ready: true, error: undefined, features, closed: null })
   connect()
   returned()
@@ -85,7 +85,10 @@ whenClosed(closed => { leave(); useSession.setState({ closed }) })
 
 export async function boot() {
   useSession.setState({ error: undefined })
-  try { const me = await get<Me | null>('/me'); if (me) await enter(me); else leave() } catch (e) { useSession.setState({ error: errorText(e) }) }
+  // Both at once, as whoever has a look saved here was signed in the last time.
+  const early = remembered() ? get<Features>('/features') : undefined
+  early?.catch(() => {})
+  try { const me = await get<Me | null>('/me'); if (me) await enter(me, early); else leave() } catch (e) { useSession.setState({ error: errorText(e) }) }
 }
 export async function signIn(mode: 'login' | 'register', username: string, password: string) {
   const me = await api<Me>('POST', `/auth/${mode}`, { username, password })

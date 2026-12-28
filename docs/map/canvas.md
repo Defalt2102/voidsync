@@ -22,7 +22,8 @@
 | Undo and redo | `web/src/state/history.ts` |
 | Quick search (Ctrl+K) | `web/src/components/QuickSearch.tsx` |
 | Block menu, dragging out of it / which block stands on which shelf | `web/src/components/VoidDock.tsx`, `void-menu.css` / `shelves` in `web/src/blocks/meta.ts` |
-| Background of the canvas (dots, grid, stars), ripples | `web/src/lib/dots.ts` |
+| Background of the canvas (dots, grid, stars), ripples. Only what the pointer pulls at is drawn one by one, the rest is a repeating tile | `web/src/lib/dots.ts` |
+| Marks on `<html>` (`data-app`, `data-side`, `data-tuner`, `data-corner`, `data-carrying`): use them instead of a page-wide `:has()`, which restyles everything on each change | `web/src/lib/mark.ts` |
 | Sign-in screen and its sky | `web/src/components/AuthScreen.tsx`, `web/src/lib/starfield.ts` |
 | Scroll wheel zoom | `web/src/lib/wheelZoom.ts` |
 | Pan, pinch, empty state | `web/src/components/Canvas.tsx` |

@@ -9,9 +9,9 @@
 .block-frame .block-head .save { flex: none; width: 34px; height: 34px; margin-right: -9px; border-radius: 10px; transition: background .2s }
 .block-frame .block-head .save .star { color: inherit }
 .block-frame .block-head .save:hover { background: color-mix(in srgb, var(--accent-ink) 18%, transparent) }
-.block-frame:is(:hover, .dragging) .block-head, .block-frame .block-head:is(:focus-visible, :has(:focus-visible)), .block-frame .shell:has(.block-settings) .block-head { opacity: 1; pointer-events: auto }
+.block-frame:is(:hover, .dragging) .block-head, .block-frame .block-head:is(:focus-visible, :has(:focus-visible)), .block-frame .shell[data-set] .block-head { opacity: 1; pointer-events: auto }
 .block-frame .block-settings { padding: 41px 3px 3px }
-.block-frame:not(.pinned) .shell:has(.block-settings) .block-head { width: max(100%, 272px) }
+.block-frame:not(.pinned) .shell[data-set] .block-head { width: max(100%, 272px) }
 :where(.block-frame) .frame { height: 100%; overflow: hidden; border-radius: 18px; cursor: grab; touch-action: none }
 .block-frame.dragging .frame { cursor: grabbing }
 :where(.block-frame) .frame .media, :where(.block-frame) .frame .going-up { position: relative; height: 100%; display: grid; place-items: center; grid-template: minmax(0, 1fr) / minmax(0, 1fr) }
@@ -31,7 +31,7 @@
 :where(.block-frame) .frame .first:is(:hover, .over) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)) }
 /* Nothing points at it on touch screens, so only the buttons stay there. */
 @media (hover: none) {
-  .block-frame .shell:not(:has(.block-settings)) .block-head { left: auto; right: 6px; top: 6px; height: 36px; padding: 0 1px; border-radius: 99px; opacity: 1; pointer-events: auto }
-  .block-frame .shell:not(:has(.block-settings)) .block-head > :not(.icon-btn, .save) { display: none }
+  .block-frame .shell:not([data-set]) .block-head { left: auto; right: 6px; top: 6px; height: 36px; padding: 0 1px; border-radius: 99px; opacity: 1; pointer-events: auto }
+  .block-frame .shell:not([data-set]) .block-head > :not(.icon-btn, .save) { display: none }
 }
 @media (max-width: 720px), (max-height: 480px) and (pointer: coarse) { :where(.block-frame) .frame { touch-action: auto; cursor: auto } }

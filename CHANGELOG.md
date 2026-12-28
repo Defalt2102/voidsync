@@ -9,6 +9,7 @@
 - **Move the small watchroom in Application mode:** drag it by its title bar and pull its edges to resize it, like a pinned chat. It stays where you put it
 - **Zoom into pictures:** open one and click it to look closer. Drag to move around, use the wheel or two fingers to go further, and click again to go back
 - **Downloaded artworks** are called what Danbooru, Gelbooru and Pixiv call them
+- **Faster all round:** opening VoidSync and updating it downloads less, and zooming and moving around a full board takes the computer less work. Everything looks and works as before
 
 ### Bugfixes
 - Artworks from Danbooru, Gelbooru and Pixiv open in full resolution instead of the site’s smaller copy, and download that way too

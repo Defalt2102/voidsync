@@ -13,7 +13,7 @@
 .hue::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 3px solid var(--ink) }
 .hue::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 3px solid var(--ink) }
 
-body:has(.strip) .toasts { top: 122px }
+.strips:has(.strip) ~ .toasts { top: 122px }
 .toasts { position: fixed; z-index: 60; top: 72px; left: 50%; translate: -50%; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; width: max-content; max-width: 92vw }
 .toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--ink); color: var(--void); border-radius: 14px; font-weight: 550; font-size: 14px; box-shadow: 0 14px 40px -8px #000a }
 .toast { position: relative; overflow: hidden }

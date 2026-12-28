@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type PointerEvent as Press } from 'react'
 import { Heart, Pause, Play, Power, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import type { Room } from '../../../shared/types.ts'
 import { useCast } from '../lib/cast.ts'
+import { useMark } from '../lib/mark.ts'
 import { copyItem, offer } from '../lib/menu.ts'
 import { canSearch } from '../lib/songs.ts'
 import { cheer, like, listen, nameOf, needed, setVolume, skip, songOf, toggle, tune, useCheers, useRadio, votes } from '../state/radio.ts'
@@ -58,6 +59,7 @@ function Card({ room }: { room: Room }) {
   const [, resized] = useState(0)
   useEffect(() => { const on = () => resized(n => n + 1); addEventListener('resize', on); return () => removeEventListener('resize', on) }, [])
 
+  useMark('tuner', seen ? 'film' : 'on')
   // On a phone it has its place above the bottom bar, and the blocks end there.
   const phone = usePhone()
   function drag(e: Press<HTMLElement>) {

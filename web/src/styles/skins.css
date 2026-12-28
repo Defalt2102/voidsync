@@ -58,7 +58,7 @@
 .block[data-skin=crt] .shell::after { content: ''; position: absolute; inset: 5px; z-index: 8; border-radius: 15px; pointer-events: none; background: repeating-linear-gradient(#0000 0 2px, #0000002e 2px 3px), radial-gradient(130% 130% at 50% 50%, transparent 62%, #0007) }
 .block[data-skin=crt] :is(.block-head h2, .dim) { text-shadow: 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent) }
 
-.block[data-skin=bare] .shell:not(:has(.block-settings)) { background: none; border-color: transparent; box-shadow: none }
+.block[data-skin=bare] .shell:not([data-set]) { background: none; border-color: transparent; box-shadow: none }
 .block[data-skin=bare] .block-head { border-color: transparent; opacity: 0; transition: opacity .25s }
 .block[data-skin=bare]:is(:hover, :focus-within, .dragging) .shell { border-color: var(--line) }
 .block[data-skin=bare]:is(:hover, :focus-within, .dragging) .block-head { opacity: 1 }

@@ -74,7 +74,7 @@
 .app-rail [data-opening] > span { outline: 3px solid var(--accent); outline-offset: 2px; animation: ring var(--hold) linear }
 @keyframes ring { from { outline-color: transparent; outline-offset: 9px } }
 /* The real X hands over what's dragged for as long as it's there. */
-html:has(.carried) .app-mode .pane.is-behind.block-twitter { display: block; opacity: 0; z-index: -1; pointer-events: none }
+html[data-carrying] .app-mode .pane.is-behind.block-twitter { display: block; opacity: 0; z-index: -1; pointer-events: none }
 @keyframes hold { to { background-size: 100% } }
 .app-mode .app-drag { position: fixed; left: 0; top: 0; z-index: 30; pointer-events: none; list-style: none; will-change: transform }
 .app-mode .app-drag > li { border-radius: 11px; background: var(--raised); box-shadow: 0 0 0 1px var(--accent), 0 16px 34px -10px #000b; rotate: 1.2deg; scale: 1.03; transition: rotate .2s, scale .2s, box-shadow .2s; animation: lift .2s var(--spring) } .app-mode .app-drag.landing > li { rotate: 0deg; scale: 1; box-shadow: none }
@@ -182,12 +182,12 @@ html:has(.carried) .app-mode .pane.is-behind.block-twitter { display: block; opa
 .pane.is-corner :is(.wr-media, .den) { padding: 0; gap: 0 } .pane.is-corner .wr-stage .wr-card { width: 100%; height: 100%; border-radius: 0; box-shadow: none }
 
 /* What belongs to all of VoidSync finds its place around it. */
-body:has(.app-mode) .dock { bottom: 0; pointer-events: none } body:has(.app-mode) .dock > :is(.void-btn, .dock-label) { display: none }
-body:has(.app-mode) .void-menu { pointer-events: auto; bottom: auto; top: 0; position: relative; margin: auto; box-shadow: 0 0 0 200vmax #06030c99, var(--shadow) }
-body:has(.app-mode) .dock:has(.void-menu) { inset: 0; translate: none; width: auto; display: grid; place-items: center; z-index: 45 }
-body:has(.app-mode) .strips { top: 8px }
-@media (min-width: 721px) { body:has(.app-mode) .tuner:not(.film) { inset: auto auto 72px 8px !important; width: 320px; border-radius: 12px; box-shadow: none } body:has(.app-mode .is-corner) .live-pip { bottom: 340px }
-  .app-mode:has(~ .tuner:not(.film)) .app-side { padding-bottom: 170px } .app-mode:has(~ .tuner:not(.film)) .app-rail { padding-bottom: 108px } }
+html[data-app] .dock { bottom: 0; pointer-events: none } html[data-app] .dock > :is(.void-btn, .dock-label) { display: none }
+html[data-app] .void-menu { pointer-events: auto; bottom: auto; top: 0; position: relative; margin: auto; box-shadow: 0 0 0 200vmax #06030c99, var(--shadow) }
+html[data-app] .dock:has(.void-menu) { inset: 0; translate: none; width: auto; display: grid; place-items: center; z-index: 45 }
+html[data-app] .strips { top: 8px }
+@media (min-width: 721px) { html[data-app] .tuner:not(.film) { inset: auto auto 72px 8px !important; width: 320px; border-radius: 12px; box-shadow: none } html[data-app][data-corner] .live-pip { bottom: 340px }
+  html[data-tuner=on] .app-mode .app-side { padding-bottom: 170px } html[data-tuner=on] .app-mode .app-rail { padding-bottom: 108px } }
 
 .app-settings { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: #06030cb8; animation: fade .2s }
 .app-settings .window { display: grid; grid-template-columns: 268px minmax(0, 1fr); width: min(1080px, calc(100vw - 48px)); height: min(800px, calc(100dvh - 48px)); border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); overflow: hidden; outline: none; animation: profile-in .35s var(--spring) }
@@ -205,4 +205,4 @@ body:has(.app-mode) .strips { top: 8px }
 .app-settings .side-like { max-width: 620px; display: grid; gap: 20px }
 
 @media (max-width: 1080px) { .app-mode.has-side { grid-template-columns: 72px 230px minmax(0, 1fr) } .app-mode { grid-template-columns: 72px 230px minmax(0, 1fr) } .app-right { grid-area: 1 / 3 / 3 / 4; justify-self: end; width: min(330px, 100%); background: var(--surface); z-index: 5; box-shadow: -20px 0 40px -20px #000a } .app-mode.has-side .thread { padding-right: 0 } }
-@media (min-width: 721px) and (max-width: 1080px) { body:has(.app-mode) .tuner:not(.film) { width: 286px } }
+@media (min-width: 721px) and (max-width: 1080px) { html[data-app] .tuner:not(.film) { width: 286px } }

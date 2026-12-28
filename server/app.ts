@@ -37,6 +37,7 @@ import { lists } from './lists.ts'
 import { seeing } from './seeing.ts'
 import { roomChat } from './roomchat.ts'
 import { notices } from './notices.ts'
+import { answers, assets } from './packed.ts'
 import { pitch } from './pitch.ts'
 import { release } from './release.ts'
 import { push } from './push.ts'
@@ -135,7 +136,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   const visitors = guests(db, hub, uploads.give)
   const carriers = couriers(db, hub, uploads.router)
   // Before the guard: what has a key of its own comes from an extension, not from a page.
-  api.use(express.json({ limit: '300kb' }), carriers.door, csrfGuard, boss.gate, router, visitors.open)
+  api.use(answers, express.json({ limit: '300kb' }), carriers.door, csrfGuard, boss.gate, router, visitors.open)
   seeing(db, hub)
   api.use(requireUser, boss.router, anime.router, visitors.router, program.router, tracker.router, fresh.router, pitch(db, hub, anime.on), bots.router, bridges.router, pushes.router, bell.router, board(db, hub, uploads), uploads.router, social(db, hub, uploads, boss.discordFriends), gifs(db, hub), captures(db, hub), carriers.router, finance(db, hub), calendars(o.calendarFetch), outside(), lists(db, hub), rooms(db, hub, uploads), stations(db, !!o.stations || (!o.demo && process.env.RELAY !== '0'), o.stations), finder.router, roomChat(db, hub, uploads), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), themes(db, hub), stickers(db, hub, uploads), guides.router, streams(db, hub), tiers(db, hub), watchlist(db, hub), suggestions(db, hub, join(data, 'suggestions.jsonl'), tracker), activity(db, hub), circles(db, hub, entriesOf(db)), profiles(db, hub, entriesOf(db), changed), people(db, hub), emoji.router, discord(db, hub, changed, boss.discordFriends).router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify, () => !!boss.youtube(), boss.discordFriends, menu.app, anime.on), ...(relaying(feeds) ? [relay()] : []))
   // For what happens for everyone at once, such as slideshows on shared boards.
@@ -145,7 +146,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
 
   const dist = join(import.meta.dirname, '../dist')
   if (existsSync(dist)) {
-    app.use('/assets', express.static(join(dist, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }))
+    app.use('/assets', ...assets(join(dist, 'assets')))
     app.use(express.static(dist, { index: false }))
     // Android's "Share" is taken by web/public/sw.js. This is for when that isn't there yet.
     app.post('/share', (_req, res) => { res.redirect(303, '/?share') })
@@ -160,6 +161,8 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   })
 
   const server = createServer(app)
+  // Browsers and proxies keep connections for about a minute. Opening one anew takes longer than most answers.
+  server.keepAliveTimeout = 75_000
   hub.attach(server)
   server.on('close', () => { line.stop(); bots.stop(); boss.stop(); bell.stop(); fresh.stop(); guides.stop(); program.stop(); tracker.stop() })
   return { server, db, bell, program }

@@ -20,6 +20,7 @@ import { useRooms } from '../../state/rooms.ts'
 import { useSession } from '../../state/session.ts'
 import { BlockSettings } from '../BlockSettings.tsx'
 import { hueOf } from '../BlockFrame.tsx'
+import { useMark } from '../../lib/mark.ts'
 import { Boundary } from '../Boundary.tsx'
 import { IconButton } from '../ui.tsx'
 import { arrange, rowsOf } from './places.ts'
@@ -62,7 +63,7 @@ export function blockItems(b: Block): (Item | false)[] {
 
 export function Panes() {
   const at = useApp(s => (s.at.kind === 'block' ? s.at.id : '')), { behind, corner } = useKept()
-  useEffect(() => () => useKept.setState({ behind: [], corner: [] }), [])
+  useEffect(() => () => useKept.setState({ behind: [], corner: [] }), []); useMark('corner', corner.length > 0)
   // Always in the same order: a player that's moved in the page starts over.
   return [...new Set([...(at ? [at] : []), ...behind, ...corner])].sort().map(id => <Pane key={id} id={id} mode={id === at ? 'open' : corner.includes(id) ? 'corner' : 'behind'} n={corner.indexOf(id)} />)
 }

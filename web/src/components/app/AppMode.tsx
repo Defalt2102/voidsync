@@ -13,6 +13,7 @@ import { ModeSwitch } from '../ModeSwitch.tsx'
 import { useLooking } from '../Shared.tsx'
 import { Panes } from './Pane.tsx'
 import { People } from './People.tsx'
+import { useMark } from '../../lib/mark.ts'
 import { useGroup, useInStep } from './places.ts'
 import { Rail } from './Rail.tsx'
 import { Settings } from './Settings.tsx'
@@ -22,7 +23,7 @@ import { UserPanel } from './UserPanel.tsx'
 import './app-mode.css'
 
 export function AppMode() {
-  useInStep(); useLooking(); useEffect(springing, [])
+  useInStep(); useLooking(); useMark('app'); useEffect(springing, [])
   const { at, focus, side } = useApp(), group = useGroup(), me = useSession(s => s.me!.id), chats = useSocial(s => s.conversations), loaded = useBoard(s => s.loaded), settings = useUI(s => s.panel === 'profile')
   const chat = at.kind === 'chat' ? chats.find(c => c.id === at.id) : undefined, friends = () => useApp.setState({ at: { kind: 'friends' } })
   return (

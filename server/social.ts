@@ -1,4 +1,3 @@
-import { gzipSync } from 'node:zlib'
 import { Router } from 'express'
 import { z } from 'zod'
 import { fold, tx, type DB } from './db.ts'
@@ -130,7 +129,7 @@ export function social(db: DB, hub: Hub, files: Pick<ReturnType<typeof import('.
         AND NOT EXISTS (SELECT 1 FROM barred WHERE (user_id = ?1 AND other = u.id) OR (user_id = u.id AND other = ?1))
         AND NOT EXISTS (SELECT 1 FROM friendships f WHERE (f.requester = ?1 AND f.addressee = u.id) OR (f.requester = u.id AND f.addressee = ?1))
       ORDER BY mutual DESC, u.display_name`).all(me) as any[]).map((u): Suggested => ({ ...toUser(u), mutual: u.mutual }))
-    const answer = JSON.stringify({
+    res.json({
       friends, conversations: all, /* Pages still open from before 1.85 stop working without it. */ ...{ deskChats: [] }, suggested, blocked,
       askDiscord: req.user.discord !== null && discordFriends() && !findUser(db, me).discord_friends,
       notes: Object.fromEntries((db.prepare('SELECT other, nick, note FROM notes WHERE user_id = ?').all(me) as any[]).map(n => [n.other, { nick: n.nick, note: n.note }])),
@@ -139,10 +138,6 @@ export function social(db: DB, hub: Hub, files: Pick<ReturnType<typeof import('.
       incoming: people('SELECT u.* FROM friendships f JOIN users u ON u.id = f.requester WHERE f.addressee = ? AND f.accepted = 0'),
       outgoing: people('SELECT u.* FROM friendships f JOIN users u ON u.id = f.addressee WHERE f.requester = ? AND f.accepted = 0'),
     } satisfies Social)
-    // The same people are in it many times over.
-    res.set({ 'Content-Type': 'application/json; charset=utf-8', Vary: 'Accept-Encoding' })
-    if (answer.length > 4000 && req.acceptsEncodings('gzip')) res.set('Content-Encoding', 'gzip').end(gzipSync(answer, { level: 1 }))
-    else res.end(answer)
   })
 
   /** Someone said yes to a request of `other`. */

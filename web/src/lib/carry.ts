@@ -17,7 +17,7 @@ function pass(type: string, to: Element, fill?: Fill, at = { x: 0, y: 0 }) {
 export function stopCarrying() {
   if (over) pass('dragleave', over)
   letBe()
-  tag?.remove()
+  tag?.remove(); delete document.documentElement.dataset.carrying
   row?.classList.remove('taking')
   tag = over = row = null
 }
@@ -40,7 +40,7 @@ export function carryOver(at: { x: number; y: number }, takers: string, fill: Fi
     tag = document.createElement('div')
     tag.className = 'carried'; tag.popover = 'manual'
     tag.append(label())
-    document.body.append(tag)
+    document.body.append(tag); document.documentElement.dataset.carrying = ''
     // Also above pinned chats.
     tag.showPopover()
   }

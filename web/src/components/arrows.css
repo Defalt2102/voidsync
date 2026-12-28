@@ -41,7 +41,7 @@
 .tie.w { right: 100%; width: 24px; padding-right: 6px } .tie.n { bottom: 100%; height: 24px; padding-bottom: 6px }
 :is(.block, .mat):hover > .tie::after { opacity: 1; scale: 1 }
 :is(.block, .mat) > .tie:hover::after { scale: 1.45; background: var(--accent) }
-body.moving :not([data-tied]) > .tie, .focusing .tie, .block:has(.block-settings) > .tie { visibility: hidden }
+body.moving :not([data-tied]) > .tie, .focusing .tie, .block[data-set] > .tie { visibility: hidden }
 body.tying, body.tying * { cursor: crosshair !important }
 /* The side it would arrive at. */
 [data-tied] > .tie::after { opacity: 1; scale: 1 }
