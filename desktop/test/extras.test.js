@@ -60,7 +60,7 @@ test('notes from anywhere, single blocks and the shelf', { timeout: 120_000 }, a
     // Nothing is watched until it's asked for.
     open(['--shelf'])
     const shelf = await app.page('shelf.html')
-    await shelf.see('#on'); assert.equal(await shelf.run(() => document.querySelector('#ask').hidden), false); await shot(shelf, 'shelf-asks')
+    await until('it asks first', () => shelf.run(() => document.querySelector('#ask')?.hidden === false)); await shot(shelf, 'shelf-asks')
     await shelf.click('#on'); await pause(500)
     const copy = async what => { await shelf.run(async t => { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); document.execCommand('copy'); a.remove() }, what); await until(`${what} is on the shelf`, () => shelf.run(t => document.querySelector('#list li')?.textContent.includes(t), what), 6000) }
     await copy('First thing'); await copy('https://example.org/second')
