@@ -1,8 +1,9 @@
-.circles ul { display: grid; gap: 6px }
+.circles ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px }
 .circles li button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border-radius: 12px; background: var(--raised); border: 1px solid var(--line); text-align: left; transition: border-color .2s }
 .circles li button:hover { border-color: var(--accent) }
 .circles li svg:first-child { color: var(--accent) }
-.circles li span { flex: 1; min-width: 0; display: grid }
+.circles li span { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere }
+.circles li svg { flex: none }
 .circles .pick-friends { max-height: 340px; overflow: auto }
 .circles .which, .circles.which { display: flex; flex-wrap: wrap; align-items: center; gap: 6px }
 .circles.which { padding: 4px 10px 8px }
