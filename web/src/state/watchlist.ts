@@ -7,7 +7,10 @@ import { useSession } from './session.ts'
 import { toast } from './ui.ts'
 
 export const useWatchlist = create<{ items: Record<number, Watched>; friends: FriendWatched[]; loaded: boolean }>(() => ({ items: {}, friends: [], loaded: false }))
+/** As many as fit on one, see server/watchlist.ts. */
+export const MOST_WATCHED = 2000
 const load = () => get<{ items: Watched[]; friends: FriendWatched[] }>('/watchlist').then(({ items, friends }) => useWatchlist.setState({ items: Object.fromEntries(items.map(i => [i.id, i])), friends, loaded: true }), () => {})
+export const loadWatchlist = load
 export const needWatchlist = () => { if (!useWatchlist.getState().loaded) void load() }
 
 const place = (id: number, item: Watched | null) => useWatchlist.setState(s => { const { [id]: _, ...items } = s.items; return { items: item ? { ...items, [id]: item } : items } })
@@ -30,6 +33,7 @@ export function dropWatched(item: Watched) {
 }
 onLive(e => {
   if (!useWatchlist.getState().loaded) return
+  if (e.t === 'watchlist') void load()
   if (e.t === 'watched') place(e.id, e.item)
   if (e.t === 'friend-watched') useWatchlist.setState(s => ({ friends: [...s.friends.filter(f => f.user !== e.user || f.show !== e.show), ...(e.at ? [e.at] : [])] }))
   if (e.t === 'social' && !e.only && !e.user) void load()

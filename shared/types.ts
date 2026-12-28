@@ -56,7 +56,7 @@ export interface Deal { id: number; name: string; image: string | null; off: num
 export interface IssuesView { on: boolean; slug: string | null; repo: string; trouble: string | null }
 export interface AdminView { issues: IssuesView; desktop: DesktopView; users: AdminUser[]; /** What people see while VoidSync is closed. Null while it's open. */ maintenance: string | null; /** The client ID of the owner's Spotify app. */ spotify: string | null; /** Whether a YouTube key was entered. */ youtube: boolean; /** Whether the owner's Discord app may read friends lists. Null without one. */ discordFriends: boolean | null }
 /** What the server can do, and the limits the browser should know. */
-export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean; /** Radio stations can be, too. */ stations: boolean; maintenance: boolean; /** The client ID accounts link Spotify with. */ spotify: string | null; /** Songs can be searched through the server. */ songs: boolean; /** Linking Discord also asks for the friends list. */ discordFriends: boolean; /** The app people add to their Discord account for “Send to VoidSync” there. */ discordApp: string | null }
+export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean; /** Radio stations can be, too. */ stations: boolean; maintenance: boolean; /** The client ID accounts link Spotify with. */ spotify: string | null; /** Songs can be searched through the server. */ songs: boolean; /** Lists can be imported from MyAnimeList. */ mal: boolean; /** Linking Discord also asks for the friends list. */ discordFriends: boolean; /** The app people add to their Discord account for “Send to VoidSync” there. */ discordApp: string | null }
 
 export interface Art {
   key: string
@@ -298,6 +298,8 @@ export interface TierList extends Joint { rows: TierRow[]; items: TierItem[] }
 export type WatchState = 'watching' | 'planned' | 'finished'
 /** A show on someone's watchlist. `episode` is the last one they've seen. */
 export interface Watched { id: number; title: string; cover: string; total: number | null; state: WatchState; episode: number; at: number }
+/** An entry of someone's list on MyAnimeList, by its number there. */
+export interface MalShow { id: number; title: string; status: string; episode: number; at: number }
 /** How far a friend is. Nothing else about it, so nothing is given away. */
 export interface FriendWatched { user: number; show: number; episode: number; state: WatchState }
 /** `own` is one someone entered for themselves, by its number. Nobody else sees it, and its `user` is made up, with an `id` below zero. */
@@ -442,6 +444,10 @@ export type ServerEvent =
   | { t: 'pitch'; at: number }
   | { t: 'maintenance'; message: string | null }
   | { t: 'spotify'; client: string | null }
+  /** Whether lists can be imported from MyAnimeList. */
+  | { t: 'mal'; on: boolean }
+  /** Many shows changed at once on this person's watchlist. */
+  | { t: 'watchlist' }
   | { t: 'songs'; on: boolean }
   /** There's a new Windows program. */
   | { t: 'desktop'; version: string }

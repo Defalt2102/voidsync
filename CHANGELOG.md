@@ -2,6 +2,7 @@
 
 ## Next
 
+- **Import from MyAnimeList:** open the settings of the Anime Watchlist, sign in in the small window, and your shows and episodes come over. Whoever runs VoidSync has to set it up in the admin panel first
 - **Birthdays only you see:** add anyone to the Birthdays block, also people who aren’t on VoidSync. You’re reminded of them like of the others
 - **Linked Discord channels** show everyone’s profile picture and “Name - VoidSync”, and messages from there are marked “Discord - Name” in the chat
 - **Replies in linked groups** show the whole message they answer, here and on Discord

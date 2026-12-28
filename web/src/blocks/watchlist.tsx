@@ -21,6 +21,7 @@ import { dropWatched, needWatchlist, setWatched, useWatchlist } from '../state/w
 import { showGoesOn, useWired } from '../state/wires.ts'
 import type { BlockProps } from './registry.ts'
 import { Add } from './watchlist/Add.tsx'
+import { Mal } from './watchlist/Mal.tsx'
 import { Season } from './watchlist/Season.tsx'
 import './watchlist.css'
 
@@ -94,6 +95,7 @@ function Row({ i, own, art, drop, with: others }: { i: Watched; own: boolean; ar
 export function Settings({ block, config, setConfig }: BlockProps) {
   const me = useSession(s => s.me!), reminded = useReminded(), shared = !!deskId(block.board)
   return <>
+    <Mal />
     <Toggle label="Remind me when an episode airs" hint={`For what you’re watching${shared ? ', what this board watches together' : ''} and the first episode of what you planned. ${config.remind ? reminded : 'Without this, new episodes of what you’re watching only appear under the bell.'}`} on={!!config.remind} onChange={on => { if (on) askToRemind(); setConfig({ remind: on }) }} />
     <Toggle label="Show friends how far I am" hint="Only the episode number, and only for shows they have on their list too." on={me.progress} onChange={progress => void updateMe({ progress })} />
     {shared && <p className="dim">Everyone on this board sees the shows under “Together”. The other lists and your progress are your own.</p>}

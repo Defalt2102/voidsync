@@ -7,6 +7,7 @@ import { askToReload, askToTry, checkIssues, dropIssues, loadAdmin, loadDiscord,
 import { usePitch } from '../state/pitch.ts'
 import { useRenew } from '../state/renew.ts'
 import { spotifyRedirect } from '../state/spotify.ts'
+import { useSession } from '../state/session.ts'
 import { asText, KINDS, loadSuggestions, mark, STATES, takeBack, useSuggestions } from '../state/suggestions.ts'
 import { useSuite } from '../state/suite.ts'
 import { toast, useUI } from '../state/ui.ts'
@@ -82,6 +83,26 @@ function SpotifyApp({ client }: { client: string | null }) {
         <li>Paste the app’s client ID here. The client secret isn’t needed.</li>
       </ol>
       <form className="row" onSubmit={e => { e.preventDefault(); void save(id) }}><input value={id} placeholder="Client ID" aria-label="Client ID of your Spotify app" autoComplete="off" spellCheck={false} onChange={e => { setId(e.target.value.trim()); setError('') }} /><button className="btn primary" disabled={!id || busy}>Save</button></form>
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
+  )
+}
+
+/** Like Spotify, MyAnimeList wants an app of the owner's. */
+function MalApp() {
+  const [at, setAt] = useState<{ client: string | null; back: string } | null>(null), [id, setId] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), on = useSession(s => s.features.mal)
+  useEffect(() => { get<{ client: string | null; back: string }>('/admin/mal').then(setAt, e => setError(errorText(e))) }, [on])
+  async function save(client: string | null) { setBusy(true); setError(''); try { await api('PUT', '/admin/mal', { client }); setId('') } catch (e) { setError(errorText(e)) } finally { setBusy(false) } }
+  if (at?.client) return <section className="admin-part"><h3>MyAnimeList</h3><p>People can import their list in the settings of the Anime Watchlist.</p><button className="btn" disabled={busy} onClick={() => void save(null)}>Turn off</button></section>
+  return (
+    <section className="admin-part"><h3>MyAnimeList</h3>
+      <p className="dim">Lets people import their anime list into the Anime Watchlist. It’s free, and you do this once.</p>
+      <ol>
+        <li>Create an app at <a href="https://myanimelist.net/apiconfig" target="_blank" rel="noreferrer">myanimelist.net/apiconfig</a>. As “App Type”, choose “other”.</li>
+        {at && <li>As “App Redirect URL”, enter: <button className="link" title="Copy" onClick={() => void navigator.clipboard.writeText(at.back).then(() => toast('Copied.'), () => toast('Select the address and copy it.'))}>{at.back}</button></li>}
+        <li>Paste the app’s client ID here.</li>
+      </ol>
+      <form className="row" onSubmit={e => { e.preventDefault(); void save(id) }}><input value={id} placeholder="Client ID" aria-label="Client ID of your MyAnimeList app" autoComplete="off" spellCheck={false} onChange={e => { setId(e.target.value.trim()); setError('') }} /><button className="btn primary" disabled={!id || busy}>Save</button></form>
       {error && <p className="error" role="alert">{error}</p>}
     </section>
   )
@@ -235,6 +256,7 @@ export function Admin() {
       <WindowsProgram d={view.desktop} />
       <SongSearch on={view.youtube} />
       <SpotifyApp client={view.spotify} />
+      <MalApp />
       <section className="admin-part"><h3>Accounts</h3>
         <input value={q} placeholder="Search names" aria-label="Search accounts" onChange={e => setQ(e.target.value)} />
         <ul className="admin-people">{shown.map(u => <Person key={u.id} u={u} />)}</ul>
