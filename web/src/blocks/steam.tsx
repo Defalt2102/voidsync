@@ -28,7 +28,7 @@ export function View({ config, setConfig }: BlockProps) {
 function Link({ onDone }: { onDone: (me: SteamMe) => void }) {
   const [text, setText] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false)
   async function save(e: FormEvent) { e.preventDefault(); if (!text.trim()) return; setBusy(true); setError(''); try { onDone(await get<SteamMe>(`/outside/steam/who?name=${encodeURIComponent(text.trim())}`)) } catch (x) { setError(errorText(x)) } finally { setBusy(false) } }
-  return <form className="link" onSubmit={e => void save(e)}><Gamepad2 size={30} /><h3>Which one is you?</h3><p className="dim">Paste the address of your Steam profile, or its name in there. No sign-in needed.</p>
+  return <form className="which" onSubmit={e => void save(e)}><Gamepad2 size={30} /><h3>Which one is you?</h3><p className="dim">Paste the address of your Steam profile, or its name in there. No sign-in needed.</p>
     <input value={text} maxLength={200} placeholder="steamcommunity.com/id/…" aria-label="Your Steam profile" onChange={e => { setText(e.target.value); setError('') }} />
     {error && <p className="error" role="alert">{error}</p>}<button className="btn primary" disabled={busy}>{busy ? 'Looking…' : 'That’s me'}</button>
     <p className="dim">Friends and wishlist show up if <a href={PRIVACY} target="_blank" rel="noreferrer">your privacy settings</a> on Steam are public for “My profile”, “Friends list” and “Game details”.</p></form>

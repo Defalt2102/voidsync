@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
-import { reach, relayed, relayUrl, useBlocked } from './relay.ts'
+import { reach, relayed, relaysPicture, relayUrl, useBlocked } from './relay.ts'
 import { useCompanion } from './companion.ts'
 import { onServer } from './feeds.ts'
 
@@ -64,23 +64,33 @@ async function copy(url: string) {
   return got.src
 }
 
+/**
+ * Phones have no companion. What a friend sent then comes through the server once its website refused, and so does what's opened large.
+ * Only for those: whole feeds stay with everyone's own connection. That's `sent` below.
+ */
+const lent = (u: string) => !onServer() && !useCompanion.getState().version && relaysPicture(u)
 /** The first address to try. Undefined means it has to be fetched by the companion. */
-function first(url: string): string | undefined {
+function first(url: string, sent = false): string | undefined {
   const u = original(url), host = u.match(HOSTS)?.[1]
   if (!host) return u
   if (onServer()) return host === 'i.pximg.net' || refused.has(host) ? second(u) : u
-  if (relayed(u)) return relayUrl(u)
+  if (relayed(u) || (sent && refused.has(host) && lent(u))) return relayUrl(u)
   return copies.get(u)?.src ?? (refused.has(host) && useCompanion.getState().version ? undefined : u)
 }
 export const copyOnServer = (u: string) => second(u)
 const second = (u: string) => (onServer() ? `/api/${u.includes('pximg') ? 'pixiv' : u.includes('gelbooru') ? 'gelbooru' : 'danbooru'}/image?u=${encodeURIComponent(u)}` : undefined)
-export const imageUrl = (url: string) => first(url) ?? ''
+/** Every way to a picture that may not exist, one after the other. Unlike below, a failure says nothing about the site. */
+export function waysTo(u: string): (() => Promise<string>)[] {
+  const now = first(u, true), other = second(u) ?? (lent(u) ? relayUrl(u) : undefined)
+  return [...(now ? [async () => now] : []), ...(useCompanion.getState().version && !onServer() && !relayed(u) ? [() => copy(u)] : other && other !== now ? [async () => other] : [])]
+}
+export const imageUrl = (url: string, sent = false) => first(url, sent) ?? ''
 
-export function useRemoteImage(url: string) {
+export function useRemoteImage(url: string, sent = false) {
   const companion = useCompanion(s => s.version), blocked = useBlocked(s => (url.includes('donmai') ? s.Danbooru : url.includes('pximg') ? s.Pixiv : 0))
   /** Which way pictures come. A change starts over. */
   const version = companion && `${companion} ${blocked ?? 0}`
-  const begin = () => ({ url, version, src: first(url), failed: false })
+  const begin = () => ({ url, version, src: first(url, sent), failed: false })
   const [state, set] = useState(begin)
   const now = state.url === url && state.version === version ? state : begin()
   const fetching = now.src === undefined && !now.failed
@@ -96,6 +106,7 @@ export function useRemoteImage(url: string) {
     const u = original(url), host = u.match(HOSTS)?.[1]
     // A copy that was let go to save memory is fetched again.
     if (host && now.src?.startsWith('blob:') && copies.get(u)?.src !== now.src) return set({ url, version, src: undefined, failed: false })
+    if (host && sent && now.src === u && lent(u)) { turned.set(host, Date.now()); missed(host); return set({ url, version, src: relayUrl(u), failed: false }) }
     if (!host || now.src !== u || !(onServer() || version)) { if (host && !version && !onServer()) missed(host); return set({ ...now, src: undefined, failed: true }) }
     turned.set(host, Date.now())
     set({ url, version, src: second(u), failed: false })

@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { copyFileSync, createWriteStream, linkSync, mkdirSync } from 'node:fs'
 import { open, readdir, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { Transform } from 'node:stream'
+import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { Router, type Request, type Response } from 'express'
 import { z } from 'zod'
@@ -11,8 +11,9 @@ import type { DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
 import { idOf, jointFor, jointPeople } from './joint.ts'
 import { memberIds } from './hub.ts'
+import { dropPreviews, preview, SIDES } from './previews.ts'
 import { findUser, toMe } from './users.ts'
-import { HEAD, PIECE, shareable, sniff, sniffSound } from '../shared/media.ts'
+import { called, ending, HEAD, PIECE, shareable, sniff, sniffSound } from '../shared/media.ts'
 import type { Attachment, Me } from '../shared/types.ts'
 
 const MB = 1024 * 1024
@@ -28,7 +29,7 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   const limit = rateLimiter(60, 10 * 60_000, 'That’s a lot of uploads. Wait a few minutes and try again.')
   /** People drop whole folders into a gallery. */
   const limitPics = rateLimiter(1200, 10 * 60_000, 'That’s a lot of pictures. Wait a few minutes and try again.')
-  const drop = async (id: string) => { db.prepare('DELETE FROM files WHERE id = ?').run(id); await rm(join(dir, id), { force: true }) }
+  const drop = async (id: string) => { db.prepare('DELETE FROM files WHERE id = ?').run(id); await rm(join(dir, id), { force: true }); await dropPreviews(join(dir, id)) }
 
   /** Files arriving in pieces, in any order. Forgotten after an hour without news. */
   const arriving = new Map<string, { user: number; size: number; got: Set<number>; seen: number }>()
@@ -84,10 +85,10 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   }
 
   /** Streams the request body to disk, so big videos never sit in memory. With `from`, takes one that came in pieces. */
-  async function save(req: Request, o: { conversation: number | null; gallery?: number; room?: number; role?: 'back' | 'sticker'; max: number; type: RegExp; w: number; h: number; wrong: string; sound?: boolean }) {
+  async function save(req: Request, o: { conversation: number | null; gallery?: number; room?: number; role?: 'back' | 'sticker' | 'cover' | 'group'; max: number; type: RegExp; w: number; h: number; wrong: string; sound?: boolean }) {
     ;(o.gallery || o.role === 'sticker' ? limitPics : limit)(String(req.user.id))
-    const add = (id: string, type: string, size: number) => db.prepare('INSERT INTO files (id, user_id, conversation_id, gallery_id, room_id, role, used, type, size, w, h, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, req.user.id, o.conversation, o.gallery ?? null, o.room ?? null, o.role ?? null, o.role ? 1 : 0, type, size, o.w, o.h, Date.now())
+    const add = (id: string, type: string, size: number) => db.prepare('INSERT INTO files (id, user_id, conversation_id, gallery_id, room_id, role, used, type, size, w, h, created, name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, req.user.id, o.conversation, o.gallery ?? null, o.room ?? null, o.role ?? null, o.role ? 1 : 0, type, size, o.w, o.h, Date.now(), typeof req.query.name === 'string' ? called(req.query.name) || null : null)
     if (req.query.from) { const f = await whole(req, o); add(f.id, f.type, f.size); return f.id }
     if (Number(req.headers['content-length']) > o.max) throw tooBig(o.max)
     if (used(req.user.id) + (Number(req.headers['content-length']) || 0) > QUOTA) throw new HttpError(413, 'You’ve used up your 2 GB of uploads on this server.')
@@ -111,6 +112,25 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
       console.error(e)
       throw new HttpError(400, 'The upload was cut off. Try again.')
     }
+  }
+
+  /** Keeps something Discord sent, for someone's chat or collection. Null if it isn't a picture or video, or too much. */
+  async function bring(body: ReadableStream<Uint8Array>, o: { user: number; conversation: number | null; role?: 'saved'; w: number; h: number; name?: string }): Promise<{ id: string; type: string } | null> {
+    const id = randomBytes(16).toString('hex'), path = join(dir, id), max = Math.min(maxUpload(), QUOTA - used(o.user))
+    let size = 0, head = Buffer.alloc(0)
+    try {
+      await pipeline(Readable.fromWeb(body as any), new Transform({
+        transform(chunk: Buffer, _enc, done) {
+          size += chunk.length
+          if (head.length < HEAD) head = Buffer.concat([head, chunk.subarray(0, HEAD)])
+          done(size > max ? tooBig(max) : null, chunk)
+        },
+      }), createWriteStream(path, { flags: 'wx' }))
+      const type = sniff(head)
+      if (!shareable(type) || !/^(image|video)\//.test(type)) throw new HttpError(415, 'Not a picture or video.')
+      db.prepare('INSERT INTO files (id, user_id, conversation_id, role, used, type, size, w, h, created, name) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)').run(id, o.user, o.conversation, o.role ?? null, type, size, o.w, o.h, Date.now(), called(o.name ?? '') || null)
+      return { id, type }
+    } catch { await rm(path, { force: true }); return null }
   }
 
   r.post('/conversations/:id/files', async (req, res) => {
@@ -143,8 +163,10 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   const inTheme = (id: string) => !!db.prepare('SELECT 1 FROM themes WHERE instr(data, ?)').get(id)
   /** Whoever calls this has checked that it's allowed. */
   function give(id: string, res: Response) {
-    const f = db.prepare('SELECT type FROM files WHERE id = ?').get(id) as any
+    const f = db.prepare('SELECT type, name FROM files WHERE id = ?').get(id) as any
     if (!f) throw new HttpError(404, 'That file isn’t available.')
+    // Read when it's saved, here (`nameIn` in web/src/lib/save.ts) and by the browser's own menu.
+    if (f.name) res.set('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(`${f.name}.${ending(f.type)}`).replace(/['()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`)
     res.set({ 'Content-Type': f.type, 'Cache-Control': 'private, max-age=31536000, immutable' })
     res.sendFile(id, { root: dir, cacheControl: false }, () => {})
   }
@@ -153,12 +175,22 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     const f = db.prepare('SELECT * FROM files WHERE id = ?').get(id) as any
     // Avatars are for everyone signed in, shared files only for people in that chat.
     // Earlier avatars only for the person they show.
-    return !!f && !!(f.gallery_id ? jointPeople(db, 'gallery', f.gallery_id).includes(me) : f.room_id ? jointPeople(db, 'room', f.room_id).includes(me) : f.conversation_id ? memberIds(db, f.conversation_id).includes(me) : f.role === 'sticker' || f.user_id === me || (f.role === 'back' ? inTheme(id) : findUser(db, f.user_id).avatar === id))
+    return !!f && !!(f.gallery_id ? jointPeople(db, 'gallery', f.gallery_id).includes(me) : f.room_id ? jointPeople(db, 'room', f.room_id).includes(me) : f.conversation_id ? memberIds(db, f.conversation_id).includes(me) : f.role === 'sticker' || f.user_id === me || (f.role === 'back' ? inTheme(id) : f.role === 'cover' ? findUser(db, f.user_id).cover === id : findUser(db, f.user_id).avatar === id))
   }
   r.get('/files/:id', (req, res) => {
     const id = parse(z.string().regex(/^[0-9a-f]{32}$/), req.params.id)
     if (!sees(id, req.user.id)) throw new HttpError(404, 'That file isn’t available.')
     give(id, res)
+  })
+
+  /** The same, no larger than it's shown. */
+  r.get('/files/:id/small/:side', async (req, res) => {
+    const id = parse(z.string().regex(/^[0-9a-f]{32}$/), req.params.id), side = Number(req.params.side)
+    if (!SIDES.includes(side) || !sees(id, req.user.id)) throw new HttpError(404, 'That file isn’t available.')
+    const { type } = db.prepare('SELECT type FROM files WHERE id = ?').get(id) as any, path = await preview(join(dir, id), type, side)
+    if (path === join(dir, id)) return give(id, res)
+    res.set({ 'Content-Type': 'image/webp', 'Cache-Control': 'private, max-age=31536000, immutable' })
+    res.sendFile(path, { cacheControl: false, dotfiles: 'allow' }, () => {})
   })
 
   const past = (userId: number) => (db.prepare('SELECT f.id FROM files f JOIN users u ON u.id = f.user_id WHERE f.user_id = ? AND f.conversation_id IS NULL AND f.gallery_id IS NULL AND f.room_id IS NULL AND f.role IS NULL AND f.used = 1 AND f.id IS NOT u.avatar ORDER BY f.created DESC').all(userId) as any[]).map(f => f.id as string)
@@ -192,6 +224,18 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   })
   r.delete('/me/avatar', async (req, res) => { res.json(await setAvatar(req.user.id, null)) })
 
+  // The banner on top of a profile. Only the one that's worn is kept.
+  async function setCover(userId: number, id: string | null) {
+    const old = findUser(db, userId).cover
+    db.prepare('UPDATE users SET cover = ? WHERE id = ?').run(id, userId)
+    if (old) await drop(old)
+    const me = toMe(findUser(db, userId))
+    changed(me)
+    return me
+  }
+  r.put('/me/cover', async (req, res) => { res.json(await setCover(req.user.id, await save(req, { conversation: null, role: 'cover', max: 8 * MB, type: /^image\//, w: 1, h: 1, wrong: 'Pick a PNG, JPG, GIF, WebP or AVIF image.' }))) })
+  r.delete('/me/cover', async (req, res) => { res.json(await setCover(req.user.id, null)) })
+
   r.post('/me/backgrounds', async (req, res) => {
     res.status(201).json({ id: await save(req, { conversation: null, role: 'back', max: 12 * MB, type: /^image\//, w: 1, h: 1, wrong: 'Pick a PNG, JPG, GIF, WebP or AVIF image.' }) })
   })
@@ -211,9 +255,10 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     // Backgrounds nobody wears or handed around, and stickers that are in no pack and no message.
     db.prepare("DELETE FROM files WHERE role = 'back' AND created < ? AND NOT EXISTS (SELECT 1 FROM users WHERE instr(look, files.id)) AND NOT EXISTS (SELECT 1 FROM themes WHERE instr(data, files.id))").run(Date.now() - DAY)
     db.prepare("DELETE FROM files WHERE role = 'sticker' AND created < ? AND NOT EXISTS (SELECT 1 FROM stickers WHERE id = files.id AND gone = 0) AND NOT EXISTS (SELECT 1 FROM messages WHERE attachment LIKE '{\"kind\":\"sticker\"%' AND instr(attachment, files.id)) AND NOT EXISTS (SELECT 1 FROM room_notes WHERE attachment LIKE '{\"kind\":\"sticker\"%' AND instr(attachment, files.id))").run(Date.now() - DAY)
+    db.prepare("DELETE FROM files WHERE role = 'cover' AND created < ? AND id NOT IN (SELECT cover FROM users WHERE cover IS NOT NULL)").run(Date.now() - DAY)
     const keep = new Set((db.prepare('SELECT id FROM files').all() as any[]).map(f => f.id))
     for (const name of await readdir(dir)) {
-      if (keep.has(name) || !/^[0-9a-f]{32}$/.test(name)) continue
+      if (keep.has(name.slice(0, 32)) || !/^[0-9a-f]{32}(\.\d+(\.part)?)?$/.test(name)) continue
       // An upload in progress has no row yet.
       const s = await stat(join(dir, name)).catch(() => null)
       if (s && s.mtimeMs < Date.now() - DAY) await rm(join(dir, name), { force: true })
@@ -253,7 +298,7 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     if (used + f.size > QUOTA) throw new HttpError(413, 'You’ve used up your 2 GB of uploads on this server, so these pictures can’t be copied.')
     // Two names for the same file take no more room, where the disk can do that.
     try { linkSync(join(dir, id), join(dir, copy)) } catch { try { copyFileSync(join(dir, id), join(dir, copy)) } catch { return null } }
-    db.prepare('INSERT INTO files (id, user_id, gallery_id, role, type, size, w, h, used, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)').run(copy, userId, gallery, role, f.type, f.size, f.w, f.h, Date.now())
+    db.prepare('INSERT INTO files (id, user_id, gallery_id, role, type, size, w, h, used, created, name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)').run(copy, userId, gallery, role, f.type, f.size, f.w, f.h, Date.now(), f.name)
     return copy
   }
   /** A picture for someone's collection: a copy of their own, so it stays when it leaves the gallery. One that's a copy already is kept on. Null if it's gone. */
@@ -264,5 +309,5 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     db.prepare('UPDATE files SET used = 1 WHERE id = ?').run(id)
     return id
   }
-  return { router: r, give, save, claim, claimForRoom, keepSound, release, keep, letGo, again, collect }
+  return { router: r, give, save, bring, pathOf, drop, claim, claimForRoom, keepSound, release, keep, letGo, again, collect }
 }

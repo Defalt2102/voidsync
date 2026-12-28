@@ -1,21 +1,24 @@
 /** One picture, GIF or video in a plain border. Pictures dropped on the canvas become one. See state/frames.ts. */
 import { useEffect, useRef, useState, type DragEvent } from 'react'
-import { EyeOff, FolderDown, ImagePlus, Images, Maximize2, Play, RefreshCw } from 'lucide-react'
+import { EyeOff, FolderDown, ImagePlus, Images, Maximize2, Play, RefreshCw, ScanSearch } from 'lucide-react'
 import type { Gallery, Pic } from '../../../shared/types.ts'
 import { ArtVideo } from '../components/ArtVideo.tsx'
 import { SaveButton } from '../components/SaveButton.tsx'
 import { errorText } from '../lib/api.ts'
+import { dragPic } from '../lib/drag.ts'
 import { copyItem, offer, openOne, windowItem, type Section } from '../lib/menu.ts'
 import { maybePictures, sourcesIn, type Source } from '../lib/pictures.ts'
 import { starOf } from '../lib/star.ts'
 import { useEnough, useThumb } from '../lib/thumb.ts'
-import { canCopyPictures, copyPicture, savePicture } from '../lib/save.ts'
+import { canCopyPictures, copyPicture, picture, keepFile } from '../lib/save.ts'
 import { deskId } from '../state/desks.ts'
 import { fill, useFilling } from '../state/frames.ts'
+import { useInApp } from '../state/app.ts'
 import { bindGallery, changePic, galleries, galleryOf } from '../state/galleries.ts'
 import { useSession } from '../state/session.ts'
-import { toast } from '../state/ui.ts'
+import { toast, useUI } from '../state/ui.ts'
 import { Show } from './gallery.tsx'
+import { useOver } from '../lib/over.ts'
 import type { BlockProps } from './registry.ts'
 import './frame.css'
 
@@ -53,26 +56,28 @@ export function View({ block, config, setConfig }: BlockProps) {
   )
 }
 function Empty({ id, onPick }: { id: string; onPick: () => void }) {
-  const [over, setOver] = useState(false)
+  const { over, set: setOver, left } = useOver()
   const take = (found: Source[]) => { if (found.length) void fill(id, found[0]); else toast('There’s no picture in what you dropped.') }
   return (
     <button type="button" className={`first ${over ? 'over' : ''}`} onClick={onPick}
-      onDragOver={(e: DragEvent) => { if (maybePictures(e.dataTransfer.types)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true) } }} onDragLeave={() => setOver(false)}
+      onDragOver={(e: DragEvent) => { if (maybePictures(e.dataTransfer.types)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(e) } }} onDragLeave={left}
       onDrop={(e: DragEvent) => { setOver(false); if (maybePictures(e.dataTransfer.types)) { e.preventDefault(); take(sourcesIn(e.dataTransfer)) } }}>
       <ImagePlus size={24} /><b>Drop a picture or video</b><small>Or click to choose</small></button>
   )
 }
 
 function Media({ it, pic: p, wide, onReplace }: { wide: number; it: Gallery; pic: Pic; onReplace: () => void }) {
+  // On the canvas, dragging moves the frame itself.
+  const app = useInApp()
   const me = useSession(s => s.me)!, [bare, setBare] = useState(false), [open, setOpen] = useState<string | null>(null), [playing, setPlaying] = useState(false), [gone, setGone] = useState(false)
   const small = useEnough(wide, 720), { ref, src, failed, onError } = useThumb((small && p.thumb) || p.src, wide), hidden = !!p.explicit && !me.explicit && p.by !== me.id && !bare
   const menu = (): Section[] => [
     [!p.video && !hidden && { label: 'View picture', icon: Maximize2, run: () => setOpen(p.id) }, p.art && { label: 'Show the artwork', icon: Images, run: openOne(p.art) }],
-    [{ label: p.video ? 'Download video' : 'Download picture', icon: FolderDown, run: () => say(savePicture(p.src, p.title || 'Frame')) }, !p.video && canCopyPictures() && { label: 'Copy picture', icon: Images, run: () => say(copyPicture(p.src), 'Picture copied.') }, !!p.link && copyItem('Copy link', p.link), !!p.link && windowItem(p.link)],
+    [{ label: p.video ? 'Download video' : 'Download picture', icon: FolderDown, run: () => say(keepFile(p)) }, !p.video && canCopyPictures() && { label: 'Copy picture', icon: Images, run: () => say(copyPicture(p.src), 'Picture copied.') }, !p.video && { label: 'Find its source', icon: ScanSearch, run: () => useUI.setState({ source: picture(p.src) }) }, !!p.link && copyItem('Copy link', p.link), !!p.link && windowItem(p.link)],
     [{ label: 'Replace', icon: RefreshCw, run: onReplace }, { label: p.explicit ? 'Not explicit' : 'Mark as explicit', icon: EyeOff, run: () => { setBare(false); changePic(it.id, p.id, { explicit: !p.explicit }) } }],
   ]
   return (
-    <div className={`media ${hidden ? 'covered' : ''}`} data-explicit={p.explicit || undefined} onContextMenu={e => offer(e, ...menu())} onDoubleClick={e => { if (!p.video && !hidden && !playing && !(e.target as Element).closest('button')) setOpen(p.id) }}>
+    <div className={`media ${hidden ? 'covered' : ''}`} draggable={app && !p.video && !hidden} onDragStart={e => { if (app) dragPic(e, p) }} data-explicit={p.explicit || undefined} onContextMenu={e => offer(e, ...menu())} onDoubleClick={e => { if (!p.video && !hidden && !playing && !(e.target as Element).closest('button')) setOpen(p.id) }}>
       {failed || gone ? <p className="dim">{p.video ? 'This browser can’t play this video. Right-click to download it.' : 'This picture isn’t there anymore.'}</p>
         : playing && p.art?.video && !hidden ? <ArtVideo art={p.art} />
         : p.video ? <video src={p.src} controls={!hidden} loop playsInline preload="metadata" aria-label={p.title} onLoadedMetadata={e => { if (!e.currentTarget.videoWidth) setGone(true) }} onError={() => setGone(true)} />

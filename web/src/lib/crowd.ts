@@ -11,4 +11,9 @@ export const several = (names: string[], most = 10) => (names.length <= most + 1
 /** For badges. */
 export const upTo99 = (n: number) => (n > 99 ? '99+' : n)
 /** Who's here first, then by name. */
-export const inOrder = <T extends User>(people: T[], here: (u: T) => boolean) => [...people].sort((a, b) => Number(here(b)) - Number(here(a)) || a.displayName.localeCompare(b.displayName))
+const RANK = { on: 0, dnd: 1, away: 2 }
+/** Online, then busy, then away, then everyone who isn't there. */
+export function inOrder<T extends User>(people: T[], here: (u: T) => boolean) {
+  const rank = (u: T) => (here(u) ? RANK[u.mode] ?? 0 : 3)
+  return [...people].sort((a, b) => rank(a) - rank(b) || a.displayName.localeCompare(b.displayName))
+}

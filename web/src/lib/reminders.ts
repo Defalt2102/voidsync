@@ -17,7 +17,7 @@ import { called } from '../state/social.ts'
 import { canPush, pushOn, usePush } from '../state/push.ts'
 import { toast } from '../state/ui.ts'
 import { api } from './api.ts'
-import { CALS, calsOf, eventsOf, needCalendar, useCalendars } from './calendars.ts'
+import { calsOf, eventsOf, needCalendar, useCalendars } from './calendars.ts'
 import { dayEnds, energy, GAMES, listOf, open } from './gacha.ts'
 import { dateOf, dayOf, nextDue } from './money.ts'
 import { canRemind } from './reminding.ts'
@@ -28,13 +28,13 @@ export const AHEAD: [string, string][] = [['0', 'When it starts'], ['10', '10 mi
 /** Where reminders show up besides the bell, for the hints in the blocks. */
 export function useReminded() {
   const companion = useCompanion(c => canRemind(c.version)), push = usePush(p => p.on)
-  return companion ? 'Your companion shows it, also while VoidSync is closed.' : push ? 'This device tells you, also while VoidSync is closed.' : 'It waits under the bell at the top right. To be told while VoidSync is closed, turn on notifications in your settings.'
+  return companion ? 'Your companion shows it, also while VoidSync is closed.' : push ? 'This device tells you, also while VoidSync is closed.' : 'It waits under the bell. To be told while VoidSync is closed, turn on notifications in your settings.'
 }
 /** Called with the click that sets one, as browsers only ask for notifications then. */
 export function askToRemind() {
   if (canRemind(useCompanion.getState().version) || usePush.getState().on) return
   if (canPush() && Notification.permission === 'default') void pushOn().then(wrong => { if (wrong) toast(wrong) })
-  else if (!usePush.getState().on) toast('You’ll find it under the bell at the top right.')
+  else if (!usePush.getState().on) toast('You’ll find it under the bell.')
 }
 const before = (min: number) => (min >= 1440 ? 'Tomorrow at this time' : min >= 60 ? 'In an hour' : min > 0 ? `In ${min} minutes` : 'Now')
 
@@ -49,7 +49,7 @@ function collect(blocks: Block[]): Reminder[] {
   const all = new Map<string, Reminder>(), { all: known } = countdowns.use.getState()
   const add = (id: string, start: number, min: number, title: string, url?: string, text = before(min)) => { const at = start - min * 60_000; if (at > Date.now()) all.set(id, { id, at, title: title.slice(0, 200), text, url }) }
   for (const b of blocks) {
-    if (b.type === 'calendar') for (const [url, s] of Object.entries((b.config.remind ?? {}) as Record<string, { at: number; title: string }>)) add(url, s.at, Number(b.config.ahead ?? 10), s.title, url)
+    if (b.type === 'streams') for (const [url, s] of Object.entries((b.config.remind ?? {}) as Record<string, { at: number; title: string }>)) add(url, s.at, Number(b.config.ahead ?? 10), s.title, url)
     if (b.type === 'watchlist' && b.config.remind) for (const w of awaited([b])) { const next = useShows.getState().shows[w.id]?.next; if (next && (!w.first || next.episode === 1)) add(`episode-${w.id}-${next.episode}`, next.at, 0, `${w.title}, episode ${next.episode}`, undefined, 'It’s airing now') }
     const c = b.type === 'countdown' && b.config.remind !== undefined && b.config.remind !== 'off' ? known[b.config.id] : null, when = c && nextOf(c)
     if (c && when) add(`countdown-${c.id}`, when, Number(b.config.remind), c.name)
@@ -84,7 +84,7 @@ function collect(blocks: Block[]): Reminder[] {
   }
   return [...all.values()].sort((a, b) => a.at - b.at).slice(0, 200)
 }
-const wantsCals = (b: Block) => (CALS as string[]).includes(b.type) && (b.config.remind ?? 'off') !== 'off'
+const wantsCals = (b: Block) => b.type === 'cal' && (b.config.remind ?? 'off') !== 'off'
 /** Of shows that are followed without a reminder. Only what's known anyway, so nothing is loaded for it. Undefined if that isn't sure. */
 function quietly(asked: Reminder[]) {
   const { loaded, items } = useWatchlist.getState(), { shows } = useShows.getState(), on = Object.values(items).filter(i => i.state === 'watching')

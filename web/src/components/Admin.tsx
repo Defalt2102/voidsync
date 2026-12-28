@@ -1,13 +1,17 @@
 /** The admin panel. Only admins get here, and the server checks every step again. */
 import { useEffect, useState } from 'react'
 import { Copy, Download, KeyRound, Lock, LockOpen } from 'lucide-react'
-import type { AdminUser, DesktopView, IssuesView, SuggestionState } from '../../../shared/types.ts'
-import { errorText } from '../lib/api.ts'
-import { askToReload, checkIssues, dropIssues, loadAdmin, loadPages, lock, maintain, makeIssues, resetPassword, sendOlder, setDiscordFriends, setGithub, setSpotify, setYoutube, useAdmin, usePages } from '../state/admin.ts'
+import type { AdminUser, DesktopView, IssuesView, PitchView, SuggestionState } from '../../../shared/types.ts'
+import { api, errorText, get } from '../lib/api.ts'
+import { askToReload, askToTry, checkIssues, dropIssues, loadAdmin, loadDiscord, loadPages, useDiscord, lock, maintain, makeIssues, resetPassword, sendOlder, setDiscordFriends, setGithub, setSpotify, setYoutube, useAdmin, usePages } from '../state/admin.ts'
+import { useMalNews, usePitch } from '../state/pitch.ts'
 import { useRenew } from '../state/renew.ts'
 import { spotifyRedirect } from '../state/spotify.ts'
+import { useSession } from '../state/session.ts'
 import { asText, KINDS, loadSuggestions, mark, STATES, takeBack, useSuggestions } from '../state/suggestions.ts'
-import { toast } from '../state/ui.ts'
+import { useSuite } from '../state/suite.ts'
+import { toast, useUI } from '../state/ui.ts'
+import { relative } from '../lib/time.ts'
 import { copyText, save } from '../lib/save.ts'
 import { Avatar } from './ui.tsx'
 import './admin.css'
@@ -48,6 +52,21 @@ function NewVersion() {
   )
 }
 
+/** Shows people on the canvas what Application mode is. */
+function Advert() {
+  const [v, setV] = useState<PitchView | null>(null), [busy, setBusy] = useState(false), load = () => get<PitchView>('/admin/pitch').then(setV)
+  useEffect(() => { void load().catch(() => {}) }, [])
+  if (!v) return null
+  const send = () => { setBusy(true); void run(askToTry('pitch').then(load).then(() => toast('It’s on their screens now.'))).finally(() => setBusy(false)) }
+  return (
+    <section className="admin-part"><h3>Application mode</h3>
+      <p>{v.app} of {v.people} {v.people === 1 ? 'person uses' : 'people use'} it.{v.at > 0 && ` You showed it ${relative(v.at)}${v.waiting ? `, and ${v.waiting} ${v.waiting === 1 ? 'person hasn’t' : 'people haven’t'} seen it yet.` : '.'}`}</p>
+      <p className="dim">Opens a popup for everyone on the canvas that shows Application mode, with a button to try it. Whoever isn’t here gets it next time, within a month. Phones don’t show it.</p>
+      <div className="row"><button className="btn primary" disabled={busy || v.app === v.people} onClick={send}>{v.at ? 'Show it to everyone again' : 'Show it to everyone'}</button><button className="btn" onClick={() => usePitch.setState({ at: Date.now(), preview: true })}>See the popup</button></div>
+    </section>
+  )
+}
+
 /** Spotify wants every site to have an app of its owner's. */
 function SpotifyApp({ client }: { client: string | null }) {
   const [id, setId] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false)
@@ -65,6 +84,37 @@ function SpotifyApp({ client }: { client: string | null }) {
       </ol>
       <form className="row" onSubmit={e => { e.preventDefault(); void save(id) }}><input value={id} placeholder="Client ID" aria-label="Client ID of your Spotify app" autoComplete="off" spellCheck={false} onChange={e => { setId(e.target.value.trim()); setError('') }} /><button className="btn primary" disabled={!id || busy}>Save</button></form>
       {error && <p className="error" role="alert">{error}</p>}
+    </section>
+  )
+}
+
+/** The popup that tells people about it, with a button to connect. */
+function MalPopup({ on }: { on: boolean }) {
+  const [v, setV] = useState<PitchView | null>(null), [busy, setBusy] = useState(false), load = () => get<PitchView>('/admin/mal-news').then(setV)
+  useEffect(() => { void load().catch(() => {}) }, [])
+  const send = () => { setBusy(true); void run(askToTry('mal-news').then(load).then(() => toast('It’s on their screens now.'))).finally(() => setBusy(false)) }
+  return <>
+    <p className="dim">A popup tells everyone about it, with a button to connect. {on ? `It comes by itself once, when someone opens the new version.${v ? ` ${v.waiting === 1 ? '1 person hasn’t' : `${v.waiting} people haven’t`} seen it yet.` : ''}` : 'It goes out once you’ve saved the client ID.'}</p>
+    <div className="row"><button className="btn primary" disabled={!on || busy} onClick={send}>Show it to everyone now</button><button className="btn" onClick={() => useMalNews.setState({ at: Date.now(), preview: true, busy: false })}>See the popup</button></div>
+  </>
+}
+/** Like Spotify, MyAnimeList wants an app of the owner's. */
+function MalApp() {
+  const [at, setAt] = useState<{ client: string | null; back: string } | null>(null), [id, setId] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), on = useSession(s => s.features.mal)
+  useEffect(() => { get<{ client: string | null; back: string }>('/admin/mal').then(setAt, e => setError(errorText(e))) }, [on])
+  async function save(client: string | null) { setBusy(true); setError(''); try { await api('PUT', '/admin/mal', { client }); setId('') } catch (e) { setError(errorText(e)) } finally { setBusy(false) } }
+  if (at?.client) return <section className="admin-part"><h3>MyAnimeList</h3><p>People can import their list in the settings of the Anime Watchlist.</p><button className="btn" disabled={busy} onClick={() => void save(null)}>Turn off</button><MalPopup on /></section>
+  return (
+    <section className="admin-part"><h3>MyAnimeList</h3>
+      <p className="dim">Lets people import their anime list into the Anime Watchlist. It’s free, and you do this once.</p>
+      <ol>
+        <li>Create an app at <a href="https://myanimelist.net/apiconfig" target="_blank" rel="noreferrer">myanimelist.net/apiconfig</a>. As “App Type”, choose “other”.</li>
+        {at && <li>As “App Redirect URL”, enter: <button className="link" title="Copy" onClick={() => void navigator.clipboard.writeText(at.back).then(() => toast('Copied.'), () => toast('Select the address and copy it.'))}>{at.back}</button></li>}
+        <li>Paste the app’s client ID here.</li>
+      </ol>
+      <form className="row" onSubmit={e => { e.preventDefault(); void save(id) }}><input value={id} placeholder="Client ID" aria-label="Client ID of your MyAnimeList app" autoComplete="off" spellCheck={false} onChange={e => { setId(e.target.value.trim()); setError('') }} /><button className="btn primary" disabled={!id || busy}>Save</button></form>
+      {error && <p className="error" role="alert">{error}</p>}
+      <MalPopup on={false} />
     </section>
   )
 }
@@ -109,6 +159,23 @@ function SongSearch({ on }: { on: boolean }) {
   )
 }
 
+/** The bot that brings emotes also links groups with channels, see server/bridge.ts, and puts “Send to VoidSync” into Discord's menu, see server/discordmenu.ts. */
+function DiscordBot() {
+  const v = useDiscord(s => s.view)
+  useEffect(() => { void run(loadDiscord()) }, [])
+  if (!v) return null
+  if (!v.connected) return <section className="admin-part"><h3>Discord bot</h3><p className="dim">{v.on ? 'It isn’t connected right now. VoidSync keeps trying.' : 'Optional. Brings emotes from your Discord server, links groups with channels there, and puts “Send to VoidSync” into Discord’s menu for messages. The readme says how to set it up, under “GIFs and Discord”.'}</p></section>
+  return (
+    <section className="admin-part"><h3>Discord bot</h3>
+      <p>To link a group with a channel, open the group, click its member count and pick “Link to Discord”.</p>
+      {v.open === false && <p className="error" role="alert">Only you can add “Send to VoidSync” to your Discord account so far. To let everyone, turn on “Public Bot” on the Bot page of your Discord application.</p>}
+      {v.links.length > 0 && <ul className="admin-people">{v.links.map(l => <li key={l.chat}><div className="row"><span className="who"><b>{l.name}</b><small>#{l.channel} on {l.server}, {l.people} {l.people === 1 ? 'person' : 'people'} here</small></span>
+        <button className="btn" onClick={() => void run(api('DELETE', `/conversations/${l.chat}/discord`))}>Unlink</button></div>{l.trouble && <p className="error" role="alert">{l.trouble}</p>}</li>)}</ul>}
+      {v.invite && <a className="btn" href={v.invite} target="_blank" rel="noreferrer">Invite the bot to a server</a>}
+    </section>
+  )
+}
+
 /** Discord gives friends lists only to apps it granted access, and nobody but their owner can tell. */
 function DiscordFriends({ on }: { on: boolean }) {
   return (
@@ -149,7 +216,7 @@ function Suggestions() {
     <section className="admin-part"><h3>Suggestions</h3>
       <select aria-label="Which suggestions" value={only} onChange={e => setOnly(e.target.value as typeof only)}><option value="all">All ({all.length})</option>{(Object.keys(STATES) as SuggestionState[]).map(k => <option key={k} value={k}>{STATES[k]} ({all.filter(s => s.state === k).length})</option>)}</select>
       {list.length > 0 && <div className="row"><button className="btn" onClick={() => void run(copyText(asText(list)).then(() => toast('Copied.')))}><Copy size={15} />Copy these</button><button className="btn" onClick={() => save(new Blob([asText(list)], { type: 'text/markdown' }), 'voidsync-suggestions.md')}><Download size={15} />Download</button></div>}
-      <ul className="people suggested">{list.map(s => <li key={s.id}><small>{[KINDS[s.kind], s.about, s.name, new Date(s.at).toLocaleDateString('en', { month: 'short', day: 'numeric' }), s.version].filter(Boolean).join(', ')}{s.issue !== undefined && <>, <a href={`https://github.com/defalt2102/voidsync/issues/${s.issue}`} target="_blank" rel="noreferrer">issue #{s.issue}</a></>}</small><p>{s.text}</p>
+      <ul className="admin-people suggested">{list.map(s => <li key={s.id}><small>{[KINDS[s.kind], s.about, s.name, new Date(s.at).toLocaleDateString('en', { month: 'short', day: 'numeric' }), s.version].filter(Boolean).join(', ')}{s.issue !== undefined && <>, <a href={`https://github.com/defalt2102/voidsync/issues/${s.issue}`} target="_blank" rel="noreferrer">issue #{s.issue}</a></>}</small><p>{s.text}</p>
         <div className="row"><select aria-label="State" value={s.state} onChange={e => void run(mark(s.id, e.target.value as SuggestionState))}>{Object.entries(STATES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select><button className="btn" onClick={() => void run(takeBack(s.id))}>Delete</button></div></li>)}</ul>
       {!list.length && <p className="dim">{all.length ? 'None of these.' : 'Nobody suggested anything yet.'}</p>}
       <p className="dim">They’re in <code>suggestions.jsonl</code> in the data folder of the server, one per line.</p>
@@ -188,17 +255,22 @@ export function Admin() {
   const find = q.trim().toLowerCase().replace(/^@/, ''), shown = view.users.filter(u => u.username.toLowerCase().includes(find) || u.displayName.toLowerCase().includes(find))
   return (
     <>
+      <section className="admin-part"><h3>Dev suite</h3><p className="dim">Change how VoidSync looks and works, right here and without code. Only you see it. Export it as a file to have it built in.</p>
+        <button className="btn" onClick={() => { useSuite.setState({ open: true }); useUI.setState({ panel: null, section: null }) }}>Open the dev suite</button></section>
       <NewVersion />
+      <Advert />
       <Maintenance message={view.maintenance} />
       <Suggestions />
       <Issues v={view.issues} />
       {view.discordFriends !== null && <DiscordFriends on={view.discordFriends} />}
+      <DiscordBot />
       <WindowsProgram d={view.desktop} />
       <SongSearch on={view.youtube} />
       <SpotifyApp client={view.spotify} />
+      <MalApp />
       <section className="admin-part"><h3>Accounts</h3>
         <input value={q} placeholder="Search names" aria-label="Search accounts" onChange={e => setQ(e.target.value)} />
-        <ul className="people">{shown.map(u => <Person key={u.id} u={u} />)}</ul>
+        <ul className="admin-people">{shown.map(u => <Person key={u.id} u={u} />)}</ul>
         {!shown.length && <p className="dim">Nobody by that name.</p>}
       </section>
     </>

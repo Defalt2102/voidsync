@@ -1,4 +1,3 @@
-import { gzipSync } from 'node:zlib'
 import { Router } from 'express'
 import { z } from 'zod'
 import { fold, tx, type DB } from './db.ts'
@@ -7,10 +6,11 @@ import { friendIds, memberIds, type Hub } from './hub.ts'
 import { asArt, asAway, filesOf, oneArt, oneAway, oneFile, stack, stacked } from './stack.ts'
 import { gif } from './gifs.ts'
 import { jointFor, newCode, NOUN, type JointKind } from './joint.ts'
-import { findUser, toUser, watcherIds } from './users.ts'
+import { ELSEWHERE, elsewhere, findUser, toUser, watcherIds } from './users.ts'
 import { inWords, isEmote } from '../shared/emotes.ts'
 import { meansEveryone, mentioned } from '../shared/mentions.ts'
-import type { Attachment, Conversation, Friend, Message, Muted, Quote, Reaction, Social, Suggested, User } from '../shared/types.ts'
+import type { Attachment, Conversation, Friend, Message, Muted, Outsider, Quote, Reaction, Social, Suggested, User } from '../shared/types.ts'
+import { onDiscord } from '../shared/types.ts'
 
 const MAX_GROUP = 100
 const TOO_LONG = 'Messages can be up to 2,000 characters.'
@@ -25,18 +25,19 @@ const MUTED: Muted[] = ['no', 'pings', 'all']
 const MAX_PINS = 50
 const outgoing = z.object({
   body: words.default(''),
-  attachment: z.union([oneFile, stack, z.object({ gif }), oneArt, oneAway, z.object({ list: z.number().int().positive() }), z.object({ room: z.number().int().positive() }), z.object({ album: z.number().int().positive() }), z.object({ drawing: z.number().int().positive() }), z.object({ countdown: z.number().int().positive() }), z.object({ game: z.number().int().positive() }), z.object({ tier: z.number().int().positive() }), z.object({ duel: z.number().int().positive() }), z.object({ desk: z.number().int().positive() }), z.object({ poll }), z.object({ sticker: z.string().max(40) }), z.object({ tour: z.number().int().positive() })]).optional(),
+  attachment: z.union([oneFile, stack, z.object({ gif }), oneArt, oneAway, z.object({ list: z.number().int().positive() }), z.object({ room: z.number().int().positive() }), z.object({ album: z.number().int().positive() }), z.object({ drawing: z.number().int().positive() }), z.object({ countdown: z.number().int().positive() }), z.object({ game: z.number().int().positive() }), z.object({ tier: z.number().int().positive() }), z.object({ desk: z.number().int().positive() }), z.object({ poll }), z.object({ sticker: z.string().max(40) }), z.object({ tour: z.number().int().positive() })]).optional(),
   replyTo: z.number().int().positive().optional(),
 }).refine(m => m.body || m.attachment, 'Write something first.')
 const oneEmoji = new RegExp('^\\p{RGI_Emoji}$', 'v')
 const emoji = z.string().max(64).refine(e => oneEmoji.test(e) || isEmote(e), 'That isn’t an emoji.')
 const MAX_REACTIONS = 20
 
+const outsideOf = (r: any) => (r.outside ? { outside: JSON.parse(r.outside) as Outsider } : {})
 /** Rows with what belongs to them: the message they answer, and reactions. */
 function toMessages(db: DB, rows: any[]): Message[] {
   const among = (sql: string, ids: number[]) => (ids.length ? db.prepare(sql).all(JSON.stringify(ids)) as any[] : [])
   const quotes = new Map(among('SELECT * FROM messages WHERE id IN (SELECT value FROM json_each(?))', rows.map(r => r.reply_to).filter(Boolean)).map((q): [number, Quote] =>
-    [q.id, { id: q.id, userId: q.user_id, body: inWords(q.body).slice(0, 160), kind: q.attachment ? JSON.parse(q.attachment).kind : null }]))
+    [q.id, { id: q.id, userId: q.user_id, body: inWords(q.body), kind: q.attachment ? JSON.parse(q.attachment).kind : null, ...outsideOf(q) }]))
   const reactions = new Map<number, Reaction[]>()
   for (const x of among('SELECT * FROM reactions WHERE message_id IN (SELECT value FROM json_each(?)) ORDER BY rowid', rows.map(r => r.id))) {
     const all = reactions.get(x.message_id) ?? [], same = all.find(r => r.emoji === x.emoji)
@@ -47,12 +48,12 @@ function toMessages(db: DB, rows: any[]): Message[] {
   for (const v of among('SELECT * FROM votes WHERE message_id IN (SELECT value FROM json_each(?)) ORDER BY rowid', rows.filter(r => r.attachment?.startsWith('{"kind":"poll"')).map(r => r.id))) votes.set(v.message_id, [...(votes.get(v.message_id) ?? []), v])
   return rows.map(r => ({
     id: r.id, conversationId: r.conversation_id, userId: r.user_id, body: r.body, attachment: r.attachment ? JSON.parse(r.attachment) : null, createdAt: r.created,
-    reply: quotes.get(r.reply_to) ?? null, reactions: reactions.get(r.id) ?? [], mentions: r.mentions ? JSON.parse(r.mentions) : [], ...(r.everyone && { everyone: true as const }), edited: !!r.edited, pinned: !!r.pinned,
+    reply: quotes.get(r.reply_to) ?? null, reactions: reactions.get(r.id) ?? [], mentions: r.mentions ? JSON.parse(r.mentions) : [], ...(r.everyone && { everyone: true as const }), edited: !!r.edited, pinned: !!r.pinned, ...outsideOf(r),
     ...(r.attachment?.startsWith('{"kind":"poll"') && { votes: (JSON.parse(r.attachment).options as string[]).map((_, i) => (votes.get(r.id) ?? []).filter(v => v.choice === i).map(v => v.user_id as number)) }),
   }))
 }
 
-export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: number, conversationId: number, thumb?: string) => Attachment; release: (a: { src: string; thumb?: string }) => void }, discordFriends: () => boolean) {
+export function social(db: DB, hub: Hub, files: Pick<ReturnType<typeof import('./files.ts').files>, 'claim' | 'release' | 'save' | 'drop'>, discordFriends: () => boolean) {
   const r = Router()
   const limitMessages = rateLimiter(15, 10_000, 'You’re sending messages very fast. Take a breath and try again.')
   const limitRequests = rateLimiter(30, 3600_000, 'That’s a lot of friend requests. Try again in an hour.')
@@ -61,8 +62,8 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
   const limitFinds = rateLimiter(60, 30_000, 'That’s a lot of searches. Wait a moment and try again.')
   /** Who of these a message can ping: nobody who blocked its author. */
   const pingable = (members: number[], me: number) => { return db.prepare('SELECT id, username FROM users WHERE id IN (SELECT value FROM json_each(?1)) AND id != ?2 AND id NOT IN (SELECT user_id FROM barred WHERE other = ?2)').all(JSON.stringify(members), me) as unknown as { id: number; username: string }[] }
-  const ownerOf = (c: any): number | null => (c.desk_id ? (db.prepare('SELECT owner_id FROM desks WHERE id = ?').get(c.desk_id) as any)?.owner_id : c.owner_id)
-  /** Who a message pings. Only the group's owner (or the shared board's) can ping everyone, `was` keeps that while editing. */
+  const ownerOf = (c: any): number | null => c.owner_id
+  /** Who a message pings. Only the group's owner can ping everyone, `was` keeps that while editing. */
   function pings(c: any, body: string, me: number, members: number[], was = false) {
     const people = pingable(members, me)
     const everyone = c.type !== 'dm' && (was || ownerOf(c) === me) && meansEveryone(body), ids = everyone ? people.map(p => p.id) : mentioned(body, people)
@@ -73,7 +74,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
   function membership(conversationId: number, userId: number) {
     const c = db.prepare(`
       SELECT c.* FROM conversations c JOIN members m ON m.conversation_id = c.id
-      WHERE c.id = ? AND m.user_id = ?`).get(conversationId, userId) as any
+      WHERE c.id = ? AND m.user_id = ? AND c.desk_id IS NULL`).get(conversationId, userId) as any
     if (!c) throw new HttpError(404, 'That chat doesn’t exist, or you’re not in it.')
     return c
   }
@@ -103,15 +104,16 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
       FROM (SELECT mentions FROM messages WHERE conversation_id = ?1 AND id > ?2 AND user_id != ?3 AND user_id NOT IN (SELECT other FROM barred WHERE user_id = ?3) ORDER BY id DESC LIMIT 1000)`)
     const newest = db.prepare('SELECT * FROM messages WHERE conversation_id = ? AND user_id NOT IN (SELECT other FROM barred WHERE user_id = ?) ORDER BY id DESC LIMIT 1')
     const rows = db.prepare(`
-      SELECT c.*, m.last_read, m.favorite, m.muted, d.name desk_name, d.owner_id desk_owner FROM conversations c JOIN members m ON m.conversation_id = c.id LEFT JOIN desks d ON d.id = c.desk_id WHERE m.user_id = ?1
-        AND (c.desk_id IS NULL OR EXISTS (SELECT 1 FROM desk_blocks b WHERE b.desk_id = c.desk_id AND json_extract(b.data, '$.type') = 'deskchat'))
+      SELECT c.*, m.last_read, m.favorite, m.muted, (SELECT id FROM files WHERE id = c.picture) face FROM conversations c JOIN members m ON m.conversation_id = c.id WHERE m.user_id = ?1 AND c.desk_id IS NULL
         AND NOT (c.type = 'dm' AND EXISTS (SELECT 1 FROM members o JOIN barred b ON b.user_id = ?1 AND b.other = o.user_id WHERE o.conversation_id = c.id))`).all(me) as any[]
     const last = new Map(toMessages(db, rows.map(c => newest.get(c.id, me)).filter(Boolean)).map(m => [m.conversationId, m]))
     const all = rows.map((c): Conversation => {
       const { n, pings } = waiting.get(c.id, c.last_read, me) as any
       return {
-        id: c.id, type: c.type, name: c.desk_name ?? c.name, ownerId: c.desk_owner ?? c.owner_id, ...(c.desk_id && { desk: c.desk_id }),
+        id: c.id, type: c.type, name: c.name, ownerId: c.owner_id,
+        ...(c.type === 'group' && { picture: c.face ? `/api/files/${c.face}` : null }),
         ...(c.type === 'group' && { closed: !!c.closed, code: c.closed && c.owner_id !== me ? null : c.code }),
+        ...(c.type === 'group' && { discord: hub.linked(c.id) }),
         members: (inChat.all(c.id) as any[]).flatMap(m => known.get(m.user_id) ?? []),
         last: last.get(c.id) ?? null,
         unread: n, pings, favorite: !!c.favorite, muted: MUTED[c.muted] ?? 'no', lastRead: c.last_read,
@@ -127,8 +129,8 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
         AND NOT EXISTS (SELECT 1 FROM barred WHERE (user_id = ?1 AND other = u.id) OR (user_id = u.id AND other = ?1))
         AND NOT EXISTS (SELECT 1 FROM friendships f WHERE (f.requester = ?1 AND f.addressee = u.id) OR (f.requester = u.id AND f.addressee = ?1))
       ORDER BY mutual DESC, u.display_name`).all(me) as any[]).map((u): Suggested => ({ ...toUser(u), mutual: u.mutual }))
-    const answer = JSON.stringify({
-      friends, conversations: all.filter(c => !c.desk), deskChats: all.filter(c => c.desk), suggested, blocked,
+    res.json({
+      friends, conversations: all, /* Pages still open from before 1.85 stop working without it. */ ...{ deskChats: [] }, suggested, blocked,
       askDiscord: req.user.discord !== null && discordFriends() && !findUser(db, me).discord_friends,
       notes: Object.fromEntries((db.prepare('SELECT other, nick, note FROM notes WHERE user_id = ?').all(me) as any[]).map(n => [n.other, { nick: n.nick, note: n.note }])),
       watching: Object.fromEntries(friends.flatMap(f => { const w = hub.watching(f.id); return w ? [[f.id, w]] : [] })),
@@ -136,10 +138,6 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
       incoming: people('SELECT u.* FROM friendships f JOIN users u ON u.id = f.requester WHERE f.addressee = ? AND f.accepted = 0'),
       outgoing: people('SELECT u.* FROM friendships f JOIN users u ON u.id = f.addressee WHERE f.requester = ? AND f.accepted = 0'),
     } satisfies Social)
-    // The same people are in it many times over.
-    res.set({ 'Content-Type': 'application/json; charset=utf-8', Vary: 'Accept-Encoding' })
-    if (answer.length > 4000 && req.acceptsEncodings('gzip')) res.set('Content-Encoding', 'gzip').end(gzipSync(answer, { level: 1 }))
-    else res.end(answer)
   })
 
   /** Someone said yes to a request of `other`. */
@@ -155,7 +153,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     const bars = other ? (db.prepare('SELECT user_id FROM barred WHERE (user_id = ?1 AND other = ?2) OR (user_id = ?2 AND other = ?1)').all(req.user.id, other.id) as any[]).map(b => b.user_id) : []
     if (bars.includes(req.user.id)) throw new HttpError(400, `You blocked ${other.display_name}. Unblock them first, in your settings under Privacy and content.`)
     // Someone who blocked this person looks like nobody.
-    if (!other || bars.length) throw new HttpError(404, `Nobody here is called “${username}”. Check the spelling.`)
+    if (!other || other.username === ELSEWHERE || bars.length) throw new HttpError(404, `Nobody here is called “${username}”. Check the spelling.`)
     const me = req.user.id
     if (other.id === me) throw new HttpError(400, 'That’s you. Enter someone else’s username.')
     if (areFriends(me, other.id)) throw new HttpError(409, `You’re already friends with ${other.display_name}.`)
@@ -218,7 +216,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     if (c.type !== 'group' || c.owner_id !== req.user.id) throw new HttpError(403, `Only the group’s owner can ${what}.`)
     return c
   }
-  const tellChats = (id: number, others: number[] = []) => hub.send([...memberIds(db, id), ...others], { t: 'social', only: 'chats' })
+  const tellChats = (id: number, others: number[] = []) => { hub.groupBoard(id); hub.send([...memberIds(db, id), ...others], { t: 'social', only: 'chats' }) }
   // Its name, who may add people, and who owns it.
   r.patch('/conversations/:id', (req, res) => {
     const p = parse(z.object({ name: groupName.optional(), closed: z.boolean().optional(), owner: z.number().int().positive().optional() }), req.body)
@@ -228,6 +226,19 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     tellChats(c.id)
     res.status(204).end()
   })
+  /** Its picture, which only people in the group can load. The one before is deleted. */
+  async function setPicture(c: any, id: string | null) {
+    const old = (db.prepare('SELECT picture FROM conversations WHERE id = ?').get(c.id) as any)?.picture
+    db.prepare('UPDATE conversations SET picture = ? WHERE id = ?').run(id, c.id)
+    if (old) await files.drop(old)
+    tellChats(c.id)
+  }
+  r.put('/conversations/:id/picture', async (req, res) => {
+    const c = owned(req, 'change its picture')
+    await setPicture(c, await files.save(req, { conversation: c.id, role: 'group', max: 4 * 1024 * 1024, type: /^image\//, w: 1, h: 1, wrong: 'Pick a PNG, JPG, GIF, WebP or AVIF image.' }))
+    res.status(204).end()
+  })
+  r.delete('/conversations/:id/picture', async (req, res) => { await setPicture(owned(req, 'change its picture'), null); res.status(204).end() })
   // POST makes a code others can join with, or a new one. DELETE ends it.
   r.post('/conversations/:id/code', (req, res) => {
     const c = owned(req, 'make a code'), code = newCode()
@@ -283,6 +294,7 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
   r.post('/conversations/:id/leave', (req, res) => {
     const c = membership(idOf(req.params.id), req.user.id)
     if (c.type !== 'group') throw new HttpError(400, c.type === 'desk' ? 'This chat belongs to the shared board. Leave that instead.' : 'Private chats can’t be left. Remove the friend instead.')
+    const board = (db.prepare('SELECT id FROM desks WHERE chat_id = ?').get(c.id) as any)?.id
     tx(db, () => {
       db.prepare('DELETE FROM members WHERE conversation_id = ? AND user_id = ?').run(c.id, req.user.id)
       // Whoever has been here longest.
@@ -290,7 +302,9 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
       if (heir === undefined) db.prepare('DELETE FROM conversations WHERE id = ?').run(c.id)
       else if (c.owner_id === req.user.id) db.prepare('UPDATE conversations SET owner_id = ? WHERE id = ?').run(heir, c.id)
     })
-    hub.send([req.user.id, ...memberIds(db, c.id)], { t: 'social', only: 'chats' })
+    tellChats(c.id, [req.user.id])
+    // The last one took the board along.
+    if (board && !db.prepare('SELECT 1 FROM desks WHERE id = ?').get(board)) hub.send([req.user.id], { t: 'desk-gone', id: board })
     res.status(204).end()
   })
 
@@ -310,18 +324,19 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     const members = memberIds(db, c.id)
     requireWritable(c, me, members)
     if (replyTo && !messageIn(c.id, replyTo)) throw new HttpError(404, 'The message you’re replying to is gone.')
-    const attachment: Attachment | null = !a ? null : 'stack' in a ? tx(db, () => stacked(a.stack, (file, thumb) => files.claim(file, me, c.id, thumb))) : 'file' in a ? { ...files.claim(a.file, me, c.id, a.thumb), ...(a.explicit && { explicit: true }) } : 'away' in a ? asAway(a) : 'gif' in a ? { kind: 'gif', ...a.gif } : 'list' in a ? invite('list', a.list, me) : 'room' in a ? invite('room', a.room, me) : 'album' in a ? invite('album', a.album, me) : 'drawing' in a ? invite('drawing', a.drawing, me) : 'countdown' in a ? invite('countdown', a.countdown, me) : 'game' in a ? invite('game', a.game, me) : 'tier' in a ? invite('tier', a.tier, me) : 'duel' in a ? invite('duel', a.duel, me) : 'desk' in a ? invite('desk', a.desk, me) : 'poll' in a ? { kind: 'poll', ...a.poll } : 'sticker' in a ? hub.sticker(a.sticker, me) : 'tour' in a ? { ...invite('desk', a.tour, me), kind: 'tour', title: hub.startTour(a.tour, me) } as Attachment : asArt(a.art)
+    const attachment: Attachment | null = !a ? null : 'stack' in a ? tx(db, () => stacked(a.stack, (file, thumb) => files.claim(file, me, c.id, thumb))) : 'file' in a ? { ...files.claim(a.file, me, c.id, a.thumb), ...(a.explicit && { explicit: true }) } : 'away' in a ? asAway(a) : 'gif' in a ? { kind: 'gif', ...a.gif } : 'list' in a ? invite('list', a.list, me) : 'room' in a ? invite('room', a.room, me) : 'album' in a ? invite('album', a.album, me) : 'drawing' in a ? invite('drawing', a.drawing, me) : 'countdown' in a ? invite('countdown', a.countdown, me) : 'game' in a ? invite('game', a.game, me) : 'tier' in a ? invite('tier', a.tier, me) : 'desk' in a ? invite('desk', a.desk, me) : 'poll' in a ? { kind: 'poll', ...a.poll } : 'sticker' in a ? hub.sticker(a.sticker, me) : 'tour' in a ? { ...invite('desk', a.tour, me), kind: 'tour', title: hub.startTour(a.tour, me) } as Attachment : asArt(a.art)
     res.status(201).json(put(c, me, members, body, attachment, replyTo))
   })
-  function put(c: any, me: number, members: number[], body: string, attachment: Attachment | null = null, replyTo?: number): Message {
+  function put(c: any, me: number, members: number[], body: string, attachment: Attachment | null = null, replyTo?: number, outside?: Outsider): Message {
     const to = pings(c, body, me, members)
-    const [message] = toMessages(db, [db.prepare('INSERT INTO messages (conversation_id, user_id, body, attachment, reply_to, mentions, everyone, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *')
-      .get(c.id, me, body, attachment && JSON.stringify(attachment), replyTo ?? null, to.ids, to.everyone, Date.now())])
+    const [message] = toMessages(db, [db.prepare('INSERT INTO messages (conversation_id, user_id, body, attachment, reply_to, mentions, everyone, created, outside) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *')
+      .get(c.id, me, body, attachment && JSON.stringify(attachment), replyTo ?? null, to.ids, to.everyone, Date.now(), outside ? JSON.stringify(outside) : null)])
     db.prepare('UPDATE members SET last_read = ? WHERE conversation_id = ? AND user_id = ?').run(message.id, c.id, me)
-    const from = toUser(findUser(db, me))
+    const row = findUser(db, me), from = { ...toUser(row), ...(outside && row.username === ELSEWHERE && { displayName: outside.name, avatar: outside.avatar }) }
     hub.send(members, { t: 'message', message, from })
     tell(c, message, from)
     hub.sent(c, message)
+    if (!outside) hub.wrote(c.id, message, from)
     return message
   }
   hub.say = (id, me, body, pics) => {
@@ -330,14 +345,18 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     const mark = pics?.explicit && { explicit: true }, claim = (file: string) => files.claim(file, me, c.id)
     return put(c, me, members, body, !pics ? null : tx(db, () => (pics.files.length > 1 ? stacked(pics.files.map(file => ({ file, ...mark })), claim) : { ...claim(pics.files[0]), ...mark })))
   }
+  hub.bring = (id, m) => {
+    const c = db.prepare('SELECT * FROM conversations WHERE id = ?').get(id) as any
+    return c ? put(c, m.userId ?? elsewhere(db), memberIds(db, id), m.body, m.attachment, m.replyTo, m.outside) : null
+  }
   /** Tells those who may not be looking: a line under the bell for pings and invitations, and a notification for pings and private messages. */
   function tell(c: any, m: Message, from: User) {
-    const go = c.desk_id ? `desk:${c.desk_id}` : `chat:${c.id}`, a = m.attachment, thing = a && a.kind in NOUN ? (a as { kind: JointKind; title: string }) : null
+    const go = `chat:${c.id}`, a = m.attachment, thing = a && a.kind in NOUN ? (a as { kind: JointKind; title: string }) : null
     const text = inWords(m.body).slice(0, 200) || (a ? `Sent ${thing ? `an invitation: ${thing.title}` : a.kind === 'poll' ? 'a poll' : a.kind === 'stack' ? `${a.items.length} ${a.items.some(i => i.kind === 'video') ? 'pictures and videos' : 'pictures'}` : a.kind === 'gif' ? 'a GIF' : a.kind === 'video' ? 'a video' : a.kind === 'sticker' ? 'a sticker' : a.kind === 'tour' ? `an invitation to a tour: ${a.title}` : 'a picture'}` : '')
-    const what = c.type === 'dm' ? '' : c.desk_id ? (db.prepare('SELECT name FROM desks WHERE id = ?').get(c.desk_id) as any)?.name ?? '' : c.name
+    const said = from.username === ELSEWHERE && m.outside ? `${onDiscord(m.outside)}: ${text}` : text, what = c.type === 'dm' ? '' : c.name
     for (const { id, muted } of db.prepare('SELECT user_id id, muted FROM members WHERE conversation_id = ?1 AND user_id != ?2 AND user_id NOT IN (SELECT user_id FROM barred WHERE other = ?2)').all(c.id, from.id) as any[]) {
       if (MUTED[muted] === 'all') continue
-      if (m.mentions.includes(id)) hub.notify([id], { key: `chat:${c.id}`, kind: 'ping', by: from.id, what, text, go })
+      if (m.mentions.includes(id)) hub.notify([id], { key: `chat:${c.id}`, kind: 'ping', by: from.id, what, text: said, go })
       else {
         if (thing) hub.notify([id], { key: `invite:${thing.kind}:${(thing as any)[thing.kind]}`, kind: 'invite', by: from.id, what: thing.title, text: NOUN[thing.kind].replace(/^./, l => l.toUpperCase()), go }, false)
         if (c.type === 'dm' && MUTED[muted] === 'no') hub.push([id], { title: from.displayName, body: text, tag: `chat:${c.id}`, go, ...(from.avatar && { icon: from.avatar }) })
@@ -353,18 +372,26 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     return { c, row, members, tell }
   }
   r.patch('/conversations/:id/messages/:message', (req, res) => {
-    const { c, row, members, tell } = changing(req), me = req.user.id
+    const { c, row, members } = changing(req), me = req.user.id
     if (row.user_id !== me) throw new HttpError(403, 'You can only edit your own messages.')
+    if (row.outside) throw new HttpError(400, 'You wrote this on Discord. Edit it there, and it changes here too.')
     const { body } = parse(z.object({ body: words }), req.body)
     if (!body && !row.attachment) throw new HttpError(400, 'Write something, or delete the message instead.')
     limitMessages(String(me))
-    if (body !== row.body) {
-      const to = pings(c, body, me, members, !!row.everyone)
-      db.prepare('UPDATE messages SET body = ?, mentions = ?, everyone = ?, edited = ? WHERE id = ?').run(body, to.ids, to.everyone, Date.now(), row.id)
-      tell()
-    }
+    if (body !== row.body) hub.rewrote(reword(c, row, members, body))
     res.status(204).end()
   })
+  function reword(c: any, row: any, members: number[], body: string) {
+    const to = pings(c, body, row.user_id, members, !!row.everyone)
+    db.prepare('UPDATE messages SET body = ?, mentions = ?, everyone = ?, edited = ? WHERE id = ?').run(body, to.ids, to.everyone, Date.now(), row.id)
+    const [message] = toMessages(db, [messageIn(c.id, row.id)])
+    hub.send(members, { t: 'message-changed', message })
+    return message
+  }
+  hub.rewrite = (id, body) => {
+    const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(id) as any
+    if (row && row.body !== body) reword(db.prepare('SELECT * FROM conversations WHERE id = ?').get(row.conversation_id), row, memberIds(db, row.conversation_id), body)
+  }
   // PUT pins it for everyone in the chat, DELETE takes it down.
   r.all('/conversations/:id/messages/:message/pin', (req, res, next) => {
     if (req.method !== 'PUT' && req.method !== 'DELETE') return next()
@@ -394,10 +421,12 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
   // Words, or everything of a kind. Newest first.
   r.get('/conversations/:id/find', (req, res) => {
     const c = membership(idOf(req.params.id), req.user.id)
-    const { q, what, before } = parse(z.object({ q: z.string().trim().max(100).default(''), what: z.enum(['all', 'media', 'links']).default('all'), before: z.coerce.number().int().positive().default(Number.MAX_SAFE_INTEGER) }), req.query)
+    const { q, what, before } = parse(z.object({ q: z.string().trim().max(100).default(''), what: z.enum(['all', 'media', 'links', 'pictures', 'videos', 'gifs']).default('all'), before: z.coerce.number().int().positive().default(Number.MAX_SAFE_INTEGER) }), req.query)
     if (!q && what === 'all') return void res.json([])
     limitFinds(String(req.user.id))
-    const kind = { all: '1', media: "json_extract(attachment, '$.kind') IN ('image', 'video', 'gif', 'art', 'stack')", links: "(body LIKE '%http://%' OR body LIKE '%https://%')" }[what]
+    const kind = { all: '1', media: "json_extract(attachment, '$.kind') IN ('image', 'video', 'gif', 'art', 'stack')", links: "(body LIKE '%http://%' OR body LIKE '%https://%')", pictures: "json_extract(attachment, '$.kind') IN ('image', 'art', 'stack')", gifs: "json_extract(attachment, '$.kind') = 'gif'",
+      // Also among several, and works from sites that move. Quotes inside of titles are escaped, so these only find real fields.
+      videos: "json_extract(attachment, '$.kind') IN ('video', 'art', 'stack') AND (attachment LIKE '%\"kind\":\"video\"%' OR attachment LIKE '%\"video\":\"http%')" }[what]
     const word = q ? "(holds(body, ?3) OR holds(json_extract(attachment, '$.title'), ?3) OR holds(json_extract(attachment, '$.options'), ?3))" : '?3 = ?3'
     res.json(toMessages(db, db.prepare(`SELECT * FROM messages WHERE conversation_id = ?1 AND id < ?2 AND ${kind} AND ${word} ORDER BY id DESC LIMIT 40`).all(c.id, before, fold(q))))
   })
@@ -406,15 +435,20 @@ export function social(db: DB, hub: Hub, files: { claim: (file: string, userId: 
     const c = membership(id, me), row = messageIn(c.id, message)
     if (!row) return
     if (row.user_id !== me && (c.type === 'dm' || ownerOf(c) !== me)) throw new HttpError(403, 'You can only delete your own messages.')
+    erase(row)
+  }
+  hub.erase = id => { const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(id); if (row) erase(row) }
+  function erase(row: any) {
+    hub.erasing(row.id)
     tx(db, () => {
       db.prepare('DELETE FROM messages WHERE id = ?').run(row.id)
       db.prepare('UPDATE messages SET reply_to = NULL WHERE reply_to = ?').run(row.id)
     })
     const a = row.attachment && JSON.parse(row.attachment) as Attachment
     for (const f of filesOf(a)) files.release(f)
-    hub.send(memberIds(db, c.id), { t: 'message-gone', conversationId: c.id, messageId: row.id })
+    hub.send(memberIds(db, row.conversation_id), { t: 'message-gone', conversationId: row.conversation_id, messageId: row.id })
     // The bell shouldn't keep what it said.
-    for (const id of JSON.parse(row.mentions ?? '[]')) hub.unnotify(id, `chat:${c.id}`)
+    for (const id of JSON.parse(row.mentions ?? '[]')) hub.unnotify(id, `chat:${row.conversation_id}`)
   }
   r.delete('/conversations/:id/messages/:message', (req, res) => { hub.unsay(idOf(req.params.id), idOf(req.params.message), req.user.id); res.status(204).end() })
   // PUT adds a reaction, DELETE takes it back.

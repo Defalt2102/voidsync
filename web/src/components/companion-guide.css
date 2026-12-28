@@ -34,8 +34,8 @@
 @keyframes carry { 0%, 12% { transform: none; opacity: 1 } 52% { transform: translate(-215px, 42px) rotate(-7deg); opacity: 1 } 60% { transform: translate(-215px, 42px) scale(.3); opacity: 0 } 92% { transform: none; opacity: 0 } 100% { opacity: 1 } }
 @keyframes page { 0%, 35%, 100% { border-color: var(--line) } 48%, 70% { border-color: var(--accent) } }
 @keyframes piece { 0%, 56% { color: var(--dim); transform: none } 66%, 90% { color: var(--accent); transform: scale(1.35) } }
-.finished { display: grid; justify-items: center; gap: 16px; text-align: center; padding: 14px 6px 12px }
-.finished h2 { padding: 0; margin: 0 }
-.finished .tick { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); animation: tick .7s var(--spring); box-shadow: 0 0 60px -8px var(--accent) }
+.guide-done { display: grid; justify-items: center; gap: 16px; text-align: center; padding: 14px 6px 12px }
+.guide-done h2 { padding: 0; margin: 0 }
+.guide-done .tick { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); animation: tick .7s var(--spring); box-shadow: 0 0 60px -8px var(--accent) }
 @keyframes tick { from { transform: scale(0) rotate(-90deg) } }
 @media (prefers-reduced-motion: reduce) { .scene *, .waiting i { animation: none } .scene .file { transform: translate(-150px, 42px) } }

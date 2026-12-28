@@ -2,6 +2,7 @@
  * The right-click menu. Whatever was clicked offers its actions while the event travels up,
  * so a picture in a block shows the picture's actions first and the block's below.
  */
+import { knob } from './knobs.ts'
 import { fromSite } from './star.ts'
 import { create } from 'zustand'
 import type { SyntheticEvent } from 'react'
@@ -20,7 +21,7 @@ import { useCompanion } from './companion.ts'
 import { complete } from './details.ts'
 import { openInside, openWindow } from './inside.ts'
 import { wearing } from './background.ts'
-import { canCopyPictures, copyPicture, copyText, picture, savePicture } from './save.ts'
+import { canCopyPictures, copyPicture, copyText, picture, saveArt } from './save.ts'
 
 export interface Item { label: string; icon?: LucideIcon; run?: () => unknown; more?: Item[]; danger?: boolean }
 export type Section = (Item | false | undefined | null)[]
@@ -44,7 +45,7 @@ export const windowItem = (url: string): Item => ({ label: 'Open the original in
 
 export function shareItem(what: { body?: string; attachment?: Outgoing }): Item | null {
   const { conversations, friends } = useSocial.getState(), me = useSession.getState().me!.id
-  const chats = recent(conversations).filter(c => writable(c, me, friends)).slice(0, 9)
+  const chats = recent(conversations).filter(c => writable(c, me, friends)).slice(0, knob('recent-chats'))
   return chats.length ? { label: 'Send to a chat', icon: Forward, more: chats.map(c => ({ label: titleOf(c, me), run: doing(() => sendMessage(c.id, what.body ?? '', what.attachment), `Sent to ${titleOf(c, me)}.`) })) } : null
 }
 export function followItem(source: FollowSource, value: string, label: string): Item | null {
@@ -74,8 +75,8 @@ export function artItems(art: Art, open?: () => void): Section[] {
       saveItem(art),
       folderItem([art]),
       art.source !== 'own' && shareItem({ attachment: { art } }), art.source !== 'own' && followItem(art.source, art.artistKey, art.artist)],
-    [film && { label: 'Download video', icon: FolderDown, run: doing(() => complete(art).then(a => savePicture(a.video!, nameOf(a)))) },
-      reachable && !art.video && { label: 'Download picture', icon: FolderDown, run: doing(() => complete(art).then(a => savePicture(a.full, nameOf(a)))) },
+    [film && { label: 'Download video', icon: FolderDown, run: doing(() => complete(art).then(a => saveArt(a, a.video!, nameOf(a)))) },
+      reachable && !art.video && { label: 'Download picture', icon: FolderDown, run: doing(() => complete(art).then(a => saveArt(a, a.full, nameOf(a)))) },
       reachable && canCopyPictures() && { label: 'Copy picture', icon: Images, run: doing(() => complete(art).then(a => copyPicture(a.full)), 'Picture copied.') },
       reachable && !art.video && !matchMedia(PHONE).matches && { label: 'Use as background', icon: Wallpaper, run: () => wearing(complete(art).then(a => picture(a.full))) },
       !!art.url && copyItem('Copy link', art.url), !!art.url && windowItem(art.url)],

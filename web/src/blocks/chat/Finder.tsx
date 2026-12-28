@@ -1,7 +1,7 @@
 /** Finds words in a chat, and shows every picture, video and link shared there. */
 import { useEffect, useRef, useState } from 'react'
 import { Film, Search, X } from 'lucide-react'
-import type { Attachment, Message, User } from '../../../../shared/types.ts'
+import { onDiscord, type Attachment, type Message, type User } from '../../../../shared/types.ts'
 import { IconButton } from '../../components/ui.tsx'
 import { errorText } from '../../lib/api.ts'
 import { useThumb } from '../../lib/thumb.ts'
@@ -42,7 +42,7 @@ export function Finder({ chatId, people, onJump, onClose }: { chatId: number; pe
           : !found.items.length && !found.busy ? <p className="dim note">{q.trim() ? 'Nothing found.' : what === 'media' ? 'No pictures or videos yet.' : 'No links yet.'}</p> : null}
         <div className={what === 'media' ? 'media-grid' : ''}>
           {found.items.map(m => (what === 'media' && m.attachment ? (m.attachment.kind === 'stack' ? m.attachment.items : [m.attachment as Shown]).map((a, i) => <Tile key={`${m.id}-${i}`} a={a} mine={m.userId === me} onOpen={() => onJump(m.id)} />)
-            : <button type="button" key={m.id} className="hit" onClick={() => onJump(m.id)}><b>{m.userId === me ? 'You' : people.get(m.userId)?.displayName ?? 'Former member'}</b><time>{relative(m.createdAt, now)}</time>
+            : <button type="button" key={m.id} className="hit" onClick={() => onJump(m.id)}><b>{m.outside ? onDiscord(m.outside) : m.userId === me ? 'You' : people.get(m.userId)?.displayName ?? 'Former member'}</b><time>{relative(m.createdAt, now)}</time>
               <span>{what === 'links' ? m.body.match(/https?:\/\/\S+/)?.[0] : inWords(m.body) || (m.attachment && 'title' in m.attachment && m.attachment.title) || gist(m)}</span></button>))}
         </div>
       </div>
@@ -51,7 +51,7 @@ export function Finder({ chatId, people, onJump, onClose }: { chatId: number; pe
 }
 type Shown = Extract<Attachment, { kind: 'image' | 'video' | 'gif' | 'art' }>
 function Tile({ a, mine, onOpen }: { a: Shown; mine: boolean; onOpen: () => void }) {
-  const small = (a.kind !== 'video' && a.kind !== 'art' && a.thumb) || a.src, { ref, src, failed, onError } = useThumb(small, 140), open = useSession(s => !!s.me?.explicit)
+  const small = (a.kind !== 'video' && a.kind !== 'art' && a.thumb) || a.src, { ref, src, failed, onError } = useThumb(small, 140, true), open = useSession(s => !!s.me?.explicit)
   const veil = 'explicit' in a && a.explicit && !open && !mine
   return (
     <button type="button" className={`tile ${veil ? 'blurred' : ''}`} aria-label={`Go to ${veil ? 'an explicit picture' : a.title || 'this picture'}`} title={veil ? 'Explicit' : a.title || undefined} onClick={onOpen}>

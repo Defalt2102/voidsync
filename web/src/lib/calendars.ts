@@ -1,14 +1,12 @@
 /** Calendars from Google, Apple and Outlook, kept up to date while a block shows them or a reminder needs them. */
 import { useEffect } from 'react'
 import { create } from 'zustand'
-import type { CalKind } from '../../../shared/calendars.ts'
 import { onReconnect } from './live.ts'
 import { happenings, readCalendar, type Calendar, type Happening } from './ical.ts'
 
 /** One calendar in a block's settings. The address stays with whoever entered it: `cals` is in OWN, shared/own.ts. */
 export interface Cal { url: string; name: string; hue: number }
 export interface Event extends Happening { hue: number; cal: string }
-export const CALS: CalKind[] = ['gcal', 'applecal', 'outlookcal']
 export const calsOf = (config: Record<string, any>): Cal[] => (Array.isArray(config.cals) ? config.cals : []).filter((c: Cal) => typeof c?.url === 'string')
 
 const EVERY = 5 * 60_000

@@ -23,3 +23,9 @@
 .birthdays .mine { border-top: 1px solid var(--line); padding-top: 12px }
 .birthdays .no-companion { height: auto; white-space: normal; justify-content: flex-start; text-align: left; color: var(--dim); font-size: 13px; padding: 6px 8px; gap: 9px }
 .birthdays .no-companion svg { flex: none }
+.birthdays .entry { display: grid; gap: 8px; padding: 10px; border-radius: 12px; background: var(--raised) }
+.birthdays .entry .row { display: flex; flex-wrap: wrap; gap: 8px }
+.birthdays .entry select { flex: 1; min-width: 0 }
+.birthdays .entry small { color: var(--dim); font-size: 13px }
+.birthdays .add-one { align-self: flex-start }
+.birthdays article small { display: flex; align-items: center; gap: 5px }

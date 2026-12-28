@@ -3,12 +3,14 @@ import type { AddressInfo } from 'node:net'
 import { after, test } from 'node:test'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { emotes } from '../server/emotes.ts'
+import { gateway } from '../server/gateway.ts'
 import { inWords, isEmote, readEmote, written } from '../shared/emotes.ts'
 
 const discord = new WebSocketServer({ port: 0 }), sent: any[] = [], got: any[] = []
 let bot: WebSocket
 discord.on('connection', ws => { bot = ws; ws.on('message', m => { const x = JSON.parse(String(m)); got.push(x); if (x.op === 1) ws.send('{"op":11}') }); ws.send(JSON.stringify({ op: 10, d: { heartbeat_interval: 40 } })) })
-const e = emotes({ all: (x: any) => sent.push(x) } as any, 'token', `ws://localhost:${(discord.address() as AddressInfo).port}`)
+const e = gateway('token', { url: `ws://localhost:${(discord.address() as AddressInfo).port}` })
+emotes({ all: (x: any) => sent.push(x) } as any, e)
 after(() => { e.stop(); discord.close(); bot.terminate() })
 const until = async (what: () => unknown) => { for (let i = 0; i < 100 && !what(); i++) await new Promise(r => setTimeout(r, 10)); assert.ok(what()) }
 const say = (t: string, d: unknown) => bot.send(JSON.stringify({ op: 0, s: 7, t, d }))

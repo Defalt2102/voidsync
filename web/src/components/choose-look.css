@@ -1,0 +1,22 @@
+.choose-look { margin: auto; width: min(1120px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); padding: 30px 32px 32px; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); text-align: center; animation: profile-in .4s var(--spring) }
+.choose-look::backdrop { background: #06030cd9 }
+.choose-look .shut { position: absolute; top: 14px; right: 14px }
+.choose-look h2 { font: 400 27px/1.25 var(--display) }
+.choose-look > p { margin-top: 6px }
+.choose-look .both { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 22px; text-align: left }
+.choose-look article { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--raised) 55%, var(--surface)); transition: border-color .2s }
+.choose-look article:is(:hover, .now) { border-color: var(--accent) }
+.choose-look img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover }
+.choose-look .main { position: relative; border-radius: 11px; overflow: hidden; border: 1px solid var(--line); cursor: zoom-in }
+.choose-look .main i { position: absolute; right: 9px; top: 9px; padding: 7px; border-radius: 9px; background: #0c0716c9; color: #fff; display: grid; opacity: 0; transition: opacity .2s }
+.choose-look .main:is(:hover, :focus-visible) i { opacity: 1 }
+.choose-look .more { display: flex; align-items: center; gap: 8px }
+.choose-look .more button { width: 74px; border-radius: 7px; overflow: hidden; border: 2px solid transparent; opacity: .65; transition: opacity .2s }
+.choose-look .more button:is(:hover, [aria-pressed=true]) { opacity: 1 } .choose-look .more [aria-pressed=true] { border-color: var(--accent) }
+.choose-look .more span { margin-left: auto; font-size: 13px; color: var(--dim) }
+.choose-look h3 { font-size: 19px; font-weight: 650; margin-top: 4px }
+.choose-look article > p { flex: 1; line-height: 1.45 }
+.choose-look .closer { position: fixed; inset: 0; display: grid; place-items: center; padding: 22px; background: #06030cf2; cursor: zoom-out }
+.choose-look .closer img { width: min(100%, calc((100dvh - 44px) * 1.6)); border-radius: 12px }
+.showcase .shot { width: min(560px, 82vw); aspect-ratio: 16 / 10; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); box-shadow: var(--shadow) }
+@media (max-width: 860px) { .choose-look .both { grid-template-columns: 1fr } }

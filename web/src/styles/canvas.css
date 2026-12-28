@@ -36,9 +36,9 @@ body:is(.moving, .grabbed) iframe { pointer-events: none }
 .block-body { flex: 1; min-height: 0; position: relative; overflow: clip; content-visibility: auto }
 .block-settings { position: absolute; inset: 0; z-index: 6; background: var(--surface); display: flex; flex-direction: column }
 /* They slide in and out inside the block, which cuts them off. A tiny block grows for as long as they're open. The shadow fills the gap below while they swing past the top. */
-.block:has(.block-settings) { z-index: 9999 !important }
-.block:not(.pinned) .shell:has(.block-settings) { width: max(100%, 272px); height: max(100%, 272px) }
-.block-body:has(> .block-settings) { content-visibility: visible }
+.block[data-set] { z-index: 9999 !important }
+.block:not(.pinned) .shell[data-set] { width: max(100%, 272px); height: max(100%, 272px) }
+.block-body[data-set] { content-visibility: visible }
 .block-settings { box-shadow: 0 40px var(--surface) }
 .block-settings .scroll { flex: 1; height: auto }
 .block-settings footer { display: flex; justify-content: space-between; padding: 10px 14px; border-top: 1px solid var(--line) }
@@ -96,7 +96,7 @@ body:is(.moving, .grabbed) iframe { pointer-events: none }
 .holed::backdrop { pointer-events: none !important }
 /* Makes way for the panel at the side. */
 .pinned { translate: 0; transition: transform .6s var(--spring), width .45s var(--spring), height .45s var(--spring), translate .45s var(--ease) }
-@media (min-width: 1000px) { body:has(.side) .pinned.on-right { translate: -392px } }
+@media (min-width: 1000px) { html[data-side] .pinned.on-right { translate: -392px } }
 
 .empty { position: absolute; left: 50%; bottom: 158px; translate: -50%; width: max-content; max-width: 90vw; text-align: center; cursor: default; display: grid; gap: 12px; justify-items: center }
 .empty p { color: var(--dim); font-size: 16px; text-wrap: balance }

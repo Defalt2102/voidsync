@@ -15,7 +15,7 @@ export const newCode = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(
 export const idOf = (v: string) => parse(z.coerce.number().int().positive(), v)
 
 export type JointKind = (typeof JOINTS)[number]
-export const NOUN: Record<JointKind, string> = { list: 'checklist', room: 'watchroom', album: 'shared folder', drawing: 'drawing board', countdown: 'countdown', game: 'guessing game', desk: 'shared board', gallery: 'gallery', tier: 'tier list', duel: 'art duel' }
+export const NOUN: Record<JointKind, string> = { list: 'checklist', room: 'watchroom', album: 'shared folder', drawing: 'drawing board', countdown: 'countdown', game: 'guessing game', desk: 'shared board', gallery: 'gallery', tier: 'tier list' }
 export interface JointRow { id: number; name: string; code: string; owner_id: number | null; [column: string]: any }
 
 /** The one with this id, if this person is on it. */
@@ -55,9 +55,9 @@ export function joint<T extends Joint>(db: DB, hub: Hub, kind: JointKind, o: {
     else hub.send(people(id), o.event(whole))
     return whole
   }
-  const free = (row: JointRow) => { if (o.bound?.(row)) throw new HttpError(400, `This ${noun} belongs to a shared board.`); return row }
+  const free = (row: JointRow) => { if (o.bound?.(row)) throw new HttpError(400, `This ${noun} belongs to ${kind === 'desk' ? 'a group chat, which decides who’s on it' : 'a shared board'}.`); return row }
   function room(userId: number) {
-    if ((db.prepare(`SELECT count(*) n FROM ${kind}_members WHERE user_id = ?`).get(userId) as any).n >= MAX_MINE) throw new HttpError(400, `You have ${MAX_MINE} ${noun}s. Leave one first.`)
+    if ((db.prepare(`SELECT count(*) n FROM ${kind}_members${kind === 'desk' ? ' JOIN desks ON id = desk_id AND chat_id IS NULL' : ''} WHERE user_id = ?`).get(userId) as any).n >= MAX_MINE) throw new HttpError(400, `You have ${MAX_MINE} ${noun}s. Leave one first.`)
   }
   const enter = (id: number, userId: number) => db.prepare(`INSERT INTO ${kind}_members VALUES (?, ?)`).run(id, userId)
   /** Puts someone on it, if they aren't already. */

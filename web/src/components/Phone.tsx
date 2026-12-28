@@ -11,7 +11,7 @@ import { openMenu } from '../lib/menu.ts'
 import { addBoard, allBoards, PHONE, removeBoard, renameBoard, switchBoard, useBoard } from '../state/board.ts'
 import { useUnread } from '../state/social.ts'
 import { useUI } from '../state/ui.ts'
-import { News, SharedList } from './Shared.tsx'
+import { SharedList } from './Shared.tsx'
 import { Boundary } from './Boundary.tsx'
 import { IconButton } from './ui.tsx'
 
@@ -79,7 +79,7 @@ export function Phone() {
     <Strip />
     {places && <Places />}{chat && <Chat />}
     <nav className="phone-nav" aria-label="Places">
-      <button type="button" aria-expanded={places} onClick={() => useUI.setState({ places: !places, chat: null, voidOpen: false })}><LayoutDashboard size={21} /><News /><span>{name}</span></button>
+      <button type="button" aria-expanded={places} onClick={() => useUI.setState({ places: !places, chat: null, voidOpen: false })}><LayoutDashboard size={21} /><span>{name}</span></button>
       <i />
       <button type="button" aria-expanded={chat} aria-label={unread ? `Chats, ${unread} new` : 'Chats'} onClick={() => useUI.setState({ chat: chat ? null : { open: last.current }, places: false, voidOpen: false })}><MessageCircle size={21} />{unread > 0 && <b className="badge">{unread > 99 ? '99+' : unread}</b>}<span>Chats</span></button>
     </nav>

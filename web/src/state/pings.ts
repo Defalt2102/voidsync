@@ -1,4 +1,5 @@
 /** Messages and pings: a sound, and for pings a notification of the computer, also while another tab or program is in front. */
+import { knob } from '../lib/knobs.ts'
 import { create } from 'zustand'
 import type { Conversation, Message, User } from '../../../shared/types.ts'
 import { inWords } from '../../../shared/emotes.ts'
@@ -63,9 +64,8 @@ let holding = false
 /** Someone who left the page open and went away should hear of things on their phone. */
 let active = Date.now()
 for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(type, () => { active = Date.now() }, { capture: true, passive: true })
-const AWAY = 5 * 60_000
 function mark() {
-  announceHere(here() && Date.now() - active < AWAY)
+  announceHere(here() && Date.now() - active < knob('away-after'))
   if (!here()) { leave?.(); leave = null }
   else if (!holding && navigator.locks) {
     holding = true

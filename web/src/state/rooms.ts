@@ -81,7 +81,7 @@ export const roomsLoaded = async () => { needRooms(); await loading; return Obje
 
 /** Goes to the block showing this room, or adds one. */
 export function openRoom(id: number) {
-  const room = useRooms.getState().rooms[id], type = room?.radio ? 'radio' : 'room', b = seek(b => b.type === type && (b.config.room === id || (!!room?.desk && !b.config.room && b.board === `desk:${room.desk}`)))
+  const room = useRooms.getState().rooms[id], type = room?.radio ? 'radio' : 'room', b = seek(b => b.type === type && !b.config.solo && (b.config.room === id || (!!room?.desk && !b.config.room && b.board === `desk:${room.desk}`)))
   if (b) flyTo(b)
   else if (!room?.desk) addBlock(type, { room: id })
 }

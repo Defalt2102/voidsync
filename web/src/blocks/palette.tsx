@@ -7,6 +7,7 @@ import { fromHex, FORMATS, inkOn, shades, toLch, vivid, write, type Format, type
 import { copyItem, offer, openMenu, openOne, shareItem } from '../lib/menu.ts'
 import { fetchSource, type Source } from '../lib/pictures.ts'
 import { copyText, save } from '../lib/save.ts'
+import { mustDraw } from '../lib/honest.ts'
 import { errorText } from '../lib/api.ts'
 import { Segmented } from '../components/ui.tsx'
 import { change, useBoard } from '../state/board.ts'
@@ -18,6 +19,7 @@ import './palette.css'
 
 /** A small copy to show, and the colours. Drawn small first, as that's quick and evens out noise. */
 async function read(s: Source): Promise<{ src: string; shades: Shade[]; ratio: number }> {
+  mustDraw()
   const got = await fetchSource(s)
   if ('src' in got) throw new Error('That website doesn’t let others read its pictures. Save the picture first, then drop the file.')
   if (got.video) { URL.revokeObjectURL(got.preview); throw new Error('This works with pictures only.') }

@@ -11,7 +11,7 @@ import './art-video.css'
 /** Kept while the page is open, so the next one is as loud. */
 let volume = 0.7, muted = false
 export function ArtVideo({ art }: { art: Art }) {
-  const url = art.video!, companion = useCompanion(s => s.version), poster = useRemoteImage(art.thumb)
+  const url = art.video!, companion = useCompanion(s => s.version), poster = useRemoteImage(art.thumb, true)
   const [n, setN] = useState(0), [src, setSrc] = useState<string | null>(null), [failed, setFailed] = useState(false), video = useRef<HTMLVideoElement>(null)
   useEffect(() => { setN(0); setFailed(false) }, [url, companion])
   useEffect(() => {

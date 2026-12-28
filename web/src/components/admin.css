@@ -1,13 +1,13 @@
-.admin-part { display: grid; gap: 12px }
+.admin-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px } .admin-part .row { flex-wrap: wrap }
 .admin-part + .admin-part { border-top: 1px solid var(--line); padding-top: 18px }
 .admin-part h3 { font-size: 15px; font-weight: 650 }
-.people { display: grid; gap: 14px; list-style: none; padding: 0; margin: 0 }
-.people li { display: grid; gap: 10px }
-.people .row { flex-wrap: wrap }
-.people .who { display: grid; min-width: 0; overflow-wrap: anywhere }
-.people small { color: var(--dim) }
-.people .locked .avatar { opacity: .45 }
-.people code { user-select: text; -webkit-user-select: text; font-size: 15px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px }
+.admin-people { display: grid; gap: 14px; list-style: none; padding: 0; margin: 0 }
+.admin-people li { display: grid; gap: 10px }
+.admin-people .row { flex-wrap: wrap }
+.admin-people .who { display: grid; min-width: 0; overflow-wrap: anywhere }
+.admin-people small { color: var(--dim) }
+.admin-people .locked .avatar { opacity: .45 }
+.admin-people code { user-select: text; -webkit-user-select: text; font-size: 15px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px }
 .admin-part ol { display: grid; gap: 8px; padding-left: 20px; list-style: decimal; font-size: 14.5px; line-height: 1.45 }
 .admin-part ol .link { overflow-wrap: anywhere }
 .admin-part form input { flex: 1; min-width: 0 }

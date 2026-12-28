@@ -16,6 +16,8 @@ import { called, useSocial } from '../../state/social.ts'
 import { Clock } from '../chat/When.tsx'
 import { Attachment, MediaActions } from '../chat/Attachment.tsx'
 import { Composer, type Handle } from '../chat/Composer.tsx'
+import { Named } from '../../components/flair/Named.tsx'
+import { useOver } from '../../lib/over.ts'
 import { linkify } from '../chat/Message.tsx'
 
 const none: RoomNote[] = [], former = { displayName: 'Former member', hue: 0, avatar: null }
@@ -23,7 +25,7 @@ const accepts = (e: DragEvent) => ['Files', ART, PIC].some(t => e.dataTransfer.t
 
 export function Talk({ room, apart, onApart, onClose }: { room: Room; /** In its own window. */ apart?: boolean; onApart: () => void; onClose: () => void }) {
   const talk = useNotes(s => s[room.id]), me = useSession(s => s.me!.id), notes = talk?.notes ?? none, last = notes.at(-1)?.id
-  const list = useRef<HTMLDivElement>(null), stick = useRef(true), composer = useRef<Handle>(null), [over, setOver] = useState(false)
+  const list = useRef<HTMLDivElement>(null), stick = useRef(true), composer = useRef<Handle>(null), { over, set: setOver, left } = useOver()
   useLayoutEffect(() => { if (stick.current) list.current!.scrollTop = list.current!.scrollHeight }, [last, notes.length])
   useEffect(() => { seeNotes(room.id) }, [last, room.id])
   useEffect(() => {
@@ -32,8 +34,8 @@ export function Talk({ room, apart, onApart, onClose }: { room: Room; /** In its
     return () => ro.disconnect()
   }, [])
   return (
-    <aside className={`talk ${apart ? 'apart' : ''}`} aria-label="Room chat" onDragOver={e => { if (accepts(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true) } }}
-      onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) }} onDrop={e => { setOver(false); if (accepts(e)) { e.preventDefault(); composer.current?.drop(e.dataTransfer) } }}>
+    <aside className={`talk ${apart ? 'apart' : ''}`} aria-label="Room chat" onDragOver={e => { if (accepts(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(e) } }}
+      onDragLeave={left} onDrop={e => { setOver(false); if (accepts(e)) { e.preventDefault(); composer.current?.drop(e.dataTransfer) } }}>
       {over && <div className="drop-here">Drop to share</div>}
       <header><b>{apart ? room.name : 'Room chat'}</b><span className="grow" />
         {apart ? <IconButton label="Back into the watchroom" onClick={onApart}><PictureInPicture2 size={16} /></IconButton> : <>
@@ -75,7 +77,7 @@ export function Passing({ room }: { room: Room }) {
   const [since] = useState(() => notes.at(-1)?.id ?? 0), [, look] = useState(0)
   const now = notes.filter(n => n.id > since && n.userId !== me && Date.now() - n.createdAt < 8000 && !blocked.some(b => b.id === n.userId)).slice(-3)
   useEffect(() => { if (!now.length) return; const t = setTimeout(() => look(n => n + 1), 1000); return () => clearTimeout(t) })
-  return <div className="passing" aria-hidden>{now.map(n => { const who = room.members.find(m => m.id === n.userId) ?? people?.[n.userId]; return who && <p key={n.id}><Avatar user={who} size={20} /><b>{called(who)}</b><span>{n.body ? linkify(n.body, [], 0) : n.attachment?.kind === 'gif' ? 'sent a GIF' : n.attachment?.kind === 'video' ? 'sent a video' : 'sent a picture'}</span></p> })}</div>
+  return <div className="passing" aria-hidden>{now.map(n => { const who = room.members.find(m => m.id === n.userId) ?? people?.[n.userId]; return who && <p key={n.id}><Avatar user={who} size={20} /><b><Named user={who} name={called(who)} /></b><span>{n.body ? linkify(n.body, [], 0) : n.attachment?.kind === 'gif' ? 'sent a GIF' : n.attachment?.kind === 'video' ? 'sent a video' : 'sent a picture'}</span></p> })}</div>
 }
 
 /** A small window that stays above others where the browser can do that. Has to come from a click. */

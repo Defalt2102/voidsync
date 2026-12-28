@@ -9,6 +9,7 @@
 .cutter.fixed canvas { cursor: default }
 /* The circle others will see. */
 .cutter > i { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 200px color-mix(in srgb, var(--void) 68%, transparent), inset 0 0 0 2px #fff9; pointer-events: none }
+.cutter.square > i { border-radius: 32% }
 .tune input { flex: 1; min-width: 0; accent-color: var(--accent) }
 .tune { gap: 4px }
 .crop footer { display: flex; justify-content: flex-end; gap: 8px }

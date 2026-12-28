@@ -1,7 +1,7 @@
 /** Pictures: yours alone on your own boards, everyone's on a shared one. Anything that is one can be dropped, pasted or picked. */
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
-import { ArrowLeft, ArrowRight, BringToFront, ChevronLeft, ChevronRight, ExternalLink, EyeOff, FolderDown, ImagePlus, Images, LayoutGrid, Maximize, Maximize2, Move, Play, RotateCcw, SendToBack, Trash2, X } from 'lucide-react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { motion } from 'motion/react'
+import { ArrowLeft, ArrowRight, BringToFront, ChevronLeft, ChevronRight, ExternalLink, EyeOff, FolderDown, ImagePlus, Images, LayoutGrid, Maximize, Maximize2, Move, Play, RotateCcw, ScanSearch, SendToBack, Trash2, X } from 'lucide-react'
 import type { Gallery, Pic } from '../../../shared/types.ts'
 import { SaveButton } from '../components/SaveButton.tsx'
 import { IconButton, Segmented, spring } from '../components/ui.tsx'
@@ -13,15 +13,18 @@ import { useOverlay } from '../lib/overlay.ts'
 import { maybePictures, type Source } from '../lib/pictures.ts'
 import { starOf } from '../lib/star.ts'
 import { useRemoteImage } from '../lib/remoteImage.ts'
-import { canCopyPictures, copyPicture, savePicture } from '../lib/save.ts'
+import { closer } from '../lib/closer.ts'
+import { useWhole } from '../lib/whole.ts'
+import { canCopyPictures, copyPicture, picture, keepFile } from '../lib/save.ts'
 import { deskId } from '../state/desks.ts'
 import { everything } from '../state/board.ts'
 import { addPictures, bindGallery, changePic, galleries, galleryOf, movePic, placePics, removePic, useComing } from '../state/galleries.ts'
 import { useSession } from '../state/session.ts'
 import { called } from '../state/social.ts'
-import { toast } from '../state/ui.ts'
+import { toast, useUI } from '../state/ui.ts'
 import { missing } from '../lib/pinboard.ts'
 import { Free, type Tools } from './gallery/Free.tsx'
+import { Rows } from './gallery/Rows.tsx'
 import { PicStar, Tile } from './gallery/Tile.tsx'
 import type { BlockProps } from './registry.ts'
 import './gallery.css'
@@ -83,7 +86,7 @@ function Wall({ it, size, free, onLayout }: { it: Gallery; size?: string; free: 
   /** Freely, they start out where they are now. */
   function change(layout: 'rows' | 'free') { if (layout === 'free') placePics(it.id, missing(it.pics, box.current!.offsetWidth - 16, HEIGHTS[size as 's'] ?? HEIGHTS.m), false); onLayout(layout) }
   const hidden = (p: Pic) => !!p.explicit && !me.explicit && p.by !== me.id && !bare.has(p.id)
-  const items = [...it.pics.map(p => ({ pos: p.pos, id: p.id, pic: p as Pic | null, c: null as (typeof waiting)[number] | null })), ...waiting.filter(c => !it.pics.some(p => p.id === c.id)).map(c => ({ pos: c.pos, id: c.id, pic: null, c }))].sort((a, b) => a.pos - b.pos)
+  const there = new Set(waiting.length ? it.pics.map(p => p.id) : []), items = [...it.pics.map(p => ({ pos: p.pos, id: p.id, pic: p as Pic | null, c: null as (typeof waiting)[number] | null })), ...waiting.filter(c => !there.has(c.id)).map(c => ({ pos: c.pos, id: c.id, pic: null, c }))].sort((a, b) => a.pos - b.pos)
   function overTile(e: DragEvent, id: string) {
     if (lifted.now ? lifted.now.gallery !== it.id : !maybePictures(e.dataTransfer.types)) return
     e.preventDefault()
@@ -95,7 +98,7 @@ function Wall({ it, size, free, onLayout }: { it: Gallery; size?: string; free: 
     return [
       [{ label: 'View picture', icon: Maximize2, run: () => setOpen(p.id) }, p.art && { label: p.art.video ? 'Play the video' : 'Show the artwork', icon: p.art.video ? Play : Images, run: openOne(p.art) }],
       star ? [saveItem(star), folderItem([star])] : [],
-      [{ label: 'Download picture', icon: FolderDown, run: () => say(savePicture(p.src, p.title || 'Picture')) }, canCopyPictures() && { label: 'Copy picture', icon: Images, run: () => say(copyPicture(p.src), 'Picture copied.') }, !!p.link && copyItem('Copy link', p.link), !!p.link && windowItem(p.link)],
+      [{ label: 'Download picture', icon: FolderDown, run: () => say(keepFile(p)) }, canCopyPictures() && { label: 'Copy picture', icon: Images, run: () => say(copyPicture(p.src), 'Picture copied.') }, { label: 'Find its source', icon: ScanSearch, run: () => useUI.setState({ source: picture(p.src) }) }, !!p.link && copyItem('Copy link', p.link), !!p.link && windowItem(p.link)],
       free && a ? [{ label: 'Bring to front', icon: BringToFront, run: () => placePics(it.id, { [p.id]: { ...a, z: Math.max(...zs) + 1 } }) }, { label: 'Send to back', icon: SendToBack, run: () => placePics(it.id, { [p.id]: { ...a, z: Math.min(...zs) - 1 } }) }, a.r !== 0 && { label: 'Straighten', icon: RotateCcw, run: () => placePics(it.id, { [p.id]: { ...a, r: 0 } }) }] : [],
       [!free && i > 0 && { label: 'Move earlier', icon: ArrowLeft, run: () => movePic(it.id, p.id, at[i - 1].id) }, !free && i < at.length - 1 && { label: 'Move later', icon: ArrowRight, run: () => movePic(it.id, p.id, at[i + 2]?.id) },
         { label: p.explicit ? 'Not explicit' : 'Mark as explicit', icon: EyeOff, run: () => changePic(it.id, p.id, { explicit: !p.explicit }) }, { label: 'Remove picture', icon: Trash2, danger: true, run: () => removePic(it.id, p) }],
@@ -110,19 +113,14 @@ function Wall({ it, size, free, onLayout }: { it: Gallery; size?: string; free: 
         <Pick className="icon-btn" label="Add pictures" onFiles={f => add(f)}><ImagePlus size={17} /></Pick></header>
       {free && items.length > 0 ? <Free it={it} waiting={waiting} tools={tools} hidden={hidden} menu={menu} onOpen={setOpen} onReveal={id => setBare(new Set([...bare, id]))} /> : <div className="scroll" ref={box}>
         {!items.length && <div className="pad"><Pick className="first" onFiles={f => add(f)}><ImagePlus size={30} /><b>Drop pictures here</b><small>From your computer, a block, a chat or another website. Or click to choose.</small></Pick></div>}
-        <ul className="pics" style={{ '--tall': `${HEIGHTS[size as 's'] ?? HEIGHTS.m}px` } as CSSProperties}><AnimatePresence initial={false}>
-          {items.map(({ id, pic: p, c }) => {
-            const ratio = Math.min(3.2, Math.max(0.45, p ? p.w / p.h : c!.w / c!.h))
-            return (
-              <motion.li key={id} layout="position" style={{ '--ratio': ratio } as any} className={`${mark?.id === id && lifted.now?.id !== id ? (mark.after ? 'after' : 'before') : ''} ${p && hidden(p) ? 'covered' : ''}`} transition={spring}
-                initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6, transition: { duration: 0.16 } }} onDragOver={(e: any) => overTile(e, id)}>
-                {p ? <div draggable={!hidden(p)} onDragStart={e => { lifted.now = { gallery: it.id, id }; dragPic(e, p); e.dataTransfer.effectAllowed = 'all' }} onContextMenu={e => offer(e, ...menu(p))}>
-                  <Tile pic={p} it={it} hidden={hidden(p)} onOpen={() => (hidden(p) ? setBare(new Set([...bare, p.id])) : setOpen(p.id))} />
-                  <IconButton className="take" label="Remove picture" onClick={() => removePic(it.id, p)}><X size={15} /></IconButton><PicStar pic={p} hidden={hidden(p)} /></div>
-                  : <div className="coming">{c!.preview && <img src={c!.preview} alt="" />}<progress value={c!.part} aria-label="Adding a picture" /></div>}
-              </motion.li>)
-          })}
-        </AnimatePresence></ul>
+        {items.length > 0 && <Rows tall={HEIGHTS[size as 's'] ?? HEIGHTS.m} onOver={overTile} left={id => { const g = galleries.use.getState().all[it.id]; return !!g && !g.pics.some(p => p.id === id) }}
+          items={items.map(({ id, pic: p, c }) => ({
+            id, ratio: Math.min(3.2, Math.max(0.45, p ? p.w / p.h : c!.w / c!.h)), className: `${mark?.id === id && lifted.now?.id !== id ? (mark.after ? 'after' : 'before') : ''} ${p && hidden(p) ? 'covered' : ''}`,
+            draw: side => p ? <div draggable={!hidden(p)} onDragStart={e => { lifted.now = { gallery: it.id, id }; dragPic(e, p); e.dataTransfer.effectAllowed = 'all' }} onContextMenu={e => offer(e, ...menu(p))}>
+              <Tile pic={p} it={it} hidden={hidden(p)} side={side} onOpen={() => (hidden(p) ? setBare(new Set([...bare, p.id])) : setOpen(p.id))} />
+              <IconButton className="take" label="Remove picture" onClick={() => removePic(it.id, p)}><X size={15} /></IconButton><PicStar pic={p} hidden={hidden(p)} /></div>
+              : <div className="coming">{c!.preview && <img src={c!.preview} alt="" />}<progress value={c!.part} aria-label="Adding a picture" /></div>,
+          }))} />}
       </div>}
       {over && <div className="drop-here">Drop to add</div>}
       <Show it={it} id={open} hidden={hidden} menu={menu} onGo={setOpen} />
@@ -148,13 +146,13 @@ export function Show({ it, id, hidden, menu, onGo }: { it: Gallery; id: string |
           {p.art ? <button type="button" className="btn" onClick={() => { const { art } = p; close(); setTimeout(openOne(art!)) }}>{p.art.video ? <Play size={16} /> : <Images size={16} />}{p.art.video ? 'Play the video' : 'Show the artwork'}</button>
             : p.link && <a className="btn" href={p.link} target="_blank" rel="noreferrer"><ExternalLink size={16} />Where it’s from</a>}
           {star && <SaveButton art={star} labelled />}
-          <button type="button" className="btn" onClick={() => say(savePicture(p.src, p.title || 'Picture'))}><FolderDown size={16} />Download</button>
+          <button type="button" className="btn" onClick={() => say(keepFile(p))}><FolderDown size={16} />Download</button>
           <IconButton label="Remove picture" onClick={() => removePic(it.id, p)}><Trash2 size={17} /></IconButton></footer>
         <IconButton className="close" label="Close" onClick={close}><X size={20} /></IconButton></>}
     </dialog>
   )
 }
 function Big({ pic }: { pic: Pic }) {
-  const { src, onError } = useRemoteImage(pic.src)
-  return <motion.img src={src} onError={onError} alt={pic.title} referrerPolicy="no-referrer" style={{ aspectRatio: `${pic.w}/${pic.h}`, backgroundImage: pic.thumb && `url("${pic.thumb}")` }} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={spring} />
+  const { src, onError } = useRemoteImage(pic.src), [ready, setReady] = useState(false), whole = useWhole(pic.art?.video ? undefined : pic.art?.full ?? pic.src, ready)
+  return <motion.img src={whole ?? src} onClick={closer} onLoad={() => setReady(true)} onError={whole ? undefined : onError} alt={pic.title} referrerPolicy="no-referrer" style={{ aspectRatio: `${pic.w}/${pic.h}`, backgroundImage: pic.thumb && `url("${pic.thumb}")` }} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={spring} />
 }

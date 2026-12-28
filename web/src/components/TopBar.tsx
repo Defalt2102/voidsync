@@ -7,6 +7,7 @@ import { useUnread } from '../state/social.ts'
 import { useUI } from '../state/ui.ts'
 import { Avatar, IconButton, modes } from './ui.tsx'
 import { upTo99 } from '../lib/crowd.ts'
+import { ModeSwitch } from './ModeSwitch.tsx'
 import { RenewButton } from './Renew.tsx'
 import { offer } from '../lib/menu.ts'
 import type { Mode } from '../../../shared/types.ts'
@@ -18,7 +19,7 @@ export function TopBar() {
   const online = useUI(s => s.online)
   const unread = useUnread(), missed = useUnseen()
   const percent = useRef<HTMLSpanElement>(null)
-  useEffect(() => onCamera(() => { if (percent.current) percent.current.textContent = `${Math.round(camera.s * 100)}%` }), [])
+  useEffect(() => { let was = 0; return onCamera(() => { const now = Math.round(camera.s * 100); if (percent.current && now !== was) percent.current.textContent = `${was = now}%` }) }, [])
   const zoom = (f: number) => zoomAt(innerWidth / 2, innerHeight / 2, f)
   const toggle = (panel: 'follows' | 'profile' | 'admin' | 'bell') => useUI.setState(s => ({ panel: s.panel === panel ? null : panel, section: null }))
   return (
@@ -44,6 +45,7 @@ export function TopBar() {
         <IconButton label="Zoom out" onClick={() => zoom(1 / 1.2)}><Minus size={16} /></IconButton>
         <span className="percent" ref={percent} />
         <IconButton label="Zoom in" onClick={() => zoom(1.2)}><Plus size={16} /></IconButton>
+        <ModeSwitch />
       </div>
     </>
   )

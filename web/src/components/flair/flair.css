@@ -1,0 +1,71 @@
+/* Decorations around pictures (Deco.tsx) and frames around profiles (Frame.tsx). Only transform and opacity move. */
+.deco, .pframe { --main: oklch(var(--fl) var(--fc) var(--fh)); --light: oklch(calc(var(--fl) * .4 + .57) calc(var(--fc) * .55) var(--fh)); --deep: oklch(calc(var(--fl) * .55) calc(var(--fc) * .85) var(--fh)); --void: oklch(.17 calc(var(--fc) * .35) var(--fh)); pointer-events: none }
+.deco { position: absolute; z-index: 1; inset: -21.5%; display: block }
+.deco *:not(svg *) { position: absolute; inset: 0; display: block }
+.deco > svg { width: 100% !important; height: 100% !important; overflow: visible; margin: 0; rotate: none }
+.avatar.decked { isolation: isolate } .avatar.decked > i { z-index: 2 }
+.deco .t-main { fill: var(--main) } .deco .t-light { fill: var(--light) } .deco .t-deep { fill: var(--deep) }
+.deco .s-main { stop-color: var(--main) } .deco .s-light { stop-color: var(--light) } .deco .s-deep { stop-color: var(--deep) }
+@keyframes fr-turn { to { transform: rotate(1turn) } }
+
+/* Event horizon: one flat, turning disk. The picture hides its far half, and the near one only crosses the picture's lower edge. Its box is larger than what's drawn, as a mask cuts at the box. */
+.deco .hz-disks { inset: -20%; -webkit-mask: radial-gradient(closest-side, #0000 49.6%, #000 50.4%), linear-gradient(164deg, #0000 50%, #000 50.5%); mask: radial-gradient(closest-side, #0000 49.6%, #000 50.4%), linear-gradient(164deg, #0000 50%, #000 50.5%) }
+.deco .hz-tilt { inset: 13%; rotate: -16deg }
+.deco .hz-flat { scale: 1 .62 }
+.deco .hz-disk { border-radius: 50%; background: conic-gradient(var(--main), var(--light) 9%, var(--main) 20%, var(--deep) 36%, var(--main) 50%, var(--light) 60%, #fff 64%, var(--main) 74%, var(--deep) 88%, var(--main)); -webkit-mask: radial-gradient(closest-side, #0000 79%, #000a 81%, #000 86%, #0005 90%, #000 93%, #000a 97%, #0000); mask: radial-gradient(closest-side, #0000 79%, #000a 81%, #000 86%, #0005 90%, #000 93%, #000a 97%, #0000); animation: fr-turn 5s linear infinite }
+.deco .hz-ring { inset: 12.4%; border-radius: 50%; border: max(1px, .06em) solid var(--main); box-shadow: 0 0 .4em var(--main); animation: hz-glow 3s ease-in-out infinite alternate }
+@keyframes hz-glow { to { opacity: .45 } }
+
+/* Three moons on three paths. */
+.deco .mo-path { animation: fr-turn 7s linear infinite } .deco .mo-path.m1 { inset: 4%; animation-duration: 11s; animation-direction: reverse } .deco .mo-path.m2 { inset: 7.5%; animation-duration: 17s; animation-delay: -6s }
+.deco .mo-tail { border-radius: 50%; background: conic-gradient(#0000 52%, var(--deep) 74%, var(--light)); -webkit-mask: radial-gradient(closest-side, #0000 93.5%, #000 95%, #000 98.5%, #0000); mask: radial-gradient(closest-side, #0000 93.5%, #000 95%, #000 98.5%, #0000) }
+.deco .m1 .mo-tail { transform: scaleX(-1) }
+.deco .mo-moon { inset: -4% auto auto 50%; width: 15%; height: 15%; margin-left: -7.5%; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #fff, var(--light) 28%, var(--main) 58%, var(--deep)); box-shadow: 0 0 .28em var(--main) }
+.deco .m1 .mo-moon { width: 10%; height: 10%; margin-left: -5%; inset-block-start: -1.5% } .deco .m2 .mo-moon { width: 7.5%; height: 7.5%; margin-left: -3.75%; inset-block-start: 0 }
+
+/* Void flames: three different fires, each breathing at its own pace. */
+.d-flames > svg { transform-origin: 50% 78%; animation: fl-lick 1.9s ease-in-out infinite alternate }
+.d-flames > .fl-0 { opacity: .75 } .d-flames > .fl-1 { animation-duration: 1.35s; animation-delay: -.6s } .d-flames > .fl-2 { animation-duration: 1.05s; animation-delay: -.3s }
+@keyframes fl-lick { 0% { transform: skewX(-3deg) scaleY(.965) } 45% { opacity: .95 } 100% { transform: skewX(3.5deg) scaleY(1.06); opacity: .62 } }
+
+/* Shards: they hover, and light runs over them. */
+.d-shards > svg { animation: sh-hover 3.4s ease-in-out infinite alternate } .d-shards > .sh-b { animation-duration: 2.7s; animation-delay: -1.4s }
+@keyframes sh-hover { to { transform: scale(1.045) rotate(1.5deg) } }
+.d-shards > .sh-glint { animation: sh-glint 4.2s ease-in-out infinite }
+@keyframes sh-glint { 0%, 62%, 100% { opacity: 0 } 80% { opacity: .95 } }
+
+/* Voidling. */
+.d-voidling path, .d-voidling ellipse { fill: var(--void); stroke: var(--main); stroke-width: 1.6; stroke-linejoin: round }
+.d-voidling .in { fill: var(--main); stroke: none } .d-voidling .vo-tail path { fill: none; stroke: var(--main); stroke-width: 8.4; stroke-linecap: round }
+.d-voidling > .vo-tail { transform-origin: 61% 15%; animation: vo-sway 2.6s ease-in-out infinite alternate }
+@keyframes vo-sway { from { transform: rotate(-4deg) } to { transform: rotate(9deg) } }
+.d-voidling > .vo-body { transform-origin: 50% 19%; animation: vo-breathe 2.2s ease-in-out infinite alternate } @keyframes vo-breathe { to { transform: scale(1.03, .955) } }
+.d-voidling .vo-eyes ellipse { fill: var(--light); stroke: none } .d-voidling > .vo-eyes { transform-origin: 50% 10%; animation: vo-blink 5.2s infinite }
+@keyframes vo-blink { 0%, 43%, 47%, 90%, 94%, 97%, 100% { transform: none } 45%, 92%, 95.5% { transform: scaleY(.08) } }
+.d-voidling .vo-dust path { fill: var(--light); stroke: none } .d-voidling > .vo-dust { animation: vo-dust 3.8s ease-in-out infinite } @keyframes vo-dust { 0%, 100% { opacity: 0; transform: translateY(4%) } 50% { opacity: 1 } 90% { opacity: 0; transform: translateY(-6%) } }
+
+/* Frames. --k makes them small for the previews, --d is as long as the diagonal. */
+.pframe { position: absolute; z-index: 4; inset: calc(var(--k) * -6px); border-radius: calc(var(--r) + var(--k) * 6px) }
+.pframe *:not(svg *) { position: absolute; display: block; inset: 0; border-radius: inherit }
+.pframe > svg { width: 100% !important; height: 100% !important; overflow: visible; border-radius: 0; margin: 0 }
+.pframe .fr-ring { padding: calc(var(--k) * var(--w)); overflow: hidden; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0) }
+.pframe .fr-sky { inset: calc(50% - var(--d) / 2) auto auto calc(50% - var(--d) / 2); width: var(--d); height: var(--d); border-radius: 50%; animation: fr-turn 9s linear infinite }
+.fr-comet .fr-line { inset: calc(var(--k) * 2.5px); border: calc(var(--k) * 1px) solid var(--deep); opacity: .7 }
+.fr-comet .fr-ring { --w: 4px } .fr-comet .fr-ring.wide { --w: 13px; inset: calc(var(--k) * -5px); opacity: .28; border-radius: calc(var(--r) + var(--k) * 11px) }
+.fr-comet .fr-sky { background: conic-gradient(#0000 22%, var(--deep) 32%, var(--main) 43%, var(--light) 48.5%, #fff 49.8%, #0000 50%, #0000 72%, var(--deep) 82%, var(--main) 93%, var(--light) 98.5%, #fff 99.8%, #0000) }
+.fr-plasma .fr-ring { --w: 7px } .fr-plasma .fr-sky { background: conic-gradient(var(--main), var(--deep) 12%, var(--light) 21%, var(--main) 33%, var(--deep) 48%, var(--main) 58%, var(--light) 66%, var(--deep) 80%, var(--main)); animation-duration: 14s }
+.fr-plasma .fr-sky.back { animation-duration: 9s; animation-direction: reverse; opacity: .6; background: conic-gradient(#0000, var(--light) 8%, #0000 20%, #0000 44%, #fff 52%, #0000 62%, var(--deep) 80%, #0000) }
+.fr-plasma .fr-glow { box-shadow: 0 0 calc(var(--k) * 26px) var(--main), inset 0 0 calc(var(--k) * 20px) color-mix(in srgb, var(--main) 55%, transparent); animation: fr-breathe 3.2s ease-in-out infinite alternate } @keyframes fr-breathe { from { opacity: .35 } to { opacity: .95 } }
+.pframe :is(.links, .stars, .bolt, .edge) { fill: none; stroke: var(--main) } .fr-constellation .links { stroke-width: 1; opacity: .5; stroke: var(--main) } .fr-constellation .stars { fill: var(--light); stroke: none }
+.fr-constellation > .tw { animation: fr-twinkle 3.6s ease-in-out infinite } .fr-constellation > .tw.n1 { animation-delay: -1.2s } .fr-constellation > .tw.n2 { animation-delay: -2.4s } @keyframes fr-twinkle { 0%, 100% { opacity: .25; transform: scale(.998) } 50% { opacity: 1; transform: scale(1.002) } }
+.fr-crystal .t-main { fill: var(--main) } .fr-crystal .t-light { fill: var(--light) } .fr-crystal .t-deep { fill: var(--deep) } .fr-crystal .edge { stroke: var(--deep); stroke-width: 1.5 }
+.fr-crystal > .grow { animation: fr-grow 3.8s ease-in-out infinite alternate } @keyframes fr-grow { to { transform: scale(1.006, 1.009) } }
+.fr-crystal > .glint { animation: sh-glint 4.6s ease-in-out infinite } .fr-crystal > .glint.n1 { animation-delay: -2.3s }
+.fr-static .bolt { stroke-linejoin: round } .fr-static .aura { stroke-width: calc(var(--k) * 7px); opacity: .22 } .fr-static .core { stroke: var(--light); stroke-width: calc(var(--k) * 1.7px) }
+.fr-static > .tw { animation: fr-spark 1.5s linear infinite } .fr-static > .tw.n1 { animation-delay: -.5s } .fr-static > .tw.n2 { animation-delay: -1s } @keyframes fr-spark { 0%, 12%, 66%, 100% { opacity: 0 } 26%, 40% { opacity: 1 } 47% { opacity: .5 } 54% { opacity: .9 } }
+
+.effect { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; pointer-events: none; border-radius: inherit }
+/* Out of sight, or nobody's there. Profiles that are open play on. */
+:is(.deco, .pframe).unseen *, [data-rest] .deco:not(.full-profile *, .card *, .debut *) * { animation-play-state: paused !important }
+/* Pictures aren't round there. */
+.app-rail .deco { display: none }

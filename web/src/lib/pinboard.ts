@@ -31,6 +31,26 @@ export function inRows(pics: Sized[], width: number, tall: number, x = 0, y = 0,
   if (row.length) flush(false)
   return out
 }
+export interface Seat { x: number; y: number; w: number }
+/** The other layout: rows of the same height, where each picture gets the width its shape asks for. The last row isn't stretched. */
+export function seats(ratios: number[], width: number, tall: number, gap = 6): { all: Seat[]; height: number } {
+  const all: Seat[] = []
+  let from = 0, sum = 0, y = 0
+  const flush = (to: number, full: boolean) => {
+    const room = width - gap * (to - from - 1), unit = full ? room / sum : Math.min(tall, room / sum)
+    let x = 0
+    for (let i = from; i < to; i++) { const w = ratios[i] * unit; all.push({ x: round(x), y, w: round(w) }); x += w + gap }
+    from = to; sum = 0; y += tall + gap
+  }
+  ratios.forEach((r, i) => { if (i > from && (sum + r) * tall + gap * (i - from) > width) flush(i, true); sum += r })
+  if (ratios.length > from) flush(ratios.length, false)
+  return { all, height: Math.max(0, y - gap) }
+}
+/** Whether something of this size around a place reaches into the box. Turned ones count with the circle around them. */
+export function inside(b: Box, p: Pick<Pic, 'w' | 'h'>, at: Place): boolean {
+  const far = Math.hypot(at.w, heightOf(p, at)) / 2
+  return at.x + far > b.x && at.x - far < b.x + b.w && at.y + far > b.y && at.y - far < b.y + b.h
+}
 /** The places of those that have none yet: below the others. The same for everyone, so it needn't be saved to be seen. */
 export function missing(pics: Sized[], width = 900, tall = 200): Record<string, Place> {
   const placed = pics.filter(p => p.at).map(p => ({ p, at: p.at! })), box = around(placed)

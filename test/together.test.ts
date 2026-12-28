@@ -1,4 +1,4 @@
-/** Tier lists, art duels, watchlists, birthdays, suggestions, shared notes, and the ways to play the guessing game. */
+/** Tier lists, watchlists, birthdays, suggestions, shared notes, and the ways to play the guessing game. */
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
@@ -31,7 +31,6 @@ async function signUp(username: string) {
 }
 type Who = Awaited<ReturnType<typeof signUp>>
 async function befriend(a: Who, b: Who, name: string) { await a.call('POST', '/friends', { username: name }); await b.call('POST', `/friends/${a.id}/accept`) }
-const art = (i: number, explicit?: boolean) => ({ key: `danbooru:${i}`, source: 'danbooru', title: `Work ${i}`, artist: 'someone', artistKey: 'someone', tags: [], thumb: `/api/demo/art/${i}-300x300.svg`, full: `/api/demo/art/${i}-900x900.svg`, url: `https://danbooru.donmai.us/posts/${i}`, w: 900, h: 900, createdAt: '', ...(explicit !== undefined && { explicit }) })
 const item = (i: number, more = {}) => ({ id: `item-000${i}`, title: `Work ${i}`, src: `/api/demo/art/${i}-300x300.svg`, link: `https://danbooru.donmai.us/posts/${i}`, pos: i, ...more })
 
 test('two changes to one text both stay', () => {
@@ -67,44 +66,6 @@ test('tier lists are sorted together', async () => {
   assert.equal((await now()).items.length, 2)
 })
 
-test('an art duel holds five, votes stay hidden, and the ranking builds up', async () => {
-  const all = [] as Who[]
-  for (let i = 0; i < 6; i++) all.push(await signUp(`d_${i}`))
-  const [a, b] = all, d = (await a.call('POST', '/duels', { name: 'Arena' })).body, at = `/duels/${d.id}`, now = async (w = a) => (await w.call('GET', '/duels')).body[0]
-  for (const w of all.slice(1, 5)) assert.equal((await w.call('POST', '/duels/join', { code: d.code })).status, 200)
-  const full = await all[5].call('POST', '/duels/join', { code: d.code })
-  assert.equal(full.status, 400); assert.match(full.body.error, /room for 5/)
-  for (const w of all.slice(2, 5)) await w.call('DELETE', `${at}/members/${w.id}`)
-
-  assert.deepEqual((await a.call('POST', `${at}/pics`, { arts: [art(1, false), art(2, true), art(3)] })).body, { added: 1, refused: 2, full: false })
-  assert.equal((await a.call('POST', `${at}/start`)).status, 400)
-  await b.call('POST', `${at}/pics`, { arts: [4, 5, 6, 7, 8].map(i => art(i, false)) })
-  await a.call('PUT', `${at}/rules`, { length: 2, pace: 0 })
-  await b.call('PUT', `${at}/ready`, { on: true })
-  assert.equal((await a.call('POST', `${at}/start`)).status, 204)
-  let s = await now()
-  assert.equal(s.phase, 'vote'); assert.deepEqual([...s.playing].sort(), [a.id, b.id].sort()); assert.equal(s.pair.length, 2)
-  const [x, y] = s.pair
-  // Nobody is connected here, so the round waits for nobody but needs a vote.
-  await a.call('PUT', `${at}/vote`, { pick: 'danbooru:999', n: s.n })
-  assert.equal((await now()).phase, 'vote')
-  await a.call('PUT', `${at}/vote`, { pick: x, n: s.n })
-  s = await now()
-  assert.equal(s.phase, 'shown'); assert.equal(s.votes[a.id], x)
-  const px = s.pics.find((p: any) => p.id === x), py = s.pics.find((p: any) => p.id === y)
-  assert.equal(px.score, 1020); assert.equal(py.score, 980); assert.equal(px.wins, 1)
-  await new Promise(r => setTimeout(r, 2700))
-  s = await now()
-  assert.equal(s.phase, 'vote'); assert.equal(s.n, 2); assert.notDeepEqual([...s.pair].sort(), [x, y].sort())
-  assert.equal((await a.call('PUT', `${at}/rules`, { length: 5 })).status, 409)
-  await a.call('PUT', `${at}/vote`, { pick: s.pair[0], n: 2 })
-  await new Promise(r => setTimeout(r, 2700))
-  assert.equal((await now()).phase, 'done')
-  await a.call('POST', `${at}/lobby`); assert.equal((await now()).phase, 'lobby')
-  assert.equal((await b.call('POST', `${at}/reset`)).status, 403)
-  await a.call('POST', `${at}/reset`); assert.ok((await now()).pics.every((p: any) => p.score === 1000 && !p.seen))
-})
-
 test('friends see how far you are, unless you keep it to yourself', async () => {
   const a = await signUp('w_a'), b = await signUp('w_b'), c = await signUp('w_c'), show = (episode: number, state = 'watching') => ({ title: 'Comet Courier', cover: '', total: 12, state, episode })
   await befriend(a, b, 'w_b')
@@ -128,6 +89,17 @@ test('birthdays are for friends and groups', async () => {
   assert.equal((await c.call('GET', `/users/${b.id}/card`)).body.birthday, null)
   await b.call('PATCH', '/me', { birthday: null })
   assert.equal((await a.call('GET', '/birthdays')).body.length, 1)
+})
+
+test('birthdays entered by hand are only for whoever entered them', async () => {
+  const a = await signUp('own_a'), b = await signUp('own_b'); await befriend(a, b, 'own_b')
+  assert.equal((await a.call('POST', '/birthdays', { name: 'Grandma', day: '02-29' })).status, 201)
+  for (const bad of [{ name: ' ', day: '01-01' }, { name: 'X', day: '02-30' }]) assert.equal((await a.call('POST', '/birthdays', bad)).status, 400)
+  const [it] = (await a.call('GET', '/birthdays')).body; assert.deepEqual([it.user.displayName, it.day, it.user.id], ['Grandma', '02-29', -it.own])
+  assert.deepEqual((await b.call('GET', '/birthdays')).body, [])
+  assert.equal((await b.call('PUT', `/birthdays/${it.own}`, { name: 'Mine now', day: '01-01' })).status, 404); await b.call('DELETE', `/birthdays/${it.own}`)
+  assert.equal((await a.call('PUT', `/birthdays/${it.own}`, { name: 'Granny', day: '03-01' })).status, 204); assert.equal((await a.call('GET', '/birthdays')).body[0].user.displayName, 'Granny')
+  await a.call('DELETE', `/birthdays/${it.own}`); assert.deepEqual((await a.call('GET', '/birthdays')).body, [])
 })
 
 test('suggestions end up in a file that admins can read', async () => {

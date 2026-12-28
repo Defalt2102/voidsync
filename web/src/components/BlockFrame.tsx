@@ -1,3 +1,4 @@
+import { knob } from '../lib/knobs.ts'
 import { memo, Suspense, useCallback, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { AppWindow, Boxes, Cable, CopyPlus, Focus, Lock, LockOpen, Spline, LayoutDashboard, Plus, Settings2, Trash2, Pin, PinOff, Ungroup } from 'lucide-react'
@@ -53,7 +54,7 @@ export function boardItem(b: Block): Item | null {
 export function neighbours(id: string) {
   const { blocks } = useBoard.getState(), v = viewRect(), own = new Set([id, ...membersOf(blocks, id).map(b => b.id)])
   const list = Object.values(blocks).filter(b => !own.has(b.id) && !b.config.pin && b.x < v.x + v.w && b.x + b.w > v.x && b.y < v.y + v.h && b.y + b.h > v.y)
-  return (r: Rect, alt: boolean, edges?: { x: number; y: number }): Aligned => (alt || !guiding() ? { lines: [] } : align(r, list, 7 / camera.s, GRID, edges))
+  return (r: Rect, alt: boolean, edges?: { x: number; y: number }): Aligned => (alt || !guiding() ? { lines: [] } : align(r, list, knob('snap') / camera.s, GRID, edges))
 }
 export const lockItem = (b: Block): Item => ({ label: b.config.lock ? 'Unlock' : 'Lock in place', icon: b.config.lock ? LockOpen : Lock, run: () => updateConfig(b.id, { lock: b.config.lock ? undefined : true }) })
 /** Says that a block can't go, and offers to change that. */
@@ -230,13 +231,13 @@ export const BlockFrame = memo(function BlockFrame({ id }: { id: string }) {
   }
 
   return (
-    <article ref={el} className={`block block-${block.type} ${block.type === 'deskchat' ? 'block-chat' : ''} ${away ? 'dimmed' : ''} ${locked && !pinned ? 'locked' : ''} ${pinned ? `pinned ${pinned.x + pinned.w > innerWidth - 392 ? 'on-right' : ''}` : ''}`} popover={pinned ? 'manual' : undefined} inert={away} data-block={id} data-skin={skin === 'plain' ? undefined : skin} data-own={own ? '' : undefined} aria-label={title}
+    <article ref={el} className={`block block-${block.type} ${away ? 'dimmed' : ''} ${locked && !pinned ? 'locked' : ''} ${pinned ? `pinned ${pinned.x + pinned.w > innerWidth - 392 ? 'on-right' : ''}` : ''}`} popover={pinned ? 'manual' : undefined} inert={away} data-block={id} data-skin={skin === 'plain' ? undefined : skin} data-own={own ? '' : undefined} aria-label={title}
       style={{ transform: place(shown.x, shown.y), width: shown.w, height: shown.h, zIndex: spot ? block.z + 2 : block.z, order: Math.round(block.y / 200) * 1000 + Math.round(block.x / 24), ...(pinned && { '--clear': glassOf(block) / 100 }), ...(block.accent && { '--hue': hueOf(block.accent) }) } as any}
       onPointerDownCapture={() => raise(id)}
       onContextMenu={e => offer(e, [
         !(pinned && inCinema()) && { label: 'Block settings', icon: Settings2, run: () => useBoard.setState({ settings: id }) }, pin, !spot && !pinned && { label: 'Zoom to this block', icon: Focus, run: () => flyTo(block) },
         !isStacked() && !pinned && !out && canPopOut() && { label: 'Open in its own window', icon: AppWindow, run: () => popOut(block) },
-        block.type !== 'deskchat' && { label: 'Duplicate block', icon: CopyPlus, run: () => duplicateBlock(id) }, !pinned && !isStacked() && lockItem(block), !pinned && arrowItem(block, e), !pinned && !isStacked() && wiresItem(block), !pinned && !locked && groupItem(block), !pinned && !spot && !locked && boardItem(block), !locked && { label: 'Remove block', icon: Trash2, danger: true, run: () => swallow(shown) }])}>
+        { label: 'Duplicate block', icon: CopyPlus, run: () => duplicateBlock(id) }, !pinned && !isStacked() && lockItem(block), !pinned && arrowItem(block, e), !pinned && !isStacked() && wiresItem(block), !pinned && !locked && groupItem(block), !pinned && !spot && !locked && boardItem(block), !locked && { label: 'Remove block', icon: Trash2, danger: true, run: () => swallow(shown) }])}>
       <div className="shell">
         <header className="block-head" tabIndex={0} onPointerDown={e => grab(e, null)} onKeyDown={keys}
           onDoubleClick={e => { if (!(e.target as Element).closest('button, input') && !pinned) flyTo(block) }}

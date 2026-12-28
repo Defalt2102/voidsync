@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { sharedArt } from './board.ts'
 import type { DB } from './db.ts'
 import { parse, rateLimiter } from './http.ts'
+import { audience } from './circles.ts'
 import { friendIds, type Hub } from './hub.ts'
 import { findUser, toMe, toUser } from './users.ts'
 import type { Activity, Share } from '../shared/types.ts'
@@ -13,10 +14,13 @@ const KEEP = 100, SHOW = 150
 const AGAIN = 12 * 3600_000
 const kinds = z.array(z.enum(['saved', 'watched', 'finished'])).max(3).transform(k => [...new Set(k)])
 
+const entryIn = (db: DB) => (x: any): Activity => ({ id: x.id, user: toUser(findUser(db, x.user_id)), kind: x.kind, at: x.created, ...JSON.parse(x.data) })
+/** What someone did, newest first. */
+export const entriesOf = (db: DB) => (user: number) => (db.prepare('SELECT * FROM activity WHERE user_id = ? ORDER BY id DESC').all(user) as any[]).map(entryIn(db))
 export function activity(db: DB, hub: Hub) {
+  const toEntry = entryIn(db)
   const r = Router()
   const limit = rateLimiter(60, 60_000, 'That’s a lot at once. Wait a moment and try again.')
-  const toEntry = (x: any): Activity => ({ id: x.id, user: toUser(findUser(db, x.user_id)), kind: x.kind, at: x.created, ...JSON.parse(x.data) })
   const shares = (user: number) => String(findUser(db, user)?.shares ?? '').split(',')
 
   hub.did = (user, kind, key, what) => {
@@ -27,11 +31,11 @@ export function activity(db: DB, hub: Hub) {
     if (old) {
       // Its name may only be known now.
       if (kind !== 'watched' || old.data === JSON.stringify(what)) return
-      return hub.send(friendIds(db, user), { t: 'activity', entry: toEntry(db.prepare('UPDATE activity SET data = ? WHERE id = ? RETURNING *').get(JSON.stringify(what), old.id)) })
+      return hub.send(audience(db, user), { t: 'activity', entry: toEntry(db.prepare('UPDATE activity SET data = ? WHERE id = ? RETURNING *').get(JSON.stringify(what), old.id)) })
     }
     const row = db.prepare('INSERT INTO activity (user_id, kind, key, data, created) VALUES (?, ?, ?, ?, ?) RETURNING *').get(user, kind, key, JSON.stringify(what), Date.now())
     db.prepare('DELETE FROM activity WHERE user_id = ?1 AND id NOT IN (SELECT id FROM activity WHERE user_id = ?1 ORDER BY id DESC LIMIT ?2)').run(user, KEEP)
-    hub.send(friendIds(db, user), { t: 'activity', entry: toEntry(row) })
+    hub.send(audience(db, user), { t: 'activity', entry: toEntry(row) })
   }
   hub.undid = (user, kind, key) => {
     const gone = db.prepare('DELETE FROM activity WHERE user_id = ? AND kind = ? AND key = ? RETURNING id').all(user, kind, key) as any[]
@@ -39,7 +43,7 @@ export function activity(db: DB, hub: Hub) {
   }
 
   r.get('/activity', (req, res) => {
-    const from = friendIds(db, req.user.id)
+    const from = friendIds(db, req.user.id).filter(f => !findUser(db, f).shares_to || audience(db, f).includes(req.user.id))
     res.json((db.prepare('SELECT * FROM activity WHERE user_id IN (SELECT value FROM json_each(?)) ORDER BY id DESC LIMIT ?').all(JSON.stringify(from), SHOW) as any[]).map(toEntry))
   })
   // What isn't shared any longer is also taken back.

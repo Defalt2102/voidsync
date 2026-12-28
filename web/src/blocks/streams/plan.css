@@ -1,0 +1,26 @@
+.plan { height: 100%; container-type: inline-size }
+.plan section { padding: 4px 8px 8px }
+.plan h3 { display: flex; align-items: baseline; gap: 8px; padding: 8px 8px 4px; font-size: 14.5px }
+.plan h3 span { color: var(--dim); font-weight: 400; font-size: 13px }
+.plan .none { display: none }
+.plan article { display: flex; align-items: center; border-radius: 12px; padding-right: 4px }
+.plan article:hover { background: var(--raised) }
+.plan article > button:first-child { flex: 1; min-width: 0; display: flex; gap: 12px; padding: 8px; text-align: left; font-size: 13.5px }
+.plan time { flex: none; width: 46px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--accent) }
+.plan .live time { color: var(--bad) }
+.plan article span { min-width: 0; overflow-wrap: anywhere }
+.plan article b { display: block; font-weight: 600 }
+.plan article small { display: block; color: var(--dim) }
+.plan [aria-pressed=true] { color: var(--accent) }
+.plan .day { padding: 0 8px }
+.plan .zone { padding: 8px 16px 14px; color: var(--dim); font-size: 12.5px }
+/* With room to spare, a week side by side. */
+@container (min-width: 860px) {
+  .plan .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) }
+  .plan .week section { display: block; padding: 4px; border-left: 1px solid var(--line) }
+  .plan .week section:first-child { border-left: 0 }
+  .plan .week h3 { flex-wrap: wrap; gap: 0 8px }
+  .plan .week article { position: relative; padding: 0 }
+  .plan .week article > button:first-child { flex-direction: column; gap: 2px }
+  .plan .week article .icon-btn { position: absolute; right: 0; top: 0; width: 30px; height: 30px }
+}

@@ -1,4 +1,4 @@
-import { Suspense } from 'react'
+import { Suspense, useLayoutEffect, useRef } from 'react'
 import { motion } from 'motion/react'
 import { Check, Trash2 } from 'lucide-react'
 import type { Block } from '../../../shared/types.ts'
@@ -16,8 +16,15 @@ export function BlockSettings({ block, setConfig, onRemove }: { block: Block; se
   const site = useSession(s => s.accent)
   const { Settings } = registry[block.type as ViewType]
   const close = () => useBoard.setState({ settings: null })
+  /** Until they've slid out, their block looks different. */
+  const el = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const around = ['.block', '.shell', '.block-body'].flatMap(s => el.current!.closest<HTMLElement>(s) ?? [])
+    for (const a of around) a.dataset.set = ''
+    return () => { for (const a of around) delete a.dataset.set }
+  }, [])
   return (
-    <motion.section className="block-settings" aria-label="Block settings" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={spring}
+    <motion.section ref={el} className="block-settings" aria-label="Block settings" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={spring}
       onKeyDown={e => { if (e.key === 'Escape') close() }}>
       <div className="scroll pad">
         <Suspense fallback={null}><Settings block={block} config={block.config} setConfig={setConfig} /></Suspense>

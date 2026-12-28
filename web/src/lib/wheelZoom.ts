@@ -1,4 +1,5 @@
 /** Turns the mouse wheel into a smooth zoom around the cursor. */
+import { knob } from './knobs.ts'
 import { calm } from './calm.ts'
 import { setCamera, camera, isStacked, zoomAt } from '../state/board.ts'
 
@@ -17,7 +18,7 @@ export function wheelZoom(el: HTMLElement) {
 
   const step = () => {
     raf = 0
-    const part = calm() || Math.abs(left) < 0.002 ? left : left * 0.24
+    const part = calm() || Math.abs(left) < 0.002 ? left : left * knob('zoom-glide')
     left -= part
     const before = camera.s
     zoomAt(at.x, at.y, Math.exp(part))
@@ -39,7 +40,7 @@ export function wheelZoom(el: HTMLElement) {
     last = e.timeStamp
     const delta = Math.max(-60, Math.min(60, e.deltaY * unit))
     // Trackpad pinches arrive as many tiny steps, wheel notches as few big ones.
-    left += -delta * (pinch && Math.abs(delta) < 40 ? 0.01 : 0.004)
+    left += -delta * (pinch && Math.abs(delta) < 40 ? 0.01 : 0.004) * knob('zoom-speed')
     at.x = e.clientX; at.y = e.clientY
     raf ||= requestAnimationFrame(step)
   }

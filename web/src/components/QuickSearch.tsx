@@ -1,15 +1,18 @@
 /** Ctrl+K: jumps to any block, chat, friend or board, adds blocks, and does what the menus do. */
+import { knob } from '../lib/knobs.ts'
 import { words } from '../lib/note.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AppWindow, Bell, Cable, Heart, LayoutGrid, LayoutDashboard, LayoutTemplate, Maximize, Moon, Plus, Search, Sparkles, Sun, Undo2, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
+import { AppWindow, Bell, Cable, Heart, LayoutGrid, LayoutDashboard, LayoutTemplate, Maximize, Moon, PanelsTopLeft, Plus, ScanSearch, Search, Sparkles, Sun, Undo2, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
 import { meta } from '../blocks/meta.ts'
 import { registry } from '../blocks/registry.ts'
 import type { Block } from '../../../shared/types.ts'
 import { errorText } from '../lib/api.ts'
 import { useOverlay } from '../lib/overlay.ts'
+import { inApp, setView } from '../state/app.ts'
+import { PHONE } from '../lib/phone.ts'
+import { showProfile } from './FullProfile.tsx'
 import { addBlock, allBoards, boardOf, everything, fit, flyTo, isStacked, offered, showChat, switchBoard, tidy, useBoard } from '../state/board.ts'
 import { undo } from '../state/history.ts'
-import { duels } from '../state/duels.ts'
 import { tiers } from '../state/tiers.ts'
 import { countdowns, drawings, games } from '../state/joints.ts'
 import { useLists } from '../state/lists.ts'
@@ -32,12 +35,13 @@ function detailOf(b: Block, me: number) {
   const c = b.config
   if (b.type === 'chat') { const chat = useSocial.getState().conversations.find(x => x.id === c.open); return chat && titleOf(chat, me) }
   if (b.type === 'checklist') return useLists.getState().lists[c.list]?.name
-  if (b.type === 'draw' || b.type === 'countdown' || b.type === 'guess' || b.type === 'tiers' || b.type === 'duel') return ({ draw: drawings, countdown: countdowns, guess: games, tiers, duel: duels }[b.type].use.getState().all as Record<number, { name: string }>)[c.id]?.name
+  if (b.type === 'draw' || b.type === 'countdown' || b.type === 'guess' || b.type === 'tiers') return ({ draw: drawings, countdown: countdowns, guess: games, tiers }[b.type].use.getState().all as Record<number, { name: string }>)[c.id]?.name
   if (b.type === 'room' || b.type === 'radio') return useRooms.getState().rooms[c.room]?.name
   if (b.type === 'note') return words(String(c.text ?? '')).slice(0, 60)
   if (b.type === 'character') return c.name ? String(c.name) : undefined
   if (b.type === 'danbooru' || b.type === 'gelbooru' || b.type === 'pixiv') return c.artist?.name ?? (c.mode === 'tags' ? c.tags?.join(' ') : undefined)
 }
+type Act = [string, LucideIcon, () => unknown]
 function hits(): Hit[] {
   const { board } = useBoard.getState(), boards = allBoards(), { conversations, friends } = useSocial.getState(), me = useSession.getState().me!, dark = useSession.getState().theme === 'dark'
   const ui = (p: Partial<ReturnType<typeof useUI.getState>>) => () => useUI.setState(p)
@@ -48,8 +52,9 @@ function hits(): Hit[] {
     ...conversations.map((c): Hit => { const other = c.type === 'dm' && c.members.find(m => m.id !== me.id); return { id: `c${c.id}`, kind: 'Chats', label: titleOf(c, me.id), also: other ? other.username : '', ...(other ? { face: other } : { icon: UsersRound }), run: () => showChat(c.id) } }),
     ...friends.filter(f => !conversations.some(c => c.type === 'dm' && c.members.some(m => m.id === f.id))).map((f): Hit => ({ id: `f${f.id}`, kind: 'Friends', label: f.displayName, also: f.username, face: f, run: () => openDm(f.id).then(showChat, e => toast(errorText(e))) })),
     ...(boards.length > 1 ? boards.filter(b => b.id !== board).map((b): Hit => ({ id: `b${b.id}`, kind: 'Boards', label: b.name, icon: LayoutDashboard, run: () => switchBoard(b.id) })) : []),
-    ...offered().filter(t => !isStacked() || (t !== 'group' && t !== 'chat')).map((t): Hit => ({ id: `n${t}`, kind: 'Add a block', label: meta[t].name, detail: meta[t].blurb, also: 'new add', icon: Plus, run: () => addBlock(t) })),
-    ...([['Tidy up', LayoutGrid, tidy], ['Show everything', Maximize, fit], ['Undo', Undo2, undo], ['Templates', LayoutTemplate, ui({ templates: true })], ['What arrows can do', Cable, ui({ wires: true })], [dark ? 'Use light theme' : 'Use dark theme', dark ? Sun : Moon, () => toggleTheme(new DOMRect(innerWidth / 2, 120))], ['Following', Heart, ui({ panel: 'follows' })], ['First steps', Sparkles, ui({ welcome: true })], ['What you missed', Bell, ui({ panel: 'bell' })], ['Get VoidSync as an app', AppWindow, () => openProfile('app')], ['Your profile', UserRound, ui({ panel: 'profile' })], ['What’s new', Sparkles, ui({ notes: true })]] as const)
+    ...offered().filter(t => !isStacked() || (t !== 'group' && t !== 'chat')).map((t): Hit => ({ id: `n${t}`, kind: 'Add a block', label: meta[t].name, detail: meta[t].blurb, also: `new add ${meta[t].also ?? ''}`, icon: Plus, run: () => addBlock(t) })),
+    ...offered().flatMap((t): Hit[] => { const { or, name, also } = meta[t]; return or ? [{ id: `o${t}`, kind: 'Add a block', label: `${name}, ${or.name.toLowerCase()}`, detail: or.blurb, also: `new add ${also ?? ''}`, icon: Plus, run: () => addBlock(t, or.config, null, or) }] : [] }),
+    ...([...(isStacked() ? [] : [['Tidy up', LayoutGrid, tidy], ['Show everything', Maximize, fit]] as Act[]), ...(matchMedia(PHONE).matches ? [] : [[inApp() ? 'Back to the canvas' : 'Application mode', PanelsTopLeft, () => setView(inApp() ? 'canvas' : 'app')]] as Act[]), ['Find a picture’s source', ScanSearch, ui({ source: true })], ['Your full profile', UserRound, () => showProfile(me)], ['Undo', Undo2, undo], ['Templates', LayoutTemplate, ui({ templates: true })], ['What arrows can do', Cable, ui({ wires: true })], [dark ? 'Use light theme' : 'Use dark theme', dark ? Sun : Moon, () => toggleTheme(new DOMRect(innerWidth / 2, 120))], ['Following', Heart, ui({ panel: 'follows' })], ['First steps', Sparkles, ui({ welcome: true })], ['What you missed', Bell, ui({ panel: 'bell' })], ['Get VoidSync as an app', AppWindow, () => openProfile('app')], ['Your profile', UserRound, ui({ panel: 'profile' })], ['What’s new', Sparkles, ui({ notes: true })]] as const)
       .map(([label, icon, run]): Hit => ({ id: label, kind: 'Actions', label, icon, run })),
   ]
 }
@@ -75,7 +80,7 @@ function Finder({ onDone }: { onDone: () => void }) {
   const found = useMemo(() => {
     const whole = fold(q.trim()), words = whole.split(/\s+/).filter(Boolean)
     if (!words.length) return all.filter(h => h.kind !== 'Actions')
-    return all.map(h => ({ h, n: rank(h, words, whole) })).filter(x => x.n).sort((a, b) => b.n - a.n).slice(0, 40).map(x => x.h)
+    return all.map(h => ({ h, n: rank(h, words, whole) })).filter(x => x.n).sort((a, b) => b.n - a.n).slice(0, knob('search-results')).map(x => x.h)
   }, [q, all])
   useEffect(() => { list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }) }, [at])
   // Closed first: some of them open something of their own.

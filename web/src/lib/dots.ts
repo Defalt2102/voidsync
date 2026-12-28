@@ -1,11 +1,12 @@
 /** What's behind the blocks: dots, a grid, stars or nothing, as chosen in the profile. All of them yield to the pointer and ripple when blocks land. Draws only while something moves. */
+import { knob } from './knobs.ts'
 import { calm } from './calm.ts'
 import { camera, GRID, onCamera } from '../state/board.ts'
 import { useSession, worn } from '../state/session.ts'
 
 /** Those with stars. What else is in them is drawn by Backdrop.tsx. */
 const SKIES = ['stars', 'nebula', 'aurora', 'retro']
-const LENS = 110, WAVE = 900
+const WAVE = 900
 const ripples: { x: number; y: number; t: number; power: number }[] = []
 let wake = () => {}
 export const ripple = (x: number, y: number, power = 1) => { ripples.push({ x, y, t: performance.now(), power }); wake() }
@@ -25,9 +26,9 @@ export function startDots(el: HTMLCanvasElement) {
     let glow = 0
     bx = gx; by = gy
     if (mouse.pull) {
-      const dx = gx - mouse.x, dy = gy - mouse.y, d2 = dx * dx + dy * dy
-      if (d2 < LENS * LENS) {
-        const d = Math.sqrt(d2) || 1, k = (1 - d / LENS) ** 2 * mouse.pull
+      const dx = gx - mouse.x, dy = gy - mouse.y, d2 = dx * dx + dy * dy, lens = knob('lens')
+      if (d2 < lens * lens) {
+        const d = Math.sqrt(d2) || 1, k = (1 - d / lens) ** 2 * mouse.pull
         bx += (dx / d) * k * 11; by += (dy / d) * k * 11; glow = k
       }
     }
@@ -40,6 +41,18 @@ export function startDots(el: HTMLCanvasElement) {
     }
     return glow
   }
+  /** Dots far from the pointer, drawn once on a small tile that repeats. Thousands of single ones would take most of the time a frame has. */
+  let tile: { key: string; paint: CanvasPattern; side: number; px: number } | null = null
+  function tiled(step: number, r: number) {
+    const dpr = Math.min(2, devicePixelRatio), key = `${step.toFixed(3)} ${r.toFixed(3)} ${color} ${dpr}`
+    if (tile?.key === key) return tile
+    // As many dots as make it at least this large, so rounding it to whole pixels shifts nothing one could see.
+    const n = Math.ceil(240 / step), side = n * step, px = Math.round(side * dpr), c = document.createElement('canvas'), t = c.getContext('2d')!
+    c.width = c.height = px; t.scale(px / side, px / side); t.fillStyle = color; t.beginPath()
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const cx = (x + 0.5) * step, cy = (y + 0.5) * step; t.moveTo(cx + r, cy); t.arc(cx, cy, r, 0, 6.2832) }
+    t.fill()
+    return (tile = { key, paint: g.createPattern(c, 'repeat')!, side, px })
+  }
   const lit: number[] = []
   const glows = (r: number) => {
     for (let i = 0; i < lit.length; i += 3) {
@@ -49,6 +62,7 @@ export function startDots(el: HTMLCanvasElement) {
     lit.length = 0
   }
   function paper(now: number, grid: boolean) {
+    const lens = knob('lens')
     // Zoomed far out, every second (or fourth) dot is enough.
     let step = GRID * camera.s
     while (step < 15) step *= 2
@@ -59,8 +73,10 @@ export function startDots(el: HTMLCanvasElement) {
       // Straight, unless something bends them.
       const still = !mouse.pull && !ripples.length, line = (across: boolean) => {
         for (let b = across ? y0 : x0; b < (across ? h : w) + step; b += step) {
-          const end = (across ? w : h) + step
-          for (let a = across ? x0 : y0, first = true; ; a = still ? end : a + step, first = false) {
+          const end = (across ? w : h) + step, at = across ? mouse.x : mouse.y
+          // Without waves, only what the pointer pulls at has to be walked along.
+          const straight = still || (!ripples.length && Math.abs(b - (across ? mouse.y : mouse.x)) >= lens)
+          for (let a = across ? x0 : y0, first = true; ; a = straight ? end : ripples.length || (a + step > at - lens && a < at + lens) ? a + step : a < at ? Math.max(a + step, a + step * Math.floor((at - lens - a) / step)) : Math.max(a + step, end), first = false) {
             const glow = bend(across ? a : b, across ? b : a, now)
             if (first) g.moveTo(bx, by); else g.lineTo(bx, by)
             if (across && glow > 0.04) lit.push(bx, by, Math.min(1, glow))
@@ -72,8 +88,25 @@ export function startDots(el: HTMLCanvasElement) {
       g.strokeStyle = color; g.lineWidth = 1; g.globalAlpha = 0.5; g.stroke(); g.globalAlpha = 1
       return glows(r)
     }
+    let left = x0, top = y0, right = w + step, bottom = h + step
+    if (!ripples.length) {
+      const t = tiled(step, r)
+      // The cells the pointer pulls at are left out, and drawn one by one below.
+      left = top = right = bottom = 0
+      if (mouse.pull) {
+        const cell = (v: number, o: number) => o + Math.floor((v - o) / step) * step
+        left = cell(mouse.x - lens, x0); top = cell(mouse.y - lens, y0); right = cell(mouse.x + lens, x0) + step * 1.6; bottom = cell(mouse.y + lens, y0) + step * 1.6
+      }
+      const half = step / 2, ox = x0 - half, oy = y0 - half, k = t.side / t.px
+      g.save()
+      if (mouse.pull) { g.beginPath(); g.rect(0, 0, w, h); g.rect(left - half, top - half, Math.round((right - left) / step) * step, Math.round((bottom - top) / step) * step); g.clip('evenodd') }
+      t.paint.setTransform(new DOMMatrix([k, 0, 0, k, ox, oy])); g.fillStyle = t.paint; g.fillRect(0, 0, w, h)
+      g.restore()
+      if (!mouse.pull) return
+      g.beginPath()
+    }
     g.fillStyle = color
-    for (let gy = y0; gy < h + step; gy += step) for (let gx = x0; gx < w + step; gx += step) {
+    for (let gy = top; gy < bottom; gy += step) for (let gx = left; gx < right; gx += step) {
       const glow = bend(gx, gy, now), size = glow > 0.04 ? r * (1 + Math.min(1, glow) * 0.9) : r
       if (glow > 0.04) lit.push(bx, by, Math.min(1, glow))
       g.moveTo(bx + size, by); g.arc(bx, by, size, 0, 6.2832)
@@ -128,9 +161,9 @@ export function startDots(el: HTMLCanvasElement) {
     mouse.x = e.clientX; mouse.y = e.clientY
     // Over blocks and bars there are no dots to bend.
     mouse.target = (e.target as Element).closest?.('.block:not(.dragging), .bar, .side, .dock') ? 0 : 1
-    wake()
+    if (mouse.target || mouse.pull) wake()
   }
-  const away = () => { mouse.target = 0; wake() }
+  const away = () => { mouse.target = 0; if (mouse.pull) wake() }
   const watch = new MutationObserver(theme)
   watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-tint', 'style'] })
   addEventListener('resize', resize)

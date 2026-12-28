@@ -55,7 +55,10 @@ export function rooms(db: DB, hub: Hub, files: { keepSound: (id: string, user: n
     return { ...s, now: Date.now() }
   }
   const saveQueue = (id: number, queue: RoomVideo[]) => db.prepare('UPDATE rooms SET queue = ? WHERE id = ?').run(JSON.stringify(queue), id)
-  const start = (row: JointRow, video: RoomVideo | null, by: number | null, auto?: boolean) => { if (row.radio) { noted(row.id, video); hub.played(row.id) } return save(row.id, stateOf(row), { video, playing: !!video, pos: 0, rate: 1, auto: auto || undefined }, by) }
+  const songOf = (v: RoomVideo) => ({ title: v.title || 'A song', url: v.url.startsWith('/') ? '' : v.url, at: Date.now() })
+  /** For the profiles of those who show what they listen to. */
+  const heard = (room: number, video: RoomVideo | null) => { if (video) for (const u of hereIn(room)) db.prepare("UPDATE users SET heard = ? WHERE id = ? AND widgets LIKE '%\"listening\"%'").run(JSON.stringify(songOf(video)), u) }
+  const start = (row: JointRow, video: RoomVideo | null, by: number | null, auto?: boolean) => { if (row.radio) { noted(row.id, video); heard(row.id, video); hub.played(row.id) } return save(row.id, stateOf(row), { video, playing: !!video, pos: 0, rate: 1, auto: auto || undefined }, by) }
   function dropped(id: number, user: number) { for (const o of open.values()) if (o.user === user) { o.ids.delete(id); if (o.cast?.room === id) o.cast = undefined } here(id); tellFriends(user) }
   const { router: radios, next: after, maySkip, votesOf, count, noted, ownerOf, removed } = radio(db, hub, { stateOf, queueOf, saveQueue, start, hereIn, changed: id => void changed(id), limit: k => limit(k), newId, dropped, castOf, files })
   r.use(radios)
@@ -84,6 +87,13 @@ export function rooms(db: DB, hub: Hub, files: { keepSound: (id: string, user: n
     if (id === undefined || !findUser(db, user)?.watching) return null
     const room = db.prepare('SELECT id, name, radio FROM rooms WHERE id = ? AND desk_id IS NULL').get(id) as any
     return room ? { id: room.id, name: room.name, radio: !!room.radio } : null
+  }
+  hub.hearing = user => {
+    for (const o of open.values()) if (o.user === user) for (const id of o.ids) {
+      const row = db.prepare('SELECT * FROM rooms WHERE id = ? AND radio = 1').get(id) as JointRow | undefined, s = row && stateOf(row)
+      if (s?.playing && s.video) return songOf(s.video)
+    }
+    return null
   }
   const tellFriends = (user: number) => { if (findUser(db, user)?.watching) hub.send(friendIds(db, user), { t: 'watching', userId: user, room: hub.watching(user) }) }
   // One click, no code: straight into the room a friend is in.

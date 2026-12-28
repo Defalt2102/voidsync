@@ -39,6 +39,19 @@ export async function searchShows(q: string): Promise<Show[]> {
   if (useSession.getState().features.demo) return samples().filter(s => s.title.toLowerCase().includes(q.toLowerCase()))
   return (await ask(`query($q:String){${LIST},search:$q,sort:SEARCH_MATCH){${ABOUT}}}}`, { q })).Page.media.map((m: any) => toShow(m))
 }
+/** Shows by their numbers on MyAnimeList, 50 at a time. AniList answers only so many questions a minute, so a long list may have to wait in between. */
+export async function showsByMal(ids: number[], onPart: (part: number) => void): Promise<Map<number, Pick & { total: number | null }>> {
+  const out = new Map<number, Pick & { total: number | null }>()
+  for (let i = 0; i < ids.length; i += 50) {
+    const media = await patient(() => ask('query($ids:[Int]){Page(perPage:50){media(idMal_in:$ids,type:ANIME,isAdult:false){idMal id title{english romaji} coverImage{large} episodes}}}', { ids: ids.slice(i, i + 50) }))
+    for (const m of media.Page.media) { const { id, title, cover, total } = toShow(m); out.set(m.idMal, { id, title, cover, total }) }
+    onPart(Math.min(1, (i + 50) / ids.length))
+  }
+  return out
+}
+async function patient<T>(job: () => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) try { return await job() } catch (e) { const wait = (e as { wait?: number }).wait; if (i > 3 || (!wait && i)) throw e; await new Promise(r => setTimeout(r, wait ? Math.min(wait, 90) * 1000 : 2000)) }
+}
 let popular: Promise<Show[]> | null = null
 /** What many people watch right now. */
 export const popularShows = () => (popular ??= (useSession.getState().features.demo ? Promise.resolve(samples()) : ask(`{${LIST},status:RELEASING,sort:TRENDING_DESC){${ABOUT}}}}`, {}).then(d => d.Page.media.map((m: any) => toShow(m)))).catch(e => { popular = null; throw e }))

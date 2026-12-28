@@ -1,7 +1,13 @@
+.block-watchlist .shell { container: watchlist / inline-size }
+@container watchlist (max-width: 420px) { :is(.watchlist, .watch-page) > .segmented button { padding-inline: 6px; font-size: 13px } :is(.watchlist, .watch-page) > .segmented { overflow-x: auto; scrollbar-width: none } }
+/* Around the season chart, and adding shows. */
+.watch-page { height: 100%; display: flex; flex-direction: column }
+.watch-page > .segmented { flex: none; margin: 10px 10px 2px }
+.watch-page > :last-child { flex: 1; min-height: 0; height: auto }
 .watchlist { height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 8px }
 .watchlist > .segmented { flex: none }
-.watchlist .segmented small { margin-left: 6px; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums }
-.watchlist [aria-checked=true] small { color: inherit; opacity: .8 }
+:is(.watchlist, .watch-page) > .segmented small { margin-left: 6px; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums }
+:is(.watchlist, .watch-page) > .segmented [aria-checked=true] small { color: inherit; opacity: .8 }
 .watchlist > .scroll { flex: 1; min-height: 0; height: auto; overflow-x: hidden }
 .watchlist h3 { padding: 8px 6px 3px; font-size: 14.5px }
 .watchlist section:first-of-type h3 { padding-top: 2px }
@@ -53,3 +59,4 @@ article:hover > .watch-info .watch-bar { background: var(--line) }
 .show-add .find { padding: 10px 10px 4px }
 .show-add .find input { flex: 1; min-width: 0 }
 .show-add h3 small { margin-left: 8px; font-weight: 400 }
+@container watchlist (max-width: 340px) { :is(.watchlist, .watch-page) > .segmented small { display: none } }

@@ -14,14 +14,27 @@ export interface User {
   /** Away and do not disturb are chosen, not measured. The second silences pings. */
   mode: Mode
   status: string
+  /** What they wear on their profile, see flair.ts. */
+  flair: string
 }
 export type Mode = 'on' | 'away' | 'dnd'
+/** The canvas with its blocks, or Application mode: a sidebar with chats and blocks, and one of them open. */
+export type Layout = 'canvas' | 'app'
 /** A profile, opened by clicking a name. */
-export interface Card extends User { bio: string; since: number; birthday: string | null }
+export interface Card extends User { bio: string; pronouns: string; since: number; birthday: string | null }
+/** What someone puts on their profile. `watching` and `listening` fill themselves. */
+export type ProfileWidget = { id: string } & (
+  | { kind: 'art'; title: string; arts: SiteArt[] }
+  | { kind: 'watching' } | { kind: 'listening' }
+  | { kind: 'game'; name: string; text: string; /** Its picture on Steam. */ image: string | null }
+  | { kind: 'text'; title: string; text: string })
+export interface Profile extends Card { widgets: ProfileWidget[]; /** Shows they're watching right now, newest first. */ shows: { title: string; cover: string; episode: number; total: number | null }[]; heard: { title: string; url: string; at: number } | null; activity: Activity[] }
+/** Friends someone sorted together. Only they know. */
+export interface Circle { id: number; name: string; people: number[] }
 /** `discord` is the name on the linked Discord account. */
 /** The usual accent colour, as a hue. */
 export const ACCENT = 300
-export interface Me extends User { theme: Theme; /** The hue of the accent colour, from 0 to 359. */ accent: number; look: Look; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Was told once what linking Discord is good for. */ offered: boolean; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean; admin: boolean; /** Signed in with a temporary password. */ mustChange: boolean; bio: string; /** Lets friends see which watchroom you're in, and join it. */ watching: boolean; /** What friends see in their activity block. Empty unless chosen. */ shares: Share[]; /** Month and day, such as `04-21`. The year is nobody's business. */ birthday: string | null; /** Friends see how far you are in shows you both have on your watchlists. */ progress: boolean }
+export interface Me extends User { theme: Theme; /** The hue of the accent colour, from 0 to 359. */ accent: number; look: Look; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Was told once what linking Discord is good for. */ offered: boolean; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean; admin: boolean; /** Signed in with a temporary password. */ mustChange: boolean; bio: string; /** Lets friends see which watchroom you're in, and join it. */ watching: boolean; /** What friends see in their activity block. Empty unless chosen. */ shares: Share[]; /** Month and day, such as `04-21`. The year is nobody's business. */ birthday: string | null; /** Friends see how far you are in shows you both have on your watchlists. */ progress: boolean; view: Layout; pronouns: string; widgets: ProfileWidget[]; /** The circles that see their activity. `null` means all friends. */ sharesTo: number[] | null; /** An uploaded banner, instead of the one from Discord. */ cover: boolean }
 /** Artworks saved, videos watched, checklist entries ticked off. */
 export type Share = 'saved' | 'watched' | 'finished'
 /** Something a friend did. `art` for saved, `url` for watched, `title` and `place` (the checklist) for finished. */
@@ -43,7 +56,7 @@ export interface Deal { id: number; name: string; image: string | null; off: num
 export interface IssuesView { on: boolean; slug: string | null; repo: string; trouble: string | null }
 export interface AdminView { issues: IssuesView; desktop: DesktopView; users: AdminUser[]; /** What people see while VoidSync is closed. Null while it's open. */ maintenance: string | null; /** The client ID of the owner's Spotify app. */ spotify: string | null; /** Whether a YouTube key was entered. */ youtube: boolean; /** Whether the owner's Discord app may read friends lists. Null without one. */ discordFriends: boolean | null }
 /** What the server can do, and the limits the browser should know. */
-export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean; /** Radio stations can be, too. */ stations: boolean; maintenance: boolean; /** The client ID accounts link Spotify with. */ spotify: string | null; /** Songs can be searched through the server. */ songs: boolean; /** Linking Discord also asks for the friends list. */ discordFriends: boolean }
+export interface Features { demo: boolean; serverFeeds: boolean; holodex: boolean; discord: boolean; klipyKey: string | null; maxUpload: number; /** Geo-blocked sites can be loaded through the server. */ relay: boolean; /** Radio stations can be, too. */ stations: boolean; maintenance: boolean; /** The client ID accounts link Spotify with. */ spotify: string | null; /** Songs can be searched through the server. */ songs: boolean; /** Lists can be imported from MyAnimeList. */ mal: boolean; /** Linking Discord also asks for the friends list. */ discordFriends: boolean; /** The app people add to their Discord account for “Send to VoidSync” there. */ discordApp: string | null }
 
 export interface Art {
   key: string
@@ -62,6 +75,8 @@ export interface Art {
   createdAt: string
   /** Missing on artwork saved before 1.16. */
   explicit?: boolean
+  /** Danbooru's: what it writes into the names of files, such as `some_one_original_drawn_by_someone`. */
+  slug?: string
   /** Set if it's a video. `thumb` and `full` are then a still of it. */
   video?: string
 }
@@ -94,11 +109,9 @@ export interface Folders { folders: Folder[]; /** Folder ids by artwork key. */ 
 export interface Follow { source: FollowSource; value: string; label: string }
 
 export type BlockType =
-  | 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'video' | 'chat' | 'saved' | 'note' | 'clock' | 'checklist' | 'room'
-  | 'activity' | 'draw' | 'calendar' | 'radio' | 'countdown' | 'pick' | 'guess' | 'gallery' | 'frame'
-  | 'character' | 'tiers' | 'duel' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'season' | 'suggest' | 'patchnotes' | 'delivery' | 'finance' | 'gacha' | 'github' | 'steam' | 'free' | 'gcal' | 'applecal' | 'outlookcal'
-  /** Only on shared boards: the one chat everyone there has. */
-  | 'deskchat'
+  | 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'chat' | 'saved' | 'note' | 'checklist' | 'room'
+  | 'activity' | 'draw' | 'radio' | 'countdown' | 'pick' | 'guess' | 'gallery' | 'frame'
+  | 'character' | 'tiers' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'suggest' | 'delivery' | 'finance' | 'gacha' | 'steam' | 'free' | 'cal'
   /** Only for admins, and never on a shared board. */
   | 'bot'
   /** Only admins can place it and go live. On a shared board, everyone there can watch. */
@@ -130,7 +143,6 @@ export type Attachment =
   | { kind: 'countdown'; countdown: number; code: string; title: string }
   | { kind: 'game'; game: number; code: string; title: string }
   | { kind: 'tier'; tier: number; code: string; title: string }
-  | { kind: 'duel'; duel: number; code: string; title: string }
   /** An invitation to a shared board. */
   | { kind: 'desk'; desk: number; code: string; title: string }
   /** Only from 1.39.0. */
@@ -147,16 +159,30 @@ export type Attachment =
 export type Piece = Extract<Attachment, { kind: 'image' | 'video' | 'art' }>
 /** How many of them. */
 export const MAX_STACK = 10
-export type Outgoing = { stack: Outgoing[] } | { file: string; explicit?: boolean } | { away: { src: string; w: number; h: number; title: string }; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { tier: number } | { duel: number } | { desk: number } | { poll: { title: string; options: string[]; multi: boolean } } | { sticker: string } | { tour: number }
+export type Outgoing = { stack: Outgoing[] } | { file: string; explicit?: boolean } | { away: { src: string; w: number; h: number; title: string }; explicit?: boolean } | { gif: Gif } | { art: Art } | { list: number } | { room: number } | { album: number } | { drawing: number } | { countdown: number } | { game: number } | { tier: number } | { desk: number } | { poll: { title: string; options: string[]; multi: boolean } } | { sticker: string } | { tour: number }
 export interface Reaction { emoji: string; users: number[] }
 /** The message a reply answers, shortened. `kind` tells what was attached. */
-export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null }
-export interface Message { id: number; conversationId: number; userId: number; body: string; attachment: Attachment | null; createdAt: number; reply: Quote | null; reactions: Reaction[]; /** Who it pings. */ mentions: number[]; /** Its @everyone counts, as the group's owner wrote it. */ everyone?: true; edited: boolean; pinned: boolean; /** For a poll: who chose each option. */ votes?: number[][] }
+export interface Quote { id: number; userId: number; body: string; kind: Attachment['kind'] | null; outside?: Outsider }
+/** Who wrote a message on Discord, in a channel that's linked with a chat. `userId` is theirs if they have an account here and are in the chat. */
+export interface Outsider { name: string; avatar: string | null }
+/** What stands above a message written on Discord. */
+export const onDiscord = (o: Outsider) => `Discord - ${o.name}`
+/** The Discord channel a chat is linked with. `trouble` says why nothing gets through. */
+export interface Linked { channel: string; server: string; trouble?: string }
+/** For admins: what the Discord bot can see and do. `links` are the chats that are linked. */
+export interface DiscordView {
+  on: boolean; connected: boolean; invite: string | null
+  /** Others can add it to their account. Null while that's unknown. */
+  open: boolean | null
+  servers: { id: string; name: string; channels: { id: string; name: string; taken: boolean }[] }[]
+  links: { chat: number; name: string; people: number; channel: string; server: string; trouble?: string }[]
+}
+export interface Message { id: number; conversationId: number; userId: number; body: string; attachment: Attachment | null; createdAt: number; reply: Quote | null; reactions: Reaction[]; /** Who it pings. */ mentions: number[]; /** Its @everyone counts, as the group's owner wrote it. */ everyone?: true; edited: boolean; pinned: boolean; /** For a poll: who chose each option. */ votes?: number[][]; outside?: Outsider }
 export type Muted = 'no' | 'pings' | 'all'
 export interface Conversation {
-  id: number; type: 'dm' | 'group' | 'desk'; name: string | null; ownerId: number | null
-  /** The shared board whose Shared-Chat this is. */
-  desk?: number
+  id: number; type: 'dm' | 'group'; name: string | null; ownerId: number | null
+  /** Groups: chosen by the owner. */
+  picture?: string | null
   /** Groups: lets others join. Members only get it if they may add people. */
   code?: string | null
   /** Groups: only the owner adds people. */
@@ -164,6 +190,8 @@ export interface Conversation {
   members: User[]; last: Message | null; unread: number
   /** How many of the unread messages ping you. */
   pings: number
+  /** Everything in here also shows in a Discord channel, and the other way round. */
+  discord?: Linked
   /** Only yours. Others don't see it. */
   favorite: boolean
   /** Only yours too. `pings` still lets those through. */
@@ -194,7 +222,7 @@ export type MoneyItem = { id: string } & (
   | { kind: 'goal'; name: string; amount: number; saved: number; day: string | null } | { kind: 'setup'; currency: string })
 /** A note written down in passing, waiting in Note Delivery. */
 export interface Capture { id: number; text: string; at: number }
-export interface Social { blocked: User[]; /** Names and notes only you see, by user. */ notes: Record<number, { nick: string; note: string }>; /** Friends in a watchroom who share that. */ watching: Record<number, Watching>; /** Friends and people in your groups who are here right now. */ online: number[]; suggested: Suggested[]; /** Linked to Discord before friends lists could be read, so linking again would find friends. */ askDiscord: boolean; friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[]; /** Those of shared boards. They’re kept apart so they never show up among your chats. */ deskChats: Conversation[] }
+export interface Social { blocked: User[]; /** Names and notes only you see, by user. */ notes: Record<number, { nick: string; note: string }>; /** Friends in a watchroom who share that. */ watching: Record<number, Watching>; /** Friends and people in your groups who are here right now. */ online: number[]; suggested: Suggested[]; /** Linked to Discord before friends lists could be read, so linking again would find friends. */ askDiscord: boolean; friends: Friend[]; incoming: User[]; outgoing: User[]; conversations: Conversation[]; /** Those of shared boards. They’re kept apart so they never show up among your chats. */ }
 
 /** What people own together, and join with a code. */
 export interface Joint { id: number; name: string; code: string; ownerId: number | null; members: User[] }
@@ -267,22 +295,15 @@ export interface TierItem { id: string; title: string; sub?: string; src: string
 export interface TierRow { id: string; name: string; hue: number }
 export interface TierList extends Joint { rows: TierRow[]; items: TierItem[] }
 
-/** `score` starts at 1000. `seen` is how many duels it was in. */
-export interface DuelPic { id: string; art: Art; by: number | null; score: number; wins: number; seen: number }
-export interface DuelRules { /** Takes only pictures known to be SFW. */ sfw: boolean; /** How many duels a game has. 0 goes on until someone stops it. */ length: number; /** Seconds to decide. 0 waits for everyone. */ pace: number }
-/** What changes all the time. `votes` only show once everyone has voted. */
-export interface DuelNow {
-  phase: 'lobby' | 'vote' | 'shown' | 'done'; ready: number[]; playing: number[]; n: number; pair: [string, string] | null; /** So its pictures are there in time. */ next: [string, string] | null
-  voted: number[]; votes: Record<number, string>; /** When this round ends by itself, on the server's clock. */ until: number | null; now: number
-}
-export interface Duel extends Joint, DuelNow { rules: DuelRules; pics: DuelPic[]; /** How often two people chose the same: [same, all], by their ids as `3-7`. */ taste: Record<string, [number, number]> }
-
 export type WatchState = 'watching' | 'planned' | 'finished'
 /** A show on someone's watchlist. `episode` is the last one they've seen. */
 export interface Watched { id: number; title: string; cover: string; total: number | null; state: WatchState; episode: number; at: number }
+/** An entry of someone's list on MyAnimeList, by its number there. */
+export interface MalShow { id: number; title: string; status: string; episode: number; at: number }
 /** How far a friend is. Nothing else about it, so nothing is given away. */
 export interface FriendWatched { user: number; show: number; episode: number; state: WatchState }
-export interface Birthday { user: User; day: string }
+/** `own` is one someone entered for themselves, by its number. Nobody else sees it, and its `user` is made up, with an `id` below zero. */
+export interface Birthday { user: User; day: string; own?: number }
 
 export type SuggestionState = 'new' | 'planned' | 'done' | 'declined'
 export interface Suggestion { id: string; at: number; by: number; name: string; kind: 'idea' | 'change' | 'bug'; /** The block it's about, if any. */ about: string; text: string; state: SuggestionState; version: string; /** Meant for GitHub, see server/issues.ts. */ wanted?: true; /** Its issue's number there, and how that was left. */ issue?: number; issueState?: string }
@@ -290,7 +311,7 @@ export interface Suggestion { id: string; at: number; by: number; name: string; 
 /** One of a user's canvases. The first is always `main`. */
 export interface BoardInfo { id: string; name: string }
 /** A board several people arrange together. Its blocks come on their own. */
-export interface Desk extends Joint { blocks: number }
+export interface Desk extends Joint { blocks: number; /** It belongs to this group chat, which decides who's on it. */ chat?: number }
 /** `by` is who made it, when it was found with a code. */
 export interface Template { id: number; name: string; code: string; blocks: Block[]; by?: string }
 /** What someone carries across a shared board right now. */
@@ -330,8 +351,10 @@ export interface Notice { key: string; kind: NoticeKind; user?: User; what: stri
 /** A browser whose companion may send things to chats, see server/couriers.ts. `here` is the one that asks. */
 export interface Courier { id: number; name: string; used: number; on: boolean; here: boolean }
 export type ServerEvent =
+  | { t: 'circles'; circles: Circle[] }
   /** One was connected or disconnected. */
   | { t: 'couriers' }
+  | { t: 'birthdays' }
   | { t: 'themes' }
   | { t: 'sticker-pack'; pack: StickerPack }
   | { t: 'sticker-pack-gone'; id: number }
@@ -396,10 +419,6 @@ export type ServerEvent =
   | { t: 'tier'; tier: TierList }
   | { t: 'tier-items'; tier: number; items: TierItem[]; gone: string[] }
   | { t: 'tier-gone'; id: number }
-  | { t: 'duel'; duel: Duel }
-  /** The game went on. `scores` are of pictures that were just compared: score, wins, seen. */
-  | { t: 'duel-now'; id: number; now: DuelNow; scores?: Record<string, [number, number, number]>; taste?: Duel['taste'] }
-  | { t: 'duel-gone'; id: number }
   | { t: 'watched'; id: number; item: Watched | null }
   | { t: 'friend-watched'; user: number; show: number; at: FriendWatched | null }
   /** Someone sent a suggestion, or its state changed. */
@@ -421,8 +440,16 @@ export type ServerEvent =
   | { t: 'pages'; pages: Pages | null }
   /** This page is from before an update, and an admin asks to reload it. */
   | { t: 'renew'; version: string; news: ReleaseInfo['news']; at: number }
+  /** An admin shows what Application mode is. 0: seen on another device. */
+  | { t: 'pitch'; at: number }
+  /** The same for importing from MyAnimeList. 0 puts it away. */
+  | { t: 'mal-news'; at: number }
   | { t: 'maintenance'; message: string | null }
   | { t: 'spotify'; client: string | null }
+  /** Whether lists can be imported from MyAnimeList. */
+  | { t: 'mal'; on: boolean }
+  /** Many shows changed at once on this person's watchlist. */
+  | { t: 'watchlist' }
   | { t: 'songs'; on: boolean }
   /** There's a new Windows program. */
   | { t: 'desktop'; version: string }
@@ -473,3 +500,5 @@ export type ClientEvent =
   | { t: 'stream'; peer: string; live: (Pick<Live, 'height' | 'fps' | 'sound' | 'mic' | 'title'> & { to: Audience }) | null }
   | { t: 'stream-signal'; to: number; peer: string; from: string; data: unknown }
   | { t: 'cursor'; desk: number; x: number; y: number; hold: Held | null }
+/** For admins: when they last showed people Application mode (0: not lately), how many use it, and who has yet to see the popup. */
+export interface PitchView { at: number; app: number; people: number; waiting: number }

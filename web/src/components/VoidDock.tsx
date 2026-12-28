@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type KeyboardEvent as Key, type PointerEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent as Key, type PointerEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
+import { CornerDownRight } from 'lucide-react'
 import { meta, shelves } from '../blocks/meta.ts'
 import { Seek } from '../blocks/chat/Seek.tsx'
 import { registry } from '../blocks/registry.ts'
@@ -15,11 +16,12 @@ import './void-menu.css'
 let last = 0
 
 /** Everything at a glance, on shelves. What a block is for stands below, for the one being pointed at. Small screens show one shelf at a time. */
-function Menu({ carrying, carry, pick }: { carrying: boolean; carry: (e: PointerEvent, type: BlockType) => void; pick: (type: BlockType) => void }) {
-  const root = useRef<HTMLDivElement>(null), [q, setQ] = useState(''), [shelf, setShelf] = useState(last), [at, setAt] = useState<BlockType | null>(null)
+function Menu({ carrying, carry, pick }: { carrying: boolean; carry: (e: PointerEvent, type: BlockType, other?: boolean) => void; pick: (type: BlockType, other?: boolean) => void }) {
+  const root = useRef<HTMLDivElement>(null), [q, setQ] = useState(''), [shelf, setShelf] = useState(last), [at, setAt] = useState<BlockType | null>(null), [other, setOther] = useState(false)
   const may = offered().filter(t => !isStacked() || (t !== 'group' && t !== 'chat')), seeking = !!q.trim()
-  const hit = (t: BlockType) => fits(q, meta[t].name, meta[t].blurb), named = (t: BlockType) => fits(q, meta[t].name)
+  const hit = (t: BlockType) => fits(q, meta[t].name, meta[t].blurb, meta[t].also ?? ''), named = (t: BlockType) => fits(q, meta[t].name)
   const hits = seeking ? may.filter(hit).sort((a, b) => Number(named(b)) - Number(named(a))) : [], first = hits[0], told = at ?? first
+  const point = (t: BlockType, or = false) => { setAt(t); setOther(or) }, or = at && other ? meta[at].or : undefined
   // Typing finds a block right away. On a touchscreen that would only bring up the keyboard.
   useEffect(() => { if (!matchMedia('(pointer: coarse)').matches) root.current?.querySelector('input')?.focus({ preventScroll: true }) }, [])
   function keys(e: Key) {
@@ -44,18 +46,21 @@ function Menu({ carrying, carry, pick }: { carrying: boolean; carry: (e: Pointer
           <motion.section key={s.name} className={shelf === i ? 'on' : ''} aria-label={s.name} variants={{ show: { opacity: 1, y: 0 }, hide: { opacity: 0, y: 40, transition: { duration: 0.2 } } }}>
             <h3>{s.name}</h3>
             {s.types.filter(t => may.includes(t)).map(type => {
-              const { icon: Icon } = registry[type]
-              return (
-                <button key={type} type="button" className={seeking && !hit(type) ? 'out' : type === first ? 'first' : ''} aria-describedby={`about-${type}`}
-                  onPointerDown={e => carry(e, type)} onPointerEnter={() => setAt(type)} onFocus={() => setAt(type)} onBlur={() => setAt(null)} onClick={() => pick(type)}>
+              const { icon: Icon } = registry[type], { or } = meta[type], out = seeking && !hit(type)
+              return <Fragment key={type}>
+                <button type="button" className={out ? 'out' : type === first ? 'first' : ''} aria-describedby={`about-${type}`}
+                  onPointerDown={e => carry(e, type)} onPointerEnter={() => point(type)} onFocus={() => point(type)} onBlur={() => setAt(null)} onClick={() => pick(type)}>
                   <Icon size={18} /><b>{meta[type].name}</b><small id={`about-${type}`}>{meta[type].blurb}</small>
                 </button>
-              )
+                {or && <button type="button" className={`or ${out ? 'out' : ''}`} aria-label={`${meta[type].name}: ${or.name}`} aria-describedby={`or-${type}`}
+                  onPointerDown={e => carry(e, type, true)} onPointerEnter={() => point(type, true)} onFocus={() => point(type, true)} onBlur={() => setAt(null)} onClick={() => pick(type, true)}>
+                  <CornerDownRight size={15} /><b>{or.name}</b><small id={`or-${type}`}>{or.blurb}</small></button>}
+              </Fragment>
             })}
           </motion.section>
         ))}
       </div>
-      <p className="about" aria-live="polite">{seeking && !first ? 'No block fits that' : told ? <><b>{meta[told].name}</b> {meta[told].blurb}</> : 'Click a block to add it, or drag it to where you want it'}</p>
+      <p className="about" aria-live="polite">{seeking && !first ? 'No block fits that' : told ? <><b>{meta[told].name}{or && `: ${or.name.toLowerCase()}`}</b> {or?.blurb ?? meta[told].blurb}</> : isStacked() ? 'Click a block to add it' : 'Click a block to add it, or drag it to where you want it'}</p>
     </motion.div>
   )
 }
@@ -68,13 +73,14 @@ export function VoidDock() {
   const carried = useRef(false)
 
   /** Pull a tile out of the menu to choose where the block goes. A plain click still works. */
-  function carry(e: PointerEvent, type: BlockType) {
+  function carry(e: PointerEvent, type: BlockType, other = false) {
+    const or = other ? meta[type].or : undefined
     carried.current = false
     if (e.button || e.pointerType === 'touch' || isStacked()) return
     const move = (ev: globalThis.PointerEvent) => {
       if (!carried.current && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 8) return
       if (!carried.current) { carried.current = true; setCarrying(type); document.body.classList.add('moving') }
-      ghost(spotAt(type, toWorld(ev.clientX, ev.clientY)))
+      ghost(spotAt(type, toWorld(ev.clientX, ev.clientY), or))
     }
     const end = (ev: globalThis.PointerEvent) => {
       removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end)
@@ -82,7 +88,7 @@ export function VoidDock() {
       setCarrying(null); document.body.classList.remove('moving'); ghost(null)
       if (ev.type === 'pointercancel') return
       set(false)
-      addBlock(type, {}, toWorld(ev.clientX, ev.clientY))
+      addBlock(type, or?.config, toWorld(ev.clientX, ev.clientY), or)
     }
     addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end)
   }
@@ -96,7 +102,7 @@ export function VoidDock() {
     <div className={`dock ${open ? 'open' : ''} ${drag ? 'hungry' : ''} ${drag?.over ? 'feeding' : ''}`}>
       <AnimatePresence>
         {open && (
-          <Menu carrying={!!carrying} carry={carry} pick={type => { if (carried.current) return; const { spot } = useUI.getState(); set(false); addBlock(type, {}, spot) }} />
+          <Menu carrying={!!carrying} carry={carry} pick={(type, other) => { if (carried.current) return; const { spot } = useUI.getState(), or = other ? meta[type].or : undefined; set(false); addBlock(type, or?.config, spot, or) }} />
         )}
       </AnimatePresence>
       <button id="void" className="void-btn" aria-expanded={open} aria-label={open ? 'Close the block menu' : 'Add a block'} onClick={() => { useUI.setState({ places: false, chat: null }); set(!open) }}><Void /></button>

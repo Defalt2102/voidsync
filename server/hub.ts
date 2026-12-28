@@ -1,7 +1,7 @@
 /** WebSocket hub: every live update to a browser goes through here. */
 import type { IncomingMessage, Server } from 'node:http'
 import { WebSocketServer, type WebSocket } from 'ws'
-import type { Activity, Attachment, Block, ClientEvent, Message, ServerEvent, Share, Suggestion, Watching } from '../shared/types.ts'
+import type { Activity, Attachment, Block, ClientEvent, Linked, Message, Outsider, ServerEvent, Share, Suggestion, User, Watching } from '../shared/types.ts'
 import { sessionFrom } from './auth.ts'
 import type { DB } from './db.ts'
 import { sameOrigin } from './http.ts'
@@ -25,6 +25,10 @@ export class Hub {
   onSeeing: (ws: WebSocket, userId: number, what: string[]) => void = () => {}
   /** Set by rooms.ts. The watchroom someone is in, if they share that with friends. */
   watching: (userId: number) => Watching | null = () => null
+  /** The song they hear on a radio right now. */
+  hearing: (userId: number) => { title: string; url: string; at: number } | null = () => null
+  /** Set by desks.ts. Who's in a group chat, or its name, changed: its board follows. */
+  groupBoard: (conversation: number) => void = () => {}
   /** Set by activity.ts. Someone did something friends may see, or took it back. */
   did: (userId: number, kind: Share, key: string, what: Pick<Activity, 'art' | 'url' | 'title' | 'place'>) => void = () => {}
   undid: (userId: number, kind: Share, key: string) => void = () => {}
@@ -53,6 +57,18 @@ export class Hub {
   say: (conversation: number, userId: number, body: string, pictures?: { files: string[]; explicit: boolean }) => Message = () => { throw new Error('No chats here.') }
   /** Takes a message back for everyone, for whoever may delete it. */
   unsay: (conversation: number, message: number, userId: number) => void = () => {}
+  /** For what's written elsewhere: a message by someone here or, without `userId`, an outsider. Changing one, and deleting one without asking who wants it. */
+  bring: (conversation: number, m: { userId: number | null; outside: Outsider; body: string; attachment: Attachment | null; replyTo?: number }) => Message | null = () => null
+  rewrite: (message: number, body: string) => void = () => {}
+  erase: (message: number) => void = () => {}
+  /** Set by bridge.ts. Hears of messages people wrote, changed and are about to delete. */
+  wrote: (conversation: number, message: Message, from: User) => void = () => {}
+  rewrote: (message: Message) => void = () => {}
+  erasing: (message: number) => void = () => {}
+  /** The Discord channel a chat is linked with. */
+  linked: (conversation: number) => Linked | undefined = () => undefined
+  /** Set by board.ts. Puts a picture into someone's collection. Its file is theirs already. */
+  collect: (userId: number, a: { file: string; w: number; h: number; title: string; by: string; url: string; explicit: boolean }, folder: number | null) => void = () => {}
   addPicture: (owner: number, block: Block, desk: number | null, id: string, by: number, a: Extract<Attachment, { kind: 'image' | 'video' | 'art' }>) => void = () => {}
   addEntry: (list: number, id: string, text: string) => void = () => {}
   /** Set by seeing.ts. Who has something shared in view. */
@@ -76,6 +92,8 @@ export class Hub {
   away: (id: number) => boolean = () => false
   /** Set by release.ts. A page said which build it's from. */
   onPage: (tell: (e: ServerEvent) => void, build: string) => void = () => {}
+  /** Set by pitch.ts. Someone's page is here. */
+  onHello: (tell: (e: ServerEvent) => void, userId: number) => void = () => {}
   /** Pages came or went. */
   onCount: () => void = () => {}
   private builds = new Map<WebSocket, string>()
@@ -159,7 +177,7 @@ export class Hub {
       try {
         const m = JSON.parse(String(raw)) as ClientEvent
         if (m.t === 'watch' && Array.isArray(m.feeds)) return this.watcher.set(ws, m.feeds.filter(f => typeof f === 'string').slice(0, 60))
-        if (m.t === 'page' && typeof m.build === 'string') { this.builds.set(ws, m.build.slice(0, 20)); this.onCount(); return this.onPage(e => ws.send(JSON.stringify(e)), m.build) }
+        if (m.t === 'page' && typeof m.build === 'string') { this.builds.set(ws, m.build.slice(0, 20)); this.onCount(); const tell = (e: ServerEvent) => ws.send(JSON.stringify(e)); this.onHello(tell, id); return this.onPage(tell, m.build) }
         if (m.t === 'here') return void (m.on === true ? this.looking.add(ws) : this.looking.delete(ws))
         if (m.t === 'rooms' && Array.isArray(m.ids)) return this.onRooms(ws, id, m.ids.filter(Number.isInteger).slice(0, 20), m.cast)
         if (m.t === 'seeing' && Array.isArray(m.what)) return this.onSeeing(ws, id, m.what.filter(w => typeof w === 'string').slice(0, 60))

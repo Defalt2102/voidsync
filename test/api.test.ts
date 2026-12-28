@@ -207,6 +207,13 @@ test('shared files: only members see them, content decides the type, each is sen
   assert.equal((await raw(c, 'GET', `/files/${id}`)).status, 404)
 })
 
+test('a file keeps its name for whoever saves it', async () => {
+  const a = await signUp('name_a'), b = await signUp('name_b'), chat = await befriend(a, b)
+  const said = async (q: string) => { const { id } = await (await raw(a, 'POST', `/conversations/${chat}/files?w=1&h=1${q}`, PNG)).json() as { id: string }; await a.call('POST', `/conversations/${chat}/messages`, { attachment: { file: id } }); return (await fetch(`${base}/api/files/${id}`, { headers: { cookie: b.cookie() } })).headers.get('content-disposition') }
+  assert.equal(await said(`&name=${encodeURIComponent("Mond (über) K's.jpeg")}`), "inline; filename*=UTF-8''Mond%20%28%C3%BCber%29%20K%27s.png")
+  assert.equal(await said(''), null); assert.equal(await said('&name=image.png'), null); assert.equal(await said('&name=a&name=b'), null)
+})
+
 test('several pictures in one message: all or none are taken, and they go with it', async () => {
   const a = await signUp('stack_a'), b = await signUp('stack_b'), chat = await befriend(a, b)
   const up = async () => ((await (await raw(a, 'POST', `/conversations/${chat}/files?w=1&h=1`, PNG)).json()) as { id: string }).id
@@ -217,6 +224,14 @@ test('several pictures in one message: all or none are taken, and they go with i
   assert.equal(status, 201)
   assert.deepEqual(body.attachment.items.map((i: any) => [i.kind, i.src, !!i.explicit]), [['image', `/api/files/${one}`, true], ['image', `/api/files/${two}`, false]])
   assert.equal((await b.call('GET', `/conversations/${chat}/find?what=media`)).body.length, 1)
+  // A video among pictures counts for both, a title that only looks like one doesn't.
+  const kinds = async () => Promise.all(['pictures', 'videos', 'gifs'].map(w => b.call('GET', `/conversations/${chat}/find?what=${w}`).then(r => r.body.length)))
+  assert.deepEqual(await kinds(), [1, 0, 0])
+  const art = { key: 'danbooru:9', source: 'danbooru', title: '"video":"http://x"', artist: '', artistKey: '', tags: [], thumb: 'https://cdn.donmai.us/a.jpg', full: 'https://cdn.donmai.us/b.jpg', w: 10, h: 10, url: 'https://danbooru.donmai.us/posts/9', createdAt: '' }
+  assert.equal((await a.call('POST', `/conversations/${chat}/messages`, { attachment: { art } })).status, 201)
+  assert.deepEqual(await kinds(), [2, 0, 0])
+  assert.equal((await a.call('POST', `/conversations/${chat}/messages`, { attachment: { art: { ...art, video: 'https://cdn.donmai.us/c.mp4' } } })).status, 201)
+  assert.deepEqual(await kinds(), [3, 1, 0])
   assert.equal((await a.call('DELETE', `/conversations/${chat}/messages/${body.id}`)).status, 204)
   await new Promise(r => setTimeout(r, 50))
   assert.deepEqual(await Promise.all([one, two].map(id => raw(b, 'GET', `/files/${id}`).then(r => r.status))), [404, 404])
@@ -266,6 +281,28 @@ test('gifs and artwork only come from their own sites', async () => {
   assert.deepEqual((await a.call('GET', '/gifs')).body, [gif])
   await a.call('DELETE', '/gifs/cat')
   assert.deepEqual((await a.call('GET', '/gifs')).body, [])
+})
+
+test('a group’s owner gives it a picture that only its members can load', async () => {
+  const [a, b, c] = [await signUp('gpic_a'), await signUp('gpic_b'), await signUp('gpic_c')]
+  await befriend(a, b)
+  const { id } = (await a.call('POST', '/conversations', { type: 'group', name: 'Orbit', members: [b.id] })).body, path = `/conversations/${id}/picture`
+  const seen = async (x: Client) => (await x.call('GET', '/social')).body.conversations.find((g: any) => g.id === id)?.picture
+  assert.equal(await seen(b), null)
+  for (const x of [b, c]) assert.ok([403, 404].includes((await raw(x, 'PUT', path, PNG)).status))
+  assert.equal((await raw(a, 'PUT', path, 'not a picture')).status, 415)
+  assert.equal((await raw(a, 'PUT', path, PNG)).status, 204)
+  const one = await seen(b)
+  assert.equal((await raw(b, 'GET', one.slice(4))).status, 200)
+  assert.equal((await raw(c, 'GET', one.slice(4))).status, 404)
+  // It isn't one of the owner's earlier profile pictures.
+  assert.deepEqual((await a.call('GET', '/me/avatars')).body, [])
+  assert.equal((await raw(a, 'PUT', path, PNG)).status, 204)
+  assert.notEqual(await seen(b), one)
+  assert.equal((await raw(a, 'GET', one.slice(4))).status, 404)
+  assert.equal((await b.call('DELETE', path)).status, 403)
+  assert.equal((await a.call('DELETE', path)).status, 204)
+  assert.equal(await seen(b), null)
 })
 
 test('avatars replace each other, and only their owner sees earlier ones', async () => {

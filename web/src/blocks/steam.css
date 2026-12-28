@@ -22,10 +22,10 @@
 .steam .deal s { color: var(--dim); font-size: 12px; font-weight: 450 }
 .steam .nothing { text-align: center; padding: 18px 8px 6px }
 .steam .foot { font-size: 12.5px; color: var(--dim) }
-.steam .link { display: grid; gap: 12px; padding: 12px 6px; justify-items: center; text-align: center }
-.steam .link > svg { color: var(--accent) }
-.steam .link input { width: 100%; max-width: 340px }
-.steam .link a { color: var(--accent); text-decoration: underline }
+.steam .which { display: grid; gap: 12px; padding: 12px 6px; justify-items: center; text-align: center }
+.steam .which > svg { color: var(--accent) }
+.steam .which input { width: 100%; max-width: 340px }
+.steam .which a { color: var(--accent); text-decoration: underline }
 .steam-me { display: flex; align-items: center; gap: 10px }
 .steam-me img { width: 32px; height: 32px; border-radius: 10px }
 .steam-me b { flex: 1 }

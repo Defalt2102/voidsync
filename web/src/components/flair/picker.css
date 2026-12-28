@@ -1,0 +1,28 @@
+.flair-picker { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--line); border-radius: 20px; background: linear-gradient(color-mix(in srgb, var(--accent) 12%, var(--surface)), var(--surface) 60%); box-shadow: var(--shadow); overflow: hidden; animation: flair-in .35s var(--spring) }
+@keyframes flair-in { from { translate: 40px 0; opacity: 0 } }
+.flair-picker > header { padding: 16px 16px 0 } .flair-picker h3 { font-size: 17px; font-weight: 700 } .flair-picker header p { color: var(--dim); font-size: 13px }
+.flair-picker [role=tablist] { display: flex; justify-content: space-between; margin-top: 8px; border-bottom: 1px solid var(--line) }
+.flair-picker [role=tab] { position: relative; padding: 8px 2px 9px; font-size: 14px; font-weight: 600; color: var(--dim); border-bottom: 2px solid transparent; margin-bottom: -1px }
+.flair-picker [aria-selected=true] { color: var(--ink); border-color: var(--accent) }
+.flair-picker .worn::after { content: ''; position: absolute; top: 7px; right: -5px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent) }
+.flair-picker .tiles { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(122px, 1fr); gap: 9px; padding: 12px 14px }
+.flair-picker .tiles > button { display: flex; flex-direction: column; min-width: 0; border-radius: 14px; background: color-mix(in srgb, var(--raised) 60%, var(--surface)); border: 1.5px solid transparent; transition: border-color .2s, background .2s }
+.flair-picker .tiles > button:hover { background: var(--raised) }
+.flair-picker .tiles > [aria-checked=true] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--surface)) }
+.flair-picker .show { position: relative; flex: 1; display: grid; place-items: center; min-height: 0; min-width: 0; color: var(--dim) }
+.flair-picker .tiles small { padding: 0 6px 9px; font-size: 12.5px; font-weight: 600 }
+.flair-picker .of-effect .show { margin: 5px 5px 7px; border-radius: 9px; overflow: hidden } .flair-picker .of-effect > button:not([data-kind=none]) .show { background: #0c0716 }
+.flair-picker .mini { position: relative; width: 62px; height: 66px; border-radius: 8px; background: linear-gradient(var(--raised) 34%, var(--surface) 0) }
+.flair-picker .of-name { grid-template-columns: 1fr; grid-auto-rows: minmax(56px, 1fr) } .flair-picker .of-name b { max-width: 100%; padding: 4px 14px; font-size: 19px; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.flair-picker > footer { display: grid; gap: 9px; padding: 12px 16px 16px; border-top: 1px solid var(--line) }
+.flair-picker .hues { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; justify-items: center }
+.flair-picker .hues > * { position: relative; width: 32px; height: 32px; border-radius: 50%; background: var(--c); cursor: pointer; transition: scale .25s var(--spring) } .flair-picker .hues > :hover { scale: 1.1 }
+.flair-picker .hues > :is([aria-pressed=true], .own) { outline: 2px solid var(--ink); outline-offset: 2px }
+.flair-picker .hues label:not(.own) { background: conic-gradient(#ff5a4d, #ffd23d, #5fe08a, #3fd8e0, #5b8cff, #d65cff, #ff5a4d) }
+.flair-picker .hues input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+.flair-picker > footer .btn { justify-content: center }
+@media (max-width: 720px) {
+  .flair-picker { border-width: 1px 0 0; border-radius: 0 } .flair-picker > header { padding: 4px 16px 0 } .flair-picker :is(h3, header p) { display: none }
+  .flair-picker .tiles, .flair-picker .of-name { display: flex; overflow: auto hidden } .flair-picker .tiles > button { flex: 0 0 104px } .flair-picker .of-name > button { flex-basis: 170px }
+  .flair-picker > footer { padding: 8px 16px; display: flex; align-items: center } .flair-picker .hues { flex: 1; display: flex; gap: 6px; overflow: auto; padding: 4px } .flair-picker .hues > * { flex: none; width: 28px; height: 28px } .flair-picker > footer :is(.label, .btn) { display: none }
+}

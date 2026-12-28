@@ -19,7 +19,7 @@ const pick = <T,>(xs: T[]) => xs[rand(0, xs.length - 1)]
 
 export async function ask(query: string, variables: object): Promise<any> {
   const res = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(15_000) }).catch(() => { throw new Error('AniList didn’t answer. Check your connection and try again.') })
-  if (res.status === 429) throw new Error(`AniList needs a break. Try again in ${Number(res.headers.get('retry-after')) || 60} seconds.`)
+  if (res.status === 429) { const wait = Number(res.headers.get('retry-after')) || 60; throw Object.assign(new Error(`AniList needs a break. Try again in ${wait} seconds.`), { wait }) }
   const data = await res.json().catch(() => null)
   if (!res.ok || !data?.data) throw new Error('AniList has a problem right now. Try again in a moment.')
   return data.data

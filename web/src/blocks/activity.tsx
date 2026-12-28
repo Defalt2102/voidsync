@@ -14,6 +14,7 @@ import { needActivity, useActivity } from '../state/activity.ts'
 import { playVideo } from '../state/board.ts'
 import { useSession } from '../state/session.ts'
 import { called } from '../state/social.ts'
+import { Named } from '../components/flair/Named.tsx'
 import type { BlockProps } from './registry.ts'
 import './activity.css'
 
@@ -36,19 +37,19 @@ export function View({ config, setConfig, block }: BlockProps) {
   )
 }
 const DID: Record<Share, string> = { saved: 'saved', watched: 'watched', finished: 'finished' }, ICON = { saved: Star, watched: Play, finished: ListChecks }
-function Entry({ a, now }: { a: Activity; now: number }) {
+export function Entry({ a, now }: { a: Activity; now: number }) {
   const Icon = ICON[a.kind], youtube = a.url?.match(/(?:[?&]v=|youtu\.be\/|\/(?:shorts|live|embed)\/)([\w-]{11})(?![\w-])/)?.[1]
   return (
     <article onContextMenu={e => offer(e, a.art ? [] : a.url ? [{ label: 'Play', icon: Play, run: () => playVideo(a.url!) }, shareItem({ body: a.url }), copyItem('Copy link', a.url)] : [])}>
       <button type="button" className="who" aria-label={`Profile of ${called(a.user)}`} onClick={e => showCard(a.user, e.currentTarget)}><Avatar user={a.user} size={32} /></button>
-      <div><p><b>{called(a.user)}</b> {DID[a.kind]} {a.kind === 'finished' && <><b>{a.title}</b> on “{a.place}”</>}<small><Icon size={12} />{relative(a.at, now)}</small></p>
+      <div><p><b><Named user={a.user} name={called(a.user)} /></b> {DID[a.kind]} {a.kind === 'finished' && <><b>{a.title}</b> on “{a.place}”</>}<small><Icon size={12} />{relative(a.at, now)}</small></p>
         {a.art && <Picture art={a.art} />}
-        {a.url && <button type="button" className="clip" title="Play in your video block" onClick={() => playVideo(a.url!)}>
+        {a.url && <button type="button" className="clip" title="Play it on this board" onClick={() => playVideo(a.url!)}>
           <span>{youtube ? <img src={`https://i.ytimg.com/vi/${youtube}/mqdefault.jpg`} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <Play size={18} />}</span><b>{a.title || a.url.replace(/^https?:\/\/(www\.)?/, '')}</b></button>}</div>
     </article>
   )
 }
-function Picture({ art }: { art: NonNullable<Activity['art']> }) {
+export function Picture({ art }: { art: NonNullable<Activity['art']> }) {
   const explicit = useSession(s => !!s.me?.explicit), [bare, setBare] = useState(false), hidden = !!art.explicit && !explicit && !bare
   const { src, failed, onError } = useRemoteImage(art.thumb), open = openOne(art)
   return (

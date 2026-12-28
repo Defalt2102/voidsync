@@ -1,4 +1,5 @@
 /** Pictures that ride along the conveyor belts: whatever the block a belt starts at shows right now. Drawn straight into the page, a few at a time. */
+import { knob } from './knobs.ts'
 import { calm, nodeOf } from './motions.ts'
 import { useRest } from './rest.ts'
 
@@ -24,7 +25,7 @@ export function loadBelts(box: HTMLElement) {
       const r = path?.getBoundingClientRect(), seen = !!r && r.right > -80 && r.bottom > -80 && r.left < innerWidth + 80 && r.top < innerHeight + 80
       if (still || !long || !seen) { if (still) lane.replaceChildren(); continue }
       // As fast as the belt below them, see `Belt` in components/Arrows.tsx.
-      const wide = Number(lane.dataset.width), speed = wide * .95, size = wide * 1.4, apart = Math.max(size * 2.1, long / MOST), time = (long / speed) * 1000, was = last.get(lane), now = Date.now()
+      const wide = Number(lane.dataset.width), speed = wide * knob('belt-speed'), size = wide * 1.4, apart = Math.max(size * 2.1, long / MOST), time = (long / speed) * 1000, was = last.get(lane), now = Date.now()
       if (was && now - was.at < (apart / speed) * 1000) continue
       const all = picturesOf(lane.dataset.from!)
       if (!all.length) continue

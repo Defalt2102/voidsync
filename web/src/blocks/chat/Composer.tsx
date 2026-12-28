@@ -17,7 +17,7 @@ import { sendLive } from '../../lib/live.ts'
 import type { Spot } from '../../lib/popover.ts'
 import { imageUrl } from '../../lib/remoteImage.ts'
 import { picture } from '../../lib/save.ts'
-import { asPng, filesIn, prepare, smallCopy, upload } from '../../lib/upload.ts'
+import { asPng, filesIn, prepare, smallCopy, upload, naming } from '../../lib/upload.ts'
 import { useSession } from '../../state/session.ts'
 import { editMessage, gist, sendMessage } from '../../state/social.ts'
 import { isStacked, useBoard } from '../../state/board.ts'
@@ -78,8 +78,8 @@ export function Composer({ chatId, people, everyone, focus, reply, replyName, ed
         const stop = new AbortController()
         setItems(all => [...all, { key, preview: r.preview, video: r.video, part: 0, explicit, stop }].sort((x, y) => x.key - y.key))
         try {
-          const send = (b: Blob, w: number, h: number, part?: (n: number) => void) => upload<{ id: string }>('POST', `/${room ? 'rooms' : 'conversations'}/${chatId}/files?w=${w}&h=${h}`, b, part, stop.signal)
-          const { id } = await send(r.blob, r.w, r.h, part => patch(key, { part })), small = r.video ? null : await smallCopy(r)
+          const send = (b: Blob, w: number, h: number, part?: (n: number) => void, name?: string) => upload<{ id: string }>('POST', `/${room ? 'rooms' : 'conversations'}/${chatId}/files?w=${w}&h=${h}${naming(name)}`, b, part, stop.signal)
+          const { id } = await send(r.blob, r.w, r.h, part => patch(key, { part }), f.name), small = r.video ? null : await smallCopy(r)
           // Without one, the picture itself is shown.
           const thumb = small && await send(small.blob, small.w, small.h).then(f => f.id, () => undefined)
           patch(key, { part: 1, out: { file: id, ...(thumb && { thumb }) } })
@@ -93,7 +93,7 @@ export function Composer({ chatId, people, everyone, focus, reply, replyName, ed
     const item: Item = { key: ++keys, preview: p.src, video: false, part: 0, explicit: p.explicit, stop: new AbortController() }
     // An artwork is worth more than its picture.
     const art = p.art && starOf(p)
-    if (art && fromSite(art)) return setItems(all => [...all, { ...item, preview: imageUrl(art.thumb), part: 1, explicit: art.explicit, out: { art } }])
+    if (art && fromSite(art)) return setItems(all => [...all, { ...item, preview: imageUrl(art.thumb, true), part: 1, explicit: art.explicit, out: { art } }])
     setItems(all => [...all, item])
     try {
       const r = await fetchSource({ urls: [p.src], title: p.title })
@@ -110,7 +110,7 @@ export function Composer({ chatId, people, everyone, focus, reply, replyName, ed
       const arts = artsIn(data)
       if (arts.length) {
         if (arts.length + live.current.length > 10) toast('You can share up to 10 at once.')
-        return setItems(all => [...all, ...arts.map((a): Item => ({ key: ++keys, preview: imageUrl(a.thumb), video: false, part: 1, stop: new AbortController(), explicit: a.explicit, out: { art: a } }))].slice(0, 10))
+        return setItems(all => [...all, ...arts.map((a): Item => ({ key: ++keys, preview: imageUrl(a.thumb, true), video: false, part: 1, stop: new AbortController(), explicit: a.explicit, out: { art: a } }))].slice(0, 10))
       }
       const pic = data.getData(PIC)
       if (pic) {

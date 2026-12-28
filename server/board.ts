@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
+import { allToday } from '../shared/today.ts'
 import type { BoardInfo, BoardPatch, Folder, Folders } from '../shared/types.ts'
 import { tx, type DB } from './db.ts'
 import { HttpError, parse } from './http.ts'
@@ -9,8 +10,7 @@ import type { Hub } from './hub.ts'
 const coord = z.number().finite().min(-1e6).max(1e6)
 export const block = z.object({
   id: z.string().min(1).max(40),
-  // Pages opened before 1.57 still send the release tracker, which the watchlist took in.
-  type: z.preprocess(t => (t === 'releases' ? 'watchlist' : t), z.enum(['danbooru', 'gelbooru', 'pixiv', 'twitter', 'news', 'streams', 'video', 'chat', 'deskchat', 'saved', 'note', 'clock', 'checklist', 'room', 'group', 'activity', 'draw', 'calendar', 'radio', 'countdown', 'pick', 'guess', 'gallery', 'frame', 'bot', 'tiers', 'duel', 'slides', 'palette', 'watchlist', 'birthdays', 'season', 'suggest', 'character', 'stream', 'patchnotes', 'delivery', 'finance', 'gacha', 'github', 'steam', 'free', 'gcal', 'applecal', 'outlookcal'])),
+  type: z.enum(['danbooru', 'gelbooru', 'pixiv', 'twitter', 'news', 'streams', 'chat', 'saved', 'note', 'cal', 'checklist', 'room', 'group', 'activity', 'draw', 'radio', 'countdown', 'pick', 'guess', 'gallery', 'frame', 'bot', 'tiers', 'slides', 'palette', 'watchlist', 'birthdays', 'suggest', 'character', 'stream', 'delivery', 'finance', 'gacha', 'steam', 'free']),
   x: coord, y: coord, w: z.number().min(100).max(20000), h: z.number().min(80).max(20000), z: z.number().int(),
   title: z.string().max(60).optional(),
   accent: z.string().max(20).optional(),
@@ -18,6 +18,8 @@ export const block = z.object({
   board: z.string().max(40).optional(),
   config: z.record(z.string(), z.unknown()),
 })
+/** Pages opened before 1.85 still send blocks as they were then. */
+export const blocks = <T extends z.ZodType>(list: T) => z.preprocess(l => (Array.isArray(l) ? allToday(l) : l), list)
 const https = z.url({ protocol: /^https$/ }).max(1000)
 /** Proxied and demo images are same-origin paths. */
 const image = z.union([https, z.string().max(1000).regex(/^\/api\//)])
@@ -27,7 +29,7 @@ export const art = z.object({
   title: z.string().max(500), artist: z.string().max(200), artistKey: z.string().max(200),
   tags: z.array(z.string().max(200)).max(80),
   thumb: image, full: image, url: https,
-  w: z.number(), h: z.number(), createdAt: z.string().max(40), explicit: z.boolean().optional(), video: https.optional(),
+  w: z.number(), h: z.number(), createdAt: z.string().max(40), explicit: z.boolean().optional(), video: https.optional(), slug: z.string().max(200).optional(),
 })
 /** Someone's own picture out of a gallery. */
 const link = z.string().max(2000).regex(/^https:\/\/[^\s"'\\<>]+$/), kept = z.union([z.string().regex(/^\/api\/files\/[0-9a-f]{32}$/), link])
@@ -71,10 +73,9 @@ export function board(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof files>, 
   })
   // Per-block patches, so two devices editing different blocks never overwrite each other.
   r.patch('/board', (req, res) => {
-    const patch = parse(z.object({ upsert: z.array(block).max(MAX_AT_ONCE), remove: z.array(z.string().max(40)).max(MAX_AT_ONCE) }), req.body)
+    const patch = parse(z.object({ upsert: blocks(z.array(block).max(MAX_AT_ONCE)), remove: z.array(z.string().max(40)).max(MAX_AT_ONCE) }), req.body)
     const me = req.user.id
     if (!req.user.admin && patch.upsert.some(b => b.type === 'bot')) throw new HttpError(403, 'Only admins can use this block.')
-    if (patch.upsert.some(b => b.type === 'deskchat')) throw new HttpError(400, 'A Shared-Chat only works on a shared board.')
     tx(db, () => {
       const del = db.prepare('DELETE FROM blocks WHERE user_id = ? AND id = ?')
       const put = db.prepare('INSERT INTO blocks VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET data = excluded.data')
@@ -152,6 +153,15 @@ export function board(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof files>, 
     hub.send([req.user.id], { t: 'save', key: a.key, art: a })
     res.status(204).end()
   })
+  hub.collect = (me, a, folder) => {
+    if ((db.prepare('SELECT count(*) n FROM saves WHERE user_id = ?').get(me) as any).n >= 2000) throw new HttpError(400, 'Your collection is full (2,000 artworks). Remove some first.')
+    const file = `/api/files/${a.file}`, art: SavedArt = { key: `own:${a.file}`, source: 'own', title: a.title.slice(0, 500), artist: a.by.slice(0, 200), artistKey: '', tags: [], thumb: file, full: file, url: a.url, w: a.w, h: a.h, createdAt: new Date().toISOString(), explicit: a.explicit }
+    const into = folder && db.prepare('SELECT 1 FROM folders WHERE id = ? AND user_id = ? AND sfw = 0').get(folder, me) ? folder : null
+    db.prepare('UPDATE files SET used = 1 WHERE id = ? AND user_id = ?').run(a.file, me)
+    db.prepare('INSERT INTO saves (user_id, key, data, created, folder) VALUES (?, ?, ?, ?, ?)').run(me, art.key, JSON.stringify(art), Date.now(), into)
+    hub.send([me], { t: 'save', key: art.key, art })
+    if (into) hub.send([me], { t: 'place', key: art.key, folder: into })
+  }
   /** When each was saved, for the statistics. */
   r.get('/saves/dates', (req, res) => {
     const rows = db.prepare('SELECT key, created FROM saves WHERE user_id = ?').all(req.user.id) as any[]

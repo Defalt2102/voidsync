@@ -25,6 +25,14 @@ export function wrap(id: string) {
   change({ [id]: { x: at.x + PAD, y: at.y + HEAD } })
   addGroup(at, [id])
 }
+/** A new group of two blocks, where the first one lies. Gives its id. */
+export function together(a: string, b: string): string | null {
+  const one = all()[a], two = all()[b]
+  if (!one || !two || !roomFor(1)) return null
+  const w = one.w + GRID + two.w + PAD * 2, h = Math.max(one.h, two.h) + HEAD + PAD, at = freeSpot(w, h, { x: one.x - PAD, y: one.y - HEAD, w, h }, a)
+  change({ [a]: { x: at.x + PAD, y: at.y + HEAD }, [b]: { x: at.x + PAD + one.w + GRID, y: at.y + HEAD } })
+  return addGroup({ x: at.x, y: at.y, w, h }, [a, b])?.id ?? null
+}
 export function putOn(id: string, matId: string) {
   const blocks = all(), b = blocks[id], mat = blocks[matId]
   if (!b || !mat) return

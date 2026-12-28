@@ -6,7 +6,7 @@ import { useSession } from './session.ts'
 
 export const useKeys = create<Keys>(() => ({}))
 const place = () => `voidsync-keys-${useSession.getState().me?.id}`
-const names: (keyof Keys)[] = ['danbooruLogin', 'danbooruKey', 'holodex', 'github']
+const names: (keyof Keys)[] = ['danbooruLogin', 'danbooruKey', 'holodex']
 function use(k: Keys) {
   useKeys.setState(k, true)
   if (!onServer()) void sourcesChanged(keys => { for (const n of names) keys[n] = k[n] })
@@ -20,6 +20,8 @@ useSession.subscribe((s, p) => {
   if (s.me?.id === p.me?.id) return
   let saved: Keys = {}
   if (s.me) try { saved = JSON.parse(localStorage.getItem(place()) ?? '{}') } catch { /* private mode */ }
+  // Until 1.85, there was a token for GitHub too. No need to keep that around.
+  if ('github' in saved) { delete saved.github; localStorage.setItem(place(), JSON.stringify(saved)) }
   use(saved)
 })
 /** Whether Holodex can be asked, by whoever loads the feeds. */

@@ -5,7 +5,8 @@ import { api, errorText } from '../lib/api.ts'
 import { fetchSource, type Source } from '../lib/pictures.ts'
 import { onLive, sendLive } from '../lib/live.ts'
 import { beside } from '../lib/pinboard.ts'
-import { smallCopy, upload, type Ready } from '../lib/upload.ts'
+import { smallCopy, upload, type Ready, naming } from '../lib/upload.ts'
+import { last as nameAt } from '../lib/save.ts'
 import { store } from './joints.ts'
 import { recordStep, Step } from './history.ts'
 import { useSession } from './session.ts'
@@ -94,9 +95,9 @@ async function inTurn(job: () => Promise<void>) {
   try { await job() } finally { const next = line.shift(); if (next) next(); else free++ }
 }
 /** Uploads one, and a small copy where that helps. */
-export async function sendUp(gallery: number, got: Ready, onPart: (n: number) => void) {
-  const send = (b: Blob, w: number, h: number, part?: (n: number) => void) => upload<{ id: string }>('POST', `/gallerys/${gallery}/files?w=${w}&h=${h}`, b, part).then(f => `/api/files/${f.id}`)
-  const src = await send(got.blob, got.w, got.h, onPart), small = got.video ? null : await smallCopy(got)
+export async function sendUp(gallery: number, got: Ready, onPart: (n: number) => void, name?: string) {
+  const send = (b: Blob, w: number, h: number, part?: (n: number) => void, name?: string) => upload<{ id: string }>('POST', `/gallerys/${gallery}/files?w=${w}&h=${h}${naming(name)}`, b, part).then(f => `/api/files/${f.id}`)
+  const src = await send(got.blob, got.w, got.h, onPart, name), small = got.video ? null : await smallCopy(got)
   return { src, thumb: small ? await send(small.blob, small.w, small.h) : undefined }
 }
 /** Where new pictures go in the free layout, and how tall they get. */
@@ -122,7 +123,7 @@ export async function addPictures(gallery: number, sources: Source[], before?: s
         if (got.video) throw new Error('Galleries hold pictures. Drop a video on the canvas or into a chat instead.')
         if (got.blob.size > max) throw new Error(`One picture is too big. The limit is ${Math.floor(max / 1048576)} MB.`)
         coming(gallery, all => all.map(c => (c.id === id ? { ...c, preview, w: got.w, h: got.h, at: placed(i, got.w, got.h) } : c)))
-        ;({ src, thumb } = await sendUp(gallery, got, part => coming(gallery, all => all.map(c => (c.id === id ? { ...c, part } : c)))))
+        ;({ src, thumb } = await sendUp(gallery, got, part => coming(gallery, all => all.map(c => (c.id === id ? { ...c, part } : c))), 'file' in source ? source.file.name : source.art || !source.urls[0]?.startsWith('https:') ? undefined : nameAt(source.urls[0])))
       }
       put(gallery, id, await api<Pic>('POST', `/gallerys/${gallery}/pics`, { id, pos, src, thumb, w: got.w, h: got.h, explicit: source.explicit || undefined, at: placed(i, got.w, got.h), ...meta }))
     } catch (e) { failed.push(errorText(e)) } finally {

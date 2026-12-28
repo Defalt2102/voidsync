@@ -1,5 +1,127 @@
 # Patch notes
 
+## Next
+
+- **Import from MyAnimeList:** open the settings of the Anime Watchlist, sign in in the small window, and your shows and episodes come over. A popup offers it once. Whoever runs VoidSync has to set it up in the admin panel first
+- **Birthdays only you see:** add anyone to the Birthdays block, also people who aren’t on VoidSync. You’re reminded of them like of the others
+- **Linked Discord channels** show everyone’s profile picture and “Name - VoidSync”, and messages from there are marked “Discord - Name” in the chat
+- **Replies in linked groups** show the whole message they answer, here and on Discord
+- **Move the small watchroom in Application mode:** drag it by its title bar and pull its edges to resize it, like a pinned chat. It stays where you put it
+- **Zoom into pictures:** open one and click it to look closer. Drag to move around, use the wheel or two fingers to go further, and click again to go back
+- **Downloaded artworks** are called what Danbooru, Gelbooru and Pixiv call them
+- **Faster all round:** opening VoidSync and updating it downloads less, and zooming and moving around a full board takes the computer less work. Everything looks and works as before
+
+### Bugfixes
+- Galleries with hundreds of pictures are fast again. Only the pictures around what you see are loaded, in the size they’re shown, in rows and in the free layout
+- Artworks from Danbooru, Gelbooru and Pixiv open in full resolution instead of the site’s smaller copy, and download that way too
+- Messages in linked Discord channels show VoidSync’s logo for people without a picture, no longer Discord’s
+- A message that arrives in the very moment a chat opens no longer stays out until the next reload
+- Pictures and videos you download keep the name they had when someone uploaded them, instead of “VoidSync image”. This counts for what’s uploaded from now on
+- Artworks sent in a chat now show on phones too, and anywhere else without the companion. They used to say “This picture isn’t available anymore”, although they were still there
+- “Drop to save here” no longer stays over your collection after you drag an artwork out of it. All other places to drop things got the same protection
+- The line below a watchroom’s link box is one line again instead of a tall box that squeezed the video, and the time bar no longer runs into the edge
+- Buttons for the profile picture, a running stream and a few other places no longer lose their shape once a watchroom, frame or checklist was open
+
+## 1.93.0 (December 26, 2026)
+<!-- tags: Profile decorations, Name styles, Media page, Black hole -->
+
+### Profiles
+- **Dress up your profile.** Open your full profile and press “Edit profile”: next to it you now find 5 decorations for your picture, 5 effects, 5 frames and 5 name styles, each in any colour you like
+- **Everyone sees them live:** on your profile, and your picture and name also in chats, friends lists and groups
+
+### Chat
+- **Groups have a “Media” page,** next to their name: every picture sent there, by month, and videos and GIFs. Click one to see it large, or go to its message
+
+### Application mode
+- **Switching is a flight through a black hole.** A small galaxy opens over the page, you fall through its middle, and the other look comes towards you. It’s much smoother than the torn pieces before
+
+### Bugfixes
+- Chats use the whole height of their block again, also with a watchroom on the board
+- In Application mode, holding a picture over a block or chat opens it after one second instead of two
+- A video of an “Only you” watchroom that plays on in the corner of Application mode fills the whole window, without the box for links
+- Words typed right before closing or reloading the page are no longer lost in notes on shared boards
+
+## 1.90.0 (December 26, 2026)
+<!-- tags: Group pictures, Drag to any block, Friends list -->
+
+### Chat
+- **Groups can have a picture.** Right-click a group you own and pick “Edit group” to change its picture and name
+
+### Application mode
+- **Drag pictures from block to block.** Hold one over another block or chat in the sidebar for a second, and it opens while you keep holding the picture. Pictures in frames can be dragged there, too
+- **Friends who are offline fold away,** and everyone else is sorted: online, busy, away
+
+### Bugfixes
+- With larger text, times beside messages and the buttons in group settings are no longer cut off
+- “Copy picture” no longer makes a blank or garbled picture in Firefox when its protection against tracking is on
+- The same goes for pictures dragged in from other websites, new profile pictures, palettes and previews of streams
+
+## 1.87.0 (December 26, 2026)
+<!-- tags: Black hole switch, Block groups, Live sorting, More room -->
+
+### Application mode
+- **Switching tears the screen apart.** Everything swirls into a black hole, with the other look underneath. “Calmer animations” turns it off
+- **Groups for blocks:** hold one on another for three seconds. Drag the group’s name to move them all, or drag a block out again. It’s the same group on your canvas
+- **Sorting is live:** the block follows your pointer, and the list makes room for it
+- **More room:** the bar at the top is gone. The bell is next to your name, everything else below your groups
+
+### Bugfixes
+- Application mode: the button back to the canvas can be clicked while a block’s settings are open
+- Application mode: a frame’s name no longer covers its picture and settings
+- With large text, the buttons under “Following” are no longer cut off
+- The sign-in of the Steam block isn’t underlined any more
+- What was written in Shared-Chats and the results of art duels, both gone since 1.85, are now deleted from the server for good
+
+## 1.86.0 (December 26, 2026)
+<!-- tags: Application mode, Full profiles, Friend circles, Source finder, Group boards -->
+
+### Application mode
+- **A second look for all of VoidSync**, laid out like the chat apps you know. The icon at the bottom right switches to it, and back to your canvas
+- **Your blocks are in a sidebar** above your private messages. The one you click fills the window. Add, remove and sort them as you like
+- **Groups have their own place** on the far left, with their chat, who’s online, and blocks everyone in the group shares
+- **Videos go on in the corner** when you open something else
+
+### Friends
+- **Full profiles** with a banner, pronouns and widgets: favourite artworks, what you’re watching or listening to, games, or a few words
+- **Circles** sort your friends, and you choose which of them see your activity. Under “Privacy and content”
+- **Every group chat can have a board** on the canvas too: click its member count, then “Group board”
+
+### Everything else
+- **Find a picture’s source:** right-click it, or press Ctrl+K and type “source”. It asks SauceNAO or IQDB, and finds the episode of an anime scene
+- **New here?** The first steps now begin with real pictures of both looks to choose from
+
+## 1.85.0 (December 26, 2026)
+<!-- tags: Fewer blocks, Only you, Calendar, Anime Watchlist -->
+
+### Fewer blocks, same things
+- **What belongs together is one block now.** Blocks on your boards and in your templates were changed over by themselves, and kept their place, name and settings
+- **Calendar** takes Google, Apple and Outlook, also several at once
+- **Watchroom** has “Only you” right below it in the menu. That’s the video player: a plain one, with a list of its own. On a shared board everyone has their own video there
+- **Twitch and YouTube** is the new name of the streams block. What your channels have planned is a page in it, with the reminders
+- **Anime Watchlist** is the new name of the watchlist, and the season chart is a page in it
+
+### Gone
+- **Shared-Chat, Art duel, GitHub, Clock and Patch notes** are no longer blocks. To talk about a shared board, make a group chat. The patch notes are still in your settings, under “See what’s new”
+
+### Everything else
+- **The block menu is shorter** and finds blocks by more words, such as “movie” or “season”
+- **Art of a show:** with an arrow from the Anime Watchlist to an art block, it’s now also in the menu of each show
+
+### Bugfixes
+- The bell on covers in the season chart was cut off at the edge
+
+## 1.84.0 (December 26, 2026)
+<!-- tags: Send from Discord, Linked channels, Faster pictures -->
+
+### Discord
+- **Send messages from Discord to VoidSync.** Right-click one there (on a phone, hold it), choose Apps, then “Send to VoidSync”, and pick a chat, your notes or a folder. Only you see that, and there’s an Undo button for chats
+- **Add it once to your Discord account,** in your profile under Settings, Connections. It then works on every server and in private chats. VoidSync gets just the message you pick
+- **A group can share a channel on Discord.** Messages, pictures, replies, edits and deleted messages show up in both places right away. An admin sets it up, and a line above the chat always tells you
+- **What happens with your Discord data** now says all of this too, in the same place
+
+### Chat
+- **Pictures load as small previews,** so chats open faster and use less memory, older messages included. Click one to see it in full quality
+
 ## 1.83.0 (December 26, 2026)
 <!-- tags: Right-click to send, Last 4 chats, Undo sending -->
 

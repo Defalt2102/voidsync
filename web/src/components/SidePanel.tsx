@@ -6,8 +6,10 @@ import { errorText } from '../lib/api.ts'
 import { pixivArtist, youtubeChannel } from '../lib/feeds.ts'
 import { suggest } from '../lib/tags.ts'
 import { toggleFollow, useLibrary } from '../state/library.ts'
+import { useInApp } from '../state/app.ts'
 import { useSession } from '../state/session.ts'
 import { useUI } from '../state/ui.ts'
+import { Mark } from '../lib/mark.ts'
 import { part } from '../lib/fresh.ts'
 import { Bell } from './Bell.tsx'
 import { Back, Profile, sectionName } from './Profile.tsx'
@@ -77,7 +79,7 @@ function Follows({ source }: { source: FollowSource }) {
 }
 
 export function SidePanel() {
-  const asked = useUI(s => s.panel), admin = useSession(s => s.me!.admin), panel = asked === 'admin' && !admin ? null : asked
+  const asked = useUI(s => s.panel), admin = useSession(s => s.me!.admin), app = useInApp(), /* Application mode has a window for it. */ panel = (asked === 'admin' && !admin) || (asked === 'profile' && app) ? null : asked
   const section = useUI(s => s.section), title = panel === 'profile' ? sectionName(section) : panel ? titles[panel] : ''
   const close = () => useUI.setState({ panel: null })
   useEffect(() => {
@@ -89,7 +91,7 @@ export function SidePanel() {
   return (
     <AnimatePresence>
       {panel && (
-        <motion.aside key="panel" className="side" aria-label={title} initial={{ x: '110%' }} animate={{ x: 0 }} exit={{ x: '110%' }} transition={{ type: 'spring', stiffness: 340, damping: 34 }}>
+        <motion.aside key="panel" className="side" aria-label={title} initial={{ x: '110%' }} animate={{ x: 0 }} exit={{ x: '110%' }} transition={{ type: 'spring', stiffness: 340, damping: 34 }}><Mark name="side" />
           <header>{panel === 'profile' && section && <Back from={section} />}<h2>{title}</h2><IconButton label="Close" onClick={close}><X size={18} /></IconButton></header>
           {panel === 'profile' ? <Profile /> : <div className="scroll pad">
             {panel === 'bell' ? <Bell /> : panel === 'admin' ? <Suspense><Admin /></Suspense> : <>

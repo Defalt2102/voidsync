@@ -65,7 +65,6 @@ function Counting({ name, at, yearly }: Shows<'name' | 'at' | 'yearly'>) {
   const now = useSecond(), t = at ? nextOf({ at, yearly: !!yearly }, now) : null, p = t ? parts(t - now) : null
   return <div className="g-count"><small>{name}</small>{!t ? <b>No time yet</b> : t <= now ? <b>It’s time</b> : <div>{([['days', p!.days], ['h', p!.hours], ['min', p!.minutes], ['s', p!.seconds]] as const).map(([k, v]) => <span key={k}><b>{v}</b><small>{k}</small></span>)}</div>}</div>
 }
-function Clocks({ zones }: Shows<'zones'>) { const now = useSecond(); return <div className="g-clock">{(zones as string[]).map(z => { try { return <div key={z}><b>{new Date(now).toLocaleTimeString('en-GB', { timeZone: z, hour: '2-digit', minute: '2-digit' })}</b><small>{z.split('/').at(-1)!.replace(/_/g, ' ')}</small></div> } catch { return null } })}</div> }
 function Paper({ strokes }: Shows<'strokes'>) {
   const c = useRef<HTMLCanvasElement>(null)
   useEffect(() => { const x = context(c.current!); wipe(x); for (const s of strokes as Stroke[]) ink(x, s) }, [strokes])
@@ -83,11 +82,10 @@ function Content({ b }: { b: GuestBlock }) {
     case 'frame': return s.pics[0] ? <div className="g-frame"><Shot p={s.pics[0]} whole /></div> : null
     case 'checklist': return <div className="g-note"><h3>{s.name}</h3>{s.items.map((i: { text: string; done: boolean }, n: number) => <p key={n} className={`li todo ${i.done ? 'done' : ''}`}><i>{i.done && <Check size={12} strokeWidth={3} />}</i>{i.text}</p>)}</div>
     case 'countdown': return <Counting {...s} />
-    case 'clock': return <Clocks {...s} />
     case 'draw': return <Paper {...s} />
     case 'tiers': return <Tiers {...s} />
     case 'palette': return <div className="g-shades">{s.shades.map((h: string) => <i key={h} style={{ background: h }}><span>{h}</span></i>)}</div>
-    case 'video': { const v = s.url ? parseVideo(s.url) : null; return !v ? null : v.kind === 'file' ? <video src={v.src} controls /> : <iframe src={v.src} title={v.label} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" /> }
+    case 'room': { const v = s.url ? parseVideo(s.url) : null; return !v ? null : v.kind === 'file' ? <video src={v.src} controls /> : <iframe src={v.src} title={v.label} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" /> }
   }
   return null
 }

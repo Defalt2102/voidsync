@@ -8,7 +8,7 @@ import { fits } from '../lib/crowd.ts'
 import { go } from '../lib/go.ts'
 import { useOverlay } from '../lib/overlay.ts'
 import type { Source } from '../lib/pictures.ts'
-import { asPng, prepare, upload } from '../lib/upload.ts'
+import { asPng, prepare, upload, naming } from '../lib/upload.ts'
 import { addToAlbum, useAlbums } from '../state/albums.ts'
 import { addBlock, allBoards, boardOf, everything, flyTo, switchBoard, toWorld, useBoard } from '../state/board.ts'
 import { deskId } from '../state/desks.ts'
@@ -35,7 +35,7 @@ function places(where: Where, p: Parcel, words: string, explicit: boolean): Plac
       const said = [words, !p.files.length && p.link].filter(Boolean).join('\n')
       for (const [i, file] of p.files.entries()) {
         const r = await prepare(file).then(r => asPng(r, useSession.getState().features.maxUpload))
-        try { const { id: up } = await upload<{ id: string }>('POST', `/conversations/${id}/files?w=${r.w}&h=${r.h}`, r.blob); await sendMessage(id, i ? '' : said, { file: up, ...(explicit && { explicit }) }) } finally { if (r.preview) URL.revokeObjectURL(r.preview) }
+        try { const { id: up } = await upload<{ id: string }>('POST', `/conversations/${id}/files?w=${r.w}&h=${r.h}${naming(file.name)}`, r.blob); await sendMessage(id, i ? '' : said, { file: up, ...(explicit && { explicit }) }) } finally { if (r.preview) URL.revokeObjectURL(r.preview) }
       }
       if (!p.files.length) await sendMessage(id, said)
     }

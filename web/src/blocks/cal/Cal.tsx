@@ -1,4 +1,4 @@
-/** What the Google, Apple and Outlook calendar blocks share: what's next, the month, and adding a calendar. The blocks themselves only say how to find its address. */
+/** The Calendar block: what's next, the month, and adding calendars. How to find their addresses says ../cal.tsx. */
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react'
@@ -19,10 +19,10 @@ const midnight = (t: number, days = 0) => { const d = new Date(t); d.setHours(0,
 const clock = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 const say = (t: number, o: Intl.DateTimeFormatOptions) => new Date(t).toLocaleDateString('en', o)
 
-export function CalView({ config, setConfig, p }: Part & { p: Provider }) {
+export function CalView({ config, setConfig, from }: Part & { from: Provider[] }) {
   const cals = calsOf(config), known = useCalendars(), now = useNow()
   useKeptUp(cals)
-  if (!cals.length) return <div className="cal scroll pad"><Add p={p} config={config} setConfig={setConfig} /></div>
+  if (!cals.length) return <div className="cal scroll pad"><Add from={from} config={config} setConfig={setConfig} /></div>
   const bad = cals.map(c => known[c.url]?.error && `${c.name}: ${known[c.url].error}`).filter(Boolean), waiting = cals.some(c => !known[c.url])
   return (
     <div className="cal">
@@ -67,32 +67,33 @@ function MonthPage({ cals, now, sunday }: { cals: Cal[]; now: number; sunday: bo
   </>
 }
 
-function Add({ p, config, setConfig, small }: Part & { p: Provider; small?: boolean }) {
+function Add({ from, config, setConfig, small }: Part & { from: Provider[]; small?: boolean }) {
+  const [kind, setKind] = useState<CalKind>('gcal'), p = from.find(f => f.kind === kind)!
   const [url, setUrl] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), cals = calsOf(config)
   async function add(e: FormEvent) {
     e.preventDefault()
     const at = calendarAt(url)
     if (!at) return setError(/^https?:|^webcal/i.test(url.trim()) ? `That isn’t the address of the calendar’s file. ${p.example}` : 'Paste the address here first.')
-    if (at.kind !== p.kind) return setError(`That one belongs into the ${{ gcal: 'Google', applecal: 'Apple', outlookcal: 'Outlook' }[at.kind]} Calendar block.`)
     if (cals.some(c => c.url === at.url)) return setError('This calendar is already here.')
     setBusy(true); setError('')
-    try { const cal = await fetchCalendar(at.url); knownCalendar(at.url, cal); setConfig({ cals: [...cals, { url: at.url, name: (cal.name || p.name).slice(0, 60), hue: HUES.find(h => !cals.some(c => c.hue === h)) ?? 300 }] }); setUrl(''); if (small) toast('Calendar added.') } catch (err) { setError(errorText(err)) } finally { setBusy(false) }
+    try { const cal = await fetchCalendar(at.url); knownCalendar(at.url, cal); setConfig({ cals: [...cals, { url: at.url, name: (cal.name || `${from.find(f => f.kind === at.kind)!.name} Calendar`).slice(0, 60), hue: HUES.find(h => !cals.some(c => c.hue === h)) ?? 300 }] }); setUrl(''); if (small) toast('Calendar added.') } catch (err) { setError(errorText(err)) } finally { setBusy(false) }
   }
   return <form className="cal-add" onSubmit={e => void add(e)}>
-    {!small && <h3>Connect your {p.name}</h3>}
+    {!small && <h3>Connect a calendar</h3>}
+    <Segmented label="Where it’s from" value={kind} onChange={k => { setKind(k); setError('') }} options={from.map(f => [f.kind, f.name])} />
     <ol>{p.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
     {/* It opens the calendar to whoever has it, so it's covered like a password. */}
     <input type="password" autoComplete="off" value={url} placeholder="Paste the address here" aria-label="Address of the calendar" onChange={e => { setUrl(e.target.value); setError('') }} />
     {error && <p className="error" role="alert">{error}</p>}
     <button className="btn primary" disabled={busy}>{busy ? 'Looking…' : 'Add calendar'}</button>
-    <p className="dim">VoidSync only reads it. Your VoidSync server fetches it, as {p.name.split(' ')[0]} doesn’t let web pages do that. The address is kept with your account and never shown to others, also on shared boards.</p>
+    <p className="dim">VoidSync only reads it. Your VoidSync server fetches it, as {p.name} doesn’t let web pages do that. The address is kept with your account and never shown to others, also on shared boards.</p>
   </form>
 }
-export function CalSettings({ config, setConfig, p }: Part & { p: Provider }) {
+export function CalSettings({ config, setConfig, from }: Part & { from: Provider[] }) {
   const cals = calsOf(config), reminded = useReminded(), [adding, add] = useState(false), change = (url: string, patch: Partial<Cal>) => setConfig({ cals: cals.map(c => (c.url === url ? { ...c, ...patch } : c)) })
   return <>
     {cals.map(c => <div key={c.url} className="cal-one"><button type="button" aria-label="Another colour" title="Another colour" style={{ '--h': c.hue } as any} onClick={() => change(c.url, { hue: HUES[(HUES.indexOf(c.hue) + 1) % HUES.length] })} /><input defaultValue={c.name} maxLength={60} aria-label="Name" onBlur={e => { if (e.target.value.trim()) change(c.url, { name: e.target.value.trim() }) }} /><button type="button" className="btn" onClick={() => setConfig({ cals: cals.filter(x => x.url !== c.url) })}>Remove</button></div>)}
-    {adding ? <Add p={p} config={config} setConfig={c => { setConfig(c); add(false) }} small /> : cals.length < 8 && <button type="button" className="btn" onClick={() => add(true)}>Add {cals.length ? 'another' : 'a'} calendar</button>}
+    {adding ? <Add from={from} config={config} setConfig={c => { setConfig(c); add(false) }} small /> : cals.length < 8 && <button type="button" className="btn" onClick={() => add(true)}>Add {cals.length ? 'another' : 'a'} calendar</button>}
     <label className="field"><span className="label">Remind me</span><select value={config.remind ?? 'off'} onChange={e => { if (e.target.value !== 'off') askToRemind(); setConfig({ remind: e.target.value }) }}><option value="off">Never</option><option value="0">When it starts</option><option value="10">10 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option></select></label>
     {(config.remind ?? 'off') !== 'off' && <p className="dim">{reminded}</p>}
     <label className="field"><span className="label">A week starts on</span><select value={config.sunday ? 'su' : 'mo'} onChange={e => setConfig({ sunday: e.target.value === 'su' })}><option value="mo">Monday</option><option value="su">Sunday</option></select></label>

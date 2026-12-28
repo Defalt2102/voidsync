@@ -1,6 +1,6 @@
 /** Block type → icon and lazily loaded UI. To add a block: a file here, an entry here, an entry in meta.ts. */
 import { lazy, type ComponentType } from 'react'
-import { Activity, Bookmark, Bot, Boxes, Cake, CalendarDays, CalendarRange, Clock, Dices, Drama, Frame, GalleryThumbnails, Hourglass, Image, Images, Inbox, Library, Lightbulb, ListChecks, ListOrdered, MessageSquareText, MessagesSquare, MonitorPlay, Newspaper, Palette, PencilLine, Pipette, Presentation, Radio, RadioTower, StickyNote, Swords, TvMinimalPlay, type LucideIcon, IdCard, ScreenShare, ScrollText, Wallet, FolderGit2, Gem, CalendarHeart, Gamepad, Gift } from 'lucide-react'
+import { Activity, Bookmark, Bot, Boxes, Cake, CalendarDays, Dices, Drama, Frame, GalleryThumbnails, Hourglass, Image, Images, Inbox, Library, Lightbulb, ListChecks, ListOrdered, MessagesSquare, Newspaper, Palette, PencilLine, Pipette, Presentation, Radio, RadioTower, StickyNote, TvMinimalPlay, type LucideIcon, IdCard, ScreenShare, Wallet, Gem, Gamepad, Gift } from 'lucide-react'
 import type { Block, BlockType } from '../../../shared/types.ts'
 import { part } from '../lib/fresh.ts'
 import { XLogo } from './XLogo.tsx'
@@ -23,9 +23,7 @@ export const registry: Record<ViewType, ReturnType<typeof load>> & { group: { ic
   twitter: load(XLogo, () => import('./twitter.tsx')),
   streams: load(Radio, () => import('./streams.tsx')),
   news: load(Newspaper, () => import('./news.tsx')),
-  video: load(MonitorPlay, () => import('./video.tsx')),
   chat: load(MessagesSquare, () => import('./chat.tsx')),
-  deskchat: load(MessageSquareText, () => import('./deskchat.tsx')),
   saved: load(Library, () => import('./saved.tsx')),
   note: load(StickyNote, () => import('./note.tsx')),
   delivery: load(Inbox, () => import('./delivery.tsx'), true),
@@ -33,10 +31,7 @@ export const registry: Record<ViewType, ReturnType<typeof load>> & { group: { ic
   steam: load(Gamepad, () => import('./steam.tsx')),
   free: load(Gift, () => import('./free.tsx')),
   gacha: load(Gem, () => import('./gacha.tsx')),
-  github: load(FolderGit2, () => import('./github.tsx')),
-  gcal: load(CalendarDays, () => import('./gcal.tsx')),
-  applecal: load(CalendarHeart, () => import('./applecal.tsx')),
-  outlookcal: load(CalendarRange, () => import('./outlookcal.tsx')),
+  cal: load(CalendarDays, () => import('./cal.tsx')),
   checklist: load(ListChecks, () => import('./checklist.tsx')),
   room: load(TvMinimalPlay, () => import('./room.tsx')),
   radio: load(RadioTower, () => import('./radio.tsx')),
@@ -45,20 +40,15 @@ export const registry: Record<ViewType, ReturnType<typeof load>> & { group: { ic
   gallery: load(GalleryThumbnails, () => import('./gallery.tsx')),
   frame: load(Frame, () => import('./frame.tsx'), true),
   countdown: load(Hourglass, () => import('./countdown.tsx')),
-  calendar: load(CalendarDays, () => import('./calendar.tsx')),
   pick: load(Dices, () => import('./pick.tsx')),
   activity: load(Activity, () => import('./activity.tsx')),
   bot: load(Bot, () => import('./bot.tsx')),
   tiers: load(ListOrdered, () => import('./tiers.tsx')),
-  duel: load(Swords, () => import('./duel.tsx')),
   slides: load(Presentation, () => import('./slides.tsx')),
   palette: load(Pipette, () => import('./palette.tsx')),
   watchlist: load(Bookmark, () => import('./watchlist.tsx')),
   birthdays: load(Cake, () => import('./birthdays.tsx')),
-  season: load(CalendarRange, () => import('./season.tsx')),
-  patchnotes: load(ScrollText, () => import('./patchnotes.tsx')),
   suggest: load(Lightbulb, () => import('./suggest.tsx')),
   character: load(IdCard, () => import('./character.tsx')),
   stream: load(ScreenShare, () => import('./stream.tsx')),
-  clock: load(Clock, () => import('./clock.tsx')),
 }

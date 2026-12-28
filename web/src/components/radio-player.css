@@ -29,8 +29,8 @@
 .cheers span { position: absolute; bottom: 0; font-size: 26px; animation: cheer 2.3s ease-out forwards }
 @keyframes cheer { 0% { transform: translateY(50px) scale(.3); opacity: 0 } 15% { transform: translateY(10px) scale(1.15); opacity: 1 } 100% { transform: translateY(-130px) scale(1) rotate(12deg); opacity: 0 } }
 @media (max-width: 720px), (max-height: 480px) and (pointer: coarse) {
-  :root:has(.tuner) { --tuner: 100px }
-  :root:has(.tuner.film) { --tuner: 206px }
+  :root[data-tuner] { --tuner: 100px }
+  :root[data-tuner=film] { --tuner: 206px }
   .tuner { left: 6px; right: 6px; bottom: calc(var(--foot) + 4px); width: auto; border-radius: 16px; touch-action: auto; box-shadow: none }
   .tuner .line { cursor: default }
   .tuner.film { display: grid; grid-template: 1fr auto / 200px minmax(0, 1fr); height: 202px }

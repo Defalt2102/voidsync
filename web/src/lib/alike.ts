@@ -1,5 +1,6 @@
 /** Finds pictures that are in the collection more than once: the same file from two sites, or one that looks the same. */
 import type { Art } from '../../../shared/types.ts'
+import { canDraw } from './honest.ts'
 import { original } from './remoteImage.ts'
 import { picture } from './save.ts'
 import { bitmapOf } from './upload.ts'
@@ -42,6 +43,8 @@ const best = (a: Art, b: Art) => b.w * b.h - a.w * a.h || rank[a.source] - rank[
 export async function findTwins(all: Art[], onStep: (done: number, of: number, failed: number, found?: Twins[]) => void, stopped: () => boolean): Promise<void> {
   const known = read(KEEP), here = new Set(all.map(a => a.key)), open = all.filter(a => !known[a.key]), of = open.length
   for (const k of Object.keys(known)) if (!here.has(k)) delete known[k]
+  // What a browser blanks out looks the same everywhere. The same file is still found.
+  if (!canDraw()) return onStep(all.length, all.length, all.length, group(all, {}))
   let done = 0, failed = 0
   onStep(0, of, 0, group(all, known))
   await Promise.all(Array.from({ length: 5 }, async () => {

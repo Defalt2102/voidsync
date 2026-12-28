@@ -14,6 +14,7 @@ button.person:hover, .person.on { background: var(--raised) }
 .person small, .person time { color: var(--dim); font-size: 12.5px }
 .person .btn { padding: 6px 10px; font-size: 13px }
 .person .yes { color: var(--accent) }
+.avatar.group > img { border-radius: inherit }
 .avatar.group { border-radius: 32%; background: oklch(.5 .13 var(--h)); font-weight: 750; letter-spacing: -.02em }
 .seek { position: relative; display: flex; align-items: center; margin: 8px 12px }
 .seek > svg { position: absolute; left: 11px; color: var(--dim); pointer-events: none }
@@ -43,7 +44,7 @@ button.person:hover, .person.on { background: var(--raised) }
 .pick-friends .head { position: sticky; top: 0; z-index: 2; padding-bottom: 1px; background: var(--surface) }
 .pick-friends .chips { padding: 6px 12px; max-height: 84px; overflow-y: auto }
 .thread > header { display: flex; align-items: center; gap: 9px; padding: 6px 10px; min-height: 46px; border-bottom: 1px solid var(--line); flex: none }
-.thread > header > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.thread > header > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .thread > header .other { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; text-align: left; border-radius: 10px }
 .other > span { min-width: 0 }
 .other b, .other small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
@@ -53,6 +54,10 @@ button.person:hover, .person.on { background: var(--raised) }
 .thread > header .btn { font-size: 13px; padding: 5px 8px; gap: 4px }
 .thread > header .btn svg { transition: rotate .4s var(--spring) }
 .thread > header .btn.open svg:last-child { rotate: 180deg }
+/* The name leaves the room beside it to this one. */
+.thread > header .to-media { flex: none; margin-right: auto; color: var(--dim) } .thread > header .to-media:is(:hover, .on) { color: var(--ink) }
+.thread > header .to-media.on { background: color-mix(in srgb, var(--accent) 24%, transparent) } .thread > header .to-media.on svg { color: var(--accent) }
+.thread-room { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column }
 .messages { flex: 1; height: auto; padding: 12px; display: flex; flex-direction: column; gap: 2px }
 .messages > :first-child { margin-top: auto }
 .messages .day { align-self: center; color: var(--dim); font-size: 12px; padding: 10px 0 4px }
@@ -89,16 +94,20 @@ button.person:hover, .person.on { background: var(--raised) }
 .group-info > .label { margin-top: 4px }
 .adding { display: grid; gap: 10px; justify-items: start }
 .adding > * { width: 100% } .adding > .btn { width: auto }
+.adding .row { flex-wrap: wrap }
 .adding .seek { margin: 6px 0 } .adding .chips { padding: 0 0 4px }
 .adding .pick-friends { max-height: 260px; overflow-y: auto }
 .asked { padding: 10px 12px; border-radius: 12px; background: var(--raised); font-size: 13.5px }
 .group-info input { flex: 1; min-width: 0 }
 .thread { position: relative; container: thread / inline-size }
 @container thread (width < 500px) {
-  .members .word { display: none }
+  .members .word, .thread > header .to-media svg { display: none }
+  /* It's in the menu, too, and the name needs the room. */
+  .thread > header:has(.to-media) { gap: 5px } .thread > header:has(.to-media) .star { display: none }
   .members .here::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; background: currentColor }
 }
 .people-title { padding: 14px 12px 6px; display: flex; gap: 6px }
+.people-title button { display: flex; align-items: center; gap: 6px; margin-left: -4px; font: inherit; color: inherit } .people-title button:hover { color: var(--accent) }
 .people-title span { color: var(--dim); font-weight: 500 }
 .drop-here { position: absolute; inset: 6px; z-index: 5; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: 14px; background: color-mix(in srgb, var(--surface) 82%, transparent); font-weight: 650; pointer-events: none; animation: fade .2s }
 .compose { position: relative; flex: none }
@@ -155,6 +164,8 @@ button.person:hover, .person.on { background: var(--raised) }
 .msg.mine .quote { margin-left: auto }
 .quote:hover { background: color-mix(in srgb, var(--accent) 21%, transparent) }
 .quote > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+/* Linked with Discord: what's answered is shown in full on both sides. */
+.thread.linked .quote span { white-space: pre-wrap; overflow-wrap: anywhere }
 .quote b { color: var(--accent); font-weight: 600 }
 .quote span { color: var(--dim) }
 .msg.found { animation: found 1.6s var(--ease) }
@@ -240,5 +251,3 @@ button.person:hover, .person.on { background: var(--raised) }
 .carried { position: fixed; inset: 0 auto auto 0; margin: 0; padding: 9px 14px; border: 1px solid var(--accent); border-radius: 12px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); font-size: 13.5px; font-weight: 600; pointer-events: none; opacity: .8; transition: opacity .15s, scale .25s var(--spring) }
 .chat-row.taking { background: color-mix(in srgb, var(--accent) 22%, transparent) }
 .carried.ready { opacity: 1; scale: 1.06; background: color-mix(in srgb, var(--accent) 22%, var(--surface)) }
-/* Shared-Chat: no name and no list, as there's only one. */
-.chat.only .thread > header .members { margin-right: auto }

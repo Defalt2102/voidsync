@@ -1,5 +1,5 @@
-import { oneList } from './onelist.ts'
-import { DatabaseSync } from 'node:sqlite'
+import { asToday, oneList } from './onelist.ts'
+import { DatabaseSync, type StatementSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { inWords } from '../shared/emotes.ts'
@@ -14,6 +14,10 @@ export function openDb(path: string): DB {
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
     PRAGMA busy_timeout = 4000;
+    -- With WAL, this never harms the database. Only a power cut may take the last moments before it.
+    PRAGMA synchronous = NORMAL;
+    PRAGMA cache_size = -16000;
+    PRAGMA temp_store = MEMORY;
 
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY,
@@ -190,7 +194,7 @@ export function openDb(path: string): DB {
       created INTEGER NOT NULL,
       PRIMARY KEY (album_id, key)
     );
-    ${['drawing', 'countdown', 'game', 'desk', 'gallery', 'tier', 'duel'].map(k => `CREATE TABLE IF NOT EXISTS ${k}s (
+    ${['drawing', 'countdown', 'game', 'desk', 'gallery', 'tier'].map(k => `CREATE TABLE IF NOT EXISTS ${k}s (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL, code TEXT NOT NULL UNIQUE,
       owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -213,13 +217,6 @@ export function openDb(path: string): DB {
       id TEXT NOT NULL, data TEXT NOT NULL, row TEXT, pos REAL NOT NULL,
       by INTEGER REFERENCES users(id) ON DELETE SET NULL,
       PRIMARY KEY (tier_id, id)
-    );
-    CREATE TABLE IF NOT EXISTS duel_pics (
-      duel_id INTEGER NOT NULL REFERENCES duels(id) ON DELETE CASCADE,
-      id TEXT NOT NULL, data TEXT NOT NULL,
-      by INTEGER REFERENCES users(id) ON DELETE SET NULL,
-      score REAL NOT NULL DEFAULT 1000, wins INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0,
-      PRIMARY KEY (duel_id, id)
     );
     CREATE TABLE IF NOT EXISTS watched (
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -300,6 +297,10 @@ export function openDb(path: string): DB {
       p256dh TEXT NOT NULL, auth TEXT NOT NULL, origin TEXT NOT NULL, companion INTEGER NOT NULL, created INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS push_subs_user ON push_subs(user_id);
+    CREATE INDEX IF NOT EXISTS push_subs_session ON push_subs(session);
+    -- Birthdays someone entered for themselves, see people.ts.
+    CREATE TABLE IF NOT EXISTS own_birthdays (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, day TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS own_birthdays_user ON own_birthdays(user_id);
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `)
   // Columns added after 1.0. Older databases get them on the next start.
@@ -308,7 +309,14 @@ export function openDb(path: string): DB {
     for (const [name, type] of Object.entries(columns)) if (!has.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
   }
   add('users', { birthday: 'TEXT', progress: 'INTEGER NOT NULL DEFAULT 1', look: 'TEXT', accent: 'INTEGER NOT NULL DEFAULT 300', admin: 'INTEGER NOT NULL DEFAULT 0', locked: 'INTEGER NOT NULL DEFAULT 0', must_change: 'INTEGER NOT NULL DEFAULT 0', receipts: 'INTEGER NOT NULL DEFAULT 1', mode: "TEXT NOT NULL DEFAULT 'on'", status: "TEXT NOT NULL DEFAULT ''", bio: "TEXT NOT NULL DEFAULT ''", watching: 'INTEGER NOT NULL DEFAULT 0', shares: "TEXT NOT NULL DEFAULT ''", explicit: 'INTEGER NOT NULL DEFAULT 0', seen_version: 'TEXT', avatar: 'TEXT', discord_id: 'TEXT', discord_name: 'TEXT', discord_banner: 'TEXT', discord_avatar: 'TEXT', discord_offered: 'INTEGER NOT NULL DEFAULT 0', discord_accent: 'INTEGER', discord_refresh: 'TEXT', discord_synced: 'INTEGER', /* Whether Discord lets us read their friends list. */ discord_friends: 'INTEGER NOT NULL DEFAULT 0' })
-  add('messages', { attachment: 'TEXT', reply_to: 'INTEGER', mentions: 'TEXT', everyone: 'INTEGER', edited: 'INTEGER', pinned: 'INTEGER' })
+  add('users', { /* How VoidSync is laid out: the canvas, or Application mode. */ view: "TEXT NOT NULL DEFAULT 'canvas'", pronouns: "TEXT NOT NULL DEFAULT ''", /* What's on someone's profile, see profiles.ts. */ widgets: 'TEXT', cover: 'TEXT', /* The last song on a radio, only for those who show it there. */ heard: 'TEXT', /* The circles that see their activity. Empty means all friends. */ shares_to: 'TEXT', /* When they saw the popup about Application mode, see pitch.ts. */ pitched: 'INTEGER NOT NULL DEFAULT 0', /* The same for importing from MyAnimeList. */ mal_told: 'INTEGER NOT NULL DEFAULT 0' })
+  add('users', { /* Decoration, effect, frame and name style, see shared/flair.ts. */ flair: 'TEXT' })
+  add('conversations', { /* A group's own picture, a file. */ picture: 'TEXT' })
+  add('desks', { /* The board of a group chat, see desks.ts. */ chat_id: 'INTEGER REFERENCES conversations(id) ON DELETE CASCADE' })
+  db.exec(`CREATE TABLE IF NOT EXISTS circles (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS circle_people (circle_id INTEGER NOT NULL REFERENCES circles(id) ON DELETE CASCADE, other INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (circle_id, other)) WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS circles_of ON circles(user_id); CREATE UNIQUE INDEX IF NOT EXISTS desk_of_chat ON desks(chat_id);`)
+  add('messages', { attachment: 'TEXT', reply_to: 'INTEGER', mentions: 'TEXT', everyone: 'INTEGER', edited: 'INTEGER', pinned: 'INTEGER', /* Written on Discord, see bridge.ts: by whom, as JSON. */ outside: 'TEXT' })
   add('saves', { folder: 'INTEGER REFERENCES folders(id) ON DELETE SET NULL' })
   add('folders', { sfw: 'INTEGER NOT NULL DEFAULT 0' })
   add('albums', { sfw: 'INTEGER NOT NULL DEFAULT 0' })
@@ -316,13 +324,12 @@ export function openDb(path: string): DB {
   add('countdowns', { at: 'INTEGER', yearly: 'INTEGER NOT NULL DEFAULT 0' })
   // Which block a gallery belongs to, on which shared board (none for people's own), and since when that block is gone.
   add('gallerys', { block: 'TEXT', desk_id: 'INTEGER REFERENCES desks(id) ON DELETE CASCADE', gone: 'INTEGER' })
-  // The chat of a shared board. Its people are always those on the board, see desks.ts.
+  // `desk_id`: chats shared boards had until 1.85. They're deleted when the server starts, see onelist.ts.
   // `closed` groups: only the owner adds people. `code` lets others join.
   add('conversations', { desk_id: 'INTEGER REFERENCES desks(id) ON DELETE CASCADE', code: 'TEXT', closed: 'INTEGER NOT NULL DEFAULT 0' })
-  add('files', { gallery_id: 'INTEGER REFERENCES gallerys(id) ON DELETE CASCADE', room_id: 'INTEGER REFERENCES rooms(id) ON DELETE CASCADE', /* `back` for a background, `sticker` for a sticker. */ role: 'TEXT' })
+  add('files', { gallery_id: 'INTEGER REFERENCES gallerys(id) ON DELETE CASCADE', room_id: 'INTEGER REFERENCES rooms(id) ON DELETE CASCADE', /* `back` for a background, `sticker` for a sticker. */ role: 'TEXT', /* What it was called on the computer it came from. */ name: 'TEXT' })
   add('games', { state: 'TEXT' })
   add('tiers', { rows: 'TEXT' })
-  add('duels', { state: 'TEXT' })
   add('members', { favorite: 'INTEGER NOT NULL DEFAULT 0', muted: 'INTEGER NOT NULL DEFAULT 0' })
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_discord ON users(discord_id)')
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS rooms_desk ON rooms(desk_id)')
@@ -332,8 +339,35 @@ export function openDb(path: string): DB {
   db.exec('CREATE TABLE IF NOT EXISTS discord_pals (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, other INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (user_id, other))')
   // Finding words in chats: capitals and accents don't matter, and emotes count as their names.
   db.function('holds', { deterministic: true }, (text: any, q: any) => (text && fold(inWords(String(text))).includes(String(q)) ? 1 : 0))
-  tx(db, () => oneList(db))
+  // What's looked for when something goes, which would otherwise mean reading a whole table.
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS messages_reply ON messages(reply_to) WHERE reply_to IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS files_conversation ON files(conversation_id) WHERE conversation_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS files_gallery ON files(gallery_id) WHERE gallery_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS files_room ON files(room_id) WHERE room_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+    CREATE INDEX IF NOT EXISTS gallerys_owner ON gallerys(owner_id);
+    CREATE INDEX IF NOT EXISTS gallerys_desk ON gallerys(desk_id) WHERE desk_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS stickers_pack ON stickers(pack_id);
+    CREATE INDEX IF NOT EXISTS saves_folder ON saves(folder) WHERE folder IS NOT NULL;`)
+  tx(db, () => { oneList(db); asToday(db) })
+  remember(db)
   return db
+}
+
+/** Getting a statement ready costs more than running most of them, so each stays ready for the next time. */
+const READY = 600
+function remember(db: DB) {
+  const ready = new Map<string, StatementSync>(), prepare = db.prepare.bind(db)
+  db.prepare = (sql: string, ...more: []) => {
+    const had = ready.get(sql)
+    if (had) return had
+    const made = prepare(sql, ...more)
+    // Those with a list of changing length in them come in many kinds. The oldest go.
+    if (ready.size >= READY) ready.delete(ready.keys().next().value!)
+    ready.set(sql, made)
+    return made
+  }
 }
 
 /** Runs fn in a transaction. fn must be synchronous. */

@@ -11,11 +11,11 @@ import { called, openDm, useSocial } from './social.ts'
 import { toast } from './ui.ts'
 
 export const useBirthdays = create<{ list: Birthday[]; loaded: boolean }>(() => ({ list: [], loaded: false }))
-let asking = false
+let asking = false, again = false
 const load = async () => {
-  if (asking) return
+  if (asking) return void (again = true)
   asking = true
-  try { useBirthdays.setState({ list: await get<Birthday[]>('/birthdays'), loaded: true }); greet() } catch { /* the next change tries again */ } finally { asking = false }
+  try { useBirthdays.setState({ list: await get<Birthday[]>('/birthdays'), loaded: true }); greet() } catch { /* the next change tries again */ } finally { asking = false; if (again) { again = false; void load() } }
 }
 export const needBirthdays = () => { if (!useBirthdays.getState().loaded) void load() }
 const today = () => { const d = new Date(); return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
@@ -37,6 +37,7 @@ function greet() {
 let day = today()
 setInterval(() => { if (day !== today()) { day = today(); if (useBirthdays.getState().loaded) greet() } }, 60_000)
 onLive(e => {
+  if (e.t === 'birthdays') return void load()
   if (e.t !== 'social' || !useBirthdays.getState().loaded) return
   if (e.user) useBirthdays.setState(s => ({ list: renew(s.list, e.user!) })); else void load()
 })

@@ -72,5 +72,13 @@ export function outside() {
   r.get('/outside/steam/who', async (req, res) => { res.json(await who(q({ name: z.string().max(200) }, req).name)) })
   r.get('/outside/steam/friends', async (req, res) => { res.json(await friends(q({ id: steamId }, req).id)) })
   r.get('/outside/steam/wishlist', async (req, res) => { const { id, cc } = q({ id: steamId, cc: country }, req); res.json(await wishlist(id, cc)) })
+  // By name, to pick one for a profile.
+  r.get('/outside/steam/find', async (req, res) => {
+    const { q: text } = q({ q: z.string().trim().min(2).max(60) }, req)
+    res.json(await cached(`steam:find:${text.toLowerCase()}`, 60 * MIN, async () => {
+      const j = await getJson('Steam', steam(`api/storesearch/?term=${encodeURIComponent(text)}&l=english&cc=US`)), ids = ((j.items ?? []) as any[]).filter(i => i.type === 'app' && Number.isInteger(i.id)).map(i => i.id as number).slice(0, 8)
+      return ids.length ? (await details(ids, 'US')).filter(d => !d.adult).map(d => ({ name: d.name, image: d.image })) : []
+    }))
+  })
   return r
 }

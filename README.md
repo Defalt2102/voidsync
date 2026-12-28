@@ -24,20 +24,23 @@ npm start        # http://localhost:3000
 
 - **A blank, dotted canvas** to fill with blocks. Double-click where you want a block, or drag one out of the menu. Move blocks by their header, resize them at the edges, pan and zoom anywhere. Scroll to zoom, drag the background to move around. *Tidy up* packs everything neatly.
 - **The void.** Blocks come out of the black hole at the bottom. Drop one back in to remove it.
-- **Thirty blocks:** Danbooru, Gelbooru, Pixiv, X / Twitter, streams, stream calendar, news, video player, watchroom, radio, chat, friend activity, collection, gallery, frame, random pick, slideshow, moodboard palette, drawing board, guess the character, art duel, tier list, watchlist, season chart, birthdays, checklist, countdown, note, clock and suggestions. Admins also get a Discord bot connection, which posts a folder of their collection to a channel. Add any of them more than once, each with its own settings, name and colour.
+- **Over thirty blocks:** Danbooru, Gelbooru, Pixiv, X / Twitter, Twitch and YouTube, news, watchroom, radio, chat, friend activity, collection, gallery, frame, random pick, slideshow, moodboard palette, drawing board, guess the character, tier list, anime watchlist, birthdays, checklist, calendar, finance planner, countdown, note, note delivery, Steam, free games, gacha dailies and suggestions. Admins also get a Discord bot connection, which posts a folder of their collection to a channel. Add any of them more than once, each with its own settings, name and colour.
+- **Or Application mode:** groups, blocks and messages in a sidebar, one of them open, like the chat apps you know. The icon at the bottom right switches, at any time. Each group has its own shared blocks beside its chat. Hold one block on another for three seconds to group them.
+- **Profiles** with a banner and widgets: favourite artworks, shows, games, songs.
 - **Groups:** mats that carry several blocks at once. Focus on one, and its blocks fill the screen.
 - **Follow** Danbooru and Gelbooru tags and artists, Pixiv artists, X accounts and YouTube channels.
 - **Chat** with friends in private or group chats, with replies, emoji reactions, deleting, who’s online, typing and unread counts. Share images, videos, artwork and GIFs, upload a profile picture, and link Discord to show your banner and find people you know. Explicit pictures are blurred until you choose to see them. Pin a chat to the screen to keep writing while a video is in fullscreen, and drag posts from X into a chat.
 - **Notes** with headings, lists, checkboxes, links and pictures. On shared boards, several people write at once.
-- **Tier lists and art duels** to play with the artworks you saved, alone or with friends.
+- **Tier lists** to play with the artworks you saved, alone or with friends.
 - **Suggestions** from the people using your server land in `suggestions.jsonl` in its data folder.
 - **Checklists** to share. Send one to a chat or give friends its code, and everyone ticks things off together.
-- **Shared boards** that friends arrange together live, with a **Shared-Chat** only its members see, and **templates** to start from or pass on with a code.
+- **Shared boards** that friends arrange together live, and **templates** to start from or pass on with a code.
 - **Galleries** for any picture: drop files, artworks, pictures from chats or other websites, and arrange them. They’re only yours on your own boards, and everyone’s on a shared one. Keep them in rows, or place, resize and turn them freely.
 - **Radio:** pick a genre and it plays, or search a song by name. Everyone listening hears the same, on every board, without an account anywhere. Links from YouTube, SoundCloud and Spotify, whole playlists, your own files and the sound of a browser tab work too. A shared board has its own radio.
 - **Drawing boards, radios, countdowns and a guessing game** to share the same way. The game's characters come from AniList.
-- **Friend activity** shows what friends saved, watched or finished. Nobody shares anything until they turn it on.
-- **Watchrooms** to watch videos together, shared the same way. Playing, pausing and jumping happen for everyone. YouTube, Vimeo, Twitch videos and video files stay in step.
+- **Friend activity** shows what friends saved, watched or finished. Nobody shares anything until they turn it on. Sort friends into **circles** to choose who sees it.
+- **Find a picture's source** through SauceNAO, IQDB and trace.moe.
+- **Watchrooms** to watch videos together, shared the same way, or on your own. Playing, pausing and jumping happen for everyone. YouTube, Vimeo, Twitch videos and video files stay in step.
 - **As an app** on Android and Windows, with its own icon and window: open *VoidSync as an app* in your profile. Pictures and links from other Android apps can be shared straight into it.
 - **Notifications** for messages, pings, friend requests and reminders, even while VoidSync is closed, and a **bell** that keeps what you missed.
 - **Send to VoidSync:** right-click a picture, link or page on any site and pick one of your last four chats, or somewhere else: another chat, a folder or a board. Takes the companion.
@@ -95,12 +98,15 @@ Both are optional and set up once per server, in `.env`.
 - **GIF search:** get a free key at [partner.klipy.com](https://partner.klipy.com) and set `KLIPY_API_KEY`. Browsers call KLIPY directly, as its terms require, so people signed in to your server can see the key.
 - **Discord:** create an application at [discord.com/developers/applications](https://discord.com/developers/applications). Under *OAuth2*, add the redirect `http://localhost:3000/api/discord/callback` (or your own address with the same ending), then set `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`. VoidSync asks for the Discord name, picture and banner, and for the friends list only if you turn that on, see below. People are told what’s read, kept and shown to others before they link, and in their profile under *Connections*.
 - **Spotify:** needs no setting in `.env`. An admin (`npm run admin`) finds the steps in the admin panel. It takes an app from [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard), whose owner needs Premium, and an address of VoidSync with https. Spotify allows its owner and five others to link their accounts, for private use.
+- **MyAnimeList import:** needs no setting in `.env`. An admin finds the steps in the admin panel. It takes a free app from [myanimelist.net/apiconfig](https://myanimelist.net/apiconfig).
 - **Song search in the radio:** works through the companion. For people without it, an admin can save a free YouTube key in the admin panel, with no setting in `.env`.
 - **Friends from Discord as suggestions:** Discord only lets apps read friends lists after you ask for access to its Social SDK, in the form under *Social SDK* of your application. Once you have it, turn on *Discord friends* in VoidSync’s admin panel. Until then, nobody is suggested and no friends list is read. VoidSync only keeps which friends are both here, and deletes that when someone unlinks or you turn it off.
 - **Emotes from your Discord server:** everyone on your VoidSync can use them in messages and reactions. You choose the server by inviting a bot to it:
   1. Open your application at [discord.com/developers/applications](https://discord.com/developers/applications), or create one. Under *Bot*, press *Reset Token* and copy the token.
   2. Set `DISCORD_BOT_TOKEN` in `.env` and restart VoidSync. Treat the token like a password.
   3. The server log now shows an invite link. Open it and pick your server. You need the "Manage Server" permission there.
+- **"Send to VoidSync" in Discord:** uses the same bot and sets itself up when the server starts. People with a linked Discord account add it under *Settings*, *Connections*. Turn on *Public Bot* on the *Bot* page of your application, or only you can add it, and leave *Interactions Endpoint URL* empty.
+- **Groups linked with a Discord channel:** an admin opens the group, clicks its member count and picks *Link to Discord*. If the bot isn't allowed to yet, the button beside it invites it again with the permissions it needs. The bot turns on its *Message Content Intent* by itself, which lets it read messages, and only uses it while a group is linked. The channel gets a message that says it's linked. Bots, reactions and older messages aren't carried over.
 
   The bot needs no permissions and gets no messages. Invite it to more servers to add theirs. New, renamed and removed emotes show up at once.
 
@@ -114,4 +120,4 @@ Installing VoidSync as an app and notifications while it's closed only work over
 
 ## Develop
 
-`npm run dev` serves the app with hot reload at http://localhost:5173. `npm test` and `npm run typecheck` check it. [CLAUDE.md](CLAUDE.md) maps every feature to its files.
+`npm run dev` serves the app with hot reload at http://localhost:5173. `npm run check` runs every test, the ones in a real browser too (they need [Playwright](https://playwright.dev): `npm install -g playwright && playwright install chromium`), and `npm run release` publishes a new version, see [docs/releasing.md](docs/releasing.md). [docs/map](docs/map) maps every feature to its files.

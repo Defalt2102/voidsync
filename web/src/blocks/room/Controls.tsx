@@ -37,7 +37,7 @@ export function Controls({ state, remote, steered, loudness, onNext, full, onFul
   const Loud = muted || !volume ? VolumeX : volume < 0.5 ? Volume1 : Volume2, loud = muted ? 0 : volume
   return (
     <div className="wr-bar">
-      {steered && !r?.live && <input className="seek" type="range" min={0} max={length || 1} step={0.1} value={length ? Math.min(at, length) : 0} disabled={!length} style={{ '--at': length ? at / length : 0 } as any}
+      {steered && !r?.live && <input className="wr-seek" type="range" min={0} max={length || 1} step={0.1} value={length ? Math.min(at, length) : 0} disabled={!length} style={{ '--at': length ? at / length : 0 } as any}
         aria-label="Jump for everyone" aria-valuetext={`${clock(at)} of ${clock(length)}`}
         onChange={e => { moved.current = +e.target.value; setDrag(+e.target.value) }} onPointerUp={commit} onKeyUp={commit} onBlur={commit} />}
       <div className="buttons">

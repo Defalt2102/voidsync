@@ -9,8 +9,8 @@
 .rn-hole { left: 50%; top: 50%; width: 168px; height: 168px; margin: -84px; animation: rn-hole 1.5s .7s both }
 .rn-hole i { inset: 0; border-radius: 50% }
 .rn-hole .glow { inset: -50px; background: radial-gradient(circle, color-mix(in srgb, var(--accent) 75%, transparent) 38%, transparent 68%); animation: rn-breathe 3.6s ease-in-out infinite alternate }
-.rn-hole .disc { background: conic-gradient(from 20deg, var(--accent), var(--ember), #ff7ab8, var(--accent)); animation: rn-turn 6s linear infinite }
-.rn-hole .disc::after { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: #050309; box-shadow: 0 0 22px 6px #050309 }
+.rn-hole .rn-disc { background: conic-gradient(from 20deg, var(--accent), var(--ember), #ff7ab8, var(--accent)); animation: rn-turn 6s linear infinite }
+.rn-hole .rn-disc::after { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: #050309; box-shadow: 0 0 22px 6px #050309 }
 .rn-hole .ring { inset: 50% -62px auto; height: 54px; margin-top: -27px; border: 7px solid transparent; border-color: color-mix(in srgb, var(--accent) 80%, #fff) var(--ember) color-mix(in srgb, var(--ember) 70%, #fff) var(--accent); rotate: -14deg; filter: blur(1px); clip-path: polygon(0 46%, 100% 46%, 100% 100%, 0 100%) }
 @keyframes rn-hole { 0% { scale: 0 } 40% { scale: .8 } 56% { scale: .62 } 72% { scale: 1.14 } 100% { scale: 1 } }
 @keyframes rn-turn { to { rotate: 1turn } }

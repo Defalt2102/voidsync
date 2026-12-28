@@ -1,6 +1,7 @@
 /** Turns whatever was dropped or pasted into pictures that can be kept: files, artworks, pictures from chats and from other websites. */
 import type { Art, Pic } from '../../../shared/types.ts'
 import { ART, artsIn, NOTE, PIC } from './drag.ts'
+import { canDraw } from './honest.ts'
 import { original } from './remoteImage.ts'
 import { picture } from './save.ts'
 import { filesIn, prepare, type Ready } from './upload.ts'
@@ -57,7 +58,7 @@ export async function fetchSource(s: Source): Promise<Ready | { src: string; w: 
   }
   for (const url of s.urls.filter(u => u.startsWith('https:'))) {
     // Drawing one would stop it from moving.
-    if (!NO_COPY.test(url) && !/\.gif([?#]|$)/i.test(url)) try {
+    if (canDraw() && !NO_COPY.test(url) && !/\.gif([?#]|$)/i.test(url)) try {
       const i = await load(url, true), c = document.createElement('canvas')
       c.width = i.naturalWidth; c.height = i.naturalHeight; c.getContext('2d')!.drawImage(i, 0, 0)
       const b = await new Promise<Blob | null>(ok => c.toBlob(ok, 'image/webp', 0.93))

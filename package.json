@@ -1,6 +1,6 @@
 {
   "name": "voidsync",
-  "version": "1.83.0",
+  "version": "1.93.14",
   "private": true,
   "type": "module",
   "engines": {
@@ -15,7 +15,9 @@
     "start": "node --env-file-if-exists=.env server/index.ts",
     "demo": "npm run build && DEMO=1 npm start",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test --test-force-exit test/*.test.ts",
+    "check": "node scripts/check.ts",
+    "release": "node scripts/release.ts"
   },
   "dependencies": {
     "express": "^5.3.0",
@@ -43,5 +45,8 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "zustand": "^5.1.0"
+  },
+  "optionalDependencies": {
+    "sharp": "^0.35.6"
   }
 }

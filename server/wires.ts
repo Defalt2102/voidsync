@@ -41,8 +41,8 @@ export function wires(db: DB, hub: Hub, listened = LISTENED) {
     const a = m.attachment
     const pics = (a?.kind === 'stack' ? a.items : a ? [a] : []).filter((p): p is Piece => p.kind === 'image' || p.kind === 'art')
     if (!pics.length) return
-    each(find('collect', c.desk_id ? [] : jointMembers(c.id)), f => {
-      if (c.desk_id ? f.desk !== c.desk_id || f.from.type !== 'deskchat' : f.arrow.chat !== c.id || f.from.type !== 'chat') return
+    each(find('collect', jointMembers(c.id)), f => {
+      if (f.arrow.chat !== c.id || f.from.type !== 'chat') return
       pics.forEach((p, i) => hub.addPicture(f.owner ?? m.userId, f.to, f.desk, `msg-${String(m.id).padStart(8, '0')}${a!.kind === 'stack' ? `-${i}` : ''}`, m.userId, p))
     })
   }
@@ -62,13 +62,12 @@ export function wires(db: DB, hub: Hub, listened = LISTENED) {
   hub.live = (user, desk, audience, title) => {
     const chats = new Set<number>(), name = desk && (db.prepare('SELECT name FROM desks WHERE id = ?').get(desk) as any)?.name
     each(find('live', [user]), f => {
-      if (f.desk && !behind(f).includes(user)) return
-      const chat = f.to.type === 'deskchat' ? (db.prepare('SELECT id FROM conversations WHERE desk_id = ?').get(f.desk) as any)?.id : f.arrow.chat, key = `${user}/${chat}`
+      const chat = f.arrow.chat as number, key = `${user}/${chat}`
       if (!Number.isSafeInteger(chat) || chats.has(chat) || (said.get(key) ?? 0) > Date.now() - AGAIN) return
       // Not where nobody could watch.
-      if (!(f.desk ? behind(f) : jointMembers(chat)).some(u => audience.has(u))) return
+      if (!jointMembers(chat).some(u => audience.has(u))) return
       chats.add(chat); said.set(key, Date.now())
-      hub.say(chat, user, `I’m live${desk && desk !== f.desk ? ` on “${name}”` : ''}${title ? `: ${title}` : f.desk ? '. Come and watch' : ''}`)
+      hub.say(chat, user, `I’m live${desk ? ` on “${name}”` : ''}${title ? `: ${title}` : ''}`)
     })
   }
 

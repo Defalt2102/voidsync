@@ -2,30 +2,32 @@
  * Chats pinned to the screen. A pinned block leaves the canvas and floats in the browser's top layer,
  * where it stays above everything, videos in fullscreen included.
  */
+import { knob } from './knobs.ts'
 import { calm } from './calm.ts'
 import { useLayoutEffect, useSyncExternalStore, type PointerEvent as Press, type RefObject } from 'react'
 import type { Block } from '../../../shared/types.ts'
-import { camera, isStacked, toWorld, updateBlock, updateConfig, useBoard, viewRect, flyTo, switchBoard, type Rect } from '../state/board.ts'
+import { camera, isStacked, toWorld, updateBlock, updateConfig, useBoard, viewRect, flyTo, type Rect } from '../state/board.ts'
 import { place } from './ghost.ts'
 
 /** Measured from the nearest edges, so it keeps its corner when the window changes its size. */
-interface Pin { x: number; y: number; w: number; h: number; right: boolean; bottom: boolean }
+export interface Pin { x: number; y: number; w: number; h: number; right: boolean; bottom: boolean }
 export interface Edges { x: number; y: number }
-const MIN_W = 264, MIN_H = 240, MARGIN = 12, REACH = 56
+interface Least { w: number; h: number }
+const LEAST: Least = { w: 264, h: 240 }, MARGIN = 12
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
 
-function rectOf(p: Pin): Rect {
-  const w = clamp(p.w, MIN_W, innerWidth - MARGIN * 2), h = clamp(p.h, MIN_H, innerHeight - MARGIN * 2)
+export function rectOf(p: Pin, least = LEAST): Rect {
+  const w = clamp(p.w, least.w, innerWidth - MARGIN * 2), h = clamp(p.h, least.h, innerHeight - MARGIN * 2)
   return { w, h, x: clamp(p.right ? innerWidth - w - p.x : p.x, 0, innerWidth - w), y: clamp(p.bottom ? innerHeight - h - p.y : p.y, 0, innerHeight - h) }
 }
-function pinOf(r: Rect): Pin {
+export function pinOf(r: Rect): Pin {
   const right = r.x + r.w / 2 > innerWidth / 2, bottom = r.y + r.h / 2 > innerHeight / 2
   return { w: r.w, h: r.h, right, bottom, x: Math.round(right ? innerWidth - r.x - r.w : r.x), y: Math.round(bottom ? innerHeight - r.y - r.h : r.y) }
 }
 const save = (id: string, r: Rect) => updateConfig(id, { pin: pinOf(r) })
 const boxOf = (id: string) => document.querySelector(`[data-block="${id}"]`)?.getBoundingClientRect()
 
-export const isChat = (b: Block) => b.type === 'chat' || b.type === 'deskchat'
+export const isChat = (b: Block) => b.type === 'chat'
 export const canPin = (b: Block) => isChat(b) || b.type === 'radio'
 /** Where a pinned block is on the screen. Null for all others, and on phones, where blocks are one column. */
 export function usePinned(b?: Block): Rect | null {
@@ -40,9 +42,7 @@ export function togglePin(b: Block) {
   const at = boxOf(b.id)
   if (at) seen.set(b.id, at)
   // A pinned chat is on every board. It comes down on the one that's shown.
-  // A Shared-Chat goes back to its own board.
-  if (b.config.pin && b.type === 'deskchat') switchBoard(b.board!)
-  else if (b.config.pin) updateBlock(b.id, { board: useBoard.getState().board })
+  if (b.config.pin) updateBlock(b.id, { board: useBoard.getState().board })
   // Above the zoom buttons, and above a player's own buttons in fullscreen.
   updateConfig(b.id, { pin: b.config.pin ? null : { x: MARGIN, y: 140, w: Math.min(b.w, 372), h: Math.min(b.h, 480), right: true, bottom: true } })
   const v = viewRect()
@@ -194,9 +194,10 @@ export function nudgePin(id: string, dx: number, dy: number, size: boolean) {
   save(id, rectOf(pinOf(size ? { ...r, w: r.w + dx, h: r.h + dy } : { ...r, x: r.x + dx, y: r.y + dy })))
 }
 
-/** Moving and resizing. Let go near an edge, or thrown at it, a pinned block settles there. Returns how to stop. */
-export function grabPin(e: Press, id: string, node: HTMLElement, edges: Edges | null) {
-  const start = rectOf(useBoard.getState().blocks[id].config.pin), from = { x: e.clientX, y: e.clientY }
+export const grabPin = (e: Press, id: string, node: HTMLElement, edges: Edges | null) => grabFloat(e, node, rectOf(useBoard.getState().blocks[id].config.pin), edges, { save: r => save(id, r) })
+/** Moving and resizing something that floats, also the player in Application mode. Let go near an edge, or thrown at it, it settles there. Returns how to stop. */
+export function grabFloat(e: Press, node: HTMLElement, start: Rect, edges: Edges | null, o: { save: (r: Rect) => void; least?: Least; onStart?: () => void }) {
+  const least = o.least ?? LEAST, from = { x: e.clientX, y: e.clientY }
   let now = start, started = false, speed = { x: 0, y: 0 }, last = { x: e.clientX, y: e.clientY, t: e.timeStamp }
   // Players around it would swallow the pointer otherwise.
   document.body.classList.add('grabbed')
@@ -206,14 +207,14 @@ export function grabPin(e: Press, id: string, node: HTMLElement, edges: Edges | 
     if (ev.pointerId !== e.pointerId) return
     const dx = ev.clientX - from.x, dy = ev.clientY - from.y
     if (!started && Math.hypot(dx, dy) < 4) return
-    if (!started) { started = true; node.classList.add(edges ? 'resizing' : 'dragging'); document.body.classList.add('moving') }
+    if (!started) { started = true; o.onStart?.(); node.classList.add(edges ? 'resizing' : 'dragging'); document.body.classList.add('moving') }
     const dt = Math.max(1, ev.timeStamp - last.t)
     speed = { x: speed.x * 0.5 + (ev.clientX - last.x) / dt * 0.5, y: speed.y * 0.5 + (ev.clientY - last.y) / dt * 0.5 }
     last = { x: ev.clientX, y: ev.clientY, t: ev.timeStamp }
     if (edges) {
       const r = start.x + start.w, b = start.y + start.h
-      const w = edges.x ? clamp(start.w + dx * edges.x, MIN_W, edges.x > 0 ? innerWidth - start.x : r) : start.w
-      const h = edges.y ? clamp(start.h + dy * edges.y, MIN_H, edges.y > 0 ? innerHeight - start.y : b) : start.h
+      const w = edges.x ? clamp(start.w + dx * edges.x, least.w, edges.x > 0 ? innerWidth - start.x : r) : start.w
+      const h = edges.y ? clamp(start.h + dy * edges.y, least.h, edges.y > 0 ? innerHeight - start.y : b) : start.h
       now = { w, h, x: edges.x < 0 ? r - w : start.x, y: edges.y < 0 ? b - h : start.y }
     } else now = { ...start, x: clamp(start.x + dx, 0, innerWidth - start.w), y: clamp(start.y + dy, 0, innerHeight - start.h) }
     Object.assign(node.style, { transform: place(now.x, now.y), width: `${now.w}px`, height: `${now.h}px` })
@@ -224,18 +225,20 @@ export function grabPin(e: Press, id: string, node: HTMLElement, edges: Edges | 
     document.body.classList.remove('grabbed')
     node.classList.remove('dragging', 'resizing')
     if (!started) return
+    // Whoever stops it later finds it done.
+    started = false
     document.body.classList.remove('moving')
     if (!edges) {
       const still = ev && ev.timeStamp - last.t > 60, land = (at: number, v: number, size: number, max: number) => {
         const n = clamp(at + (still ? 0 : v * 180), 0, max - size)
-        return n < REACH ? MARGIN : n > max - size - REACH ? max - size - MARGIN : n
+        return n < knob('pin-edge') ? MARGIN : n > max - size - knob('pin-edge') ? max - size - MARGIN : n
       }
       now = { ...now, x: land(now.x, speed.x, now.w, innerWidth), y: land(now.y, speed.y, now.h, innerHeight) }
     }
     // Written directly too: React skips the DOM when it lands where it started.
-    const r = rectOf(pinOf(now))
+    const r = rectOf(pinOf(now), least)
     Object.assign(node.style, { transform: place(r.x, r.y), width: `${r.w}px`, height: `${r.h}px` })
-    save(id, r)
+    o.save(r)
   }
   addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end)
   return () => end()

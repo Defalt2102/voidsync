@@ -53,18 +53,8 @@
 .d-tiers .fly { position: absolute; left: var(--x); top: calc(var(--y) - 2px); width: 48px; height: 48px; animation: sc-fly 1s var(--d) var(--ease) backwards }
 @keyframes sc-fly { from { translate: var(--fx) var(--fy) } 25% { translate: var(--fx) calc(var(--fy) - 14px); scale: 1.18; rotate: -5deg } 85% { scale: 1.12; rotate: 3deg; translate: 0 } }
 /* Art duel */
-.d-duel { position: relative; display: flex; align-items: center; justify-content: center; gap: 16px; height: 100% }
-.d-duel .pic { width: 156px; height: 196px; border-radius: 18px; overflow: visible }
-.d-duel .votes { position: absolute; left: 0; right: 0; bottom: -10px; display: flex; justify-content: center; gap: 4px }
-.d-duel .votes b { box-shadow: 0 0 0 3px var(--surface); animation: sc-out .5s calc(.9s + var(--k, 0s)) var(--spring) backwards }
-.d-duel .votes b:nth-child(2) { --k: .3s } .d-duel .votes b:nth-child(3) { --k: .75s } .d-duel .lose .votes b { --k: .5s }
-.d-duel .win { scale: 1.08; box-shadow: 0 0 0 4px var(--accent), 0 14px 50px color-mix(in srgb, var(--accent) 60%, transparent); animation: sc-win .6s 2.3s var(--spring) backwards }
-.d-duel .lose { opacity: .4; scale: .9; filter: saturate(.3); animation: sc-lose .6s 2.3s var(--ease) backwards }
 @keyframes sc-win { from { scale: 1; box-shadow: 0 0 0 0 transparent } }
 @keyframes sc-lose { from { opacity: 1; scale: 1; filter: none } }
-.d-duel .win > svg { position: absolute; left: 50%; top: -30px; margin-left: -13px; color: var(--ember); animation: sc-out .6s 2.5s var(--spring) backwards }
-.d-duel .vs { font: 400 24px/1 var(--display); color: var(--accent); animation: sc-out .6s .3s var(--spring) backwards }
-.d-duel p { position: absolute; bottom: -13px; font-size: 12px; color: var(--dim) }
 /* Slideshow */
 .d-slides { display: flex; gap: 18px; align-items: center; justify-content: center; height: 100% }
 .d-slides .screen { position: relative; width: 192px; height: 150px; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--line), var(--shadow) }

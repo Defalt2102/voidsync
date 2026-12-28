@@ -6,6 +6,7 @@ import { IconButton } from '../components/ui.tsx'
 import { errorText } from '../lib/api.ts'
 import { fromHex, inkOn, shades, toHex } from '../lib/colour.ts'
 import { dragPic } from '../lib/drag.ts'
+import { mustDraw } from '../lib/honest.ts'
 import { lifted, useIntake } from '../lib/intake.ts'
 import { copyItem, offer, openMenu, type Section } from '../lib/menu.ts'
 import type { Source } from '../lib/pictures.ts'
@@ -55,6 +56,7 @@ function Words({ value, label, hint, max, lines, className, onSave }: { value: s
 
 /** The colours of a picture, from a small copy. */
 async function tonesOf(src: string): Promise<string[]> {
+  mustDraw()
   const img = await createImageBitmap(await picture(src)), f = Math.min(1, 150 / Math.max(img.width, img.height)), c = document.createElement('canvas')
   c.width = Math.max(1, Math.round(img.width * f)); c.height = Math.max(1, Math.round(img.height * f))
   const g = c.getContext('2d')!
@@ -89,7 +91,7 @@ export function View({ block, config: given }: BlockProps) {
   }
   const { over, on } = useIntake(f => void add(f), it?.id)
   const choose = (front: boolean) => { asFace.current = front; file.current!.click() }
-  const see = (p: Pic) => (veiled(p) ? setBare([...bare, p.id]) : useUI.setState({ viewer: { kind: 'image', src: imageUrl(p.src), url: p.link ?? p.src, title: p.title || String(config.name ?? '') } }))
+  const see = (p: Pic) => (veiled(p) ? setBare([...bare, p.id]) : useUI.setState({ viewer: { kind: 'image', src: imageUrl(p.src), full: p.art?.full, url: p.link ?? p.src, title: p.title || String(config.name ?? '') } }))
   function setOwn(o: Own, p: Partial<Own>) {
     const had = now()[OWN + o.id]
     // Someone took it away meanwhile. The first one is always there.

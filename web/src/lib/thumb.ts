@@ -32,12 +32,12 @@ const eye = 'scrollMargin' in IntersectionObserver.prototype
   }, { rootMargin: `${NEAR}px`, scrollMargin: `${NEAR}px` } as IntersectionObserverInit) : null
 
 /** `side` is the longer side it gets, in CSS pixels. Give the `ref` to the picture, which has to keep its size by itself. */
-export function useThumb(url: string, side: number) {
+export function useThumb(url: string, side: number, /** By someone, in a chat. See remoteImage.ts. */ sent = false) {
   const by = useScale(s => s.by), [away, setAway] = useState(false), [bad, setBad] = useState<string | null>(null), most = useRef({ url, side: 0 })
   // Once there, the larger one stays until the picture goes.
   if (most.current.url !== url || away) most.current = { url, side: 0 }
   most.current.side = Math.max(most.current.side, side * by)
-  const small = bad === url ? url : fit(url, most.current.side), { src, failed, onError } = useRemoteImage(small), again = failed && small !== url
+  const small = bad === url ? url : fit(url, most.current.side), { src, failed, onError } = useRemoteImage(small, sent), again = failed && small !== url
   useEffect(() => { if (again) setBad(url) }, [again, url])
   const timer = useRef(0), seen = useRef<Element | null>(null)
   const ref = useCallback((el: HTMLImageElement | null) => {

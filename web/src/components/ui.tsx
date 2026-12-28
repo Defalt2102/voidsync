@@ -1,7 +1,9 @@
-import { useId, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { lazy, Suspense, useId, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { X } from 'lucide-react'
 import type { Mode, User } from '../../../shared/types.ts'
+import { readFlair } from '../../../shared/flair.ts'
+import { part } from '../lib/fresh.ts'
 
 export const spring = { type: 'spring', stiffness: 420, damping: 32 } as const
 
@@ -10,11 +12,15 @@ export function IconButton({ label, children, className = '', ...rest }: { label
 }
 
 export const modes: Record<Mode, string> = { on: 'Online', away: 'Away', dnd: 'Do not disturb' }
-export function Avatar({ user, online, size = 34 }: { user: Pick<User, 'displayName' | 'hue' | 'avatar'> & { mode?: Mode }; online?: boolean; size?: number }) {
+const Deco = lazy(() => part(() => import('./flair/Deco.tsx')))
+export function Avatar({ user, online, size = 34 }: { user: Pick<User, 'displayName' | 'hue' | 'avatar'> & { mode?: Mode; flair?: string }; online?: boolean; size?: number }) {
+  // On tiny ones it would only be a smudge.
+  const deco = user.flair && size >= 24 ? readFlair(user.flair).deco : undefined
   return (
-    <span className="avatar" style={{ '--h': user.hue, width: size, height: size, fontSize: size * 0.42 } as any} aria-hidden>
+    <span className={deco ? 'avatar decked' : 'avatar'} style={{ '--h': user.hue, width: size, height: size, fontSize: size * 0.42 } as any} aria-hidden>
       {[...user.displayName][0]?.toUpperCase()}
       {user.avatar && <img src={user.avatar} alt="" draggable={false} />}
+      {deco && <Suspense fallback={null}><Deco {...deco} /></Suspense>}
       {online !== undefined && <i className={online ? `on ${user.mode ?? ''}` : ''} />}
     </span>
   )

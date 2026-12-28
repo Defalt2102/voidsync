@@ -31,4 +31,10 @@ export async function isExplicit(a: Art): Promise<boolean | undefined> {
   const from = a.source === 'gelbooru' ? `gelbooru?post=${id}` : address('danbooru', { q: [`id:${id}`], sensitive: true, explicit: true })
   return loadFeed<Art>(from).then(p => p.items.find(x => x.key === a.key)?.explicit, () => undefined)
 }
+/** What a Danbooru picture has in its file name, asking Danbooru if it was saved before that was kept. Doesn't wait long. */
+export async function slugged(a: Art): Promise<string | undefined> {
+  const id = a.source === 'danbooru' && !a.slug && a.key.match(/^danbooru:(\d+)$/)?.[1]
+  if (!id) return a.slug
+  return Promise.race([loadFeed<Art>(address('danbooru', { q: [`id:${id}`], sensitive: true, explicit: true })).then(p => p.items.find(x => x.key === a.key)?.slug, () => undefined), new Promise<undefined>(r => setTimeout(r, 3000))])
+}
 export const useDetailed = (items: Art[]) => { useFound(); return items.map(found) }

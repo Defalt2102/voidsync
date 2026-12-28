@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Copy, Drama, EyeOff, Film, Footprints, Wallpaper, FolderDown, FolderHeart, GalleryThumbnails, Hourglass, Images, ListChecks, ListOrdered, Maximize2, PencilLine, Play, RadioTower, Swords, TvMinimalPlay, UsersRound, type LucideIcon } from 'lucide-react'
+import { Copy, Drama, EyeOff, Film, Footprints, Wallpaper, FolderDown, FolderHeart, GalleryThumbnails, Hourglass, ImageOff, Images, ListChecks, ListOrdered, Maximize2, PencilLine, Play, ScanSearch, RadioTower, TvMinimalPlay, UsersRound, type LucideIcon } from 'lucide-react'
 import type { Art, Attachment as Shared, Joint, Piece } from '../../../../shared/types.ts'
 import { SaveButton } from '../../components/SaveButton.tsx'
 import { errorText } from '../../lib/api.ts'
@@ -7,13 +7,13 @@ import { joinRoom, needRooms, openRoom, useRooms } from '../../state/rooms.ts'
 import { joinAlbum, openAlbum, useAlbums } from '../../state/albums.ts'
 import { joinList, needLists, openList, useLists } from '../../state/lists.ts'
 import { desks } from '../../state/desks.ts'
-import { duels } from '../../state/duels.ts'
 import { countdowns, drawings, games } from '../../state/joints.ts'
 import { tiers } from '../../state/tiers.ts'
+import { inApp } from '../../state/app.ts'
 import { isStacked, showArtist } from '../../state/board.ts'
 import { follow, nameIn, needTours, useTours } from '../../state/tours.ts'
 import { useSession } from '../../state/session.ts'
-import { toast } from '../../state/ui.ts'
+import { toast, useUI } from '../../state/ui.ts'
 import { dragArt, dragPic } from '../../lib/drag.ts'
 import { artItems, copyItem, offer, openOne, type Section } from '../../lib/menu.ts'
 import { useThumb } from '../../lib/thumb.ts'
@@ -30,8 +30,8 @@ const copied = (src: string) => void copyPicture(src).then(() => toast('Picture 
 export const placeOf = (a: { src: string }) => (a.src.startsWith('/') ? `${location.origin}${a.src}` : a.src)
 export const fileItems = (a: Extract<Piece, { kind: 'image' | 'video' }>, view: () => void): Section => !a.src.startsWith('/') ? [{ label: 'View picture', icon: Maximize2, run: view }, copyItem('Copy link', a.src)] : [a.kind === 'image' && { label: 'View picture', icon: Maximize2, run: view },
   a.kind === 'image' && canCopyPictures() && { label: 'Copy picture', icon: Copy, run: () => copied(a.src) },
-  { label: a.kind === 'video' ? 'Download video' : 'Download picture', icon: FolderDown, run: () => void savePicture(a.src, `VoidSync ${a.kind}`).catch(() => {}) },
-  a.kind === 'image' && stickerItem(a.src, a.title), a.kind === 'image' && !isStacked() && { label: 'Use as background', icon: Wallpaper, run: () => wearing(picture(a.src)) }]
+  { label: a.kind === 'video' ? 'Download video' : 'Download picture', icon: FolderDown, run: () => void savePicture(a.src, a.title).catch(() => {}) },
+  a.kind === 'image' && { label: 'Find its source', icon: ScanSearch, run: () => useUI.setState({ source: picture(a.src) }) }, a.kind === 'image' && stickerItem(a.src, a.title), a.kind === 'image' && (!isStacked() || inApp()) && { label: 'Use as background', icon: Wallpaper, run: () => wearing(picture(a.src)) }]
 const widthOf = (a: { w: number; h: number }) => Math.max(90, Math.min(300, a.w, (320 * a.w) / a.h))
 /** Shared media keeps its place while loading, so the chat never jumps. */
 export function Attachment({ a, mine, onShow }: { a: Shared; mine: boolean; /** Something was uncovered, so what's below it can be used. */ onShow?: () => void }) {
@@ -71,10 +71,12 @@ function Bare({ a }: { a: Shared }) {
   if (a.kind === 'list') return <ListInvite a={a} />
   if (a.kind === 'room') return <RoomInvite a={a} />
   if (a.kind === 'album') return <AlbumInvite a={a} />
-  if (a.kind === 'drawing' || a.kind === 'countdown' || a.kind === 'game' || a.kind === 'tier' || a.kind === 'duel' || a.kind === 'desk') return <JointInvite a={a} />
+  if (a.kind === 'drawing' || a.kind === 'countdown' || a.kind === 'game' || a.kind === 'tier' || a.kind === 'desk') return <JointInvite a={a} />
   if (a.kind === 'gallery') return <div className="shared invite"><GalleryThumbnails size={22} /><span><b>{a.title}</b><small>Galleries are shared on shared boards now</small></span></div>
   if (a.kind === 'sticker') return <Sent a={a} />
   if (a.kind === 'tour') return <TourInvite a={a} />
+  // From before 1.85.
+  if ((a.kind as string) === 'duel') return <div className="shared invite"><ImageOff size={22} /><span><b>{(a as { title: string }).title}</b><small>Art duels are gone from VoidSync</small></span></div>
   // Drawn by the message, which has the votes.
   if (a.kind === 'poll') return null
   return a.kind === 'art' && a.art ? <Post art={a.art} /> : <Media a={a} />
@@ -82,7 +84,7 @@ function Bare({ a }: { a: Shared }) {
 
 /** Artwork someone shared, with everything the block it came from knows about it. */
 function Post({ art }: { art: Art }) {
-  const { ref, src, failed, onError } = useThumb(art.thumb, 320)
+  const { ref, src, failed, onError } = useThumb(art.thumb, 320, true)
   const open = openOne(art)
   return (
     <div className="shared post" style={{ width: Math.max(200, widthOf(art)) }} draggable onDragStart={e => dragArt(e, art)} onContextMenu={e => offer(e, ...artItems(art, open))}>
@@ -112,8 +114,8 @@ function AlbumInvite({ a }: { a: Extract<Shared, { kind: 'album' }> }) {
   return <Invite icon={FolderHeart} name={album?.name ?? a.title} about={album ? `${album.count} artwork${album.count === 1 ? '' : 's'}` : 'Shared folder'}
     on={!!album} loaded={loaded} open={async () => openAlbum(album ? a.album : await joinAlbum(a.code))} />
 }
-type Joined = Extract<Shared, { kind: 'drawing' | 'countdown' | 'game' | 'tier' | 'duel' | 'desk' }>
-const JOINED = { drawing: { icon: PencilLine, about: 'Drawing board', store: drawings }, countdown: { icon: Hourglass, about: 'Countdown', store: countdowns }, game: { icon: Drama, about: 'Guess the character', store: games }, tier: { icon: ListOrdered, about: 'Tier list', store: tiers }, duel: { icon: Swords, about: 'Art duel', store: duels }, desk: { icon: UsersRound, about: 'Shared board', store: desks } }
+type Joined = Extract<Shared, { kind: 'drawing' | 'countdown' | 'game' | 'tier' | 'desk' }>
+const JOINED = { drawing: { icon: PencilLine, about: 'Drawing board', store: drawings }, countdown: { icon: Hourglass, about: 'Countdown', store: countdowns }, game: { icon: Drama, about: 'Guess the character', store: games }, tier: { icon: ListOrdered, about: 'Tier list', store: tiers }, desk: { icon: UsersRound, about: 'Shared board', store: desks } }
 function JointInvite({ a }: { a: Joined }) {
   const { icon, about } = JOINED[a.kind], store = JOINED[a.kind].store as typeof drawings, id = (a as any)[a.kind] as number
   const it: Joint | undefined = store.use(s => s.all[id]), loaded = store.use(s => s.loaded)
@@ -142,14 +144,14 @@ function Invite({ icon: Icon, name, about, on, loaded, open }: { icon: LucideIco
   )
 }
 
-function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' | 'album' | 'poll' | 'drawing' | 'countdown' | 'game' | 'tier' | 'duel' | 'desk' | 'gallery' | 'sticker' | 'tour' | 'stack' }> }) {
-  const { ref, src, failed, onError } = useThumb((a.kind === 'image' && a.thumb) || a.src, 320)
+function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' | 'album' | 'poll' | 'drawing' | 'countdown' | 'game' | 'tier' | 'desk' | 'gallery' | 'sticker' | 'tour' | 'stack' }> }) {
+  const { ref, src, failed, onError } = useThumb((a.kind === 'image' && a.thumb) || a.src, 320, true)
   const [gone, setGone] = useState(false)
   if (failed && a.kind === 'art') return <p><a href={a.link} target="_blank" rel="noreferrer">{a.title || 'Open the artwork'}</a></p>
   if (gone && a.kind === 'video') return (
     <div className="shared invite"><Film size={22} /><span><b>Video</b><small>Can’t play here</small></span>
-      <button type="button" className="btn" onClick={() => void savePicture(a.src, 'VoidSync video').catch(e => toast(errorText(e)))}>Download</button></div>)
-  if (failed || gone) return <p className="dim">This {a.kind === 'video' ? 'video' : 'image'} isn’t available anymore.</p>
+      <button type="button" className="btn" onClick={() => void savePicture(a.src, a.title).catch(e => toast(errorText(e)))}>Download</button></div>)
+  if (failed || gone) return <p className="dim">This {a.kind === 'video' ? 'video' : 'image'} {a.src.startsWith('/') ? 'isn’t available anymore' : 'didn’t load'}.</p>
   const img = <img ref={ref} src={src} alt={a.title || 'Shared image'} draggable={false} referrerPolicy="no-referrer" onError={onError} />
   const view = () => show({ kind: 'image', src: a.src, title: a.title, url: a.kind === 'art' ? a.link : placeOf(a) })
   return (

@@ -10,6 +10,7 @@ import { fits, MANY } from '../lib/crowd.ts'
 import { Seek } from '../blocks/chat/Seek.tsx'
 import { called, recent, sendMessage, titleOf, useSocial, writable } from '../state/social.ts'
 import { toast } from '../state/ui.ts'
+import { Named } from './flair/Named.tsx'
 import { Avatar, IconButton } from './ui.tsx'
 import './joint.css'
 
@@ -86,7 +87,7 @@ export function Share<T extends Joint>({ kit, it, listening }: { kit: Kit<T>; it
   const chats = recent(conversations).filter(c => writable(c, me.id, friends)), mine = it.ownerId === me.id
   const send = (id: number) => { setSent(s => [...s, id]); sendMessage(id, '', kit.outgoing(it.id)).catch(e => { setSent(s => s.filter(x => x !== id)); toast(errorText(e)) }) }
   const person = (m: Joint['members'][number]) => (
-    <div className="row" key={m.id}><Avatar user={m} size={26} /><span className="grow">{called(m)}{m.id === me.id && ' (you)'}</span>
+    <div className="row" key={m.id}><Avatar user={m} size={26} /><span className="grow"><Named user={m} name={called(m)} />{m.id === me.id && ' (you)'}</span>
       {m.id === it.ownerId ? <small className="dim">Owner</small> : mine && <button type="button" className="btn ghost" onClick={() => void call('DELETE', `${kit.path}/${it.id}/members/${m.id}`)}>Remove</button>}</div>
   )
   return (

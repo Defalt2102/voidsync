@@ -39,6 +39,12 @@ function endpoint(path: string, params: Record<string, string>) {
   return url
 }
 
+/** What Danbooru puts into the names of files: who's on it, from what, and by whom. */
+export function slugOf(p: any): string {
+  const some = (tags: string, most: number, drop?: RegExp) => { const all = [...new Set(words(tags).map(t => (drop ? t.replace(drop, '') : t)))], more = all.length - most; return more > 0 ? `${all.slice(0, most).join(' ')} and ${more} more` : all.length > 1 ? `${all.slice(0, -1).join(' ')} and ${all.at(-1)}` : all[0] ?? '' }
+  const by = some((p.tag_string_artist ?? '').replace(/(^| )banned_artist(?= |$)/g, ''), 99)
+  return [some(p.tag_string_character, 5, /_\(.+\)$/), some(p.tag_string_copyright, 1), by && `drawn by ${by}`].filter(Boolean).join(' ').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 150)
+}
 export function toArt(p: any): (Art & { rating: string; all: string[] }) | null {
   const variant = (t: string) => p.media_asset?.variants?.find((v: any) => v.type === t)?.url
   const isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif'].includes(p.file_ext)
@@ -57,7 +63,7 @@ export function toArt(p: any): (Art & { rating: string; all: string[] }) | null 
     artist: artists.map(pretty).join(', ') || 'Unknown artist', artistKey: artists[0] ?? '',
     tags: all.slice(0, 60), all,
     thumb, full, w: p.image_width || 1, h: p.image_height || 1,
-    url: `${BASE}/posts/${p.id}`, createdAt: p.created_at, rating: p.rating, ...(video && { video }),
+    url: `${BASE}/posts/${p.id}`, createdAt: p.created_at, rating: p.rating, ...(slugOf(p) && { slug: slugOf(p) }), ...(video && { video }),
   }
 }
 

@@ -1,0 +1,24 @@
+/** Guest links: what guests see, and that it ends */
+import { api, board, ok, run } from './lib.mjs'
+
+run(async ({ mk, browser }) => {
+  const a = await mk('ann', [], { viewport: { width: 1400, height: 860 }, deviceScaleFactor: 1 }); a.setDefaultTimeout(5000)
+  const errs = [], at = (x, y, w, h) => ({ x, y, w, h })
+  const list = await api(a, 'POST', '/lists', { name: 'Packing' }), cd = await api(a, 'POST', '/countdowns', { name: 'Trip' }), dr = await api(a, 'POST', '/drawings', { name: 'Map' })
+  await api(a, 'POST', `/lists/${list.id}/items`, { id: 'item-0001', text: 'Tickets', pos: 1 }); await api(a, 'PATCH', `/lists/${list.id}/items/item-0001`, { done: true }); await api(a, 'POST', `/lists/${list.id}/items`, { id: 'item-0002', text: 'Snacks', pos: 2 })
+  await api(a, 'PUT', `/countdowns/${cd.id}/when`, { at: Date.now() + 5e8, yearly: false }); await api(a, 'POST', `/drawings/${dr.id}/strokes`, { id: 'stroke-01', color: '#7744dd', size: 20, erase: false, points: [100, 200, 50, 800, 700, 50, 1500, 200, 50] })
+  await board(a, [{ type: 'group', ...at(40, 60, 700, 420), title: 'Weekend', config: {} }, { type: 'note', ...at(64, 108, 312, 340), title: 'Plan', config: { text: '# Saturday\n\nMeet at **noon** by the [station](https://example.com)\n\n- Train\n- Lunch\n\n[x] Book it\n[ ] Pack' } }, { type: 'checklist', ...at(400, 108, 312, 340), config: { list: list.id } }, { type: 'gallery', ...at(780, 60, 360, 340) }, { type: 'countdown', ...at(780, 420, 360, 220), config: { id: cd.id } }, { type: 'chat', ...at(1160, 60, 300, 340) }, { type: 'draw', ...at(40, 500, 480, 340), config: { id: dr.id } }, { type: 'finance', ...at(540, 500, 220, 340) }, { type: 'palette', ...at(1160, 420, 300, 220), config: { shades: ['#6b4bd6', '#ffb56b', '#1fb5a8'].map(hex => ({ hex, part: .3 })) } }])
+  await a.waitForTimeout(900)
+  const up = await a.evaluate(async () => { const all = await (await fetch('/api/gallerys')).json(), g = all[0]?.id ?? (await (await fetch('/api/gallerys', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ block: 'b3' }) })).json()).id
+    for (const [i, c] of ['#5b3fd1', '#e58a3a'].entries()) { const k = new OffscreenCanvas(300, 200 + i * 120), x = k.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 400, 400); const b = await k.convertToBlob({ type: 'image/png' }); const f = await (await fetch(`/api/gallerys/${g}/files?w=300&h=${200 + i * 120}`, { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: b })).json(); await fetch(`/api/gallerys/${g}/pics`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'picture-' + i, pos: i, src: `/api/files/${f.id}`, w: 300, h: 200 + i * 120, title: '', explicit: i === 9 }) }) } return g })
+  await a.click('.boards [aria-label="Let a guest look"]'); await a.click('text=Make a link for one day'); await a.waitForSelector('[aria-label="Guest link"] input'); const url = await a.inputValue('[aria-label="Guest link"] input[readonly]'); ok('link', /\?guest=[\w-]{22}$/.test(url), url)
+  const g = await (await browser.newContext({ viewport: { width: 1400, height: 860 } })).newPage(); g.on('pageerror', e => errs.push(e.message)); const asked = []; g.on('request', r => asked.push(new URL(r.url()).pathname))
+    await g.goto(url); await g.waitForSelector('.g-block'); await g.waitForTimeout(1500);
+    ok('pictures load', await g.evaluate(() => [...document.querySelectorAll('.g-wall img')].length === 2 && [...document.querySelectorAll('.g-wall img')].every(i => i.naturalWidth > 0)))
+    ok('closed ones', await g.locator('.g-block.closed').count() === 2); ok('asks only for the guest page', asked.filter(p => p.startsWith('/api')).every(p => p.startsWith('/api/guest/')), [...new Set(asked.filter(p => p.startsWith('/api') && !p.startsWith('/api/guest')))])
+    await api(a, 'POST', `/lists/${list.id}/items`, { id: 'item-0003', text: 'Camera', pos: 3 }); await g.waitForSelector('text=Camera', { timeout: 7000 }); ok('changes arrive', true)
+    const w0 = await g.evaluate(() => document.querySelector('.g-world').style.transform); await g.mouse.move(700, 430); await g.mouse.wheel(0, -300); await g.waitForTimeout(100); ok('zooms', w0 !== await g.evaluate(() => document.querySelector('.g-world').style.transform))
+    const p = await (await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true })).newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(url); await p.waitForSelector('.g-block'); await p.waitForTimeout(700);
+    await a.waitForSelector('text=2 looking right now', { timeout: 12000 }); ok('counted', true)
+    await a.click('text=End the link now'); await g.waitForSelector('text=The door is closed', { timeout: 7000 }); ok('ends for those looking', await g.locator('.g-block').count() === 0); ok('no errors for guests', !errs.length, errs)
+}, {})

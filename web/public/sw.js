@@ -5,7 +5,11 @@
 const OFFLINE = 'voidsync-offline', SHARED = 'voidsync-shared', PAGE = '/offline.html'
 const firefox = /Firefox\//.test(navigator.userAgent), phone = /Android|iPhone|iPad|Mobile/.test(navigator.userAgent)
 
-addEventListener('install', e => { skipWaiting(); e.waitUntil(caches.open(OFFLINE).then(c => c.addAll([PAGE, '/logo.svg'])).catch(() => {})) })
+addEventListener('install', e => {
+  // Past this worker, straight to the server. Chrome drops what a closing page still sends if it has to come through here first: the last words of a note.
+  if (e.addRoutes) e.waitUntil(e.addRoutes({ condition: { urlPattern: '/api/*' }, source: 'network' }).catch(() => {}))
+  skipWaiting(); e.waitUntil(caches.open(OFFLINE).then(c => c.addAll([PAGE, '/logo.svg'])).catch(() => {}))
+})
 addEventListener('activate', e => e.waitUntil(clients.claim()))
 // A page that was loaded past the cache isn't looked after until it asks.
 addEventListener('message', e => { if (e.data === 'claim') e.waitUntil(clients.claim()) })

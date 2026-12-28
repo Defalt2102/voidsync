@@ -1,9 +1,11 @@
 /** The overlay for articles, posts, videos and shared pictures. */
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AppWindow, ChevronLeft, ChevronRight, Copy, X } from 'lucide-react'
 import { openWindow } from '../lib/inside.ts'
 import { useOverlay } from '../lib/overlay.ts'
 import { useRemoteImage } from '../lib/remoteImage.ts'
+import { closer } from '../lib/closer.ts'
+import { useWhole } from '../lib/whole.ts'
 import { canCopyPictures, copyPicture } from '../lib/save.ts'
 import { errorText } from '../lib/api.ts'
 import { toast, useUI, type View } from '../state/ui.ts'
@@ -14,13 +16,13 @@ import './viewer.css'
 
 import { part } from '../lib/fresh.ts'
 const Article = lazy(() => part(() => import('./Article.tsx')))
-function Picture({ src, title }: { src: string; title: string }) {
-  const image = useRemoteImage(src)
-  return image.failed ? <p>This picture didn’t load.</p> : <img className="whole" src={image.src} alt={title} referrerPolicy="no-referrer" onError={image.onError} />
+function Picture({ src, title, full }: { src: string; title: string; full?: string }) {
+  const image = useRemoteImage(src, true), [ready, setReady] = useState(false), whole = useWhole(full ?? src, ready)
+  return image.failed ? <p>This picture didn’t load.</p> : <img className="whole" src={whole ?? image.src} onClick={closer} alt={title} referrerPolicy="no-referrer" onLoad={() => setReady(true)} onError={whole ? undefined : image.onError} />
 }
 function Content({ view }: { view: View }) {
   if (view.kind === 'article') return <Suspense><Article key={view.url} view={view} /></Suspense>
-  if (view.kind === 'image') return <Picture key={view.src} src={view.src} title={view.title} />
+  if (view.kind === 'image') return <Picture key={view.src} src={view.src} title={view.title} full={view.full} />
   if (view.kind === 'tweet') return <XPost key={view.id} post={postIn(view.url) ?? { id: view.id, handle: '', url: view.url }} className="tweet-frame" />
   return view.video.kind === 'file' ? <video key={view.video.src} className="whole" src={view.video.src} controls autoPlay />
     : <iframe className="video-frame" title={view.video.label} src={view.video.src} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />

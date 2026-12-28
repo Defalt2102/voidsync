@@ -1,4 +1,6 @@
 /** The canvas: blocks, camera, and syncing both with everything else. */
+import { PHONE } from '../lib/phone.ts'
+import { inApp, open as goTo } from './app.ts'
 import { onBoard, WIDGET } from '../lib/widget.ts'
 import { withLine } from '../../../shared/merge.ts'
 import { calm } from '../lib/calm.ts'
@@ -178,8 +180,8 @@ export function updateAnywhere(id: string, config: Record<string, unknown>) {
   dirty.add(id); spreadOut(all); schedule()
 }
 
-/** Blocks that can be added here. The Discord bot is for admins, on their own boards. A Shared-Chat is for shared ones. */
-export const offered = () => { const shared = !!deskId(useBoard.getState().board), admin = !!useSession.getState().me?.admin; return blockOrder.filter(t => (t === 'bot' ? admin && !shared : t !== 'deskchat' || shared)) }
+/** Blocks that can be added here. The Discord bot is for admins, on their own boards. */
+export const offered = () => { const shared = !!deskId(useBoard.getState().board), admin = !!useSession.getState().me?.admin; return blockOrder.filter(t => (t !== 'bot' || (admin && !shared))) }
 const topZ = () => Math.max(0, ...Object.values(useBoard.getState().blocks).map(b => b.z))
 export function raise(id: string) {
   // Nothing lies on top of each other there.
@@ -280,7 +282,6 @@ export function moveToBoard(id: string, to: string) {
   if (!b || boardOf(b) === to) return
   const there = Object.values(elsewhere).filter(o => boardOf(o) === to), on = b.type === 'group' ? membersOf(blocks, id) : []
   if (deskId(to) && [b, ...on].some(m => m.type === 'bot')) return toast('A Discord bot connection stays on your own boards.')
-  if ([b, ...on].some(m => m.type === 'deskchat')) return toast('A Shared-Chat stays on its shared board.')
   if (there.length + on.length + 1 > 60) return toast('A board holds up to 60 blocks.')
   let dx = 0
   while (there.some(o => hits({ ...b, x: b.x + dx }, o))) dx += GRID * 2
@@ -333,12 +334,10 @@ export function addGroup(r: Rect, take?: string[]) {
 /** `at` is the middle of the new block, in canvas coordinates. Without it, the nearest free spot is used. */
 export function addBlock(type: BlockType, config: Record<string, unknown> = {}, at?: { x: number; y: number } | null, size?: { w: number; h: number }) {
   const m = meta[type]
-  const only = type === 'deskchat' && Object.values(useBoard.getState().blocks).find(b => b.type === type && b.board === useBoard.getState().board)
-  if (only) { toast('This board has its Shared-Chat already.'); setTimeout(() => flyTo(only), 60); return only.id }
   if (type !== 'group' && !roomFor(1)) return null
   // Placed on a mat, it belongs there.
   const mat = at ? matAt(useBoard.getState().blocks, at) : undefined
-  const place = at ? spotAt(type, at, size) : freeSpot(m.w, m.h)
+  const place = at ? spotAt(type, at, size) : freeSpot(size?.w ?? m.w, size?.h ?? m.h)
   const b: Block | null = type === 'group' ? addGroup(place) : { id: newId(), type, ...place, z: topZ() + 1, ...(mat && { group: mat.id }), config: { ...structuredClone(m.config), ...config } }
   if (!b) return null
   if (type !== 'group') insert([b])
@@ -365,11 +364,11 @@ export function duplicateBlock(id: string) {
   if (mat) change({ [mat.id]: around(mat, [copy]) }, true)
   setTimeout(() => flyTo(copy), 60)
 }
-/** Sends a link to the player closest to hand, or makes one. */
+/** Sends a link to the player closest to hand (a watchroom for only you), or makes one. */
 export function playVideo(url: string) {
-  const player = Object.values(useBoard.getState().blocks).filter(b => b.type === 'video').sort((a, b) => b.z - a.z)[0]
-  if (!player) return void addBlock('video', { url, play: true })
-  updateConfig(player.id, { url, play: true })
+  const player = Object.values(useBoard.getState().blocks).filter(b => b.type === 'room' && b.config.solo).sort((a, b) => b.z - a.z)[0], { or } = meta.room
+  if (!player) return void addBlock('room', { ...or!.config, film: url, play: true }, null, or)
+  updateConfig(player.id, { film: url, play: true })
   flyTo(player)
 }
 /** Shows an artist's works in a block of the site they're from. Its own settings stay, for when the person goes back. */
@@ -390,6 +389,7 @@ function showWorks(source: SiteArt['source'], by: { key: string; name: string; t
 /** With `open`, that conversation is shown in it. */
 export function showChat(open?: number) {
   if (WIDGET) return onBoard(open ? `chat:${open}` : 'chats')
+  if (inApp()) { useUI.setState({ voidOpen: false, panel: null, friends: false }); return goTo(open ? { kind: 'chat', id: open } : { kind: 'friends' }) }
   // On a phone it's one tap away, over whatever is there.
   if (isStacked()) return useUI.setState(s => ({ chat: { open: open ?? s.chat?.open ?? null }, voidOpen: false, panel: null }))
   const all = Object.values(useBoard.getState().blocks).filter(b => b.type === 'chat')
@@ -397,15 +397,6 @@ export function showChat(open?: number) {
   if (!chat) return void addBlock('chat', open ? { open } : {})
   if (open && chat.config.open !== open) updateConfig(chat.id, { open })
   flyTo(chat)
-}
-
-/** The Shared-Chat of a shared board. */
-export function showDeskChat(desk: number) {
-  const b = Object.values(everything()).find(b => b.type === 'deskchat' && deskId(b.board) === desk)
-  if (!b) return
-  useUI.setState({ chat: null, places: false, shared: false })
-  if (!b.config.pin || isStacked()) switchBoard(b.board!)
-  setTimeout(() => flyTo(b), 60)
 }
 
 /** Lays rectangles out without gaps, starting at 0, 0, and around those in `held`. */
@@ -504,11 +495,11 @@ function frame(r: Rect, maxScale: number) {
   const s = Math.min(maxScale, Math.max(0.2, Math.min((innerWidth - side * 2) / r.w, (innerHeight - top - bottom) / r.h)))
   fly({ s, x: innerWidth / 2 - (r.x + r.w / 2) * s, y: top + (innerHeight - top - bottom) / 2 - (r.y + r.h / 2) * s })
 }
-/** Phones, upright or on their side. The same in the CSS. */
-export const PHONE = '(max-width: 720px), (max-height: 480px) and (pointer: coarse)'
-/** Also in a window with one block, as there's no canvas to fly over. */
-export const isStacked = () => !!WIDGET || matchMedia(PHONE).matches
+export { PHONE } from '../lib/phone.ts'
+/** One block at a time: on phones, in a window with one block, and in Application mode. There's no canvas to fly over. */
+export const isStacked = () => !!WIDGET || inApp() || matchMedia(PHONE).matches
 export function flyTo(b: Block) {
+  if (inApp()) return b.type === 'chat' ? showChat(b.config.open ?? undefined) : b.type === 'group' ? undefined : goTo({ kind: 'block', id: b.id })
   if (b.config.pin && !isStacked()) return void document.querySelector(`[data-block="${b.id}"] .shell`)?.animate({ scale: [1, 1.05, 1] }, { duration: 380, easing: 'ease-out' })
   const { focus } = useBoard.getState()
   if (focus?.rects[b.id]) return

@@ -22,3 +22,4 @@
 .stream-error { padding: 8px 14px 0 }
 .streams .thumb { display: grid; place-items: center; color: var(--accent) }
 .streams.channel .info { justify-content: center }
+.stream-block > .segmented { flex: none; margin: 10px 12px 6px }
