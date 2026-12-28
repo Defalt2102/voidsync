@@ -12,6 +12,7 @@
 - **Faster all round:** opening VoidSync and updating it downloads less, and zooming and moving around a full board takes the computer less work. Everything looks and works as before
 
 ### Bugfixes
+- The settings for circles of friends no longer stick out of the panel
 - Galleries with hundreds of pictures are fast again. Only the pictures around what you see are loaded, in the size they’re shown, in rows and in the free layout
 - Artworks from Danbooru, Gelbooru and Pixiv open in full resolution instead of the site’s smaller copy, and download that way too
 - Messages in linked Discord channels show VoidSync’s logo for people without a picture, no longer Discord’s
