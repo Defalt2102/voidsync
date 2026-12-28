@@ -27,7 +27,7 @@ test('notes from anywhere, single blocks and the shelf', { timeout: 120_000 }, a
     await page.see('[name=username]')
     await page.run(() => { localStorage.setItem('voidsync-welcome', 'done') })
     await page.fill('[name=username]', 'extras'); await page.fill('[name=password]', 'correct horse'); await page.click('.auth-card .primary'); await page.see('.empty')
-    await page.api('PATCH', '/board', { upsert: [{ id: 'd1', type: 'delivery', x: 48, y: 96, w: 336, h: 432, z: 1, config: { key: 'Ctrl+Alt+J' } }, { id: 'c1', type: 'clock', x: 480, y: 96, w: 312, h: 168, z: 2, config: { zones: ['Asia/Tokyo'] } }], remove: [] })
+    await page.api('PATCH', '/board', { upsert: [{ id: 'd1', type: 'delivery', x: 48, y: 96, w: 336, h: 432, z: 1, config: { key: 'Ctrl+Alt+J' } }, { id: 'c1', type: 'checklist', x: 480, y: 96, w: 312, h: 168, z: 2, config: { zones: ['Asia/Tokyo'] } }], remove: [] })
     await page.run(() => location.reload()); await pause(1500); await page.see('.block-delivery .deliveries')
     await until('the program knows the keys', () => saved().notes?.keys?.[0] === 'Ctrl+Alt+J')
 
@@ -45,15 +45,15 @@ test('notes from anywhere, single blocks and the shelf', { timeout: 120_000 }, a
     // A block in a window of its own, which comes back with the program.
     await page.run(() => { window.open('/?widget=c1', '_blank', 'popup,noopener,width=312,height=168') })
     const widget = await app.page('widget=c1')
-    await widget.see('.widget .clock'); await pause(400); await shot(widget, 'widget')
+    await widget.see('.widget.block-checklist .block-body > *'); await pause(400); await shot(widget, 'widget')
     assert.deepEqual(await widget.run(() => [innerWidth, innerHeight]), [312, 168])
-    await until('its place on the board is empty', () => page.run(() => !!document.querySelector('.block-clock .is-out')))
+    await until('its place on the board is empty', () => page.run(() => !!document.querySelector('.block-checklist .is-out')))
     await app.stop()
     assert.deepEqual(saved().widgets, ['c1'])
     app = open([])
     page = await app.page(`${HOME}/`)
     const again = await app.page('widget=c1')
-    await again.see('.widget .clock')
+    await again.see('.widget.block-checklist .block-body > *')
     await again.click('[aria-label="Back onto the board"]')
     await until('it’s back', async () => !(await app.targets()).some(t => t.url.includes('widget=')) && !saved().widgets.length)
 
