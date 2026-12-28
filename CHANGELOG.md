@@ -10,6 +10,7 @@
 - **Zoom into pictures:** open one and click it to look closer. Drag to move around, use the wheel or two fingers to go further, and click again to go back
 - **Downloaded artworks** are called what Danbooru, Gelbooru and Pixiv call them
 - **Faster all round:** opening VoidSync and updating it downloads less, and zooming and moving around a full board takes the computer less work. Everything looks and works as before
+- **Watchrooms inside Discord, as a first test:** open VoidSync in a Discord channel, sign in with Discord, and watch together with everyone there. For now only for testers, and whoever runs VoidSync has to set it up first
 
 ### Bugfixes
 - The settings for circles of friends no longer stick out of the panel

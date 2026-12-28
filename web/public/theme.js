@@ -8,5 +8,5 @@ try {
   if (l.calm) r.dataset.calm = ''
   if (Array.isArray(l.tint)) { r.dataset.tint = ''; r.style.setProperty('--th', +l.tint[0]); r.style.setProperty('--tc', +l.tint[1]) }
 } catch {}
-// Asks who's signed in while everything else still loads. Guests aren't.
-if (!new URLSearchParams(location.search).get('guest')) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'fetch'; l.href = '/api/me'; l.crossOrigin = ''; document.head.append(l) }
+// Asks who's signed in while everything else still loads. Guests aren't, and inside Discord people sign in first: an answer from before that would be used after it.
+if (!/[?&](guest|frame_id)=/.test(location.search)) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'fetch'; l.href = '/api/me'; l.crossOrigin = ''; document.head.append(l) }
