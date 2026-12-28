@@ -20,7 +20,7 @@ onLive(e => { if (e.t === 'pages') usePages.setState({ pages: e.pages }) })
 onReconnect(() => { if (counting) void count() })
 export const askToReload = () => api('POST', '/admin/renew')
 
-export const askToTry = () => api('POST', '/admin/pitch')
+export const askToTry = (what: 'pitch' | 'mal-news') => api('POST', `/admin/${what}`)
 
 export const resetPassword = async (id: number) => (await api<{ password: string }>('POST', `/admin/users/${id}/password`)).password
 export const lock = (id: number, on: boolean) => api('PUT', `/admin/users/${id}/lock`, { on })

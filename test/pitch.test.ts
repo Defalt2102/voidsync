@@ -15,9 +15,9 @@ async function signUp(username: string) {
   const cookie = (await fetch(`${base}/api/auth/register`, { method: 'POST', headers, body: JSON.stringify({ username, password: 'correct horse' }) })).headers.get('set-cookie')!.split(';')[0]
   const call = (method: string, path: string, body?: unknown) => fetch(`${base}/api${path}`, { method, headers: { ...headers, cookie }, body: body ? JSON.stringify(body) : undefined }).then(async r => ({ status: r.status, body: await r.text().then(t => t && JSON.parse(t)) }))
   /** Opens a page, and gives what it was told about the popup. */
-  const page = async () => {
+  const page = async (about = 'pitch') => {
     const ws = new WebSocket(`${base.replace('http', 'ws')}/ws`, { headers: { cookie, origin: base } }), told: number[] = []
-    sockets.push(ws); ws.on('message', m => { const e = JSON.parse(String(m)); if (e.t === 'pitch') told.push(e.at) })
+    sockets.push(ws); ws.on('message', m => { const e = JSON.parse(String(m)); if (e.t === about) told.push(e.at) })
     await new Promise(r => ws.on('open', r)); ws.send(JSON.stringify({ t: 'page', build: 'x' })); await wait()
     return told
   }
@@ -38,4 +38,12 @@ test('everyone on the canvas gets it once, also those who come later', async () 
   assert.equal((await ben.page()).length, 1); assert.deepEqual(await (await signUp('dora')).page(), [])
   // A month later nobody is asked any more.
   db.exec("UPDATE settings SET value = value - 2678400000 WHERE key = 'pitch'"); assert.deepEqual(await ben.page(), [])
+})
+test('the one about MyAnimeList comes by itself once it can be used, and an admin can send it again', async () => {
+  const boss = await signUp('boss2'), eve = await signUp('eve'), fin = await signUp('fin'); db.exec("UPDATE users SET created = created - 5000; UPDATE users SET admin = 1 WHERE username = 'boss2'")
+  assert.deepEqual(await eve.page('mal-news'), []); assert.equal((await boss.call('POST', '/admin/mal-news')).status, 409); assert.equal((await eve.call('POST', '/admin/mal-news')).status, 403)
+  await boss.call('PUT', '/admin/mal', { client: 'ab'.repeat(16) })
+  const here = await eve.page('mal-news'); assert.equal(here.length, 1); assert.equal((await fin.page('mal-news')).length, 1); assert.deepEqual(await (await signUp('gil')).page('mal-news'), [], 'new accounts don’t get it')
+  await eve.call('POST', '/mal-news/seen'); await wait(); assert.equal(here[1], 0); assert.deepEqual(await eve.page('mal-news'), [])
+  assert.equal((await boss.call('POST', '/admin/mal-news')).status, 204); await wait(); assert.ok(here[2] > 0); assert.equal((await eve.page('mal-news')).length, 1); assert.deepEqual(await boss.page('mal-news'), [])
 })

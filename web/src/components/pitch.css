@@ -20,3 +20,13 @@
 [data-calm] .pitch :is(.pt-old, .pt-hole) { display: none } [data-calm] .pitch .pt-new { animation: none }
 @media (prefers-reduced-motion: reduce) { .pitch :is(.pt-old, .pt-hole) { display: none } .pitch .pt-new { animation: none } }
 @media (max-width: 860px) { .pitch { grid-template-columns: 1fr } .pitch .pt-show { min-height: 280px } }
+
+/* Importing from MyAnimeList: shows travel from there to the watchlist. */
+.pitch.is-mal-news { width: min(440px, calc(100vw - 32px)); grid-template-columns: 1fr }
+.pitch.is-mal-news .pt-show { min-height: 150px; grid-template-columns: 1fr 1fr; padding: 0 20px }
+.pitch.is-mal-news .pt-say { padding: 22px 24px 20px } .pitch.is-mal-news h2 { font-size: 24px } .pitch.is-mal-news .pt-say > .btn { align-self: stretch; justify-content: center } .pitch.is-mal-news progress { width: 100%; accent-color: var(--accent) }
+.pitch :is(.mn-from, .mn-to) { z-index: 1; display: flex; align-items: center; gap: 8px; padding: 11px 15px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); font-size: 14px; font-weight: 620; white-space: nowrap; box-shadow: 0 10px 30px -10px #000 } .pitch .mn-from { justify-self: start } .pitch .mn-to { justify-self: end } .pitch .mn-to img { width: 20px; height: 20px }
+.pitch.is-mal-news .pt-show i { position: absolute; left: 0; top: 50%; width: 30px; height: 40px; margin: -20px 0 0 -15px; display: grid; place-items: center; border-radius: 7px; background: var(--accent); color: var(--surface); animation: mn-over 4.8s linear infinite both; animation-delay: calc(var(--i) * -1.2s) }
+@keyframes mn-over { 0% { transform: translateX(20cqw) scale(.4); opacity: 0 } 18% { opacity: 1 } 50% { transform: translate(50cqw, -34px) rotate(8deg) } 82% { opacity: 1 } 100% { transform: translateX(80cqw) scale(.4) rotate(16deg); opacity: 0 } }
+[data-calm] .pitch.is-mal-news .pt-show i { display: none }
+@media (prefers-reduced-motion: reduce) { .pitch.is-mal-news .pt-show i { display: none } }

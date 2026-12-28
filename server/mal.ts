@@ -69,6 +69,8 @@ export function mal(db: DB, hub: Hub, changed: () => void, get: typeof fetch = f
     try {
       const pass = await ask(`${SITE}/token`, { method: 'POST', body: new URLSearchParams({ client_id: client, grant_type: 'authorization_code', code, code_verifier: known.verifier, redirect_uri: back(req) }) })
       lists.set(req.sessionHash, { shows: await read(String(pass.access_token)), expires: Date.now() + SOON })
+      // They know about it now, so the popup that tells people doesn't come. See pitch.ts.
+      db.prepare('UPDATE users SET mal_told = ? WHERE id = ?').run(Date.now(), req.user.id)
       end('ready')
     } catch (e) {
       console.warn('[MyAnimeList] Reading a list failed:', (e as Error).message.slice(0, 300))

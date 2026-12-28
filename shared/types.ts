@@ -442,6 +442,8 @@ export type ServerEvent =
   | { t: 'renew'; version: string; news: ReleaseInfo['news']; at: number }
   /** An admin shows what Application mode is. 0: seen on another device. */
   | { t: 'pitch'; at: number }
+  /** The same for importing from MyAnimeList. 0 puts it away. */
+  | { t: 'mal-news'; at: number }
   | { t: 'maintenance'; message: string | null }
   | { t: 'spotify'; client: string | null }
   /** Whether lists can be imported from MyAnimeList. */

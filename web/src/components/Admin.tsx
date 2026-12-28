@@ -4,7 +4,7 @@ import { Copy, Download, KeyRound, Lock, LockOpen } from 'lucide-react'
 import type { AdminUser, DesktopView, IssuesView, PitchView, SuggestionState } from '../../../shared/types.ts'
 import { api, errorText, get } from '../lib/api.ts'
 import { askToReload, askToTry, checkIssues, dropIssues, loadAdmin, loadDiscord, loadPages, useDiscord, lock, maintain, makeIssues, resetPassword, sendOlder, setDiscordFriends, setGithub, setSpotify, setYoutube, useAdmin, usePages } from '../state/admin.ts'
-import { usePitch } from '../state/pitch.ts'
+import { useMalNews, usePitch } from '../state/pitch.ts'
 import { useRenew } from '../state/renew.ts'
 import { spotifyRedirect } from '../state/spotify.ts'
 import { useSession } from '../state/session.ts'
@@ -57,7 +57,7 @@ function Advert() {
   const [v, setV] = useState<PitchView | null>(null), [busy, setBusy] = useState(false), load = () => get<PitchView>('/admin/pitch').then(setV)
   useEffect(() => { void load().catch(() => {}) }, [])
   if (!v) return null
-  const send = () => { setBusy(true); void run(askToTry().then(load).then(() => toast('It’s on their screens now.'))).finally(() => setBusy(false)) }
+  const send = () => { setBusy(true); void run(askToTry('pitch').then(load).then(() => toast('It’s on their screens now.'))).finally(() => setBusy(false)) }
   return (
     <section className="admin-part"><h3>Application mode</h3>
       <p>{v.app} of {v.people} {v.people === 1 ? 'person uses' : 'people use'} it.{v.at > 0 && ` You showed it ${relative(v.at)}${v.waiting ? `, and ${v.waiting} ${v.waiting === 1 ? 'person hasn’t' : 'people haven’t'} seen it yet.` : '.'}`}</p>
@@ -88,12 +88,22 @@ function SpotifyApp({ client }: { client: string | null }) {
   )
 }
 
+/** The popup that tells people about it, with a button to connect. */
+function MalPopup({ on }: { on: boolean }) {
+  const [v, setV] = useState<PitchView | null>(null), [busy, setBusy] = useState(false), load = () => get<PitchView>('/admin/mal-news').then(setV)
+  useEffect(() => { void load().catch(() => {}) }, [])
+  const send = () => { setBusy(true); void run(askToTry('mal-news').then(load).then(() => toast('It’s on their screens now.'))).finally(() => setBusy(false)) }
+  return <>
+    <p className="dim">A popup tells everyone about it, with a button to connect. {on ? `It comes by itself once, when someone opens the new version.${v ? ` ${v.waiting === 1 ? '1 person hasn’t' : `${v.waiting} people haven’t`} seen it yet.` : ''}` : 'It goes out once you’ve saved the client ID.'}</p>
+    <div className="row"><button className="btn primary" disabled={!on || busy} onClick={send}>Show it to everyone now</button><button className="btn" onClick={() => useMalNews.setState({ at: Date.now(), preview: true, busy: false })}>See the popup</button></div>
+  </>
+}
 /** Like Spotify, MyAnimeList wants an app of the owner's. */
 function MalApp() {
   const [at, setAt] = useState<{ client: string | null; back: string } | null>(null), [id, setId] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), on = useSession(s => s.features.mal)
   useEffect(() => { get<{ client: string | null; back: string }>('/admin/mal').then(setAt, e => setError(errorText(e))) }, [on])
   async function save(client: string | null) { setBusy(true); setError(''); try { await api('PUT', '/admin/mal', { client }); setId('') } catch (e) { setError(errorText(e)) } finally { setBusy(false) } }
-  if (at?.client) return <section className="admin-part"><h3>MyAnimeList</h3><p>People can import their list in the settings of the Anime Watchlist.</p><button className="btn" disabled={busy} onClick={() => void save(null)}>Turn off</button></section>
+  if (at?.client) return <section className="admin-part"><h3>MyAnimeList</h3><p>People can import their list in the settings of the Anime Watchlist.</p><button className="btn" disabled={busy} onClick={() => void save(null)}>Turn off</button><MalPopup on /></section>
   return (
     <section className="admin-part"><h3>MyAnimeList</h3>
       <p className="dim">Lets people import their anime list into the Anime Watchlist. It’s free, and you do this once.</p>
@@ -104,6 +114,7 @@ function MalApp() {
       </ol>
       <form className="row" onSubmit={e => { e.preventDefault(); void save(id) }}><input value={id} placeholder="Client ID" aria-label="Client ID of your MyAnimeList app" autoComplete="off" spellCheck={false} onChange={e => { setId(e.target.value.trim()); setError('') }} /><button className="btn primary" disabled={!id || busy}>Save</button></form>
       {error && <p className="error" role="alert">{error}</p>}
+      <MalPopup on={false} />
     </section>
   )
 }
