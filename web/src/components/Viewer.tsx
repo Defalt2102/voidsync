@@ -4,6 +4,7 @@ import { AppWindow, ChevronLeft, ChevronRight, Copy, X } from 'lucide-react'
 import { openWindow } from '../lib/inside.ts'
 import { useOverlay } from '../lib/overlay.ts'
 import { useRemoteImage } from '../lib/remoteImage.ts'
+import { closer } from '../lib/closer.ts'
 import { useWhole } from '../lib/whole.ts'
 import { canCopyPictures, copyPicture } from '../lib/save.ts'
 import { errorText } from '../lib/api.ts'
@@ -17,7 +18,7 @@ import { part } from '../lib/fresh.ts'
 const Article = lazy(() => part(() => import('./Article.tsx')))
 function Picture({ src, title, full }: { src: string; title: string; full?: string }) {
   const image = useRemoteImage(src, true), [ready, setReady] = useState(false), whole = useWhole(full ?? src, ready)
-  return image.failed ? <p>This picture didn’t load.</p> : <img className="whole" src={whole ?? image.src} alt={title} referrerPolicy="no-referrer" onLoad={() => setReady(true)} onError={whole ? undefined : image.onError} />
+  return image.failed ? <p>This picture didn’t load.</p> : <img className="whole" src={whole ?? image.src} onClick={closer} alt={title} referrerPolicy="no-referrer" onLoad={() => setReady(true)} onError={whole ? undefined : image.onError} />
 }
 function Content({ view }: { view: View }) {
   if (view.kind === 'article') return <Suspense><Article key={view.url} view={view} /></Suspense>

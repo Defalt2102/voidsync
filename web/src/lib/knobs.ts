@@ -21,6 +21,7 @@ const all = [
   { id: 'pin-edge', group: 'Canvas', name: 'Pinned chats stick to the edge from', value: 56, min: 0, max: 200, step: 4, unit: 'px' },
   { id: 'belt-speed', group: 'Canvas', name: 'Speed of conveyor belts', value: 0.95, min: 0.1, max: 4, step: 0.05, unit: '×' },
   { id: 'pointer-idle', group: 'Canvas', name: 'Others’ pointers disappear after', value: 8000, min: 1000, max: 60000, step: 500, unit: 'ms' },
+  { id: 'closer', group: 'Everywhere', name: 'A click on an opened picture zooms in at least', value: 2, min: 1.2, max: 6, step: 0.1, unit: '×' },
   { id: 'star-hold', group: 'Everywhere', name: 'Holding the star shows folders after', value: 500, min: 150, max: 2000, step: 50, unit: 'ms' },
   { id: 'hint-delay', group: 'Everywhere', name: 'Small cards appear after', value: 260, min: 0, max: 2000, step: 20, unit: 'ms' },
   { id: 'toast-time', group: 'Everywhere', name: 'Messages stay for', value: 4000, min: 1000, max: 20000, step: 250, unit: 'ms' },

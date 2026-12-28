@@ -6,6 +6,7 @@ import { artItems, followItem, offer } from '../lib/menu.ts'
 import { look, useDetailed } from '../lib/details.ts'
 import { useOverlay } from '../lib/overlay.ts'
 import { imageUrl, useRemoteImage } from '../lib/remoteImage.ts'
+import { closer } from '../lib/closer.ts'
 import { useWhole } from '../lib/whole.ts'
 import { showArtist, showTag } from '../state/board.ts'
 import { toggleFollow, useFollowing } from '../state/library.ts'
@@ -54,7 +55,7 @@ function Film({ art, dir, ref }: { art: Art; dir: number; ref?: Ref<HTMLDivEleme
 }
 function Picture({ art, dir, ref }: { art: Art; dir: number; ref?: Ref<HTMLImageElement> }) {
   const { src, onError } = useRemoteImage(art.full, true), [ready, setReady] = useState(false), whole = useWhole(art.full, ready)
-  return <motion.img ref={ref} src={whole ?? src} onLoad={() => setReady(true)} onError={whole ? undefined : onError} alt={art.title} referrerPolicy="no-referrer" style={{ aspectRatio: `${art.w}/${art.h}`, backgroundImage: `url("${imageUrl(art.thumb, true)}")` }}
+  return <motion.img ref={ref} src={whole ?? src} onClick={closer} onLoad={() => setReady(true)} onError={whole ? undefined : onError} alt={art.title} referrerPolicy="no-referrer" style={{ aspectRatio: `${art.w}/${art.h}`, backgroundImage: `url("${imageUrl(art.thumb, true)}")` }}
     custom={dir} variants={slide} initial="enter" animate="in" exit="leave" transition={spring} />
 }
 
