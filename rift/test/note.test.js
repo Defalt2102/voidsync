@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import test from 'node:test'
 import { pause, until } from '../../desktop/test/drive.js'
-import { setUp } from './rift.test.js'
+import { setUp, shot } from './rift.test.js'
 
 test('a note closes without a white screen', { timeout: 120_000, skip: !process.env.REST || process.platform !== 'win32' }, async () => {
   const { app, again, button, end } = await setUp({ more: ['--rest=60000'] }), white = []
@@ -13,7 +13,7 @@ test('a note closes without a white screen', { timeout: 120_000, skip: !process.
     for (let i = 0; i < 3; i++) {
       again(['--note'])
       const note = await app.page('capture.html')
-      await note.see('dialog.capture textarea'); await pause(4000)
+      await note.see('dialog.capture textarea'); await pause(4000); if (!i) shot('14-note-open')
       const all = []; let text = ''
       const eye = spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(import.meta.dirname, 'flash.ps1'), '4'])
       eye.stdout.on('data', d => { text += d }); const over = new Promise(r => eye.on('close', r))

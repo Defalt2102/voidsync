@@ -70,6 +70,8 @@ function start() {
   win.rules((p, c) => (c === discord?.webContents ? [] : helper.menu(p, c)))
   // VoidSync opens links in windows of its own. Here they belong in the browser, except for signing in to what blocks show.
   win.on.link = (url, features) => { if (/^https:\/\/(x\.com\/i\/flow\/|accounts\.pixiv\.net\/|www\.pixiv\.net\/)/.test(url)) win.popup(url, features); else void shell.openExternal(url) }
+  // A page that shares its process with solid ones is solid too, see `process-per-site`. With a session of its own, the note has a process of its own and stays see-through.
+  win.on.note = { partition: 'note' }
   win.on.frame = { ...FRAME, page: { preload: join(shared, 'built', 'rift.cjs') } }
   messages()
   // Pictures of the last time.
