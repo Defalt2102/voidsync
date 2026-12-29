@@ -92,8 +92,8 @@ export async function play(ms, backwards) {
   for (;;) {
     const now = await frame()
     // Tests stop it on the way to take pictures.
-    if (globalThis.hold < (now - start) / ms) start = now - globalThis.hold * ms
-    const x = Math.min(1, (now - start) / ms)
+    if (globalThis.hold < (now - start) / ms) { start = now - globalThis.hold * ms; if (globalThis.at === globalThis.hold) { await new Promise(r => setTimeout(r, 200)); continue } }
+    const x = globalThis.hold <= (now - start) / ms ? globalThis.hold : Math.min(1, (now - start) / ms)
     took.push(now - last); last = now
     globalThis.at = x; draw(backwards ? 1 - x : x)
     if (x === 1) return took

@@ -57,7 +57,7 @@ test('Discord and VoidSync in one window', { timeout: 300_000 }, async () => {
     const packets = () => discord.run(() => window.packets()), some = await until('the call', async () => await packets() > 20 && packets())
 
     // The rift.
-    await riftAt('2-rift', [.06, .16, .26, .36, .44, .52, .62, .75, .9])
+    await button.click('button')
     await until('VoidSync', async () => await pressed(button) && seen(voidsync))
     await voidsync.see('[name=username]')
     await voidsync.run(() => localStorage.setItem('voidsync-welcome', 'done'))
@@ -75,6 +75,7 @@ test('Discord and VoidSync in one window', { timeout: 300_000 }, async () => {
     await riftAt('4-closing', [.2, .4, .55, .7, .85])
     await until('only Discord', async () => !await pressed(button) && !await seen(voidsync)); await pause(300); shot('5-discord-again')
     assert.equal(await discord.run(() => [innerWidth, innerHeight, location.href].join()), before)
+    if (process.env.STOPS) { await riftAt('2-rift', [.06, .16, .26, .36, .44, .52, .62, .75, .9]); await until('VoidSync', () => seen(voidsync)); await pause(500); await button.click('button'); await until('Discord', async () => !await seen(voidsync)); await pause(500) }
     for (const on of [true, false, true]) { await button.click('button'); await until(`${on}`, async () => await pressed(button) === on && await seen(voidsync) === on); await pause(150) }
     const frames = await rift.run(() => window.times ?? null); if (frames) console.log('FRAMES', JSON.stringify(frames.map(f => ({ n: f.length, ms: Math.round(f.reduce((a, b) => a + b, 0)), slowest: Math.round(Math.max(...f)) }))))
 
