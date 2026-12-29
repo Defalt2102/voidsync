@@ -221,11 +221,9 @@ let note = null
 export function openNote({ hue, calm }) {
   if (note && !note.isDestroyed()) return note.focus()
   const { bounds } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
-  note = new BrowserWindow({ ...bounds, icon: art('icon.png'), title: 'Write a note', show: false, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, thickFrame: false, webPreferences: ownPage })
+  note = new BrowserWindow({ ...bounds, icon: art('icon.png'), title: 'Write a note', show: false, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, webPreferences: { ...ownPage, ...on.note } })
   const w = note
   w.setAlwaysOnTop(true, 'screen-saver')
-  // Hardly less than all of it. Otherwise what's behind counts as covered, stops drawing, and is blank for a moment when this closes.
-  w.setOpacity(.996)
   w.setBounds(bounds)
   w.once('ready-to-show', () => { if (!w.isDestroyed()) { w.show(); w.focus() } })
   w.on('closed', () => { if (note === w) note = null })
@@ -233,14 +231,7 @@ export function openNote({ hue, calm }) {
   void w.loadFile(page('capture.html'), { query: { hue: String(hue ?? ''), calm: calm ? 'yes' : 'no' } })
 }
 /** Hidden first, so Windows gives the keyboard back to the program that had it. */
-export function closeNote() {
-  const w = note
-  if (!w || w.isDestroyed()) return
-  note = null
-  // Windows may still be fading it out. A window that's gone by then is white.
-  w.setOpacity(0); w.hide()
-  setTimeout(() => { if (!w.isDestroyed()) w.destroy() }, 600)
-}
+export function closeNote() { if (note && !note.isDestroyed()) { note.hide(); note.destroy() } }
 
 let shelf = null
 export const shelfWindow = () => (shelf && !shelf.isDestroyed() ? shelf : null)
