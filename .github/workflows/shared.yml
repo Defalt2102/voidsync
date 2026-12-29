@@ -58,12 +58,12 @@ jobs:
           node --test test/parts.test.js
           node --test test/real.test.js; real=$?
           # Animations are off on these machines, so this one goes without the rift, as it should.
-          SHOTS= node --test test/rift.test.js; still=$?
+          SHOTS= timeout 300 node --test test/rift.test.js; still=$?
           powershell -Command "Add-Type -Namespace U -Name P -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool SystemParametersInfo(uint a, uint b, System.IntPtr c, uint d);'; [U.P]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 3)"
-          SHOTS= node --test test/rift.test.js; quick=$?
+          timeout 300 node --test test/rift.test.js; quick=$?
           REST=1 MEMORY=1 node --test test/rest.test.js; rest=$?
           # Only for pictures. Without a graphics card it can take too long, which says nothing about the program.
-          ${{ contains(github.event.head_commit.message, '[look]') }} && STOPS=1 node --test test/rift.test.js
+          ${{ contains(github.event.head_commit.message, '[rift]') }} && STOPS=1 node --test test/rift.test.js
           exit $((real + still + quick + rest))
         shell: bash --noprofile --norc {0}
       # Printed as text, for looking at a build from afar.

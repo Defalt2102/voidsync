@@ -162,11 +162,10 @@ test('Discord and VoidSync in one window', { timeout: 300_000, skip: !!process.e
       await until(`keys ${on}`, async () => await pressed(button) === on && await seen(voidsync) === on); await pause(300)
     }
 
-    // A note from anywhere, also with another program in front.
+    // A note from anywhere, also while the program is out of the way.
     await until('the program knows the keys', () => JSON.parse(readFileSync(join(prof, 'voidsync.json'), 'utf8')).notes?.keys?.[0] === 'Ctrl+Alt+J')
-    let other = null
     if (windows) {
-      other = spawn('mspaint.exe', { stdio: 'ignore' }); await pause(5000)
+      await bar.click('[data-do=min]'); await pause(2000)
       execFileSync('powershell', ['-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^%j')"])
     } else again(['--note'])
     const note = await app.page('capture.html')
@@ -174,7 +173,7 @@ test('Discord and VoidSync in one window', { timeout: 300_000, skip: !!process.e
     await note.run(() => { document.querySelector('.capture textarea').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
     await until('it lands in the block', () => voidsync.run(() => document.querySelector('.deliveries')?.textContent.includes('Written over another program')))
     await until('the dark screen goes', async () => !(await app.targets()).some(t => t.url.includes('capture.html')))
-    other?.kill()
+    if (windows) { again([]); await until('the window is back', () => seen(voidsync)); await pause(1500) }
 
     // Calm: no effect.
     await until('both', () => seen(voidsync)); const n = await rift.run(() => (window.times ?? []).length)
