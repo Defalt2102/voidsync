@@ -18,6 +18,8 @@ function github() {
     const card = { version, sha256: createHash('sha256').update(exe ?? '').digest('hex'), size: exe?.length ?? 1, proof: 'a.b.c', ...more }
     releases.unshift({ tag_name: `${of}-v${version}`, draft: false, assets: [asset('update.json', Buffer.from(JSON.stringify(card))), ...(exe ? [asset(`VoidSync-${of === 'rift' ? 'Rift-' : ''}Setup-${version}.exe`, exe)] : [])] })
   }
+  /** Adds the one for Linux to the newest release. */
+  const linux = (b: Buffer) => { const card = { version: releases[0].tag_name.split('-v')[1], sha256: createHash('sha256').update(b).digest('hex'), size: b.length, proof: 'a.b.c' }; for (const [name, f] of [['update-linux.json', Buffer.from(JSON.stringify(card))], ['VoidSync-Rift.AppImage', b]] as const) { files.set(++id, f); releases[0].assets.push({ id, name, state: 'uploaded' }) } }
   const server = createServer((req, res) => {
     seen.push(req.url!)
     if (req.headers.authorization !== `Bearer ${KEY}`) return void res.writeHead(401).end()
@@ -28,7 +30,7 @@ function github() {
     if (req.headers['if-none-match'] === etag) return void res.writeHead(304).end()
     res.writeHead(200, { etag, 'content-type': 'application/json' }).end(JSON.stringify(releases))
   })
-  return { server, put, releases, seen, answer: (n: number) => { status = n } }
+  return { server, put, linux, releases, seen, answer: (n: number) => { status = n } }
 }
 
 test('hands out the Windows program', async () => {
@@ -80,6 +82,11 @@ test('hands out the Windows program', async () => {
     assert.equal((await call('GET', '/rift')).body.version, '0.3.0'); assert.deepEqual((await call('GET', '/rift/setup')).raw, one)
     assert.equal((await call('GET', '/desktop')).body.version, '1.10.0'); assert.deepEqual((await call('GET', '/desktop/setup')).raw, two)
     assert.deepEqual(readdirSync(join(dir, 'rift')).sort(), ['VoidSync-Rift-Setup-0.3.0.exe', 'program.json']); assert.equal((await says()).version, '1.10.0')
+    // The same release may have one for Linux too.
+    assert.equal((await call('GET', '/rift-linux')).body, null)
+    gh.put('0.4.0', one, {}, 'rift'); gh.linux(two); await program.check()
+    assert.equal((await call('GET', '/rift-linux')).body.version, '0.4.0'); assert.deepEqual((await call('GET', '/rift-linux/setup')).raw, two); assert.deepEqual((await call('GET', '/rift/setup')).raw, one)
+    assert.deepEqual(readdirSync(join(dir, 'rift-linux')).sort(), ['VoidSync-Rift-0.4.0.AppImage', 'program.json'])
     ws.close()
 
     // It's still there after the server was started again.
