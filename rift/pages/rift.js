@@ -13,12 +13,12 @@ float smooth01(float a, float b, float x) { return ease((x - a) / (b - a)); }
 void main() {
   vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y), far = box.xy + box.zw, way = far - from;
   float len = length(way); vec2 d = way / len, r = p - from;
-  // Along the crack, from 0 at the button to 1 at the far corner, and how far away from it.
+  // Along the crack, from 0 at its start to 1 at the far corner, and how far away from it.
   float u = dot(r, d) / len, v = dot(r, vec2(-d.y, d.x));
-  // It wanders like a crack: wide bends, then small ones. It's calm at the button.
+  // It wanders like a crack: wide bends, then small ones. It's calm at the start.
   float s = u * len / unit, bend = (noise(vec2(s / 210., 3.7)) * 46. + noise(vec2(s / 74., 9.1)) * 17. + noise(vec2(s / 23., 5.3)) * 4.5) * smoothstep(0., .16, u);
   v -= bend * unit * (1. - .55 * smooth01(.35, 1., t));
-  // First the crack runs, then it gives way, the button's end a little ahead.
+  // First the crack runs, then it gives way, the start a little ahead.
   float tip = mix(-.02, 1.08, 1. - pow(1. - clamp(t / .4, 0., 1.), 2.2));
   float reach = max(abs(dot(box.xy - from, vec2(-d.y, d.x))), max(abs(dot(vec2(box.x + box.z, box.y) - from, vec2(-d.y, d.x))), abs(dot(vec2(box.x, box.y + box.w) - from, vec2(-d.y, d.x))))) + 90. * unit;
   float lens = sqrt(clamp((tip - u) * 2.6, 0., 1.)) * smoothstep(-.03, .05, u + .4 * smooth01(.3, .7, t));
@@ -46,11 +46,13 @@ void main() {
   // The tip burns brightest while it runs.
   float head = exp(-length(vec2((u - tip) * len, v)) / (20. * unit)) * (1. - smoothstep(.34, .44, t)) * smoothstep(0., .03, t);
   light += vec3(.86, .74, 1.) * head * 1.3;
-  // And the button lights up as it starts.
+  // And it flashes where it starts.
   light += vec3(.55, .32, 1.) * exp(-length(r) / (24. * unit)) * smoothstep(0., .05, t) * (1. - smoothstep(.1, .6, t)) * .8;
   // What stays of Discord only gets the first moment of it, and a shine close to the opening.
   vec2 off = max(max(box.xy - p, p - far), 0.);
   light *= mix(exp(-length(off) / (16. * unit)) * (1. - .6 * open), 1., (1. - smoothstep(.1, .4, t)) * smoothstep(90. * unit, 40. * unit, length(r)));
+  // Nothing of it on Discord's column with friends and channels.
+  if (p.x < box.x) light = vec3(0.);
   float glow = clamp(max(light.r, max(light.g, light.b)), 0., 1.);
   // A light on what's there, which also shows where nothing is drawn.
   gl_FragColor = vec4(min(c.rgb * (1. - glow * .35) + light, vec3(1.)), max(c.a, glow));
@@ -68,7 +70,7 @@ function program() {
 }
 const uniform = gl && program()
 
-/** `box` is where VoidSync goes and `from` the middle of the button, in the page's own units. `picture` has four bytes a pixel, blue first. */
+/** `box` is where VoidSync goes and `from` where the crack starts, in the page's own units. `picture` has four bytes a pixel, blue first. */
 export function set({ box, from, picture, width, height }) {
   const k = devicePixelRatio
   canvas.width = Math.round(innerWidth * k); canvas.height = Math.round(innerHeight * k)

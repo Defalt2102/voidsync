@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { addresses, fromDiscord } from '../src/carry.js'
-import { COLOUR, findIcon } from '../src/discord.js'
+import { COLOUR, findIcon, findSide } from '../src/discord.js'
 import { layout } from '../src/layout.js'
 
 test('the two fit together without a gap', () => {
@@ -23,4 +23,14 @@ test('only Discord’s own pictures are fetched for VoidSync', async () => {
   await fromDiscord(['https://evil.example/a.png', 'http://localhost/x', 'file:///c:/a.png', 'https://cdn.discordapp.com.evil.example/a.png'], async u => { asked.push(u); return new Response('') })
   assert.deepEqual(asked, [])
   assert.deepEqual(addresses(JSON.stringify({ full: 'file:///c:/a.png', src: 'http://192.168.0.1/a.png', thumb: '/api/files/a' }), 'http://localhost:1'), ['http://localhost:1/api/files/a'])
+})
+test('the column with friends stays free', () => {
+  const p = layout(1400, 900, { list: 72, side: 340 }); assert.equal(p.voidsync.x, 340); assert.equal(p.voidsync.width, 1060)
+  assert.equal(layout(1400, 900, { strip: true, side: 340 }).voidsync.x, 412)
+  assert.equal(layout(640, 480, { list: 72, side: 340 }).voidsync.x, 72, 'not in a narrow window')
+  const W = 960, H = 60, px = new Uint8Array(W * H * 4)
+  // Channels with some text, the line of the chat at 340, and a picture in it.
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) px.fill(x < 108 ? 18 : x < 510 ? (y % 20 < 8 && x % 7 < 3 && x < 400 ? 200 : 20) : x > 600 && x < 700 && y > 20 ? 150 : 26, (y * W + x) * 4, (y * W + x) * 4 + 4)
+  assert.equal(findSide(px, W, H, 1.5, 192), 340)
+  assert.equal(findSide(new Uint8Array(W * H * 4).fill(9), W, H, 1.5, 192), 0)
 })

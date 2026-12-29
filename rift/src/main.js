@@ -13,8 +13,8 @@ import { findServer } from '../built/desktop/src/find.js'
 import { fetchWith } from '../built/desktop/src/net.js'
 import * as win from '../built/desktop/src/windows.js'
 import { dropOn, fromDiscord, toFile } from './carry.js'
-import { CSS, findIcon, ICON } from './discord.js'
-import { layout, LIST, SPLIT } from './layout.js'
+import { CSS, findIcon, findSide, ICON } from './discord.js'
+import { layout, LIST, SIDE, SPLIT } from './layout.js'
 
 const here = join(import.meta.dirname, '..'), shared = join(here, 'built', 'desktop'), KEY = 'Ctrl+Alt+P'
 app.setName('VoidSync Rift')
@@ -32,12 +32,12 @@ const OPENING = 560, CLOSING = 380
 
 if (!app.requestSingleInstanceLock()) app.quit()
 else void app.whenReady().then(start)
-app.on('second-instance', () => (config().home ? front() : win.openSetup()))
+app.on('second-instance', (_e, argv) => (!config().home ? win.openSetup() : argv.includes('--note') ? note() : front()))
 app.on('before-quit', () => { leaving = true; win.quitting() })
 app.on('window-all-closed', () => { if (!config().home) app.quit() })
 
 let w = null, discord = null, voidsync = null, button = null, edge = null, drop = null, rift = null, tray = null, helper = null, leaving = false
-let open = false, moving = null, wish = null, strip = true, icon = null, seen = false, since = 0, unread = 0, calm = false, split = config().split ?? SPLIT
+let open = false, moving = null, wish = null, strip = true, icon = null, seen = false, since = 0, unread = 0, calm = false, split = config().split ?? SPLIT, side = 0
 const alive = v => v && !v.webContents.isDestroyed()
 
 function start() {
@@ -65,12 +65,29 @@ function start() {
   tray.on('click', front); tray.setToolTip('VoidSync Rift')
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open', click: front }, { label: 'Show or hide VoidSync', accelerator: KEY, registerAccelerator: false, click: () => { front(); void toggle() } },
+    { label: 'Write a note', click: () => win.openNote(config().notes) },
     { label: 'Change VoidSync’s address', click: win.openSetup }, { type: 'separator' }, { label: 'Quit', click: () => app.quit() },
   ]))
-  globalShortcut.register(KEY, () => { if (!w) return; if (w.isFocused()) void toggle(); else { front(); void show() } })
+  shortcuts()
   if (config().home) openWindow(); else win.openSetup()
 }
 const focused = () => [voidsync, discord].find(v => alive(v) && v.webContents.isFocused())?.webContents ?? discord?.webContents
+
+/** Those of the program, and of the Note Delivery blocks. They work whatever is in front. */
+function shortcuts(fromPage = false) {
+  globalShortcut.unregisterAll()
+  globalShortcut.register(KEY, () => { if (!w) return; if (w.isFocused()) void toggle(); else { front(); void show() } })
+  for (const key of config().notes.keys) {
+    let ok = false
+    try { ok = globalShortcut.register(key, note) } catch { /* not a key Windows knows */ }
+    if (!ok && fromPage) toast({ title: `${key} only works inside VoidSync`, body: 'Another program uses these keys, maybe your other VoidSync. Close it, or pick others in the header of Note Delivery.', to: 'block:delivery' })
+  }
+}
+/** While someone is in VoidSync, the page does it itself, so the note can fly into its block. */
+function note() {
+  if (open && !moving && w?.isFocused() && voidsync.webContents.isFocused()) voidsync.webContents.send('write')
+  else if (config().home) win.openNote(config().notes)
+}
 
 /* ---------- What pages may do ---------- */
 
@@ -143,7 +160,7 @@ const list = () => (icon ? Math.round(icon.x * 2 + icon.size) : LIST)
 let places = null
 function arrange() {
   if (!w) return
-  const { width, height } = w.getContentBounds(), p = places = layout(width, height, { split, strip, list: icon ? list() : places?.list ?? LIST })
+  const { width, height } = w.getContentBounds(), p = places = layout(width, height, { split, strip, side, list: icon ? list() : places?.list ?? LIST })
   p.list = icon ? list() : places.list ?? LIST
   for (const [v, b] of [[discord, p.discord], [voidsync, p.voidsync], [edge, p.edge], [drop, p.drop], [rift, { x: 0, y: 0, width, height }]]) if (alive(v)) v.setBounds(b)
   const size = strip || !icon ? 40 : icon.size, room = size + 10
@@ -189,15 +206,23 @@ async function lookForIcon() {
     // Signing in, or Discord changed: the button stands beside it. Behind a window of Discord's it just waits.
     if (found) seen = true
     const beside = !found && !seen && (strip || !inside(discord.webContents.getURL()) || Date.now() - since > 12_000)
-    if (moving || (beside === strip && JSON.stringify(found) === JSON.stringify(icon))) return
-    strip = beside; icon = found; arrange(); tell()
+    let column = side
+    if (!inside(discord.webContents.getURL())) column = 0
+    else if (found || beside) {
+      // What people made of the width themselves counts too. Without a line to go by, it stays as it was.
+      const { height: tall } = discord.getBounds(), base = found ? Math.round(found.x * 2 + found.size) : LIST, part = await discord.webContents.capturePage({ x: 0, y: Math.round(tall * .45), width: 640, height: Math.max(40, Math.round(tall * .15)) })
+      const bits = part.toBitmap(), size = part.getSize(1), k = Math.sqrt(bits.length / 4 / size.width / size.height), across = Math.round(size.width * k)
+      column = (bits.length && findSide(bits, across, Math.floor(bits.length / 4 / across), across / size.width, base + 120)) || side || base + SIDE
+    }
+    if (moving || (beside === strip && column === side && JSON.stringify(found) === JSON.stringify(icon))) return
+    strip = beside; icon = found; side = column; arrange(); tell()
   } catch { /* it's just loading */ } finally { looking = false }
 }
 
 /* ---------- The rift ---------- */
 
 /** Tests look at how it went. */
-const note = (...a) => { if (trial) console.error('RIFT', Date.now() % 1e6, ...a) }
+const trace = (...a) => { if (trial) console.error('RIFT', Date.now() % 1e6, ...a) }
 
 let answer = null
 const says = (what, ms) => new Promise(done => { const t = setTimeout(() => done('late'), ms); answer = (now, took) => { if (now === what || now === 'failed') { clearTimeout(t); if (took) times.push(took); done(now) } } })
@@ -217,15 +242,16 @@ async function turn(to) {
     // Discord as it is right now, also where VoidSync covers it.
     const { voidsync: v, discord: d } = places, shot = await discord.webContents.capturePage({ x: v.x - d.x, y: v.y - d.y, width: v.width, height: v.height }), picture = shot.toBitmap(), k = Math.sqrt(picture.length / 4 / v.width / v.height), width = Math.round(v.width * k)
     if (!picture.length) return set()
-    const b = button.getBounds(), from = strip ? { x: LIST / 2, y: 34 } : { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-    rift.setVisible(true); note(to ? 'opens' : 'closes', width, picture.length)
+    // The crack comes out from behind Discord's column, as high as the button.
+    const b = button.getBounds(), from = { x: v.x, y: strip ? 34 : b.y + b.height / 2 }
+    rift.setVisible(true); trace(to ? 'opens' : 'closes', width, picture.length)
     const ready = says('ready', trial ? 9000 : 900)
     rift.webContents.send('rift', { box: v, from, picture, width, height: Math.floor(picture.length / 4 / width), ms: to ? OPENING : CLOSING, backwards: !to })
     const how = await ready
     if (how !== 'ready') { console.error('Rift:', how); return set() }
     const done = says('done', (to ? OPENING : CLOSING) * 2 + (trial ? 200_000 : 1500))
     if (to) { voidsync.setVisible(true); open = true; tell() } else { edge.setVisible(false); open = false; tell() }
-    note('ended', await done)
+    trace('ended', await done)
     set()
     // The page behind needs a moment until it's gone.
     if (!to) await new Promise(r => setTimeout(r, 50))
@@ -273,17 +299,19 @@ function messages() {
     w?.setOverlayIcon(unread && String(picture).startsWith('data:image/png') ? nativeImage.createFromDataURL(picture) : null, unread ? `${unread} unread in VoidSync` : '')
     tray.setImage(nativeImage.createFromPath(win.art(unread ? 'tray-new.png' : 'tray.png')))
   }))
-  ipcMain.on('toast', home((_e, t) => {
-    if (w?.isFocused() && open) return
-    const n = new Notification({ title: String(t?.title).slice(0, 200), body: String(t?.body ?? '').slice(0, 300), icon: String(t?.icon).startsWith('data:image/') ? nativeImage.createFromDataURL(t.icon) : win.art('icon.png'), silent: true })
-    toasts.add(n); n.on('click', () => { toasts.delete(n); void go(String(t?.to)) }); n.on('close', () => toasts.delete(n)); n.show()
+  ipcMain.on('toast', home((_e, t) => { if (!w?.isFocused() || !open) toast(t) }))
+  ipcMain.on('know', home((_e, k) => {
+    const keys = (Array.isArray(k?.notes) ? k.notes : []).filter(x => typeof x === 'string' && x.length < 60).slice(0, 5), notes = { keys, hue: /^[\d.]{1,8}$/.test(k?.hue) ? k.hue : '', calm: k?.calm === true }, old = config().notes
+    if (JSON.stringify(old) === JSON.stringify(notes)) return
+    change({ notes })
+    if (JSON.stringify(old.keys) !== JSON.stringify(keys)) shortcuts(true)
   }))
   ipcMain.on('calm', home((_e, on) => { calm = on === true }))
   ipcMain.on('carry', home((_e, on) => carry(on === true)))
 
   const from = (v, f) => (e, ...a) => { if (alive(v()) && e.sender === v().webContents) f(...a) }
   ipcMain.on('toggle', from(() => button, () => void toggle()))
-  ipcMain.on('rift', from(() => rift, (what, took) => { note(what); answer?.(what, took) }))
+  ipcMain.on('rift', from(() => rift, (what, took) => { trace(what); answer?.(what, took) }))
   ipcMain.on('drop', from(() => drop, what => void hand(what)))
   ipcMain.on('edge', from(() => edge, done => {
     const { y, height } = w.getContentBounds()
@@ -305,10 +333,21 @@ function messages() {
     setTimeout(() => { openWindow(); win.closeSetup() }, 400)
     return found
   }))
+  ipcMain.handle('own:note', page(async text => {
+    try {
+      const r = await session.defaultSession.fetch(`${config().home}/api/captures`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: String(text) }), signal: AbortSignal.timeout(10_000) })
+      return r.ok ? '' : r.status === 401 ? 'Open VoidSync and sign in first.' : r.status === 404 ? 'Your VoidSync server needs a newer version for this.' : (await r.json().catch(() => ({}))).error || 'That didn’t work. Try again.'
+    } catch { return 'VoidSync can’t be reached right now. Your text stays here.' }
+  }))
+  ipcMain.on('own:done', page(() => win.closeNote()))
   ipcMain.handle('own:sources', e => win.picker(e.sender.id)?.list() ?? null)
   ipcMain.on('own:pick', (e, what) => win.picker(e.sender.id)?.pick(what))
 }
 const toasts = new Set()
+function toast(t) {
+  const n = new Notification({ title: String(t?.title).slice(0, 200), body: String(t?.body ?? '').slice(0, 300), icon: String(t?.icon).startsWith('data:image/') ? nativeImage.createFromDataURL(t.icon) : win.art('icon.png'), silent: true })
+  toasts.add(n); n.on('click', () => { toasts.delete(n); void go(String(t?.to)) }); n.on('close', () => toasts.delete(n)); n.show()
+}
 
 process.on('unhandledRejection', e => console.error(e))
 process.on('uncaughtException', e => { console.error(e); if (!app.isReady()) { dialog.showErrorBox('VoidSync Rift', String(e?.stack ?? e)); app.exit(1) } })

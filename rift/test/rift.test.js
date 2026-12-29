@@ -1,7 +1,7 @@
 /** Uses the program with a page that stands in for Discord. `RIFT_EXE` is an installed one, else the files here run. `SHOTS` is a folder for pictures of the screen. */
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -18,6 +18,14 @@ function shot(name) {
   if (windows) execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(here, 'test', 'screen.ps1'), to])
   else execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'x11grab', '-video_size', '1400x900', '-i', process.env.DISPLAY, '-frames:v', '1', to])
 }
+/** What all processes of the program hold for themselves, in MB. */
+async function memory(when, pid) {
+  if (!process.env.MEMORY) return
+  await pause(6000)
+  if (windows) return console.log('MEMORY', when, execFileSync('powershell', ['-NoProfile', '-Command', "$p = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object { $_.Name -like 'VoidSync Rift*' }; '' + [math]::Round(($p | Measure-Object WorkingSetPrivate -Sum).Sum / 1MB) + ' in ' + $p.Count + ': ' + (($p | ForEach-Object { [math]::Round($_.WorkingSetPrivate / 1MB) }) -join ' ')"], { encoding: 'utf8' }).trim())
+  const all = readdirSync('/proc').filter(n => /^\d+$/.test(n)).flatMap(n => { try { const c = readFileSync(`/proc/${n}/cmdline`, 'utf8').replaceAll('\0', ' '); return c.includes(pid) ? [[(/--type=(\S+)/.exec(c)?.[1] ?? 'main').slice(0, 9), Math.round(Number(/^Pss:\s+(\d+)/m.exec(readFileSync(`/proc/${n}/smaps_rollup`, 'utf8'))[1]) / 1024)]] : [] } catch { return [] } })
+  console.log('MEMORY', when, all.reduce((n, a) => n + a[1], 0), 'in', all.length, all.map(a => a.join(' ')).join(', '))
+}
 /** VoidSync's server and "Discord", and the program with someone signed in. */
 export async function setUp({ port = 30000 + Math.floor(Math.random() * 9000) } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'rift-')), prof = join(dir, 'prof')
@@ -29,13 +37,13 @@ export async function setUp({ port = 30000 + Math.floor(Math.random() * 9000) } 
   const exe = process.env.RIFT_EXE, args = [...(exe ? [] : [here]), `--user-data-dir=${prof}`, `--discord=http://localhost:${site.address().port}`, '--use-fake-device-for-media-stream', /* No graphics card on build machines. */ '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', ...(windows ? [] : ['--no-sandbox'])]
   const app = start(exe ?? createRequire(import.meta.url)('electron'), args, port)
   const discord = await app.page(`localhost:${site.address().port}`), voidsync = await app.page(HOME), button = await app.page('button.html'), rift = await app.page('rift.html'), drop = await app.page('drop.html')
-  return { app, discord, voidsync, button, rift, drop, end: async () => { await app.stop(); server.kill(); site.close() } }
+  return { app, prof, again: more => spawn(exe ?? createRequire(import.meta.url)('electron'), [...args, ...more], { stdio: 'ignore' }), discord, voidsync, button, rift, drop, end: async () => { await app.stop(); server.kill(); site.close() } }
 }
 const pressed = b => b.run(() => document.querySelector('button').getAttribute('aria-pressed') === 'true')
 const seen = p => p.run(() => document.visibilityState === 'visible')
 
 test('Discord and VoidSync in one window', { timeout: 300_000 }, async () => {
-  const { app, discord, voidsync, button, rift, drop, end } = await setUp()
+  const { app, discord, voidsync, button, rift, drop, prof, again, end } = await setUp()
   /** Presses the button. For pictures, the rift stands still on the way. */
   const riftAt = async (name, stops) => {
     if (process.env.STOPS) await rift.run(t => { globalThis.at = -1; globalThis.hold = t }, stops[0])
@@ -47,7 +55,7 @@ test('Discord and VoidSync in one window', { timeout: 300_000 }, async () => {
     await button.see('button')
     // The button found its room in the server list.
     await until('room for the button', () => button.run(() => !document.body.style.getPropertyValue('--list') && document.body.style.getPropertyValue('--size') === '40px' && innerHeight < 80))
-    await pause(700); shot('1-discord')
+    await pause(700); shot('1-discord'); await memory('started', prof)
     assert.equal(await seen(voidsync), false)
     assert.deepEqual(await discord.run(() => window.scripts), [], 'nothing of the program in Discord')
     const before = await discord.run(() => [innerWidth, innerHeight, location.href].join())
@@ -63,10 +71,12 @@ test('Discord and VoidSync in one window', { timeout: 300_000 }, async () => {
     await voidsync.run(() => localStorage.setItem('voidsync-welcome', 'done'))
     await voidsync.fill('[name=username]', 'smoke'); await voidsync.fill('[name=password]', 'correct horse'); await voidsync.click('.auth-card .primary')
     await voidsync.see('.empty')
-    await voidsync.api('PATCH', '/board', { upsert: [{ id: 'art', type: 'danbooru', x: 24, y: 84, w: 760, h: 380, z: 1, config: { mode: 'tags', tags: ['virtual_youtuber'], hide: [], size: 's' } }, { id: 'chat', type: 'chat', x: 800, y: 84, w: 360, h: 380, z: 2, config: {} }], remove: [] })
+    await voidsync.api('PATCH', '/board', { upsert: [{ id: 'art', type: 'danbooru', x: 24, y: 84, w: 760, h: 380, z: 1, config: { mode: 'tags', tags: ['virtual_youtuber'], hide: [], size: 's' } }, { id: 'chat', type: 'chat', x: 800, y: 84, w: 360, h: 380, z: 2, config: {} }, { id: 'notes', type: 'delivery', x: 1180, y: 84, w: 300, h: 380, z: 3, config: { key: 'Ctrl+Alt+J' } }], remove: [] })
     await voidsync.run(() => { location.reload() }); await voidsync.see('.block-danbooru [draggable=true]')
     await pause(2500); shot('3-both')
+    assert.equal(await voidsync.run(() => innerWidth), Number(before.split(',')[0]) - 340, 'the column with friends and channels stays free')
     assert.equal(await discord.run(() => [innerWidth, innerHeight, location.href].join()), before, 'Discord is as it was')
+    await memory('VoidSync open', prof)
     await voidsync.run(() => navigator.setAppBadge(4))
     await until('the count', () => button.run(() => document.querySelector('b').textContent === '4' && !document.querySelector('b').hidden))
     const later = await packets(); assert.ok(later > some, `the call goes on: ${some} ${later}`)
@@ -75,6 +85,7 @@ test('Discord and VoidSync in one window', { timeout: 300_000 }, async () => {
     await riftAt('4-closing', [.2, .4, .55, .7, .85])
     await until('only Discord', async () => !await pressed(button) && !await seen(voidsync)); await pause(300); shot('5-discord-again')
     assert.equal(await discord.run(() => [innerWidth, innerHeight, location.href].join()), before)
+    await memory('VoidSync closed', prof)
     if (process.env.STOPS) { await riftAt('2-rift', [.06, .16, .26, .36, .44, .52, .62, .75, .9]); await until('VoidSync', () => seen(voidsync)); await pause(500); await button.click('button'); await until('Discord', async () => !await seen(voidsync)); await pause(500) }
     for (const on of [true, false, true]) { await button.click('button'); await until(`${on}`, async () => await pressed(button) === on && await seen(voidsync) === on); await pause(150) }
     const frames = await rift.run(() => window.times ?? null); if (frames) console.log('FRAMES', JSON.stringify(frames.map(f => ({ n: f.length, ms: Math.round(f.reduce((a, b) => a + b, 0)), slowest: Math.round(Math.max(...f)) }))))
@@ -115,7 +126,7 @@ test('Discord and VoidSync in one window', { timeout: 300_000 }, async () => {
         document.getElementById('root').append(a); return true
       }, own)
       assert.ok(art)
-      const list = 72
+      const list = 340
       mouse('7-dragging-to-discord', ox + list + 360, oy + 160, ox + size[0] * .6, oy + size[1] - 60)
       const [hand] = await until('the picture by hand', async () => { const g = await discord.run(() => window.got); return g.length && g }, 20_000)
       assert.match(hand.name, /^By hand/); await pause(400); shot('8-dropped-in-discord')
@@ -133,6 +144,20 @@ test('Discord and VoidSync in one window', { timeout: 300_000 }, async () => {
       execFileSync('powershell', ['-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^%p')"])
       await until(`keys ${on}`, async () => await pressed(button) === on && await seen(voidsync) === on); await pause(300)
     }
+
+    // A note from anywhere, also with another program in front.
+    await until('the program knows the keys', () => JSON.parse(readFileSync(join(prof, 'voidsync.json'), 'utf8')).notes?.keys?.[0] === 'Ctrl+Alt+J')
+    let other = null
+    if (windows) {
+      other = spawn('mspaint.exe', { stdio: 'ignore' }); await pause(5000)
+      execFileSync('powershell', ['-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^%j')"])
+    } else again(['--note'])
+    const note = await app.page('capture.html')
+    await note.see('dialog.capture textarea'); await note.fill('.capture textarea', 'Written over another program'); await pause(700); shot('13-note')
+    await note.run(() => { document.querySelector('.capture textarea').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+    await until('it lands in the block', () => voidsync.run(() => document.querySelector('.deliveries')?.textContent.includes('Written over another program')))
+    await until('the dark screen goes', async () => !(await app.targets()).some(t => t.url.includes('capture.html')))
+    other?.kill()
 
     // Calm: no effect.
     await until('both', () => seen(voidsync)); const n = await rift.run(() => (window.times ?? []).length)

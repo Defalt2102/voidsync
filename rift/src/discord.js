@@ -25,3 +25,12 @@ export function findIcon(pixels, width, height, scale) {
   const around = (Math.round((top + bottom) / 2) * width + Math.max(0, left - Math.round(4 * scale))) * 4
   return { x: left / scale, y: top / scale, size: w, list: `rgb(${[pixels[around + 2], pixels[around + 1], pixels[around]]})` }
 }
+/** Where the column with friends or channels ends: the first line right of `from` that goes all the way down a picture of the page. 0 if there's none. */
+export function findSide(pixels, width, height, scale, from) {
+  for (let x = Math.round(from * scale); x < width; x++) {
+    let n = 0
+    for (let y = 0; y < height; y++) { const i = (y * width + x) * 4; if (Math.abs(pixels[i] - pixels[i - 4]) + Math.abs(pixels[i + 1] - pixels[i - 3]) + Math.abs(pixels[i + 2] - pixels[i - 2]) > 6) n++ }
+    if (n > height * .92) return Math.round(x / scale)
+  }
+  return 0
+}
