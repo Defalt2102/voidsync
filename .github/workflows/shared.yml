@@ -12,7 +12,21 @@ permissions:
 concurrency: { group: shared, cancel-in-progress: true }
 jobs:
   # What Discord's web version can do in Electron, without an account.
+  try:
+    if: contains(github.event.head_commit.message, '[try]')
+    runs-on: windows-latest
+    timeout-minutes: 8
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && (cd desktop && npm ci && node node_modules/electron/install.js && node scripts/prepare.js)
+      - run: |
+          TRY=a.txt timeout 230 node_modules/electron/dist/electron.exe ../rift/test/try.mjs || true; echo ONE; cat a.txt
+        working-directory: desktop
   probe:
+    if: ${{ !contains(github.event.head_commit.message, '[try]') }}
     runs-on: windows-latest
     timeout-minutes: 10
     defaults: { run: { shell: bash } }
@@ -23,6 +37,7 @@ jobs:
       - run: npm ci && node node_modules/electron/install.js && (PROBE=probe.txt timeout 100 node_modules/electron/dist/electron.exe ../rift/test/probe.mjs || true); cat probe.txt
         working-directory: desktop
   build:
+    if: ${{ !contains(github.event.head_commit.message, '[try]') }}
     runs-on: windows-latest
     timeout-minutes: 30
     defaults: { run: { shell: bash } }
@@ -94,6 +109,7 @@ jobs:
           gh release create "rift-v$version" rift/out/VoidSync-Rift-Setup-$version.exe update.json --prerelease --latest=false --target "$GITHUB_SHA" --title "VoidSync Rift $version" --notes-file rift/NOTES.md
   # Only for now: the same with 0.1.0, to see that the test sees what people saw.
   before:
+    if: ${{ !contains(github.event.head_commit.message, '[try]') }}
     runs-on: windows-latest
     timeout-minutes: 12
     defaults: { run: { shell: bash } }
