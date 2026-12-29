@@ -3,6 +3,7 @@
 ## Next
 
 ### Bugfixes
+- The search above your chats no longer has a dark box behind it on see-through blocks, and its buttons aren’t cut off
 - Themes and colours are only in the settings now, under Appearance, no longer a second time in your profile
 
 ## 1.93.17 (December 29, 2026)

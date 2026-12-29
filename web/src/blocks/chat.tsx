@@ -50,10 +50,11 @@ export function View({ config, setConfig }: BlockProps) {
             <button role="tab" aria-selected={tab === 'friends'} onClick={() => setTab('friends')}>Friends{waiting > 0 && <b className="badge">{waiting}</b>}</button>
             <IconButton label="New group, or join one" onClick={() => setTab(tab === 'group' ? 'chats' : 'group')}><UsersRound size={17} /></IconButton>
           </div>
-          {!loaded ? null : tab === 'friends' ? <Friends onOpen={open} /> : tab === 'group' ? <NewGroup onDone={open} /> : (
-            <div className="scroll">
-              {many && <div className="narrow"><Seek value={q} onChange={setQ} label="Search chats" />
+          {!loaded ? null : tab === 'friends' ? <Friends onOpen={open} /> : tab === 'group' ? <NewGroup onDone={open} /> : <>
+            {/* Not inside the list: it would need a background, and blocks can be see-through. */}
+            {many && <div className="narrow"><Seek value={q} onChange={setQ} label="Search chats" />
                 {!q && <div className="kinds-of-chat" role="group" aria-label="Which chats">{([['all', 'All'], ['unread', 'Unread'], ['groups', 'Groups']] as [Only, string][]).map(([k, label]) => <button key={k} type="button" aria-pressed={only === k} onClick={() => setOnly(k)}>{label}</button>)}</div>}</div>}
+            <div className="scroll">
               {many && !shown.length && <p className="dim none">{q ? 'No chat found.' : only === 'unread' ? 'You’re all caught up.' : 'No groups yet.'}</p>}
               {!sorted.length && <div className="state"><p>No chats yet.</p><button className="btn primary" onClick={() => setTab('friends')}><UserPlus size={16} />Add a friend</button></div>}
               <AnimatePresence initial={false}>
@@ -62,7 +63,7 @@ export function View({ config, setConfig }: BlockProps) {
                   ...list.map(c => <ChatRow key={c.id} c={c} on={c.id === current?.id} now={now} onOpen={() => open(c.id)} />)])}
               </AnimatePresence>
             </div>
-          )}
+          </>}
         </div>
       )}
       {current ? <Thread key={current.id} chat={current} focus={focus} onBack={wide ? undefined : () => open(null)} onLeft={() => open(null)} />
