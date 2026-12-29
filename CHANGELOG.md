@@ -1,5 +1,10 @@
 # Patch notes
 
+## Next
+
+### Bugfixes
+- VoidSync Rift, the Windows program with Discord in it, updates itself from now on
+
 ## 1.94.0 (December 29, 2026)
 <!-- tags: Compass, Groups to go, Files to watch, Room replies -->
 

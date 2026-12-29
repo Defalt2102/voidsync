@@ -13,10 +13,10 @@ const KEY = `github_pat_${'a'.repeat(60)}`, wait = (ms: number) => new Promise(r
 function github() {
   const files = new Map<number, Buffer>(), releases: any[] = [], seen: string[] = []
   let id = 0, status = 200
-  const put = (version: string, exe: Buffer | null, more = {}) => {
+  const put = (version: string, exe: Buffer | null, more = {}, of = 'desktop') => {
     const asset = (name: string, b: Buffer) => { files.set(++id, b); return { id, name, state: 'uploaded' } }
     const card = { version, sha256: createHash('sha256').update(exe ?? '').digest('hex'), size: exe?.length ?? 1, proof: 'a.b.c', ...more }
-    releases.unshift({ tag_name: `desktop-v${version}`, draft: false, assets: [asset('update.json', Buffer.from(JSON.stringify(card))), ...(exe ? [asset(`VoidSync-Setup-${version}.exe`, exe)] : [])] })
+    releases.unshift({ tag_name: `${of}-v${version}`, draft: false, assets: [asset('update.json', Buffer.from(JSON.stringify(card))), ...(exe ? [asset(`VoidSync-${of === 'rift' ? 'Rift-' : ''}Setup-${version}.exe`, exe)] : [])] })
   }
   const server = createServer((req, res) => {
     seen.push(req.url!)
@@ -72,7 +72,15 @@ test('hands out the Windows program', async () => {
     gh.releases.shift(); gh.put('1.11.0', null); await program.check(); assert.deepEqual(await says(), { on: true, version: '1.10.0', trouble: null })
     gh.releases.shift(); gh.put('1.3.0', one); await program.check(); assert.equal((await says()).version, '1.10.0')
     gh.put('1.0.1', one); gh.answer(401); await program.check(); assert.match((await says()).trouble, /run out/); gh.answer(200)
-    assert.equal(heard.length, 1); ws.close()
+    assert.equal(heard.length, 1)
+
+    // The one with Discord in it is another program with versions of its own.
+    assert.equal((await call('GET', '/rift')).body, null); assert.equal((await call('GET', '/rift/setup')).status, 404)
+    gh.releases.shift(); gh.put('0.3.0', one, {}, 'rift'); await program.check()
+    assert.equal((await call('GET', '/rift')).body.version, '0.3.0'); assert.deepEqual((await call('GET', '/rift/setup')).raw, one)
+    assert.equal((await call('GET', '/desktop')).body.version, '1.10.0'); assert.deepEqual((await call('GET', '/desktop/setup')).raw, two)
+    assert.deepEqual(readdirSync(join(dir, 'rift')).sort(), ['VoidSync-Rift-Setup-0.3.0.exe', 'program.json']); assert.equal((await says()).version, '1.10.0')
+    ws.close()
 
     // It's still there after the server was started again.
     server.closeAllConnections(); await new Promise(r => server.close(r)); ({ server, db, program } = open()); await new Promise<void>(r => server.listen(0, r)); base = `http://localhost:${(server.address() as AddressInfo).port}`
