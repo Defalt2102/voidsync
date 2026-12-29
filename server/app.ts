@@ -119,7 +119,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; trustProxy?: bool
   })
   const finder = songs(db, boss.youtube, o.youtubeApi)
   boss.hooks.works = finder.works
-  const program = desktop(db, hub, join(data, 'desktop'), boss.changed, o.githubApi)
+  const program = desktop(db, hub, of => join(data, of), boss.changed, o.githubApi)
   boss.hooks.desktop = program.view
   const tracker = issues(db, boss.changed, o.githubApi)
   boss.hooks.issues = tracker.view
