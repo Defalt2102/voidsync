@@ -39,7 +39,7 @@ app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess
 app.commandLine.appendSwitch('disk-cache-size', String(256 * 1048576))
 /** For how long VoidSync's page stays loaded once it's closed. Tests keep it, unless they say otherwise. */
 const REST = trial ? Number(given('rest')) || Infinity : 10_000
-const OPENING = 560, CLOSING = 380
+const OPENING = 2600, CLOSING = 1300
 
 if (!app.requestSingleInstanceLock()) app.quit()
 else void app.whenReady().then(start)
