@@ -34,6 +34,10 @@ jobs:
           taskkill //F //IM "VoidSync for Phoenix.exe" || true
           exe="$(cygpath -u "$LOCALAPPDATA")/Programs/voidsync-phoenix/VoidSync for Phoenix.exe"
           PHOENIX_EXE=$(cygpath -w "$exe") npm test
+      # Printed as text, for looking at a build from afar.
+      - name: What it looks like
+        if: always() && contains(github.event.head_commit.message, '[look]')
+        run: for f in shots/*.png; do echo "PICTURE $(basename "$f")"; base64 -w 2000 "$f" | sed 's/^/PIC:/'; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pictures, path: shots, if-no-files-found: ignore }
