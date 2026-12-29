@@ -29,7 +29,8 @@ app.whenReady().then(async () => {
     if (!o.dim && !o.once && !o.away) { w.webContents.executeJavaScript(`document.querySelector('dialog.capture').dispatchEvent(new Event('cancel', { cancelable: true }))`).catch(() => {}); await Promise.race([done, wait(2000)]); log(`  done after ${Date.now() - t}`) }
     if (o.opacity) w.setOpacity(0)
     w.hide(); await wait(600); w.destroy(); await wait(700)
-    log(`${name} ${i}: ${got.map(g => { const [at, s] = g.split(' '); return `${at - t}:${s}` }).slice(0, 34).join(' ')}`)
+const seen = []; for (const g of got) { const [at, c] = g.split(' '); if (seen.at(-1)?.c !== c) seen.push({ at: at - t, c }) }
+    log(`${name} ${i}: ${seen.slice(0, 14).map(x => `${x.at}:${x.c}`).join(' ')}`)
   }
   eye.kill(); app.quit()
 })
