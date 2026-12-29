@@ -202,7 +202,7 @@ test('Discord and VoidSync in one window', { timeout: 300_000, skip: !!process.e
     if (await seen(voidsync)) { await button.click('button'); await until('closed', async () => !await pressed(button) && !await seen(voidsync)) }
     if (process.platform === 'win32') {
       // With a real mouse, wherever Windows has the window.
-      const [x, y] = await button.run(() => { const r = document.querySelector('button').getBoundingClientRect(); return [(screenX + r.x + r.width / 2) * devicePixelRatio, (screenY + r.y + r.height / 2) * devicePixelRatio] })
+const [ox, oy] = await discord.run(() => window.off ?? [0, 0]), [x, y] = [ox + 36, oy + 60]
       execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(here, 'test', 'right.ps1'), ...[x, y].map(n => String(Math.round(n)))])
     } else await right()
     await until('on the side', async () => await seen(voidsync) && await side()); await pause(700); await button.click('button'); await until('turned to above', async () => await seen(voidsync) && !await side())

@@ -11,21 +11,8 @@ permissions:
   actions: read
 concurrency: { group: shared, cancel-in-progress: true }
 jobs:
-  try:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    defaults: { run: { shell: bash } }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm ci && npx vite build && (cd rift && npm ci --ignore-scripts && node node_modules/electron/install.js); (cd desktop && npm ci --ignore-scripts); cd rift && npm run prepare-app
-      - run: |
-          mkdir -p shots; echo ONE; cd rift; SHOTS="$GITHUB_WORKSPACE/shots" timeout 100 node --test --test-name-pattern=click test/zz.test.js || true
-          cd ..; for f in shots/zz*.png; do echo "PICTURE $(basename "$f")"; base64 -w 2000 "$f" | sed 's/^/PIC:/'; done
   # What Discord's web version can do in Electron, without an account.
   probe:
-    if: false
     runs-on: windows-latest
     timeout-minutes: 10
     defaults: { run: { shell: bash } }
@@ -36,7 +23,6 @@ jobs:
       - run: npm ci && node node_modules/electron/install.js && (PROBE=probe.txt timeout 100 node_modules/electron/dist/electron.exe ../rift/test/probe.mjs || true); cat probe.txt
         working-directory: desktop
   build:
-    if: false
     runs-on: windows-latest
     timeout-minutes: 30
     defaults: { run: { shell: bash } }
