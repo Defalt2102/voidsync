@@ -46,11 +46,15 @@ jobs:
         working-directory: rift
         run: |
           setup=$(ls "$PWD"/out/VoidSync-Rift-Setup-*.exe)
-          powershell -Command "Start-Process -Wait -FilePath '$(cygpath -w "$setup")' -ArgumentList '/S'"
-          sleep 3; taskkill //F //IM "VoidSync Rift.exe" || true
-          exe="$(cygpath -u "$LOCALAPPDATA")/Programs/voidsync-rift/VoidSync Rift.exe"; ls -la "$exe"
-          export RIFT_EXE=$(cygpath -w "$exe")
           powershell -Command 'Set-DisplayResolution -Width 1600 -Height 900 -Force' || true
+          mkdir -p "$SHOTS"; "$setup" & sleep 12
+          powershell -ExecutionPolicy Bypass -File test/screen.ps1 "$(cygpath -w "$SHOTS")\\0-installer.png"
+          taskkill //F //IM "$(basename "$setup")"; sleep 1
+          # Into a folder someone picked.
+          powershell -Command "Start-Process -Wait -FilePath '$(cygpath -w "$setup")' -ArgumentList '/S /D=C:\\My programs\\Rift'"
+          sleep 3; taskkill //F //IM "VoidSync Rift.exe" || true
+          exe="/c/My programs/Rift/VoidSync Rift.exe"; ls -la "$exe"
+          export RIFT_EXE=$(cygpath -w "$exe")
           node --test test/parts.test.js
           node --test test/real.test.js; real=$?
           # Animations are off on these machines, so this one goes without the rift, as it should.
@@ -58,8 +62,9 @@ jobs:
           powershell -Command "Add-Type -Namespace U -Name P -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool SystemParametersInfo(uint a, uint b, System.IntPtr c, uint d);'; [U.P]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 3)"
           SHOTS= node --test test/rift.test.js; quick=$?
           REST=1 MEMORY=1 node --test test/rest.test.js; rest=$?
-          STOPS=1 node --test test/rift.test.js; slow=$?
-          exit $((real + still + quick + rest + slow))
+          # Only for pictures. Without a graphics card it can take too long, which says nothing about the program.
+          ${{ contains(github.event.head_commit.message, '[look]') }} && STOPS=1 node --test test/rift.test.js
+          exit $((real + still + quick + rest))
         shell: bash --noprofile --norc {0}
       # Printed as text, for looking at a build from afar.
       - name: What it looks like

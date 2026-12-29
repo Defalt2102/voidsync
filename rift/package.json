@@ -22,7 +22,7 @@
     "files": ["src/**", "pages/**", "built/**", "package.json"],
     "electronLanguages": ["en-US", "en-GB", "de"],
     "win": { "target": ["nsis"], "icon": "built/desktop/art/icon.png" },
-    "nsis": { "oneClick": true, "perMachine": false, "differentialPackage": false, "include": "installer.nsh" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "perMachine": false, "differentialPackage": false, "include": "installer.nsh" },
     "electronFuses": { "runAsNode": false, "enableCookieEncryption": true, "enableNodeOptionsEnvironmentVariable": false, "enableNodeCliInspectArguments": false, "enableEmbeddedAsarIntegrityValidation": true, "onlyLoadAppFromAsar": true }
   }
 }

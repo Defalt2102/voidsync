@@ -145,6 +145,9 @@ test('Discord and VoidSync in one window', { timeout: 300_000, skip: !!process.e
       const [hand] = await until('the picture by hand', async () => { const g = await discord.run(() => window.got); return g.length && g }, 20_000)
       assert.match(hand.name, /^By hand/); await pause(400); shot('8-dropped-in-discord')
       await voidsync.run(() => { document.getElementById('mine').remove() })
+      // Room on the board for it.
+      await voidsync.api('PATCH', '/board', { upsert: [{ id: 'chat', type: 'chat', x: 2400, y: 84, w: 360, h: 380, z: 2, config: {} }, { id: 'notes', type: 'delivery', x: 2000, y: 84, w: 300, h: 380, z: 3, config: { key: 'Ctrl+Alt+J' } }], remove: [] })
+      await voidsync.run(() => { location.reload() }); await voidsync.see('.block-danbooru [draggable=true]'); await pause(2000)
       const pic = await discord.run(() => { const r = document.querySelector('#pic img').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }), had = await voidsync.api('GET', '/board')
       mouse('9-dragging-to-voidsync', ox + pic[0], oy + pic[1], ox + size[0] - 220, oy + 260)
       const added = await until('the picture on the board', async () => { const now = await voidsync.api('GET', '/board'); return now.find(b => !had.some(h => h.id === b.id)) }, 20_000)
