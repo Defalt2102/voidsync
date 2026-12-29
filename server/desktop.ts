@@ -1,5 +1,5 @@
 /**
- * New versions of the Windows programs, for everyone who uses them: VoidSync, and Rift, which has Discord in it too. They're published in this project's repository, which is
+ * New versions of the programs, for everyone who uses them: VoidSync for Windows, and Rift for Windows and Linux, which has Discord in it too. They're published in this project's repository, which is
  * private, so the server gets them with a token an admin entered, keeps the newest one, and tells the programs about it.
  * The program itself makes sure that GitHub built it, see desktop/src/update.js on the branch `desktop`.
  */
@@ -18,18 +18,23 @@ import type { DesktopView, Program } from '../shared/types.ts'
 const REPO = 'defalt2102/voidsync', EVERY = 2 * 60_000, MOST = 400 * 1048576
 /** An installer is about 100 MB. More at once would leave no room on the line for VoidSync itself. */
 const AT_ONCE = 3
-const KINDS = [{ of: 'desktop', file: 'VoidSync-Setup' }, { of: 'rift', file: 'VoidSync-Rift-Setup' }] as const
+/** `of` is the address, `tag` what its releases are called, `card` their description, and `asset` the file itself. */
+const KINDS = [
+  { of: 'desktop', tag: 'desktop', card: 'update.json', file: 'VoidSync-Setup', end: 'exe', asset: /^VoidSync-Setup-\d.*\.exe$/ },
+  { of: 'rift', tag: 'rift', card: 'update.json', file: 'VoidSync-Rift-Setup', end: 'exe', asset: /^VoidSync-Rift-Setup-\d.*\.exe$/ },
+  { of: 'rift-linux', tag: 'rift', card: 'update-linux.json', file: 'VoidSync-Rift', end: 'AppImage', asset: /^VoidSync-Rift\.AppImage$/ },
+] as const
 const about = z.object({ version: z.string().regex(/^\d+\.\d+\.\d+$/), sha256: z.string().regex(/^[0-9a-f]{64}$/), size: z.number().int().positive().max(MOST), proof: z.string().max(8000) })
 const rank = (v: string) => v.split('.').reduce((n, x) => n * 10_000 + Number(x), 0)
 
 export function desktop(db: DB, hub: Hub, /** Where installers are kept. */ dir: (of: string) => string, changed: () => void, api = 'https://api.github.com') {
   const saved = (key: string): string | null => (db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as any)?.value ?? null
   let token = saved('github'), trouble: string | null = null, etag = '', busy: Promise<void> | null = null, timer: NodeJS.Timeout | undefined, sending = 0
-  const programs = KINDS.map(({ of, file }) => {
-    const at = dir(of), name = (v: string) => `${file}-${v}.exe`, card = join(at, 'program.json')
+  const programs = KINDS.map(({ of, tag, card: describes, file, end, asset: exe }) => {
+    const at = dir(of), name = (v: string) => `${file}-${v}.${end}`, card = join(at, 'program.json')
     let now: Program | null = null
     try { const p = about.parse(JSON.parse(readFileSync(card, 'utf8'))); if (existsSync(join(at, name(p.version)))) now = p } catch { /* none yet */ }
-    return { of, at, name, card, now, tag: new RegExp(`^${of}-v\\d+\\.\\d+\\.\\d+$`), exe: new RegExp(`^${file}-\\d.*\\.exe$`) }
+    return { of, at, name, card, now, about: describes, kind: tag, end: `.${end}`, tag: new RegExp(`^${tag}-v\\d+\\.\\d+\\.\\d+$`), exe }
   })
 
   const ask = (path: string, key: string, more: Record<string, string> = {}, ms = 15_000) => fetch(`${api}/repos/${REPO}/${path}`, { headers: { Authorization: `Bearer ${key}`, Accept: 'application/vnd.github+json', 'User-Agent': 'VoidSync', ...more }, signal: AbortSignal.timeout(ms) })
@@ -38,11 +43,11 @@ export function desktop(db: DB, hub: Hub, /** Where installers are kept. */ dir:
 
   /** Gets it if it's newer. False if it's still on its way up: then it's looked at again next time. */
   async function fetchNewest(it: typeof programs[number], releases: any[], key: string) {
-    const all = releases.filter(r => it.tag.test(r.tag_name)).map(r => ({ version: r.tag_name.slice(it.of.length + 2) as string, assets: r.assets as any[] })).sort((a, b) => rank(b.version) - rank(a.version))
+    const all = releases.filter(r => it.tag.test(r.tag_name)).map(r => ({ version: r.tag_name.slice(it.kind.length + 2) as string, assets: r.assets as any[] })).sort((a, b) => rank(b.version) - rank(a.version))
     // Those from before it could update itself come without a card.
-    const newest = all.find(r => r.assets.some(a => a.name === 'update.json')), id = (name: RegExp) => newest?.assets.find(a => name.test(a.name) && a.state === 'uploaded')?.id
+    const newest = all.find(r => r.assets.some(a => a.name === it.about)), id = (is: (name: string) => boolean) => newest?.assets.find(a => is(a.name) && a.state === 'uploaded')?.id
     if (!newest || (it.now && rank(newest.version) <= rank(it.now.version))) return true
-    const [one, exe] = [id(/^update\.json$/), id(it.exe)]
+    const [one, exe] = [id(n => n === it.about), id(n => it.exe.test(n))]
     if (!one || !exe) return false
     const c = await asset(one, key), p = about.parse(await c.json())
     if (p.version !== newest.version) throw new Error('The newest release doesn’t match its description.')
@@ -57,7 +62,7 @@ export function desktop(db: DB, hub: Hub, /** Where installers are kept. */ dir:
     renameSync(part, join(it.at, it.name(p.version))); writeFileSync(it.card, JSON.stringify(p))
     it.now = p
     // Someone may still be loading the one before. On Windows it can't be deleted then, and goes next time.
-    for (const f of readdirSync(it.at)) if (f.endsWith('.exe') && f !== it.name(p.version)) try { rmSync(join(it.at, f)) } catch { /* next time */ }
+    for (const f of readdirSync(it.at)) if (f.endsWith(it.end) && f !== it.name(p.version)) try { rmSync(join(it.at, f)) } catch { /* next time */ }
     // Every program looks for its own then.
     hub.all({ t: 'desktop', version: p.version })
     changed()
@@ -82,7 +87,7 @@ export function desktop(db: DB, hub: Hub, /** Where installers are kept. */ dir:
   for (const it of programs) {
     r.get(`/${it.of}`, (_req, res) => { res.json(token ? it.now : null) })
     r.get(`/${it.of}/setup`, (_req, res) => {
-      if (!token || !it.now) throw new HttpError(404, 'There’s no Windows program here.')
+      if (!token || !it.now) throw new HttpError(404, 'There’s no program here.')
       if (sending >= AT_ONCE) throw new HttpError(503, 'Others are loading it right now. Try again in a minute.')
       sending++
       res.once('close', () => { sending-- })
