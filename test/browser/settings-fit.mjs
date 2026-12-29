@@ -7,7 +7,7 @@ await run(async ({ mk, inApp, shot }) => {
   const a = await mk('mira'), b = await mk('zoe'), me = await api(a, 'GET', '/me'); await pal(a, b)
   await api(a, 'POST', '/circles', { name: 'Close friends_and_a_ratherlong' }); await api(a, 'PATCH', '/me', { look: { ...me.look, text: 1.25 } })
   await a.reload(); await a.waitForSelector('.empty'); await a.click('[aria-label="Your profile"]'); await a.waitForSelector('.side'); await a.waitForTimeout(700); await shot(a, 'profile')
-  const top = l => l.first().evaluate(e => e.getBoundingClientRect().top); ok('status, then the name, then the looks', await top(a.locator('.side [aria-label="Your status"]')) < await top(a.locator('.side >> text=Display name')) && await top(a.locator('.side >> text=Display name')) < await top(a.locator('.side h3 >> text=Appearance')))
+  const top = l => l.first().evaluate(e => e.getBoundingClientRect().top); ok('status, then the name', await top(a.locator('.side [aria-label="Your status"]')) < await top(a.locator('.side >> text=Display name'))); ok('looks are only in the settings', await a.locator('.side .looks h3', { hasText: 'Appearance' }).count() === 0)
   ok('your profile fits', !(await outside(a, '.side .scroll')).length, await outside(a, '.side .scroll'))
   await a.locator('.side footer button', { hasText: 'Settings' }).click(); await a.waitForTimeout(500); await shot(a, 'list')
   ok('the pages in their order', JSON.stringify(await a.locator('.categories b').allTextContents()) === JSON.stringify(NAMES))

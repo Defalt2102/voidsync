@@ -31,7 +31,7 @@ export function Settings() {
           <SignOut /><About />
         </nav>
         <section><header><h2>{at === 'me' ? you.name : settingsPages[at].name}</h2><IconButton label="Close" onClick={close}><X size={20} /></IconButton></header>
-          <div className="scroll" key={at}><div className="side-like">{at === 'me' ? <You apart /> : settingsPages[at].show()}</div></div></section>
+          <div className="scroll" key={at}><div className="side-like">{at === 'me' ? <You /> : settingsPages[at].show()}</div></div></section>
       </div>
     </div>
   )

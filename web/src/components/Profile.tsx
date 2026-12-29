@@ -1,10 +1,9 @@
-/** Your profile. What's used most is at the top, how things look comes below, and the rest is behind the settings button (SettingsPages.tsx). */
+/** Your profile. What's used most is at the top, and the rest, also how things look, is behind the settings button (SettingsPages.tsx). */
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowLeft, ChevronRight, Pencil, Search, Settings as Gear } from 'lucide-react'
 import { updateMe, useSession } from '../state/session.ts'
 import { openProfile, useUI, type Section } from '../state/ui.ts'
-import { Appearance } from './Appearance.tsx'
 import { showProfile } from './FullProfile.tsx'
 import { ProfilePicture } from './ProfilePicture.tsx'
 import { About, findPages, settingsPages, SignOut, type PageId } from './SettingsPages.tsx'
@@ -14,8 +13,7 @@ import { Avatar, bannerStyle, IconButton } from './ui.tsx'
 
 export const sectionName = (s: Section | null) => (s === null ? 'Your profile' : s === 'all' ? 'Settings' : settingsPages[s].name)
 
-/** `apart`: how things look has its own page. */
-export function You({ apart }: { apart?: boolean }) {
+export function You() {
   const me = useSession(s => s.me)!
   const [name, setName] = useState(me.displayName), [hue, setHue] = useState(me.hue), [bio, setBio] = useState(me.bio)
   useEffect(() => { setName(me.displayName); setHue(me.hue); setBio(me.bio) }, [me.displayName, me.hue, me.bio])
@@ -36,7 +34,6 @@ export function You({ apart }: { apart?: boolean }) {
           <button className="btn primary" disabled={!name.trim() || (name.trim() === me.displayName && hue === me.hue && bio.trim() === me.bio)}>Save profile</button>
         </form>
       </section>
-      {!apart && <Appearance />}
     </>
   )
 }

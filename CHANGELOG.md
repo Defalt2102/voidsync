@@ -1,5 +1,10 @@
 # Patch notes
 
+## Next
+
+### Bugfixes
+- Themes and colours are only in the settings now, under Appearance, no longer a second time in your profile
+
 ## 1.93.17 (December 29, 2026)
 <!-- tags: Tidy settings, MyAnimeList, Zoom, Faster -->
 

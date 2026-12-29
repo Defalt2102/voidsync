@@ -1,6 +1,6 @@
 /** What's in the first steps: the few basics, then one's own profile. The tips come only for those who ask. Pages: showcase/basics.tsx. */
 import { useState } from 'react'
-import { CircleUserRound, Puzzle, UserPlus } from 'lucide-react'
+import { CircleUserRound, Paintbrush, Puzzle, UserPlus } from 'lucide-react'
 import { useCompanion } from '../lib/companion.ts'
 import { browser } from '../lib/pack.ts'
 import { welcomed } from '../lib/welcome.ts'
@@ -23,6 +23,7 @@ export default function Steps() {
     groups={[{ name: 'The basics', pages: of('start') }, { name: 'Your profile', pages: of('you') }]}
     end={<button className="btn" onClick={() => setTips(true)}>More tips</button>}
     action={p => p.id === 'friends' ? <button className="btn" onClick={leave(() => showChat())}><UserPlus size={16} />Open the chat</button>
+      : p.id === 'me-look' ? <button className="btn" onClick={leave(() => openProfile('looks'))}><Paintbrush size={16} />Choose a theme</button>
       : p.part === 'you' ? <button className="btn" onClick={leave(() => openProfile())}><CircleUserRound size={16} />Open my profile</button>
         : p.id === 'companion' && !companion ? <button className="btn" onClick={leave(() => useUI.setState({ guide: true }))}><Puzzle size={16} />Set it up</button> : null} />
 }

@@ -44,7 +44,7 @@ function Workshop() {
   const save = (e: FormEvent) => { e.preventDefault(); setError(''); saveTheme(name.trim(), open).then(t => { setForm(null); setName(''); toast(`${t.name} is saved. Its code is ${t.code}.`) }, x => setError(errorText(x))) }
   const look4 = (e: FormEvent) => { e.preventDefault(); const from = (e.currentTarget as HTMLElement).getBoundingClientRect(); setError(''); findTheme(code).then(t => { setForm(null); setCode(''); if (t.by) tryOn(t, from); else putOn(t, from) }, x => setError(errorText(x))) }
   const menu = (t: OwnTheme, by: Element) => {
-    const share = shareItem({ body: `Theme “${t.name}”. Open your profile in VoidSync, choose “Use a code” under Themes and enter ${t.code}` })
+    const share = shareItem({ body: `Theme “${t.name}”. In VoidSync’s settings, open Appearance, choose “Use a code” and enter ${t.code}` })
     openMenu(by, [{ label: `Copy the code ${t.code}`, icon: Copy, run: () => copyText(t.code!).then(() => toast('Code copied.'), e => toast(errorText(e))) }, share && { ...share, icon: Forward },
       { label: t.open ? 'Hide it from friends' : 'Let friends try it on', icon: t.open ? EyeOff : Eye, run: () => api('PATCH', `/themes/${t.id}`, { open: !t.open }).then(() => toast(t.open ? 'Friends don’t see it anymore.' : 'Friends can try it on now.'), e => toast(errorText(e))) }],
       [{ label: 'Delete theme', icon: Trash2, danger: true, run: () => api('DELETE', `/themes/${t.id}`).catch(e => toast(errorText(e))) }])

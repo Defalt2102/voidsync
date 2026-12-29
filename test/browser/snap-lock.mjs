@@ -21,7 +21,7 @@ run(async ({ mk }) => {
   await a.locator('.block').nth(1).locator('header').first().click({ position: { x: 60, y: 12 } }); await a.keyboard.press('Delete'); await a.waitForTimeout(500); ok('not deleted', !!(await blk(1)))
   await a.locator('text=Tidy up').click(); await a.waitForTimeout(900); ok('tidy leaves it', (await blk(1)).x === was.x && (await blk(1)).y === was.y)
   // background
-  await a.click('.me'); await a.waitForTimeout(500); const look = a.locator('text=/Appearance/').first(); await look.click(); await a.waitForTimeout(500)
+  await a.click('.me'); await a.click('.side footer button'); await a.click('.categories >> text=Appearance'); await a.waitForTimeout(500)
   await a.locator('.fold > summary', { hasText: 'Background' }).click(); await a.locator('button', { hasText: 'Your own picture' }).click(); await a.waitForTimeout(300)
   const png = await a.evaluate(() => { const c = document.createElement('canvas'); c.width = 1600; c.height = 1000; const g = c.getContext('2d'), k = g.createLinearGradient(0, 0, 1600, 1000); k.addColorStop(0, '#3568c8'); k.addColorStop(.5, '#e39a4d'); k.addColorStop(1, '#255d43'); g.fillStyle = k; g.fillRect(0, 0, 1600, 1000); g.fillStyle = '#fff'; for (let i = 0; i < 14; i++) g.fillRect(i * 120, 200 + i * 30, 60, 60); return c.toDataURL('image/png').split(',')[1] })
   await a.locator('.own-back input[type=file]').setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
@@ -34,7 +34,7 @@ run(async ({ mk }) => {
   await a.locator('.workshop button', { hasText: 'Save this look' }).click(); await a.fill('[aria-label="Name of the theme"]', 'Meadow'); await a.locator('.workshop .toggle').click(); await a.locator('.workshop form .primary').click(); await a.waitForSelector('.workshop li'); await a.waitForTimeout(500)
   await a.locator('.workshop').scrollIntoViewIfNeeded();
   const b = await mk('snapb', [{ type: 'note', config: { text: 'hey' } }]); await pal(a, b); const t = (await api(a, 'GET', '/themes')).mine[0]
-  await b.click('.me'); await b.waitForTimeout(500); await b.locator('text=/Appearance/').first().click(); await b.waitForSelector('.workshop .dresses button'); await b.locator('.workshop .dresses button', { hasText: 'Meadow' }).click()
+  await b.click('.me'); await b.click('.side footer button'); await b.click('.categories >> text=Appearance'); await b.waitForSelector('.workshop .dresses button'); await b.locator('.workshop .dresses button', { hasText: 'Meadow' }).click()
   await b.waitForSelector('.strip'); await b.waitForSelector('.backdrop.is-picture img.on'); ok('trying, not saved', (await api(b, 'GET', '/me')).look.back === 'dots'); await b.waitForTimeout(1200);
   await b.locator('.strip button', { hasText: 'Take it off' }).click(); await b.waitForTimeout(900); ok('off', await b.locator('.backdrop').count() === 0)
   await b.locator('.workshop button', { hasText: 'Use a code' }).click(); await b.fill('[aria-label="Code of a theme"]', t.code.toLowerCase()); await b.locator('.workshop form .primary').click(); await b.waitForSelector('.strip'); await b.waitForTimeout(500); await b.locator('.strip .primary').click(); await b.waitForTimeout(1500)
