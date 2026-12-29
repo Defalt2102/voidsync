@@ -22,7 +22,7 @@ run(async ({ mk }) => {
   await a.locator('text=Tidy up').click(); await a.waitForTimeout(900); ok('tidy leaves it', (await blk(1)).x === was.x && (await blk(1)).y === was.y)
   // background
   await a.click('.me'); await a.waitForTimeout(500); const look = a.locator('text=/Appearance/').first(); await look.click(); await a.waitForTimeout(500)
-  await a.locator('button', { hasText: 'Your own picture' }).click(); await a.waitForTimeout(300)
+  await a.locator('.fold > summary', { hasText: 'Background' }).click(); await a.locator('button', { hasText: 'Your own picture' }).click(); await a.waitForTimeout(300)
   const png = await a.evaluate(() => { const c = document.createElement('canvas'); c.width = 1600; c.height = 1000; const g = c.getContext('2d'), k = g.createLinearGradient(0, 0, 1600, 1000); k.addColorStop(0, '#3568c8'); k.addColorStop(.5, '#e39a4d'); k.addColorStop(1, '#255d43'); g.fillStyle = k; g.fillRect(0, 0, 1600, 1000); g.fillStyle = '#fff'; for (let i = 0; i < 14; i++) g.fillRect(i * 120, 200 + i * 30, 60, 60); return c.toDataURL('image/png').split(',')[1] })
   await a.locator('.own-back input[type=file]').setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
   await a.waitForSelector('.backdrop.is-picture img.on'); ok('shown', true)

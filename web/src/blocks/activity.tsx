@@ -9,6 +9,7 @@ import { Avatar, Segmented } from '../components/ui.tsx'
 import { dragArt } from '../lib/drag.ts'
 import { artItems, copyItem, offer, openOne, shareItem } from '../lib/menu.ts'
 import { useRemoteImage } from '../lib/remoteImage.ts'
+import { blendOf, streamerIn, useStreamer } from '../lib/streamers.ts'
 import { relative, useNow } from '../lib/time.ts'
 import { needActivity, useActivity } from '../state/activity.ts'
 import { playVideo } from '../state/board.ts'
@@ -45,9 +46,18 @@ export function Entry({ a, now }: { a: Activity; now: number }) {
       <div><p><b><Named user={a.user} name={called(a.user)} /></b> {DID[a.kind]} {a.kind === 'finished' && <><b>{a.title}</b> on “{a.place}”</>}<small><Icon size={12} />{relative(a.at, now)}</small></p>
         {a.art && <Picture art={a.art} />}
         {a.url && <button type="button" className="clip" title="Play it on this board" onClick={() => playVideo(a.url!)}>
-          <span>{youtube ? <img src={`https://i.ytimg.com/vi/${youtube}/mqdefault.jpg`} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <Play size={18} />}</span><b>{a.title || a.url.replace(/^https?:\/\/(www\.)?/, '')}</b></button>}</div>
+          <span>{youtube ? <img src={`https://i.ytimg.com/vi/${youtube}/mqdefault.jpg`} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <Channel name={streamerIn(a.url)} />}</span><b>{a.title || a.url.replace(/^https?:\/\/(www\.)?/, '')}</b></button>}</div>
     </article>
   )
+}
+/** The banner of a channel on Twitch, or its picture on a gradient of that picture's colours. */
+function Channel({ name }: { name: string | null }) {
+  const s = useStreamer(name), [broken, setBroken] = useState<string[]>([]), ok = (u?: string | null) => (u && !broken.includes(u) ? u : null), banner = ok(s?.banner), avatar = ok(s?.avatar), [blend, setBlend] = useState<string | null>(null)
+  useEffect(() => { let here = true; setBlend(null); if (!banner && avatar) void blendOf(avatar).then(b => { if (here) setBlend(b) }); return () => { here = false } }, [banner, avatar])
+  const lost = (u: string) => () => setBroken(b => [...b, u])
+  if (banner) return <img src={banner} alt="" loading="lazy" referrerPolicy="no-referrer" onError={lost(banner)} />
+  if (!avatar) return <Play size={18} />
+  return <i className="channel" style={blend ? { background: blend } : undefined}>{!blend && <img className="haze" src={avatar} alt="" referrerPolicy="no-referrer" />}<img src={avatar} alt="" loading="lazy" referrerPolicy="no-referrer" onError={lost(avatar)} /></i>
 }
 export function Picture({ art }: { art: NonNullable<Activity['art']> }) {
   const explicit = useSession(s => !!s.me?.explicit), [bare, setBare] = useState(false), hidden = !!art.explicit && !explicit && !bare

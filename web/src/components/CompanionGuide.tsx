@@ -9,6 +9,7 @@ import { browser, downloadCompanion, FIREFOX_FILE, isPhone, type Browser } from 
 import { copyText } from '../lib/save.ts'
 import { sourcesChanged } from '../lib/feeds.ts'
 import { useBoard } from '../state/board.ts'
+import { useInLine } from '../state/queue.ts'
 import { useSession } from '../state/session.ts'
 import { toast, useUI } from '../state/ui.ts'
 import { signInToX, useX } from '../state/x.ts'
@@ -26,25 +27,25 @@ export const updatable = (version: string | null) => !!version && newer(__COMPAN
 export function CompanionGuide() {
   const open = useUI(s => s.guide), version = useCompanion(s => s.version), loaded = useBoard(s => s.loaded)
   const server = useSession(s => s.features.demo || s.features.serverFeeds)
-  const asked = useUI(s => s.notes), unread = useSession(s => !s.me!.seen || newer(__VERSION__, s.me!.seen))
-  const reading = useUI(s => s.welcome) || asked || unread
-  const dialog = useRef<HTMLDialogElement>(null)
-  const needed = !server && loaded && !reading && (!version || outdated(version))
+  const dialog = useRef<HTMLDialogElement>(null), [due, setDue] = useState(false), shown = useInLine('companion', open || due, open)
+  const needed = !server && loaded && (!version || outdated(version))
   useEffect(() => {
     if (!needed || isPhone() || snoozed()) return
     // An installed companion says hello well before this.
-    const t = setTimeout(() => useUI.setState({ guide: true }), 1800)
+    const t = setTimeout(() => setDue(true), 1800)
     return () => clearTimeout(t)
   }, [needed])
+  // Set up while this still waited for its turn.
+  useEffect(() => { if (!needed && !shown) setDue(false) }, [needed, shown])
   useEffect(() => {
     const d = dialog.current!
-    if (open && !d.open) d.showModal()
-    if (!open && d.open) d.close()
-  }, [open])
-  const close = (days = 1) => { if (!version || outdated(version)) snooze(days); useUI.setState({ guide: false }) }
+    if (shown && !d.open) d.showModal()
+    if (!shown && d.open) d.close()
+  }, [shown])
+  const close = (days = 1) => { if (!version || outdated(version)) snooze(days); setDue(false); useUI.setState({ guide: false }) }
   return (
     <dialog ref={dialog} className="guide" aria-labelledby="guide" onCancel={e => { e.preventDefault(); close() }}>
-      {open && <div className="scroll">
+      {shown && <div className="scroll">
         <IconButton className="close" label="Close" onClick={() => close()}><X size={20} /></IconButton>
         {version && !updatable(version) ? <Done onClose={() => close()} /> : browser() ? <Steps update={!!version} onLater={() => close()} onNever={() => close(3650)} /> : <Elsewhere onClose={() => close(3650)} />}
       </div>}

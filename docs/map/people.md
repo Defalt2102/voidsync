@@ -9,7 +9,7 @@
 | Friends from Discord as suggestions: reading and keeping them / allowing it | `meet` in `server/discord.ts` (table `discord_pals`) / `DiscordFriends` in `web/src/components/Admin.tsx` |
 | What people are told about their Discord data (has to stay true when `server/discord.ts` changes) | `web/src/components/DiscordData.tsx` |
 | Who's online, and who may see it | `watcherIds` in `server/users.ts`, `server/hub.ts` / `useOnline` in `web/src/state/social.ts` |
-| Friend activity (server / client) | `server/activity.ts` (called through `hub.did`) / `web/src/state/activity.ts`, `web/src/components/Shares.tsx` |
+| Friend activity (server / client) | `server/activity.ts` (called through `hub.did`) / `web/src/state/activity.ts`, `web/src/components/Shares.tsx`. Banners of Twitch channels: `web/src/lib/streamers.ts` |
 | Codes, members, sharing of what people own together, such as checklists (server / client) | `server/joint.ts` / `web/src/components/Joint.tsx` |
 | Who has something shared in view (server / client) | `server/seeing.ts` / `web/src/lib/seeing.ts` |
 | Birthdays entered by hand, only for yourself (`own`) | `/birthdays` in `server/people.ts`, `Entry` in `web/src/blocks/birthdays.tsx`, tested in `test/browser/birthdays.mjs` |
@@ -27,6 +27,6 @@
 | Discord linking / its benefits, shown once per account / using the Discord picture | `server/discord.ts`, `web/src/components/Accounts.tsx` / `web/src/components/DiscordOffer.tsx` / `web/src/lib/discord.ts`, `ProfilePicture.tsx` |
 | What others see of a user | `server/users.ts` |
 | Profile cards, nicknames and notes, blocking (server / client) | `server/people.ts` / `web/src/components/ProfileCard.tsx`, `called` in `web/src/state/social.ts` |
-| Your own profile: first page, settings categories (`openProfile(section)` opens one) / status, sharing, password, blocked people | `web/src/components/Profile.tsx` / `web/src/components/You.tsx` |
+| Your own profile, the first page / the settings: their pages, order and search words, the same in the side panel and in Application mode (`openProfile(page)` opens one; tested in `test/browser/settings-fit.mjs`) / status, sharing, password, blocked people | `web/src/components/Profile.tsx` / `web/src/components/SettingsPages.tsx` / `web/src/components/You.tsx` |
 | Admins: resets, locks, maintenance / becoming one / the panel / the screens others see | `server/admin.ts` / `server/link-admin.ts` / `web/src/components/Admin.tsx`, `web/src/state/admin.ts` / `web/src/components/Gates.tsx` |
 | Accounts, cookies | `server/auth.ts`, `web/src/state/session.ts` |

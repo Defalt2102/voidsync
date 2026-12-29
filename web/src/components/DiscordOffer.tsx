@@ -3,18 +3,17 @@ import { useEffect, useRef, useState } from 'react'
 import { CircleUserRound, Image, UsersRound, X } from 'lucide-react'
 import { errorText } from '../lib/api.ts'
 import { linkDiscord } from '../lib/discord.ts'
-import { newer } from '../lib/notes.ts'
 import { updateMe, useSession } from '../state/session.ts'
+import { useInLine } from '../state/queue.ts'
 import { useUI } from '../state/ui.ts'
 import { DiscordData } from './DiscordData.tsx'
 import { IconButton, Toggle } from './ui.tsx'
 import './discord-offer.css'
 
 export function DiscordOffer() {
-  const asked = useUI(s => s.discord), touring = useUI(s => s.welcome), me = useSession(s => s.me!), ready = useSession(s => s.features.discord)
-  // The first steps and release notes go first.
-  const first = !me.offered && !!me.seen && !newer(__VERSION__, me.seen)
-  const open = ready && me.discord === null && (asked || (first && !touring))
+  const asked = useUI(s => s.discord), me = useSession(s => s.me!), ready = useSession(s => s.features.discord)
+  const first = !me.offered
+  const open = useInLine('discord', ready && me.discord === null && (asked || first), asked)
   const dialog = useRef<HTMLDialogElement>(null)
   const [picture, setPicture] = useState(!me.avatar), [busy, setBusy] = useState(false), [error, setError] = useState('')
   useEffect(() => { const d = dialog.current!; if (open && !d.open) { setPicture(!me.avatar); setError(''); d.showModal() } else if (!open) d.close() }, [open])

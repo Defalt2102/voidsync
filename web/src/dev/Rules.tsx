@@ -12,7 +12,7 @@ import { usePick } from './Element.tsx'
 import { Pick } from './fields.tsx'
 import { one, sampleOf } from './pick.ts'
 
-const NAMES: Record<string, string> = { looks: 'Appearance', connections: 'Connections', app: 'VoidSync as an app', notifications: 'Notifications', privacy: 'Privacy and content', account: 'Account' }
+const NAMES: Record<string, string> = { useful: 'Useful Settings', looks: 'Appearance', connections: 'Connections', app: 'VoidSync as an app', notifications: 'Notifications', privacy: 'Privacy' }
 /** Picks one element for a field, and leaves the one on the first page alone. */
 const ask = (then: (at: string, el: HTMLElement) => void) => usePick.setState({ picking: el => then(one(el), el) })
 function Does({ value, onChange }: { value: Deed; onChange: (d: Deed) => void }) {

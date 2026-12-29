@@ -1,28 +1,24 @@
 # Patch notes
 
-## Next
+## 1.93.17 (December 29, 2026)
+<!-- tags: Tidy settings, MyAnimeList, Zoom, Faster -->
 
-- **Import from MyAnimeList:** open the settings of the Anime Watchlist, sign in in the small window, and your shows and episodes come over. A popup offers it once. Whoever runs VoidSync has to set it up in the admin panel first
-- **Birthdays only you see:** add anyone to the Birthdays block, also people who aren’t on VoidSync. You’re reminded of them like of the others
-- **Linked Discord channels** show everyone’s profile picture and “Name - VoidSync”, and messages from there are marked “Discord - Name” in the chat
-- **Replies in linked groups** show the whole message they answer, here and on Discord
-- **Move the small watchroom in Application mode:** drag it by its title bar and pull its edges to resize it, like a pinned chat. It stays where you put it
-- **Zoom into pictures:** open one and click it to look closer. Drag to move around, use the wheel or two fingers to go further, and click again to go back
-- **Downloaded artworks** are called what Danbooru, Gelbooru and Pixiv call them
-- **Faster all round:** opening VoidSync and updating it downloads less, and zooming and moving around a full board takes the computer less work. Everything looks and works as before
-- **Watchrooms inside Discord, as a first test:** open VoidSync in a Discord channel, sign in with Discord, and watch together with everyone there. For now only for testers, and whoever runs VoidSync has to set it up first
+- **Tidy settings:** the most wanted ones are together under “Useful Settings”, and your profile has what you change most at the top
+- **MyAnimeList:** bring your list over in the settings of the Anime Watchlist
+- **Zoom into pictures:** click an open picture to look closer
+- **Faster:** loading, zooming, full boards and big galleries
+- **One popup at a time:** if there are more, you see them stacked behind it
+- **Friend activity** shows the banners of Twitch channels
+- **Birthdays only you see**, also for people who aren’t here
+- **Linked Discord channels** show everyone’s name and picture, and whole replies
+- **Watchrooms inside Discord**, a first test for testers only
 
 ### Bugfixes
-- The settings for circles of friends no longer stick out of the panel
-- Galleries with hundreds of pictures are fast again. Only the pictures around what you see are loaded, in the size they’re shown, in rows and in the free layout
-- Artworks from Danbooru, Gelbooru and Pixiv open in full resolution instead of the site’s smaller copy, and download that way too
-- Messages in linked Discord channels show VoidSync’s logo for people without a picture, no longer Discord’s
-- A message that arrives in the very moment a chat opens no longer stays out until the next reload
-- Pictures and videos you download keep the name they had when someone uploaded them, instead of “VoidSync image”. This counts for what’s uploaded from now on
-- Artworks sent in a chat now show on phones too, and anywhere else without the companion. They used to say “This picture isn’t available anymore”, although they were still there
-- “Drop to save here” no longer stays over your collection after you drag an artwork out of it. All other places to drop things got the same protection
-- The line below a watchroom’s link box is one line again instead of a tall box that squeezed the video, and the time bar no longer runs into the edge
-- Buttons for the profile picture, a running stream and a few other places no longer lose their shape once a watchroom, frame or checklist was open
+- Artworks open and download in full resolution, and keep their name
+- Artworks sent in a chat show on phones and without the companion
+- The small watchroom in Application mode can be moved and resized
+- “Drop to save here” no longer stays over the collection
+- Smaller fixes for circles, watchrooms, chats and buttons
 
 ## 1.93.0 (December 26, 2026)
 <!-- tags: Profile decorations, Name styles, Media page, Black hole -->

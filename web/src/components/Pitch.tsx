@@ -1,24 +1,17 @@
 /** "Try Application mode": the canvas is torn into pieces, falls into the void, and the other look comes out, with real pictures of both. */
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useRef, type ReactNode } from 'react'
 import { ArrowRight, Hash, LayoutDashboard, PictureInPicture2, UserRound } from 'lucide-react'
 import { useOverlay } from '../lib/overlay.ts'
 import { usePhone } from './Phone.tsx'
 import { setView, useInApp } from '../state/app.ts'
 import { putAway, useMalNews, usePitch } from '../state/pitch.ts'
-import { useRenew } from '../state/renew.ts'
+import { useInLine } from '../state/queue.ts'
 import './pitch.css'
 
-const free = () => !document.hidden && !document.fullscreenElement && !document.querySelector('dialog[open]')
 const MalNews = lazy(() => import('./MalNews.tsx'))
-/** It waits until nobody is in the middle of a film or another window. */
-function useTurn(wanted: boolean, at: number, now: boolean) {
-  const [ready, setReady] = useState(false)
-  useEffect(() => { if (!wanted) return setReady(false); if (free() || now) return setReady(true); const t = setInterval(() => { if (free()) setReady(true) }, 1500); return () => clearInterval(t) }, [wanted, at])
-  return wanted && ready
-}
 export function Pitch() {
-  const { at, preview } = usePitch(), app = useInApp(), phone = usePhone(), mal = useMalNews(), renew = useRenew(s => !!s.now && !s.later), wanted = !!at && !phone && !renew && (!app || preview)
-  const first = useTurn(wanted, at, preview), second = useTurn(!!mal.at && !wanted && (!renew || mal.busy), mal.at, mal.preview)
+  const { at, preview } = usePitch(), app = useInApp(), phone = usePhone(), mal = useMalNews()
+  const first = useInLine('mode', !!at && !phone && (!app || preview), preview), second = useInLine('mal', !!mal.at, mal.preview)
   return first ? <Popup key={at} /> : second ? <Suspense><MalNews key={mal.at} /></Suspense> : null
 }
 /** The window of these popups: something to see, and what it's about. Its heading has `name` as its id. */

@@ -1,4 +1,4 @@
-/** Everything VoidSync connects to: the category Connections in the settings. */
+/** Everything VoidSync connects to: the page Connections in the settings. Discord and the companion are among the useful settings. */
 import { DiscordData } from './DiscordData.tsx'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
@@ -35,6 +35,11 @@ function KeyForm({ fields, onSave }: { fields: [keyof Keys, string][]; onSave?: 
       {error && <p className="error" role="alert">{error}</p>}
     </form>
   )
+}
+/** The form only shows once it's asked for. */
+function KeyRow({ name, text, ...form }: { name: string; text: string; fields: [keyof Keys, string][]; onSave?: (k: Keys) => Promise<void> }) {
+  const [open, setOpen] = useState(false)
+  return <><Row name={name} text={text}><button type="button" className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Cancel' : 'Add key'}</button></Row>{open && <KeyForm {...form} />}</>
 }
 async function checkDanbooru(k: Keys) {
   const ask = (path: string, params: Record<string, string>) => {
@@ -85,29 +90,38 @@ function Spotify() {
     {!wrong && <button className="btn primary" disabled={busy} onClick={() => { setBusy(true); linkSpotify().catch(e => { toast(errorText(e)); setBusy(false) }) }}>Link</button>}</Row>
 }
 
-export function Accounts() {
-  const discord = useSession(s => s.me!.discord), features = useSession(s => s.features)
-  const blocked = useBlocked(), keys = useKeys(), version = useCompanion(s => s.version), x = useX(s => s.state), pixiv = usePixivState().state
-  const [busy, setBusy] = useState(false)
-  async function run(job: () => Promise<unknown>) { setBusy(true); try { await job() } catch (e) { toast(errorText(e)) } finally { setBusy(false) } }
-  const added = (name: string, text: string, clear: Keys) => <Row name={name} text={text}><button className="btn" onClick={() => setKeys(clear)}>Remove</button></Row>
+export function DiscordPart() {
+  const discord = useSession(s => s.me!.discord), features = useSession(s => s.features), [busy, setBusy] = useState(false)
+  const unlink = () => { setBusy(true); api('DELETE', '/discord').catch(e => toast(errorText(e))).finally(() => setBusy(false)) }
   return (
-    <section className="accounts">
-      <h3>Linked to your profile</h3>
-      <Row name="Discord" text={discord !== null ? `Linked as ${discord}` : features.discord
+    <section className="accounts"><h3>Discord</h3>
+      <Row name={discord !== null ? 'Linked' : 'Link your account'} text={discord !== null ? `As ${discord}` : features.discord
         ? `Brings your banner and picture here${features.discordFriends ? ', and finds your Discord friends. That reads your friends list' : ''}.` : 'Not set up on this server yet.'}>
-        {discord !== null ? <button className="btn" disabled={busy} onClick={() => void run(() => api('DELETE', '/discord'))}>Unlink</button>
+        {discord !== null ? <button className="btn" disabled={busy} onClick={() => unlink()}>Unlink</button>
           : features.discord && <button className="btn primary" onClick={() => useUI.setState({ discord: true })}>Link</button>}
       </Row>
       {discord !== null && features.discordApp && <Row name="Send to VoidSync, in Discord" text="Add it to your Discord account. Then right-click a message there (on a phone, hold it), choose Apps, then “Send to VoidSync”, and pick a chat, your notes or a folder. VoidSync only gets that one message.">
         <a className="btn" target="_blank" rel="noreferrer" href={`https://discord.com/oauth2/authorize?${new URLSearchParams({ client_id: features.discordApp, integration_type: '1', scope: 'applications.commands' })}`}>Add to Discord</a></Row>}
       {(discord !== null || features.discord) && <details className="discord-more"><summary>What VoidSync does with your Discord data</summary><DiscordData /></details>}
+    </section>
+  )
+}
+/** Not where the server loads the feeds. */
+export function CompanionPart() {
+  const features = useSession(s => s.features), version = useCompanion(s => s.version)
+  return !features.serverFeeds && !features.demo && <section className="accounts"><h3>Companion</h3><Companion version={version} /></section>
+}
+
+export function Accounts() {
+  const features = useSession(s => s.features), blocked = useBlocked(), keys = useKeys(), version = useCompanion(s => s.version), x = useX(s => s.state), pixiv = usePixivState().state
+  const added = (name: string, text: string, clear: Keys) => <Row name={name} text={text}><button className="btn" onClick={() => setKeys(clear)}>Remove</button></Row>
+  return (
+    <section className="accounts">
+      <h3>Music</h3>
       <Spotify />
-      <Couriers />
       {!features.serverFeeds && !features.demo && <>
         <h3>Sites in this browser</h3>
         <p className="dim">Feeds load from your own browser and connection. Sign-ins and keys stay in this browser and never reach the VoidSync server.</p>
-        <Companion version={version} />
         {version && features.relay && (['Danbooru', 'Pixiv'] as const).filter(s => (blocked[s] ?? 0) > Date.now()).map(s => (
           <Row key={s} name={`${s} is blocked here`} text={`Your country or provider seems to block it, so it comes through your VoidSync server, without your ${s} account.`}><button className="btn" onClick={() => tryDirect(s)}>Try directly</button></Row>))}
         {version && <>
@@ -118,12 +132,11 @@ export function Accounts() {
             {x === 'out' && <button className="btn" onClick={signInToX}>Sign in<ExternalLink size={14} /></button>}</Row>
         </>}
         {keys.danbooruKey ? added('Danbooru', `Signed in as ${keys.danbooruLogin}`, { danbooruLogin: '', danbooruKey: '' }) : <>
-          <Row name="Danbooru" text="Works without an account. Yours can raise the limits. The API key is on your Danbooru profile page." />
-          <KeyForm fields={[['danbooruLogin', 'Danbooru name'], ['danbooruKey', 'API key']]} onSave={checkDanbooru} /></>}
+          <KeyRow name="Danbooru" text="Works without an account. Yours can raise the limits. The API key is on your Danbooru profile page." fields={[['danbooruLogin', 'Danbooru name'], ['danbooruKey', 'API key']]} onSave={checkDanbooru} /></>}
         {version && (keys.holodex ? added('Holodex', 'Key added. Every live VTuber can be listed.', { holodex: '' }) : <>
-          <Row name="Holodex" text="Optional. A free key lists every VTuber who’s live, not only the channels you add. It’s in your account settings on holodex.net." />
-          <KeyForm fields={[['holodex', 'Holodex API key']]} /></>)}
+          <KeyRow name="Holodex" text="Optional. A free key lists every VTuber who’s live, not only the channels you add. It’s in your account settings on holodex.net." fields={[['holodex', 'Holodex API key']]} /></>)}
       </>}
+      <Couriers />
     </section>
   )
 }

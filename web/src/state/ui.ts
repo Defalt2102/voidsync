@@ -11,8 +11,8 @@ export type View = { url: string; /** What it was opened from, to go through. */
   | { kind: 'tweet'; id: string }
   | { kind: 'image'; src: string; title: string; /** Its artwork's address, if it's a copy of one. */ full?: string })
 export interface Toast { id: number; text: string; action?: { label: string; run: () => void }; /** How long it stays, shown as a line that runs out. */ ms?: number }
-/** The last three have a page of their own in Application mode, see components/app/Settings.tsx. */
-export type Section = 'looks' | 'follows' | 'admin' | 'all' | 'connections' | 'app' | 'notifications' | 'privacy' | 'account'
+/** The list of settings, or one of its pages: components/SettingsPages.tsx. */
+export type Section = 'all' | 'useful' | 'looks' | 'notifications' | 'privacy' | 'connections' | 'app'
 interface UI {
   online: boolean
   toasts: Toast[]

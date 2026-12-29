@@ -101,6 +101,11 @@ button.tag:active { transform: scale(.9) }
 :is(.side, .side-like) .looks .swatches { flex-wrap: wrap; padding: 3px 2px }
 :is(.side, .side-like) .looks .segmented button > span { display: inline-flex; align-items: center; justify-content: center; gap: 7px }
 .hue.accent { background: linear-gradient(to right in oklch longer hue, oklch(var(--al) var(--ac) 0), oklch(var(--al) var(--ac) 360)) }
+.fold { border: 1px solid var(--line); border-radius: 13px } .fold > div { display: grid; gap: 14px; padding: 2px 12px 14px }
+.fold > summary { display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; list-style: none } .fold > summary::-webkit-details-marker { display: none }
+.fold > summary > span { flex: 1; min-width: 0; display: grid } .fold > summary b { font-weight: 600 } .fold > summary small { color: var(--dim); font-size: 13px } .fold > summary svg { transition: rotate .25s } .fold[open] > summary svg { rotate: 180deg }
+.find-setting { display: flex; align-items: center; gap: 8px; color: var(--dim) } .find-setting input { flex: 1; min-width: 0 }
+.sign-out { justify-self: start }
 .categories { display: grid; gap: 8px }
 .categories button { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px; border-radius: 14px; background: var(--raised); border: 1px solid var(--line); text-align: left; transition: border-color .2s, transform .35s var(--spring) }
 .categories button:hover { border-color: var(--accent) }

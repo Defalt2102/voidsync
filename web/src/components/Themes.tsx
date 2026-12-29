@@ -25,7 +25,7 @@ export function Themes() {
             toast(`You’re wearing ${t.name}.`, { label: 'Undo', run: () => wear(before, from) })
           }}>
           <i className="scene" aria-hidden><i /><i /></i><span>{now === t && <Check size={13} />}{t.name}</span></button>))}</div>
-      <small>A theme sets everything below at once. You can still change each part.</small>
+      <small>A theme sets colours, background and blocks at once. You can still change each part.</small>
       <Workshop /></div>
   )
 }

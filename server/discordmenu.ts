@@ -50,7 +50,7 @@ export function discordMenu(db: DB, hub: Hub, line: Line, uploads: Pick<ReturnTy
 
   function whose(d: any) {
     const id = String(d.member?.user?.id ?? d.user?.id), u = linkedUser(db, id)
-    if (!u) throw new HttpError(403, 'VoidSync doesn’t know you yet. Link your Discord account there first: open your profile, then Settings, Connections. This is only for people with an account.')
+    if (!u) throw new HttpError(403, 'VoidSync doesn’t know you yet. Link your Discord account there first: open your profile, then Settings, Useful Settings. This is only for people with an account.')
     if (u.locked) throw new HttpError(403, 'Your VoidSync account is locked.')
     if (u.must_change) throw new HttpError(403, 'Sign in to VoidSync and choose a new password first.')
     if (!hub.welcome(u.id)) throw new HttpError(503, 'VoidSync is closed right now. Try again later.')

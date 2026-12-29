@@ -10,7 +10,7 @@ export default function Article({ view }: { view: Extract<View, { kind: 'article
   const connected = useCompanion(s => !!s.version)
   useEffect(() => {
     if (view.html) return
-    if (!connected) return set({ error: 'Reading articles here takes the VoidSync companion. You can set it up under Connections in your settings.' })
+    if (!connected) return set({ error: 'Reading articles here takes the VoidSync companion. You can set it up under Useful Settings, in your settings.' })
     let here = true
     set({})
     readArticle(view.url).then(article => { if (here) set({ article }) }, e => {

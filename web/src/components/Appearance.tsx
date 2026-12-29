@@ -1,6 +1,6 @@
 /** How VoidSync looks for you: dark or light, the accent colour of everything that hasn't one of its own, and the rest of shared/look.ts. */
 import { useRef, useState, type DragEvent } from 'react'
-import { Check, ImagePlus, Moon, Sun } from 'lucide-react'
+import { Check, ChevronDown, ImagePlus, Moon, Sun } from 'lucide-react'
 import { LOOK, MAX_BLUR, MAX_CLEAR, MAX_DIM, PIC, type Look } from '../../../shared/look.ts'
 import { ACCENT } from '../../../shared/types.ts'
 import { wearPicture } from '../lib/background.ts'
@@ -23,7 +23,6 @@ export function Appearance() {
   return (
     <section className="looks">
       <h3>Appearance</h3>
-      <Themes />
       <div className="field"><span className="label">Theme</span>
         <div ref={box}><Segmented label="Theme" value={theme} options={[['dark', <><Moon size={15} />Dark</>], ['light', <><Sun size={15} />Light</>]]} onChange={t => { if (t !== theme) toggleTheme(box.current!.getBoundingClientRect()) }} /></div></div>
       <div className="field"><span className="label">Accent colour</span>
@@ -33,6 +32,7 @@ export function Appearance() {
         </div>
         <input className="hue accent" type="range" min={0} max={359} value={accent} aria-label="Any accent colour" onChange={e => pick(+e.target.value, 350)} />
         <small>Blocks and groups with a colour of their own keep it.</small></div>
+      <Themes />
       <Rest />
     </section>
   )
@@ -68,19 +68,25 @@ function Rest() {
   /** One step of three or four. Values in between, from another version, light up none. */
   const steps = (label: string, key: 'round' | 'text', options: [number, string][]) => <div className="field"><span className="label">{label}</span><Segmented label={label} value={String(look[key])} options={options.map(([n, l]) => [String(n), l])} onChange={v => set({ [key]: +v })} /></div>
   return <>
-    <Toggle label="Light mode" hint="Uses less memory and power: a plain background, calm animations and empty conveyor belts. Only on this device, and your look is back when you turn it off." on={light} onChange={setLight} />
+    {steps('Text size', 'text', [[0.92, 'Small'], [1, 'Normal'], [1.12, 'Large'], [1.25, 'Larger']])}
+    <details className="fold"><summary><span><b>Background</b><small>{phone ? 'Its colour' : 'Pattern, your own picture, colour'}</small></span><ChevronDown size={17} /></summary><div>
     {!phone && <div className="field"><span className="label">Background</span><Segmented label="Background" value={look.back} options={[['dots', 'Dots'], ['grid', 'Grid'], ['stars', 'Stars'], ['plain', 'Plain']]} onChange={back => set({ back })} />
       <Segmented label="More backgrounds" value={look.back} options={[['nebula', 'Nebula'], ['aurora', 'Aurora'], ['retro', 'Retro'], ['paper', 'Paper']]} onChange={back => set({ back })} />
       <Segmented label="Your own background" value={look.back} options={[['picture', <><ImagePlus size={15} />Your own picture</>]]} onChange={back => set({ back, pic: look.pic ?? PIC })} />
       {look.back === 'picture' && <OwnPicture look={look} set={set} />}</div>}
-    {!phone && <div className="field"><span className="label">Style of the blocks</span><Skins all value={look.skin} onChange={skin => set({ skin: skin ?? 'plain' })} /><small>Any block can have its own, in its settings.</small></div>}
     <div className="field"><span className="pair label">Colour of the background{look.tint && <button type="button" className="link" onClick={() => set({ tint: null })}>Usual violet</button>}</span>
       <input className="hue" type="range" min={0} max={359} value={Math.round(look.tint?.[0] ?? 297)} aria-label="Colour of the background" onChange={e => set({ tint: [+e.target.value, look.tint?.[1] ?? 1] }, 350)} />
       <small>The Palette block can take it from a picture.</small></div>
+    </div></details>
+    <details className="fold"><summary><span><b>Blocks</b><small>{phone ? 'Corners' : 'Style, see-through, corners'}</small></span><ChevronDown size={17} /></summary><div>
+    {!phone && <div className="field"><span className="label">Style of the blocks</span><Skins all value={look.skin} onChange={skin => set({ skin: skin ?? 'plain' })} /><small>Any block can have its own, in its settings.</small></div>}
     {!phone && <label className="field"><span className="pair label">See-through blocks<output>{look.clear ? `${look.clear} %` : 'Off'}</output></span><input type="range" min={0} max={MAX_CLEAR} step={5} value={look.clear} aria-label="See-through blocks" onChange={e => set({ clear: +e.target.value }, 350)} /></label>}
     {steps('Corners', 'round', [[0.3, 'Sharp'], [1, 'Soft'], [1.5, 'Round']])}
-    {steps('Text size', 'text', [[0.92, 'Small'], [1, 'Normal'], [1.12, 'Large'], [1.25, 'Larger']])}
+    </div></details>
+    <details className="fold"><summary><span><b>Speed and motion</b><small>Light mode, calmer animations</small></span><ChevronDown size={17} /></summary><div>
+    <Toggle label="Light mode" hint="Uses less memory and power: a plain background, calm animations and empty conveyor belts. Only on this device, and your look is back when you turn it off." on={light} onChange={setLight} />
     <Toggle label="Calmer animations" hint="Things fade in and out instead of flying and bouncing." on={look.calm} onChange={calm => set({ calm })} />
+    </div></details>
     {before ? <button type="button" className="btn" onClick={() => set(before)}>Undo</button> : !usual && <button type="button" className="btn" onClick={() => { set({ ...LOOK, pic: look.pic }); setBefore(look) }}>Back to the usual look</button>}
   </>
 }

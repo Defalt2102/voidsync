@@ -38,7 +38,7 @@ export const DEEDS: { id: string; name: string; with?: 'block' | 'text' | 'eleme
   { id: 'capture', name: 'Write a note over everything' }, { id: 'bell', name: 'Open the bell' }, { id: 'follows', name: 'Open Following' }, { id: 'friends', name: 'Show friends' }, { id: 'settings', name: 'Open a settings page', with: 'page' },
   { id: 'profile', name: 'Show your full profile' }, { id: 'mode', name: 'Switch between canvas and Application mode' }, { id: 'theme', name: 'Switch between dark and light' }, { id: 'tidy', name: 'Tidy up the board' }, { id: 'fit', name: 'Show the whole board' },
   { id: 'undo', name: 'Undo the last change to the board' }, { id: 'templates', name: 'Open the templates' }, { id: 'source', name: 'Find a picture’s source' }, { id: 'say', name: 'Show a message', with: 'text' }, { id: 'flip', name: 'Show or hide something', with: 'element' }]
-export const PAGES = ['looks', 'connections', 'app', 'notifications', 'privacy', 'account'] as const
+export const PAGES = ['useful', 'looks', 'notifications', 'privacy', 'connections', 'app'] as const
 
 export const MOST = 500
 type Raw = Record<string, any>
@@ -52,7 +52,8 @@ function deed(d: Raw | undefined): Deed | null {
   const known = DEEDS.find(x => x.id === d?.id)
   if (!known) return null
   if (!known.with) return { id: known.id }
-  const w = d!.with
+  // That page's things are among the useful settings now.
+  const w = known.with === 'page' && d!.with === 'account' ? 'useful' : d!.with
   if (known.with === 'element' ? !safeSelector(w) : known.with === 'page' ? !some(w, PAGES) : known.with === 'block' ? !/^[a-z]{2,20}$/.test(w) : !text(w, 200)) return null
   return { id: known.id, with: w }
 }

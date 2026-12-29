@@ -47,7 +47,7 @@ export function Audience() {
       <Segmented<'all' | 'some'> label="Who sees your activity" value={to ? 'some' : 'all'} options={[['all', 'All friends'], ['some', 'Only some circles']]} onChange={v => void shareTo(v === 'all' ? null : list.slice(0, 1).map(c => c.id))} />
       {to && loaded && (list.length ? <><div className="which" role="group" aria-label="Circles that see it">{list.map(c => { const on = to.includes(c.id); return <button key={c.id} type="button" aria-pressed={on} onClick={() => void shareTo(on ? to.filter(x => x !== c.id) : [...to, c.id])}>{c.name}</button> })}</div>
         <small>{seen ? `${count(seen)} can see it. ` : 'Nobody sees it right now. '}Everyone else loses what was there before too.</small></> : <small>Nobody sees it until you make a circle and choose it here.</small>)}
-      {to && !list.length && loaded && <button type="button" className="btn" onClick={() => openProfile('privacy')}>Make a circle</button>}
+      {to && !list.length && loaded && <button type="button" className="btn" onClick={() => openProfile('useful')}>Make a circle</button>}
     </div>
   )
 }

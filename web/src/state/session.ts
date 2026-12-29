@@ -77,7 +77,7 @@ function returned() {
   const picture = result === 'linked' && pictureWaits()
   if (result !== 'linked') wantPicture(false)
   if (outcomes[result]) toast(outcomes[result])
-  openProfile(picture ? null : 'connections')
+  openProfile(picture ? null : 'useful')
 }
 function leave() { disconnect(); useSession.setState({ me: null, ready: true }) }
 whenSignedOut(leave)

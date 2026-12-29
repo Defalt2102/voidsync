@@ -1,0 +1,6 @@
+/* The cards are shadows, as these windows cut off whatever sticks out of them. */
+dialog[data-behind] { --card: color-mix(in srgb, var(--surface) 82%, var(--accent)); --edge: color-mix(in srgb, var(--accent) 45%, var(--line)); translate: 0 -12px; transition: box-shadow .45s var(--spring), translate .45s var(--spring) }
+dialog[data-behind="1"] { box-shadow: 0 19px 0 -11px var(--card), 0 19px 0 -10px var(--edge), 0 30px 80px #000a }
+dialog[data-behind="2"] { box-shadow: 0 19px 0 -11px var(--card), 0 19px 0 -10px var(--edge), 0 38px 0 -21px var(--card), 0 38px 0 -20px var(--edge), 0 30px 80px #000a }
+dialog[data-behind="3"] { box-shadow: 0 19px 0 -11px var(--card), 0 19px 0 -10px var(--edge), 0 38px 0 -21px var(--card), 0 38px 0 -20px var(--edge), 0 57px 0 -31px var(--card), 0 57px 0 -30px var(--edge), 0 30px 80px #000a }
+.in-line { position: fixed; inset: auto; margin: 0; translate: -50% 0; padding: 4px 12px; border: 0; border-radius: 99px; background: #0b0714cc; color: #efe9fb; font-size: 13px; font-weight: 550; pointer-events: none; white-space: nowrap; animation: fade .4s .2s backwards }

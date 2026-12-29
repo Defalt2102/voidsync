@@ -4,6 +4,7 @@ import { ChevronDown, Sparkles, X } from 'lucide-react'
 import { part } from '../lib/fresh.ts'
 import { editionOf, gists, isSmall, newer, parseNotes, unseen, type Part, type Release } from '../lib/notes.ts'
 import { updateMe, useSession } from '../state/session.ts'
+import { useInLine } from '../state/queue.ts'
 import { useUI } from '../state/ui.ts'
 import { IconButton } from './ui.tsx'
 import './whats-new.css'
@@ -44,11 +45,12 @@ export function WhatsNew() {
   const updated = !seen || newer(__VERSION__, seen)
   const due = !!seen && newer(TOUR, seen) && !newer(TOUR, __VERSION__), [toured, setToured] = useState(false), [again, setAgain] = useState(false), tour = (due && !toured && !asked) || again
   const [tried, setTried] = useState(false), [retry, setRetry] = useState(false), debut = !tour && (retry || (!!seen && newer(LOOKS, seen) && !newer(LOOKS, __VERSION__) && !tried && !asked))
-  const open = (updated || asked) && !tour && !debut
+  const wanted = (updated || asked) && !tour && !debut
   const [list, setList] = useState<Release[]>([]), [marks, setMarks] = useState<{ tour?: string; steps?: string; looks?: string }>({})
-  const dialog = useRef<HTMLDialogElement>(null)
+  const dialog = useRef<HTMLDialogElement>(null), mine = useInLine('notes', tour || debut || (wanted && list.length > 0), asked || again || retry), open = mine && wanted
+  useEffect(() => { const d = dialog.current!; if (!open) d.close(); else if (!d.open) d.showModal() }, [open])
   useEffect(() => {
-    if (!open) return dialog.current!.close()
+    if (!wanted) return
     let here = true
     import('../../../CHANGELOG.md?raw').then(m => {
       if (!here) return
@@ -56,17 +58,16 @@ export function WhatsNew() {
       setList(news); setMarks({ tour: editionOf(all, TOUR)?.version, steps: editionOf(all, STEPS)?.version, looks: editionOf(all, LOOKS)?.version })
       // An update without notes counts as read.
       if (updated && !news.length) void updateMe({ seen: __VERSION__ })
-      if (news.length && !dialog.current!.open) dialog.current!.showModal()
     }, () => {})
     return () => { here = false }
-  }, [open, updated, seen, asked, toured])
+  }, [wanted, updated, seen, asked, toured])
   function close() {
     useUI.setState({ notes: false })
     if (updated) void updateMe({ seen: __VERSION__ })
   }
   return (<>
-    {debut && <Suspense fallback={null}><Debut onClose={() => { setTried(true); setRetry(false); close() }} onNotes={() => { setTried(true); setRetry(false); useUI.setState({ notes: true }) }} /></Suspense>}
-    {tour && <Suspense fallback={null}><Showcase onClose={() => { setToured(true); setAgain(false) }} onNotes={() => { setToured(true); setAgain(false); useUI.setState({ notes: true }) }} /></Suspense>}
+    {mine && debut && <Suspense fallback={null}><Debut onClose={() => { setTried(true); setRetry(false); close() }} onNotes={() => { setTried(true); setRetry(false); useUI.setState({ notes: true }) }} /></Suspense>}
+    {mine && tour && <Suspense fallback={null}><Showcase onClose={() => { setToured(true); setAgain(false) }} onNotes={() => { setToured(true); setAgain(false); useUI.setState({ notes: true }) }} /></Suspense>}
     <dialog ref={dialog} className="whats-new" aria-labelledby="whats-new" onCancel={e => { e.preventDefault(); close() }} onClick={e => { if (e.target === e.currentTarget) close() }}>
       <div className="notes">
         <header><h2 id="whats-new">What’s new</h2><IconButton label="Close" onClick={close}><X size={20} /></IconButton></header>

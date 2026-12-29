@@ -1,28 +1,19 @@
 /** "There's a new version, reload": the old number falls into the void, the new one comes out. Reloading pulls the rest in after it. */
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { calm } from '../lib/calm.ts'
 import { newer } from '../lib/notes.ts'
 import { useOverlay } from '../lib/overlay.ts'
+import { useInLine } from '../state/queue.ts'
 import { useRenew, type Renewal } from '../state/renew.ts'
 import { IconButton } from './ui.tsx'
 import './renew.css'
 
 /** How long everything takes to fall in, as in renew.css. */
 const FALL = 850
-const free = () => !document.hidden && !document.fullscreenElement
-/** Nobody should miss it in another tab, or be torn out of a film. */
 export function Renew() {
-  const { now, later } = useRenew(), [ready, setReady] = useState(free)
-  useEffect(() => {
-    if (!now || ready) return
-    const look = () => { if (free()) setReady(true) }
-    look()
-    document.addEventListener('visibilitychange', look); document.addEventListener('fullscreenchange', look)
-    return () => { document.removeEventListener('visibilitychange', look); document.removeEventListener('fullscreenchange', look) }
-  }, [now, ready])
-  useEffect(() => { if (!now) return; setReady(free()) }, [now])
-  return now && !later && ready ? <Popup key={now.at} r={now} /> : null
+  const { now, later } = useRenew(), on = useInLine('renew', !!now && !later, !!now?.preview)
+  return on ? <Popup key={now!.at} r={now!} /> : null
 }
 /** For whoever chose "Later". */
 export function RenewButton() {

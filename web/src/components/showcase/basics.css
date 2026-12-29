@@ -112,3 +112,23 @@
 @keyframes w-reel { from, 10% { translate: 5px } 42%, 60% { translate: -133px } }
 .w-swipe .reel { padding-left: 5px }
 .w-swipe footer > * { margin: 0 !important; flex: none } .w-swipe footer { display: flex !important; align-items: center; justify-content: space-around; padding: 5px !important; color: var(--dim) } .w-swipe .hole { width: 24px; height: 24px }
+
+.w-me > header { position: absolute; inset: 14px 14px auto; display: flex; justify-content: flex-end; align-items: center; gap: 9px } .w-me > header > i { width: 26px; height: 26px; border-radius: 9px; background: var(--raised) }
+.w-me > header .who { width: 32px; height: 32px; animation: w-found 1s 1.5s var(--spring) backwards; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 55%, transparent) }
+@keyframes w-found { from { box-shadow: 0 0 0 0 transparent } 40% { scale: .85 } }
+.w-me aside { position: absolute; right: 14px; top: 58px; width: 190px; display: grid; gap: 10px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; animation: w-slide .6s 1.9s var(--ease) backwards }
+@keyframes w-slide { from { translate: 60px 0; opacity: 0 } }
+.w-me aside p { display: flex; align-items: center; gap: 9px; font-weight: 600 } .w-me aside em { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-style: normal; font-weight: 600 }
+.w-me .hand { right: 6px; top: 36px; animation: w-to-me 1.4s .3s var(--ease) backwards }
+@keyframes w-to-me { from { translate: -260px 150px } }
+.w-edit { display: flex; align-items: center; justify-content: center; gap: 30px }
+:is(.w-edit, .w-dress) .mecard { display: grid; justify-items: center; gap: 8px; width: 170px; padding: 22px 16px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface) }
+.w-edit .face { position: relative; width: 76px; height: 76px } .w-edit .face > * { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; font-size: 30px } .w-edit .face .pic { animation: sc-out .6s 1.6s var(--spring) backwards }
+.w-edit .typed { font-size: 18px; overflow: hidden; white-space: nowrap; width: 4.2ch; animation: w-type .7s .7s steps(4) backwards }
+.w-edit small { display: flex; align-items: center; gap: 6px; color: var(--dim); animation: fade .5s 2.4s backwards } .w-edit small i, .w-edit li .on { width: 9px; height: 9px; border-radius: 50%; background: #45d483 }
+.w-edit li { display: flex; align-items: center; gap: 9px; padding: 8px 12px; margin: 6px 0; border-radius: 10px; background: var(--raised); font-size: 13px; animation: sc-up .4s .4s var(--ease) backwards } .w-edit li:nth-child(2) { animation-delay: 1.3s } .w-edit li:nth-child(3) { animation-delay: 2.8s; background: var(--accent); color: var(--accent-ink) }
+.w-dress { display: grid; place-items: center } .w-dress .mecard { position: relative; width: 220px; padding: 0 16px 22px; overflow: hidden } .w-dress .mecard b { font-size: 18px; animation: w-hue-name 1s 2.4s backwards; color: var(--accent) }
+@keyframes w-hue-name { from { color: var(--ink) } }
+.w-dress .top { justify-self: stretch; height: 84px; margin: 0 -16px; border-radius: 0; animation: w-slide .7s .6s var(--ease) backwards }
+.w-dress .face { position: relative; width: 82px; height: 82px; margin-top: -48px; padding: 6px; border-radius: 50%; background: conic-gradient(var(--accent), #ff7ab8, #ffd166, var(--accent)); animation: w-spin-in .9s 1.6s var(--spring) backwards } .w-dress .face .pic { width: 100%; height: 100%; border-radius: 50%; border: 3px solid var(--surface) }
+@keyframes w-spin-in { from { background: var(--surface); rotate: -180deg } }
