@@ -1,0 +1,61 @@
+/** Asks Windows about the windows of other programs. It only looks: nothing in Discord is changed, read or loaded into. */
+import koffi from 'koffi'
+import { basename } from 'node:path'
+
+const user = koffi.load('user32.dll'), kernel = koffi.load('kernel32.dll'), dwm = koffi.load('dwmapi.dll')
+const FindWindowEx = user.func('intptr __stdcall FindWindowExW(intptr parent, intptr after, void *name, void *title)')
+const GetWindowText = user.func('int __stdcall GetWindowTextW(intptr h, void *text, int size)')
+const GetThread = user.func('uint32 __stdcall GetWindowThreadProcessId(intptr h, void *pid)')
+const IsWindow = user.func('bool __stdcall IsWindow(intptr h)')
+const IsVisible = user.func('bool __stdcall IsWindowVisible(intptr h)')
+const IsIconic = user.func('bool __stdcall IsIconic(intptr h)')
+const GetWindow = user.func('intptr __stdcall GetWindow(intptr h, uint32 which)')
+const SetLong = user.func('intptr __stdcall SetWindowLongPtrW(intptr h, int which, intptr value)')
+const Attribute = dwm.func('int32 __stdcall DwmGetWindowAttribute(intptr h, uint32 which, void *value, uint32 size)')
+const OpenProcess = kernel.func('intptr __stdcall OpenProcess(uint32 access, bool inherit, uint32 pid)')
+const ImageName = kernel.func('bool __stdcall QueryFullProcessImageNameW(intptr p, uint32 flags, void *name, void *size)')
+const CloseHandle = kernel.func('bool __stdcall CloseHandle(intptr h)')
+
+const OWNER = 4, GWLP_HWNDPARENT = -8, FRAME = 9, CLOAKED = 14, LIMITED = 0x1000
+const number = (h, which) => { const b = Buffer.alloc(4); return Attribute(h, which, b, 4) === 0 ? b.readUInt32LE() : 0 }
+
+/** The visible edge of a window in real pixels, without its shadow. */
+export function frame(h) {
+  const b = Buffer.alloc(16)
+  if (Attribute(h, FRAME, b, 16) !== 0) return null
+  const [x, y, right, bottom] = [0, 4, 8, 12].map(i => b.readInt32LE(i))
+  return { x, y, width: right - x, height: bottom - y }
+}
+export const exists = h => IsWindow(h)
+/** On the screen: not minimised, not next to the clock, not on another desktop. */
+export const shown = h => IsVisible(h) && !IsIconic(h) && !number(h, CLOAKED)
+export const ownerOf = h => Number(GetWindow(h, OWNER))
+/** Windows then keeps `h` right above `owner`, and nothing else. */
+export const setOwner = (h, owner) => { SetLong(h, GWLP_HWNDPARENT, owner) }
+
+function program(pid) {
+  const p = OpenProcess(LIMITED, false, pid)
+  if (!p) return ''
+  const name = Buffer.alloc(2048), size = Buffer.alloc(4); size.writeUInt32LE(1024)
+  const ok = ImageName(p, 0, name, size); CloseHandle(p)
+  return ok ? basename(name.toString('utf16le', 0, size.readUInt32LE() * 2)) : ''
+}
+/** The main windows of all other programs. */
+export function list() {
+  const all = []
+  for (let h = 0, n = 0; n < 5000 && (h = Number(FindWindowEx(0, h, null, null))); n++) {
+    if (!IsVisible(h) || ownerOf(h)) continue
+    const text = Buffer.alloc(512), title = text.toString('utf16le', 0, GetWindowText(h, text, 256) * 2)
+    if (!title || number(h, CLOAKED)) continue
+    const b = Buffer.alloc(4); GetThread(h, b)
+    const pid = b.readUInt32LE()
+    if (pid !== process.pid) all.push({ h, title, exe: program(pid), area: IsIconic(h) ? 0 : ((f => (f ? f.width * f.height : 0))(frame(h))) })
+  }
+  return all
+}
+/** The windows that belong to `owner`. */
+export function owned(owner) {
+  const all = []
+  for (let h = 0, n = 0; n < 5000 && (h = Number(FindWindowEx(0, h, null, null))); n++) if (ownerOf(h) === owner) all.push(h)
+  return all
+}

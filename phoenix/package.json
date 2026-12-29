@@ -1,0 +1,29 @@
+{
+  "name": "voidsync-phoenix",
+  "productName": "VoidSync for Phoenix",
+  "version": "0.1.0",
+  "description": "VoidSync's chat inside the window of Discord Phoenix",
+  "author": "VoidSync",
+  "private": true,
+  "type": "module",
+  "main": "src/main.js",
+  "scripts": {
+    "prepare-app": "node scripts/prepare.js",
+    "start": "npm run prepare-app && electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "npm run prepare-app && electron-builder --win --x64 --publish never"
+  },
+  "dependencies": { "koffi": "3.5.1" },
+  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" },
+  "build": {
+    "appId": "voidsync.phoenix",
+    "publish": null,
+    "artifactName": "VoidSync-for-Phoenix-${version}.${ext}",
+    "directories": { "output": "out", "buildResources": "built/art" },
+    "files": ["src/**", "pages/**", "built/**", "package.json"],
+    "electronLanguages": ["en-US", "en-GB", "de"],
+    "win": { "target": ["nsis"], "icon": "built/art/icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "differentialPackage": false },
+    "electronFuses": { "runAsNode": false, "enableCookieEncryption": true, "enableNodeOptionsEnvironmentVariable": false, "enableNodeCliInspectArguments": false }
+  }
+}

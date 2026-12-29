@@ -1,0 +1,41 @@
+# Builds the prototype for Discord Phoenix, installs it on a real Windows and uses it. The installer is only kept with the run: nothing is released.
+# Lives on the branch "phoenix" only.
+name: Phoenix prototype
+on:
+  push:
+    branches: [phoenix]
+permissions:
+  contents: read
+concurrency: { group: phoenix, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults: { run: { shell: bash } }
+    env:
+      SHOTS: ${{ github.workspace }}/shots
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            phoenix/package-lock.json
+      - run: npm ci && npx vite build
+      - run: npm ci && npm run dist
+        working-directory: phoenix
+      - name: Install it and use it
+        working-directory: phoenix
+        run: |
+          setup=$(ls "$PWD"/out/VoidSync-for-Phoenix-*.exe)
+          powershell -Command "Start-Process -Wait -FilePath '$(cygpath -w "$setup")' -ArgumentList '/S'"
+          taskkill //F //IM "VoidSync for Phoenix.exe" || true
+          exe="$(cygpath -u "$LOCALAPPDATA")/Programs/voidsync-phoenix/VoidSync for Phoenix.exe"
+          PHOENIX_EXE=$(cygpath -w "$exe") npm test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures, path: shots, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: VoidSync-for-Phoenix, path: phoenix/out/VoidSync-for-Phoenix-*.exe }
