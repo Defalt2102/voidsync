@@ -1,10 +1,10 @@
-/** Small pictures of the three drawings, made by the drawings themselves. Only the one people look at moves. */
+/** Small pictures of the drawings, made by the drawings themselves. Only the one people look at moves. */
 import { EFFECTS, painter } from './effects.js'
 
-const main = document.querySelector('main'), box = document.querySelector('div'), tiles = {}, STILL = { rift: .56, hole: .56, nova: .575 }
+const main = document.querySelector('main'), box = document.querySelector('div'), tiles = {}, STILL = { rift: .56, hole: .56, nova: .575, stars: .58, dawn: .47, meteor: .56 }
 /** How long it opens, stays, closes and stays, in milliseconds. */
 const OPEN = 2600, STAY = 700, CLOSE = 1300, REST = 500
-let paint = null, W = 0, H = 0, k = 1, page = null, chosen = '', still = false, on = '', since = 0, leaving = false
+let paint = null, W = 0, H = 0, k = 1, fine = 1, page = null, chosen = '', still = false, on = '', since = 0, leaving = false
 
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h })
 /** A chat for the drawings to play with, and a board that's behind it. Nothing of what's really in Discord. */
@@ -28,8 +28,8 @@ const place = () => ({ box: { x: 0, y: 0, width: W / k, height: H / k }, from: {
 function show(kind, t) {
   const g = tiles[kind].querySelector('canvas').getContext('2d')
   if (!tiles[kind].ready) return
-  paint.use(kind); paint.place(place(), k); paint.clear(); paint.draw(t)
-  g.drawImage(page.behind, 0, 0); g.drawImage(paint.canvas, 0, 0)
+  paint.use(kind); paint.place(place(), k * fine); paint.clear(); paint.draw(t)
+  g.drawImage(page.behind, 0, 0); g.drawImage(paint.canvas, 0, 0, W, H)
 }
 let running = 0
 function run() {
@@ -59,7 +59,7 @@ for (const [kind, { name, about }] of Object.entries(EFFECTS)) {
 }
 addEventListener('keydown', e => {
   if (e.key === 'Escape') return program.chosen('')
-  const all = Object.values(tiles), step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
+  const all = Object.values(tiles), step = { ArrowRight: 1, ArrowDown: 3, ArrowLeft: -1, ArrowUp: -3 }[e.key]
   if (step) { e.preventDefault(); all[(Math.max(0, all.indexOf(document.activeElement)) + step + all.length) % all.length].focus() }
 })
 addEventListener('contextmenu', e => e.preventDefault())
@@ -67,14 +67,15 @@ addEventListener('contextmenu', e => e.preventDefault())
 program.onChoose(async o => {
   mark(EFFECTS[o.effect] ? o.effect : 'rift'); still = o.still; document.querySelector('p').hidden = !still
   const first = tiles[chosen].querySelector('canvas'); k = devicePixelRatio; W = Math.round(first.clientWidth * k); H = Math.round(first.clientHeight * k)
-  const sheet = canvas(W, H); paint = painter(sheet); page = scenes()
+  // Lines this thin would break up into dots, so they're drawn larger than they're shown.
+  fine = k < 2 ? 2 : 1; const sheet = canvas(W * fine, H * fine); paint = painter(sheet); page = scenes()
   for (const b of Object.values(tiles)) { const c = b.querySelector('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(page.behind, 0, 0) }
   if (!paint) return
   paint.canvas = sheet
   // The chosen one first, so there's something to see at once.
   for (const kind of Object.keys(tiles).sort((a, b) => (b === chosen) - (a === chosen))) {
     await paint.ready(kind); if (leaving) return
-    paint.use(kind); if (kind === chosen) paint.set({ ...place(), picture: page.picture, width: W, height: H }, k, W / k, H / k)
+    paint.use(kind); if (kind === chosen) paint.set({ ...place(), picture: page.picture, width: W, height: H }, k * fine, W / k, H / k)
     tiles[kind].ready = true; if (kind !== on || still) show(kind, STILL[kind])
   }
   if (!on) tiles[chosen].focus({ focusVisible: false })

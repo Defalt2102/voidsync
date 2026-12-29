@@ -1,4 +1,4 @@
-/** Holds the button until the choice of how VoidSync opens appears, and uses all three. */
+/** Holds the button until the choice of how VoidSync opens appears, and uses all of them. */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -7,8 +7,11 @@ import test from 'node:test'
 import { pause, until } from '../../desktop/test/drive.js'
 import { hands, seen, setUp, shot } from './rift.test.js'
 
+const NAMES = { rift: 'Rift', hole: 'Black hole', nova: 'Supernova', stars: 'Constellation', dawn: 'Sunrise', meteor: 'Meteor shower' }, ORDER = ['hole', 'nova', 'stars', 'dawn', 'meteor', 'rift']
+/** Where each is worth a picture. */
+const AT = { hole: [.5, .78], nova: [.3, .56], stars: [.16, .4, .54, .66], dawn: [.26, .36, .48, .66], meteor: [.16, .4, .6, .7] }
 const windows = process.platform === 'win32', xdo = (...a) => execFileSync('xdotool', a.map(String))
-test('Holding the button', { timeout: 240_000 }, async () => {
+test('Holding the button', { timeout: 330_000 }, async () => {
   const { app, discord, voidsync, button, rift, prof, end } = await setUp()
   const open = async () => (await app.targets()).some(t => t.url.includes('choose.html')), kind = () => JSON.parse(readFileSync(join(prof, 'voidsync.json'), 'utf8')).effect
   /** Presses the left button for that long. */
@@ -36,21 +39,21 @@ test('Holding the button', { timeout: 240_000 }, async () => {
     await button.click('button'); await until('VoidSync', () => seen(voidsync)); await until('at rest', () => button.run(() => document.querySelector('button').ariaPressed === 'true')); await pause(500)
     await button.click('button'); await until('Discord', async () => !await seen(voidsync)); await pause(500)
 
-    for (const [i, name] of ['hole', 'nova', 'rift'].entries()) {
+    for (const [i, name] of ORDER.entries()) {
       await hold(3500, i ? '' : '41-nearly', 2700)
       const choice = await app.page('choose.html'); await until('its pictures', () => choice.run(() => document.activeElement?.dataset.kind))
       assert.equal(await seen(voidsync), false, 'letting go doesn’t open it')
-      assert.deepEqual(await choice.run(() => [...document.querySelectorAll('button')].map(b => b.innerText.split('\n')[0])), ['Rift', 'Black hole', 'Supernova'])
-      assert.equal(await choice.run(() => document.querySelector('[aria-checked=true]').dataset.kind), ['rift', 'hole', 'nova'][i])
-      if (!i) { await until('drawn', () => choice.run(() => { const c = document.querySelector('[data-kind=nova] canvas'), d = c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data; return d[0] + d[1] + d[2] > 200 })); await pause(700); shot('42-choice') }
+      assert.deepEqual(await choice.run(() => [...document.querySelectorAll('button')].map(b => b.innerText.split('\n')[0])), Object.values(NAMES))
+      assert.equal(await choice.run(() => document.querySelector('[aria-checked=true]').dataset.kind), ['rift', ...ORDER][i])
+      if (!i) { await until('drawn', () => choice.run(() => { const c = document.querySelector('[data-kind=meteor] canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; return d.some((_, i) => i % 4 === 0 && d[i] + d[i + 1] + d[i + 2] > 720) })); await pause(700); shot('42-choice') }
       // The keyboard walks through them and Escape leaves everything as it was.
       if (i === 1) { await choice.run(() => { setTimeout(() => dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })), 50) }); await until('gone', async () => !await open()); assert.equal(kind(), 'hole'); await hold(3300); await (await app.page('choose.html')).see('[data-kind=nova]') }
       const now = i === 1 ? await app.page('choose.html') : choice; await until('ready', () => now.run(() => document.activeElement?.dataset.kind))
       await now.click(`[data-kind=${name}]`)
       await until('gone', async () => !await open()); assert.equal(kind(), name)
-      await rift.run(t => { globalThis.at = -1; if (t) globalThis.hold = t; globalThis.kinds = [] }, process.env.SHOTS && i < 2 ? .5 : 0)
+      await rift.run(t => { globalThis.at = -1; if (t) globalThis.hold = t; globalThis.kinds = [] }, process.env.SHOTS && AT[name] ? .5 : 0)
       await button.click('button')
-      if (process.env.SHOTS && i < 2) for (const t of i ? [.3, .5, .56, .62, .72] : [.3, .5, .66, .78, .88]) { await rift.run(t => { globalThis.hold = t }, t); await until(`${t}`, () => rift.run(t => Math.abs(globalThis.at - t) < 1e-6, t)); await pause(windows ? 1500 : 250); shot(`43-${name}-${Math.round(t * 100)}`) }
+      if (process.env.SHOTS && AT[name]) for (const t of AT[name]) { await rift.run(t => { globalThis.hold = t }, t); await until(`${t}`, () => rift.run(t => Math.abs(globalThis.at - t) < 1e-6, t)); await pause(windows ? 1500 : 250); shot(`43-${name}-${Math.round(t * 100)}`) }
       await rift.run(() => { delete globalThis.hold })
       await until('VoidSync', () => seen(voidsync)); await until('played', () => rift.run(() => globalThis.kinds?.length === 1)); assert.deepEqual(await rift.run(() => globalThis.kinds), [name]); await pause(500)
       await button.click('button'); await until('Discord', async () => !await seen(voidsync)); await pause(500); assert.deepEqual(await rift.run(() => globalThis.kinds), [name, name])

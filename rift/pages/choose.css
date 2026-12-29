@@ -1,11 +1,11 @@
-/* The three ways VoidSync opens, beside its button. */
+/* The ways VoidSync opens, beside its button. */
 * { box-sizing: border-box; margin: 0 }
 html, body { height: 100%; overflow: hidden; background: transparent; user-select: none; font: 500 13px/1.4 "gg sans", "Segoe UI", system-ui, sans-serif; color: #ece9f6 }
 main { position: absolute; inset: 0 12px 16px 0; padding: 14px; border: 1px solid #7c5cd680; border-radius: 16px; background: radial-gradient(120% 140% at 0 0, #2a1650, #130b24 55%, #0d0818); box-shadow: 0 6px 14px #0008; transform-origin: 0 24px; animation: come .32s cubic-bezier(.2, .9, .3, 1) }
 @keyframes come { from { opacity: 0; transform: scale(.86) } }
 main.gone { opacity: 0; transform: scale(.94); transition: .16s ease-in }
 h1 { font-size: 14px; font-weight: 700; margin: 0 2px 10px }
-div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px }
+div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 10px }
 button { position: relative; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; outline: 0 }
 canvas { display: block; width: 100%; aspect-ratio: 16 / 10; border-radius: 10px; background: #1a1a1e; box-shadow: 0 0 0 1px #ffffff1a; transition: box-shadow .18s }
 button:hover canvas { box-shadow: 0 0 0 1px #a78bfa99 }

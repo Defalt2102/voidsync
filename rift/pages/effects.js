@@ -1,4 +1,4 @@
-/** The three ways VoidSync opens, each a drawing over a picture of Discord that lies exactly where Discord is. What's behind is the live VoidSync. All go from `t` 0, nothing yet, to 1, all of VoidSync, and backwards to close. */
+/** The ways VoidSync opens, each a drawing over a picture of Discord that lies exactly where Discord is. What's behind is the live VoidSync. All go from `t` 0, nothing yet, to 1, all of VoidSync, and backwards to close. */
 const VERTEX = 'attribute vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }'
 const HEAD = `precision highp float;
 uniform vec2 size, from; uniform vec4 box; uniform float t, unit, fine; uniform sampler2D shot;
@@ -7,6 +7,8 @@ float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32)
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6. - 15.) + 10.); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y) * 2. - 1.; }
 float ease(float x) { x = clamp(x, 0., 1.); return x * x * x * (x * (x * 6. - 15.) + 10.); }
 float smooth01(float a, float b, float x) { return ease((x - a) / (b - a)); }
+// Less towards the border of where VoidSync goes, for what mustn't show it yet.
+float brim(vec2 r) { vec2 m = min(r + (from - box.xy) / unit, (box.xy + box.zw - from) / unit - r); return smoothstep(0., 80., min(m.x, m.y)); }
 // Nothing of it on Discord's column with friends and channels, and only a shine on the rest of what stays.
 vec4 done(vec4 c, vec3 light, float strong) {
   vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y), off = max(max(box.xy - p, p - box.xy - box.zw), 0.) / unit;
@@ -16,7 +18,7 @@ vec4 done(vec4 c, vec3 light, float strong) {
   light = (1. - exp(-light * 1.25)) * 1.1; light = max(light + (hash(gl_FragCoord.xy) - .5) / 255. * step(.004, light), 0.);
   float glow = clamp(max(light.r, max(light.g, light.b)), 0., 1.);
   // A light on what's there, which also shows where nothing is drawn.
-  return vec4(min(c.rgb * (1. - glow * .35) + light, vec3(1.)), max(c.a, glow));
+  return vec4(min(max(c.rgb + (hash(gl_FragCoord.yx + .5) - .5) * .9 / 255. * c.a, 0.) * (1. - glow * .35) + light, vec3(1.)), max(c.a, glow));
 }
 `
 
@@ -134,9 +136,8 @@ void main() {
   gl_FragColor = done(c, light, 1. - .6 * open);
 }`
 
-/** What the other two have in common: a light leaves the button and flies in a bow to the middle, `C`. */
+/** What the black hole and the supernova have in common: a light leaves the button and flies in a bow to the middle, `C`. */
 const FLIGHT = `
-float brim(vec2 r) { vec2 m = min(r + (from - box.xy) / unit, (box.xy + box.zw - from) / unit - r); return smoothstep(0., 80., min(m.x, m.y)); }
 mat2 turn(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 vec2 bow(vec2 C, float x) { vec2 k = vec2(C.x * .3, C.y + length(C) * .34); return 2. * (1. - x) * x * k + x * x * C; }
 vec3 flight(vec2 r, vec2 C, float x) {
@@ -339,7 +340,222 @@ void main() {
   gl_FragColor = done(c, light, .8);
 }`
 
-export const EFFECTS = { rift: { name: 'Rift', about: 'Tears the page open', draw: RIFT }, hole: { name: 'Black hole', about: 'Swallows the page', draw: HOLE }, nova: { name: 'Supernova', about: 'Burns the page away', draw: NOVA } }
+/**
+ * The constellation: stars light up over the page, and what lies between them turns over.
+ *   0 to .34   one star after another, from the button on, and lines from each to the next
+ *   .3 to .92  the pieces between them turn over in a wave. Their backs are VoidSync
+ *   .7 to 1    the stars gleam once more and go out
+ */
+const STARS = `const float L = 168.;
+float len;
+float cross2(vec2 a, vec2 b) { return a.x * b.y - a.y * b.x; }
+// Where a star is. The first one is the button.
+vec2 star(vec2 g) { return (vec2(g.x + g.y * .5, g.y * .866) + (vec2(hash(g + 11.3), hash(g + 47.7)) - .5) * .5 * step(.5, abs(g.x) + abs(g.y))) * L; }
+float lit(vec2 g, vec2 a) { return .02 + .27 * length(a) / len + .05 * hash(g + 5.1) * step(1., length(a)); }
+float out1(vec2 a) { return .66 + .25 * length(a) / len; }
+vec3 sides(vec2 a, vec2 b, vec2 c, vec2 r) { return vec3(cross2(c - b, r - b) / length(c - b), cross2(a - c, r - c) / length(a - c), cross2(b - a, r - a) / length(b - a)); }
+vec3 shine(vec2 g, vec2 a, vec2 r) {
+  float on = lit(g, a), off = out1(a), k = hash(g + 23.9), big = length(a) < 1. ? 1.5 : .55 + .95 * k * k, now = smoothstep(0., .035, t - on) * (1. - smooth01(off, off + .085, t));
+  float flash = exp(-max(t - on, 0.) * 22.) * step(on, t) + .9 * exp(-pow((t - off) / .024, 2.)), twinkle = .8 + .2 * sin(t * 70. + k * 80.);
+  vec2 e = r - a, o = abs(e); float z = length(e), near = smoothstep(104., 40., z), ray = (8. + 15. * flash) * big;
+  vec3 warm = mix(vec3(.55, .76, 1.), vec3(1., .74, .4), step(.6, hash(g + 61.)));
+  float spikes = exp(-o.y * o.y / .7 - o.x / ray) + exp(-o.x * o.x / .7 - o.y / ray);
+  return (vec3(1.) * exp(-z * z / (5.5 * big * (1. + flash))) * 1.5 + warm * (exp(-z / (6. * big + 6. * flash)) * .9 + spikes * (.55 + .7 * flash)) + mix(warm, vec3(.3, .4, 1.), .6) * exp(-z / 30.) * (.2 + .5 * flash)) * now * twinkle * near;
+}
+float turns(vec2 M) { return .3 + .37 * length(M) / len; }
+vec3 line(vec2 ga, vec2 gb, vec2 a, vec2 b, vec2 r, float z) {
+  float ta = lit(ga, a), tb = lit(gb, b), y = clamp(dot(r - a, b - a) / dot(b - a, b - a), 0., 1.); if (tb < ta) y = 1. - y;
+  float x = (t - min(ta, tb)) / (abs(tb - ta) + .05), key = hash(ga + gb + 3.3), off = out1((a + b) * .5), main1 = step(.46, key), when = turns((a + b) * .5);
+  // Some lines make the picture, the others are only a hint. Once the pieces turn, those carry the light.
+  float there = smoothstep(0., .04, x - y) * (1. - .72 * smooth01(when, when + .07, t)) * (1. - smooth01(off - .02, off + .06, t)) * (.09 + .91 * main1), l = length(b - a), front = (y - x) * l;
+  z = abs(z);
+  return (vec3(.84, .92, 1.) * exp(-z * z / .5) * .7 + vec3(.3, .5, 1.) * exp(-z / 4.) * .3) * there + vec3(.8, .9, 1.) * exp(-(z * z + front * front) / 16.) * step(0., x) * step(x, 1.) * (.35 + .65 * main1);
+}
+void main() {
+  vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y), far = box.xy + box.zw, r = (p - from) / unit;
+  bool inside = p.x >= box.x && p.y >= box.y && p.x < far.x && p.y < far.y;
+  if (t >= .998) { gl_FragColor = vec4(0.); return; }
+  len = length(far - from) / unit;
+  // The three stars around this place: from a guess, across the side it's beyond, until it's within.
+  vec2 g = vec2(r.x - r.y * .57735, r.y * 1.1547) / L, f = fract(g); g = floor(g); float way = f.x + f.y > 1. ? 1. : -1.;
+  vec2 ga, gb, gc, a, b, c; vec3 e;
+  for (int i = 0; i < 5; i++) {
+    float far1 = step(0., way);
+    ga = g + far1; gb = g + vec2(1. - far1, far1); gc = g + vec2(far1, 1. - far1); a = star(ga); b = star(gb); c = star(gc); e = sides(a, b, c, r);
+    float low = min(e.x, min(e.y, e.z)); if (low >= 0.) break;
+    if (low == e.y) g += vec2(way, 0.); else if (low == e.z) g += vec2(0., way);
+    way = -way;
+  }
+  // The piece turns away from the button, some a little askew.
+  vec2 M = (a + b + c) / 3.; float k = hash(ga * 3. + gb + gc * 7.), begins = turns(M) + .03 * k, x = clamp((t - begins) / .215, 0., 1.);
+  float angle = 3.14159 * mix(ease(x), x * x * (3. - 2. * x), .5), co = cos(angle), si = sin(angle), askew = atan(M.y, M.x) + (k - .5) * .5;
+  vec2 n = vec2(cos(askew), sin(askew)), ax = vec2(-n.y, n.x), q = (r - M) / (1. - .1 * si);
+  const float D = 420.; float v = dot(q, n), y = v * D / (abs(D * co - v * si) < .01 ? .01 : D * co - v * si), depth = D + y * si;
+  vec2 o = M + ax * dot(q, ax) * depth / D + n * y * (co < 0. ? -1. : 1.);
+  vec3 eo = sides(a, b, c, o); float rim = min(eo.x, min(eo.y, eo.z)) * max(abs(co), .06), tile = x <= 0. || x >= 1. ? 1. : smoothstep(-.7 / unit, .7 / unit, rim) * step(0., depth);
+
+  vec4 here = vec4(0.); vec3 light = vec3(0.); float calm = mix(brim(r), 1., smooth01(.3, .45, t));
+  float dusk = smooth01(0., 1., (t - .05 - .25 * length(r) / len) / .22) * calm;
+  if (inside) {
+    // Behind the pieces there's the night.
+    if (tile < 1.) {
+      vec2 w = r * .9 + vec2(t * 60., 0.); float cloud = noise(w / 140. + 3.) * .6 + noise(w / 52. - t) * .4 * fine;
+      vec3 night = mix(vec3(.012, .016, .05), vec3(.07, .12, .36), clamp(cloud * .8 + .35, 0., 1.));
+      vec2 s = w / 15., si2 = floor(s); float h1 = hash(si2 + 3.); vec2 sp = fract(s) - .5 - (vec2(hash(si2 + 5.), hash(si2 + 9.)) - .5) * .6;
+      here = vec4(night + vec3(.85, .9, 1.) * step(.72, h1) * exp(-dot(sp, sp) * 230.) * (.5 + .5 * sin(t * 50. + h1 * 90.)), 1.);
+    }
+    vec4 piece = vec4(0.);
+    if (co >= 0. && x < 1.) {
+      vec2 uv = (o * unit + from - box.xy) / box.zw; vec4 s = texture2D(shot, clamp(uv, 0., 1.));
+      piece = vec4(s.bgr * (1. - .3 * dusk) * (1. - .55 * si), 1.);
+      // Light runs over it as it turns.
+      piece.rgb += vec3(.42, .56, 1.) * exp(-pow((angle - .75 - y * .007) / .3, 2.)) * .3 * min(si * 3., 1.);
+    } else if (x < 1.) {
+      // Its back is a window: dark at first, then clear.
+      float dark = si * si * .7; piece = vec4(vec3(.03, .045, .13) * dark, dark);
+      light += vec3(.45, .6, 1.) * exp(-pow((angle - 2.3 + y * .007) / .3, 2.)) * .26 * min(si * 3., 1.) * tile;
+    }
+    here = mix(here, piece, tile);
+    light += (vec3(.88, .94, 1.) * exp(-rim * rim / .6) * .8 + vec3(.32, .5, 1.) * exp(-max(rim, 0.) / 5.) * .32) * smoothstep(-1.6, -.4, rim) * sqrt(si) * step(.001, x) * step(x, .999);
+  }
+  light += line(gb, gc, b, c, r, e.x) + line(gc, ga, c, a, r, e.y) + line(ga, gb, a, b, r, e.z) + shine(ga, a, r) + shine(gb, b, r) + shine(gc, c, r);
+  // The button lights the first one.
+  float dist0 = length(r); light += (vec3(.9, .95, 1.) * exp(-dist0 * dist0 / 50.) + vec3(.4, .55, 1.) * exp(-dist0 / 34.) * .8) * smoothstep(0., .025, t) * (1. - smooth01(.05, .24, t));
+  gl_FragColor = done(here, light, .7);
+}`
+
+/**
+ * The sunrise: the page is a planet, seen from orbit, and sets.
+ *   0 to .3    night falls on it, and its edge begins to glow
+ *   .24 to .45 the sun comes over the edge
+ *   .37 to .97 the planet sinks away, and VoidSync is in the sky above it
+ *   .7 to 1    the sun fades into it
+ */
+const DAWN = `void main() {
+  vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y), far = box.xy + box.zw, way = far - from, r = (p - from) / unit;
+  bool inside = p.x >= box.x && p.y >= box.y && p.x < far.x && p.y < far.y;
+  if (t >= .998) { gl_FragColor = vec4(0.); return; }
+  float len = length(way) / unit; vec2 d = normalize(way), n = vec2(-d.y, d.x), at = vec2(dot(r, d), dot(r, n));
+  // Its edge goes slowly until the sun is up, and then gives way.
+  float slow = -34. + len * (.27 * smooth01(.02, .52, t)), x = clamp((t - .37) / .6, 0., 1.), go = mix(x * x * x, ease(x), .55), edge = slow + (len * .73 + 190.) * go;
+  float big = len * 1.25, side1 = len * .04; vec2 core = vec2(edge + big, side1), away = at - core; float full = length(away), h = full - big; away /= full;
+  vec2 up = d * away.x + n * away.y;
+  vec2 sun = vec2(slow + 20. - 62. * smooth01(.22, .5, t) - 26. * smooth01(.45, 1., t), side1), es = at - sun; float z = length(es);
+  float rise = smooth01(.2, .4, t), fade = 1. - smooth01(.62, .95, t), shining = rise * fade, gleam = smooth01(.27, .35, t) * (1. - smooth01(.36, .56, t));
+  float alive = smoothstep(0., .1, t) * (1. - smooth01(.86, .99, t)), calm = mix(brim(r), 1., smooth01(.26, .42, t)), along = exp(-abs(at.y - side1) / (150. + 260. * rise));
+
+  vec4 c = vec4(0.); vec3 light = vec3(0.); float deep = max(-h, 0.), high = max(h, 0.);
+  if (inside) {
+    // It's a globe: what's near its edge bends away, and lies in the night.
+    vec2 uv = (p - box.xy + up * unit * (24. * exp(-deep / 34.) + 7. * exp(-deep / 150.)) * smooth01(.0, .2, t)) / box.zw, apart = up * unit * 2.4 * exp(-deep / 26.) * alive / box.zw;
+    vec3 page = vec3(texture2D(shot, clamp(uv + apart, 0., 1.)).b, texture2D(shot, clamp(uv, 0., 1.)).g, texture2D(shot, clamp(uv - apart, 0., 1.)).r);
+    float night = smooth01(.0, .32, t) * calm, dawn = shining * exp(-max(z - 30., 0.) / 210.) * exp(-deep / 120.);
+    vec3 day = page * mix(vec3(1.), vec3(.36, .42, .66), night) * (1. - .45 * night * exp(-deep / 60.) * (1. - dawn));
+    day += page * vec3(1.7, 1.05, .55) * dawn + vec3(.34, .17, .07) * dawn * .8;
+    // Air lies over it, thicker towards the edge, with clouds that catch the light.
+    vec2 cl = vec2(at.y * .9, deep * 3.4 + 40. * noise(vec2(at.y / 90., 2.))); float cloud = noise(cl / 58. + vec2(t * 2., 0.)) * .6 + noise(cl / 21. + vec2(t * 3., 4.)) * .4 * fine;
+    day += (vec3(.1, .28, .85) * exp(-deep / 26.) * .55 + mix(vec3(.2, .36, .8), vec3(1., .6, .32), dawn) * smoothstep(.05, .6, cloud) * exp(-deep / 38.) * (.2 + .7 * dawn)) * alive * (.35 + .65 * along) * calm;
+    float cover = 1. - smoothstep(-.75 / unit, .75 / unit, h);
+    // The sky above: night, with stars, that opens onto VoidSync.
+    float veil = mix(1., exp(-high / mix(46., 230., x)), smooth01(.1, .5, t)) * (1. - smooth01(.66, .97, t));
+    vec2 w = r + vec2(t * 26., 0.), g = w / 16., gi = floor(g); float k = hash(gi + 3.); vec2 gp = fract(g) - .5 - (vec2(hash(gi + 5.), hash(gi + 9.)) - .5) * .6;
+    vec3 sky = mix(vec3(.012, .018, .06), vec3(.05, .13, .42), exp(-high / 90.)) + vec3(.07, .05, .2) * max(noise(w / 120.) + .2, 0.) + vec3(.9, .94, 1.) * step(.76, k) * exp(-dot(gp, gp) * 250.) * (.55 + .45 * sin(t * 40. + k * 90.)) * (1. - exp(-high / 60.));
+    c = mix(vec4(sky, 1.) * veil, vec4(day, 1.), cover);
+  }
+  // The air at its edge: a hair of light, gold near the sun, then turquoise and blue in layers.
+  float ragged = 1. + .16 * noise(vec2(at.y / 70., t * 5.)), a = high / ragged, air = alive * calm * step(0., h);
+  vec3 low = mix(vec3(.45, .82, 1.), vec3(1., .74, .42), along * rise);
+  vec3 glow = (mix(vec3(.75, .93, 1.), vec3(1., .95, .84), along * rise) * exp(-a / 1.7) * 1.1 + low * exp(-a / 6.5) * .72 + vec3(.12, .46, 1.) * exp(-pow((a - 9.) / 9., 2.)) * .4 + vec3(.1, .3, 1.) * exp(-a / 27.) * .5 + vec3(.12, .14, .72) * exp(-a / 90.) * .3);
+  light += glow * air * (.16 + .84 * along) * (.75 + .5 * gleam) + mix(vec3(.4, .75, 1.), vec3(1., .8, .5), along * rise) * exp(-deep / 1.5) * step(h, 0.) * alive * calm * (.12 + .7 * along);
+
+  // The sun. The planet hides it, but not its glow.
+  float seen = smoothstep(-2., 2., h), over = mix(exp(-deep / 26.), 1., seen), ang = atan(es.y, es.x), S = 15. * smoothstep(0., .7, shining) + .1;
+  float rays = pow(clamp(noise(vec2(ang * 5.1, 3. + t * 2.)) * .5 + noise(vec2(ang * 13., 8. - t * 3.)) * .32 + noise(vec2(ang * 31., t * 4.)) * .18 + .5, 0., 1.), 2.6) * smoothstep(3.14159, 2.7, abs(ang));
+  light += (vec3(1., .98, .92) * (1. - smoothstep(S - 2., S + 2., z)) * 2.6 + vec3(1., .9, .68) * exp(-max(z - S, 0.) / 7.) * 1.1) * seen * shining;
+  light += (vec3(1., .74, .4) * exp(-z / 34.) * .85 + vec3(1., .5, .26) * exp(-z / 95.) * .34 + vec3(.5, .3, .8) * exp(-z / 260.) * .16 + vec3(1., .8, .52) * rays * exp(-z / (74. + 60. * gleam)) * .8) * over * shining * calm;
+  // As it breaks through, light runs along the edge.
+  float bar = abs(h) / 1.6; light += (vec3(1., .96, .88) * exp(-bar * bar) + vec3(1., .72, .42) * exp(-abs(h) / 8.) * .5) * exp(-abs(at.y - side1) / (60. + 300. * gleam)) * gleam * 1.5 * calm;
+  light += (vec3(1., .97, .9) * exp(-z * z / 700.) * 1.4 + vec3(1., .7, .4) * exp(-z / 130.) * .4) * gleam * mix(.4, 1., seen);
+  // A lens sees it, too.
+  if (fine > 0. && inside) {
+    vec2 mid = vec2(len * .5, 0.) - sun; float flare = shining * smoothstep(.0, 30., edge - sun.x) * .8;
+    for (int i = 0; i < 4; i++) {
+      float k = float(i), q = length(es - mid * (.42 + k * .33 + k * k * .06)), R = 10. + 15. * hash1(k + 4.) + k * 7.;
+      light += mix(vec3(.3, .75, .9), vec3(.95, .45, .5), hash1(k + 2.)) * ((1. - smoothstep(R * .55, R, q)) * .045 + exp(-pow((q - R * .84) / (R * .13), 2.)) * .03) * flare;
+    }
+  }
+  float dist0 = length(r); light += (vec3(1., .95, .86) * exp(-dist0 * dist0 / 60.) + vec3(.4, .6, 1.) * exp(-dist0 / 30.) * .8) * smoothstep(0., .03, t) * (1. - smooth01(.05, .24, t));
+  gl_FragColor = done(c, light, .75);
+}`
+
+/**
+ * The meteor shower: each one burns a trail through the page.
+ *   0 to .44   a big one leaves the button and crosses the page
+ *   .15 to .82 the others follow, more and more of them
+ *   .47 to .98 their trails grow into each other, and VoidSync is behind them
+ */
+const METEOR = `const float W = 60.;
+void main() {
+  vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y), far = box.xy + box.zw, way = far - from, r = (p - from) / unit;
+  bool inside = p.x >= box.x && p.y >= box.y && p.x < far.x && p.y < far.y;
+  if (t >= .998) { gl_FragColor = vec4(0.); return; }
+  float len = length(way) / unit; vec2 d = normalize(way + vec2(0., way.x * .1)), n = vec2(-d.y, d.x); float s = dot(r, d), v = dot(r, n), lane0 = floor(v / W + .5);
+  vec3 light = vec3(0.), lamp = vec3(0.); vec3 burns = vec3(0.); float h = 1e3, side = 1., since = 0., opened = 0., heat = 0.;
+  for (int i = -2; i <= 2; i++) {
+    float lane = lane0 + float(i), first = step(abs(lane), .5), k = mix(hash1(lane + 40.), .5, first), k2 = hash1(lane + 71.), k3 = hash1(lane + 95.), z = mix(.42 + .75 * k3 * k3, 1.5, first);
+    float a = v - (lane + (k - .5) * .6) * W, starts = mix(.15 + .37 * k2, .03, first), takes = mix(.2 + .1 * k3, .4, first), begin = mix(-150., 0., first), span = len + 190. - begin;
+    float head = begin + span * (t - starts) / takes, behind = head - s, age = behind / span * takes;
+    // How wide its trail is: a slit at first, and later it burns on to both sides.
+    float open = smooth01(0., 1., (t - .47 - .11 * clamp(s / len, 0., 1.) - .05 * k3) / .35) * smoothstep(0., .05, age), ripple = behind > 0. ? 1. + .3 * noise(vec2(s / 150. + lane * 9., sign(a) * 4.)) + .1 * noise(vec2(s / 41. - t * 9., sign(a) * 7. + lane)) : 1.;
+    float w = behind > 0. ? z * 4.4 * sqrt(min(behind / (30. * z), 1.)) * mix(1., .55, smoothstep(.02, .2, age)) * ripple + open * (W * 1.62 + 30. * (ripple - 1.) * (1. - open)) + 3. * smoothstep(.03, .2, age) * ripple : 0.;
+    float h1 = behind > 0. ? abs(a) - w : length(vec2(a, behind));     // Most are ice, a few are gold.
+    vec3 tint = mix(mix(vec3(.26, .62, 1.), vec3(.25, .95, .86), k), vec3(1., .62, .26), step(.76, k2) * (1. - first)), pale = mix(tint, vec3(1.), .72);
+    float near = smoothstep(134., 50., abs(a));
+    if (h1 < h) { h = h1; side = sign(a); since = age; opened = open; burns = tint; heat = behind > 0. ? near * (exp(-age * 7.) * .7 + .9 * sin(3.14159 * open)) * smoothstep(0., .02, age) : 0.; }
+    float flies = smoothstep(0., .03, t - starts) * near, tail = max(behind, 0.), e = length(vec2(a, behind * (behind > 0. ? .42 : 1.)));
+    light += (vec3(1.) * exp(-e * e / (11. * z * z)) * 1.7 + pale * exp(-e / (5.5 * z)) * 1.1 + tint * exp(-e / (21. * z)) * .5 + tint * exp(-length(vec2(a, behind)) / 74.) * .2 * z) * flies;
+    lamp += mix(tint, vec3(1.), .3) * exp(-length(vec2(a, behind * .7)) / 58.) * z * flies;
+    // What's too far away to be seen isn't worked out.
+    if (behind > 0. && abs(a) < 58. * z) {
+      // The tail: white in the middle, then its colour, in threads.
+      float thread = .72 + .28 * noise(vec2(s / 90. - t * 40., a / (2. * z) + lane * 5.)), thin = z * (1.2 + 2.6 * exp(-tail / 60.));
+      light += (vec3(1.) * exp(-a * a / (thin * thin)) * exp(-tail / (120. * z)) * 1.1 + pale * exp(-abs(a) / (2.4 * z)) * exp(-tail / (210. * z)) * .8 + tint * exp(-abs(a) / (9. * z)) * exp(-tail / (330. * z)) * .5) * thread * near;
+      // Sparks come off it and drift apart.
+      if (fine > 0. && age < .3 && abs(a) < z * (5. + 210. * age) + 12.) for (int j = 0; j < 2; j++) {
+        float c = 17. + 12. * float(j), u = (s + age * 260. * (.3 + float(j))) / c, cell = floor(u), q = hash1(cell + lane * 17. + float(j) * 53.), q2 = hash1(cell + lane * 29. + 7.);
+        vec2 o = vec2((fract(u) - .5 - (q2 - .5) * .5) * c, a - (q - .5) * 2. * z * (5. + 210. * age)); float o2 = dot(o, o);
+        light += (vec3(1.) * exp(-o2 / 1.1) + tint * exp(-sqrt(o2) / 2.6) * .55) * step(.3, q2) * exp(-age * (9. + 9. * q2)) * smoothstep(0., .012, age) * (.55 + .45 * sin(t * 160. + q * 90.)) * near;
+      }
+    }
+  }
+  // The edges glow while they burn.
+  float b = abs(h); light += (mix(burns, vec3(1.), .72) * exp(-b * b / 1.1) * .8 + burns * exp(-b / 5.) * .55 + burns * exp(-b / 26.) * .2) * heat;
+  vec4 c = vec4(0.);
+  if (inside) {
+    float o = max(h, 0.), hot = exp(-since * 6.) * .6 + sin(3.14159 * opened);
+    vec2 move = n * side * exp(-o / 13.) * 7. * hot * step(0., since) * unit, uv = (p - box.xy - move) / box.zw, apart = move * .16 / box.zw;
+    vec3 page = vec3(texture2D(shot, clamp(uv + apart, 0., 1.)).b, texture2D(shot, clamp(uv, 0., 1.)).g, texture2D(shot, clamp(uv - apart, 0., 1.)).r);
+    // They light it as they pass, and it chars where they burn it.
+    lamp *= mix(brim(r), 1., smooth01(.4, .6, t)); page = page * (1. - .28 * smooth01(.04, .3, t) * mix(brim(r), 1., smooth01(.2, .4, t))) * (1. + lamp * 1.1) + lamp * .07;
+    page *= 1. - .6 * exp(-o / 9.) * min(hot, 1.) * step(0., since);
+    float hole = 1. - smoothstep(-.75 / unit, .75 / unit, h), deep = max(-h, 0.); c = vec4(page, 1.) * (1. - hole);
+    // In the trails there's the night they come from, and its stars are lines, too.
+    if (hole > 0.) {
+      float veil = mix(1., exp(-deep / 26.), smooth01(.15, .8, opened)) * (1. - smooth01(.66, .97, t));
+      vec2 w = vec2(s - t * 700., v), g = w / vec2(74., 7.), gi = floor(g); float k = hash(gi + 3.); vec2 gp = fract(g) - .5;
+      float cloud = noise(vec2(s / 190. - t * 3., v / 50.)) * .6 + noise(vec2(s / 70. - t * 6., v / 19.)) * .4 * fine;
+      vec3 night = mix(vec3(.01, .02, .055), vec3(.03, .17, .36), clamp(cloud * .8 + .35, 0., 1.)) + vec3(.7, .9, 1.) * step(.8, k) * exp(-gp.y * gp.y * 60. - gp.x * gp.x * 16.) * .55;
+      c += vec4(night, 1.) * veil * hole;
+    }
+  }
+  float dist0 = length(r); light += (vec3(.94, .98, 1.) * exp(-dist0 * dist0 / 70.) + vec3(.3, .65, 1.) * exp(-dist0 / 28.)) * smoothstep(0., .02, t) * (1. - smooth01(.06, .24, t));
+  gl_FragColor = done(c, light * (1. - smooth01(.9, .995, t)), 1.);
+}`
+
+export const EFFECTS = {
+  rift: { name: 'Rift', about: 'Tears the page open', draw: RIFT }, hole: { name: 'Black hole', about: 'Swallows the page', draw: HOLE }, nova: { name: 'Supernova', about: 'Burns the page away', draw: NOVA },
+  stars: { name: 'Constellation', about: 'Turns it over between the stars', draw: STARS }, dawn: { name: 'Sunrise', about: 'Lets the page set like a planet', draw: DAWN }, meteor: { name: 'Meteor shower', about: 'Burns trails through the page', draw: METEOR },
+}
 
 /** Draws them on a canvas. `use` says which one, and is slow the first time: graphics cards prepare a drawing then. */
 export function painter(canvas) {

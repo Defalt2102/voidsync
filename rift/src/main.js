@@ -286,13 +286,13 @@ async function press(side) {
 let choice = null
 function choose() {
   if (alive(choice)) return unchoose()
-  const v = choice = own('choose'), b = button.getBounds(), { width, height } = w.getContentBounds(), wide = Math.min(668, width - b.width - 12), high = Math.min(Math.round((wide - 60) / 3 * .625 + (still() ? 146 : 122)), height)
+  const v = choice = own('choose'), b = button.getBounds(), { width, height } = w.getContentBounds(), wide = Math.min(668, width - b.width - 12), rows = Math.ceil(Object.keys(EFFECTS).length / 3), high = Math.min(Math.round(rows * ((wide - 60) / 3 * .625 + 59) + (still() ? 87 : 63)), height)
   const y = strip ? b.y + 8 : b.y
   v.setBounds({ x: b.x + b.width + 4, y: Math.max(0, Math.min(y, height - high)), width: wide, height: high }); w.contentView.addChildView(v)
   v.webContents.once('did-finish-load', () => { if (!alive(v)) return; v.webContents.send('choose', { effect: config().effect, still: still() }); v.webContents.focus(); v.webContents.on('blur', () => unchoose(v)) })
 }
 function unchoose(v = choice) { if (choice === v) choice = null; if (!alive(v)) return; w?.contentView.removeChildView(v); v.webContents.close() }
-const EFFECTS = { rift: 'Rift', hole: 'Black hole', nova: 'Supernova' }
+const EFFECTS = { rift: 'Rift', hole: 'Black hole', nova: 'Supernova', stars: 'Constellation', dawn: 'Sunrise', meteor: 'Meteor shower' }
 function take(effect) { if (!EFFECTS[effect]) return; change({ effect }); if (alive(rift)) rift.webContents.send('effect', effect); drawMenu() }
 const turning = () => ({ label: 'VoidSync on the right side', type: 'checkbox', checked: turned, click: () => rotate() })
 function tell() {

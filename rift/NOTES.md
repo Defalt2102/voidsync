@@ -1,3 +1,2 @@
-- Hold the VoidSync button for three seconds: a circle fills up, and you can choose how VoidSync opens
-- Two new ways besides the rift: a black hole that swallows the page, and a supernova that burns it away
-- The choice is also in the menu next to the clock
+- Three more ways VoidSync can open: a constellation that turns the page over piece by piece, a sunrise seen from orbit, and a meteor shower
+- Hold the VoidSync button for three seconds to choose one
