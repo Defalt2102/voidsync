@@ -11,7 +11,7 @@ A prototype on the branch `shared`: Discord's web version and VoidSync in one wi
 - The window for a note has a session of its own (`win.on.note`): a page that shares its process with solid ones turns solid and white. `REST=1 node --test test/note.test.js` looks for it on Windows
 - Music and watchrooms: `floatOut` and `floatIn` in `src/main.js` move their blocks into the desktop program's small windows (`openWidget`) and back. `desktop/src/page.js` says which blocks (`pop`, `tuned`), `src/tear.js` draws the edge once per size, `src/frame.js` has the look. `REST=1 node --test test/float.test.js` checks it
 - Where Discord's column ends: `SIDE_CSS` puts three tiny spots there that `findEnd` reads; without them `findSide` looks for the faint edge.
-- `turned` (tray menu, or a right click on the button): VoidSync is a column on the right with 40 % of the width, and Discord gets narrower while it's open.
+- `turned` (a right click on the button, `press` in `src/main.js`, or the tray menu): VoidSync is a column on the right with 40 % of the width, and Discord gets narrower while it's open.
 - Updates: `watchUpdates` in `src/main.js`, the rest is `desktop/src/update.js` with `of: 'rift'`. A new version in `package.json` is released as `rift-v<version>` with `NOTES.md` once the workflow's tests pass; the server (`server/desktop.ts`) hands it out. It's never put in place while Rift runs, because of calls. `test/passing-on.js` tries it on Windows.
 - Everything else comes from `desktop/`, copied by `scripts/prepare.js`. In `desktop/src/windows.js` this branch adds `on.link` and `adopt`.
 

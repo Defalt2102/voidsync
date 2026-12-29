@@ -205,7 +205,6 @@ function openWindow() {
   for (const v of [discord, edge, drop, button, rift, bar]) w.contentView.addChildView(v)
   for (const v of [edge, drop, rift]) v.setVisible(false)
   button.webContents.on('did-finish-load', tell)
-  button.webContents.on('context-menu', () => Menu.buildFromTemplate([turning()]).popup())
   bar.webContents.on('did-finish-load', arrange)
   edge.webContents.on('did-finish-load', stir)
   for (const what of ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) w.on(what, arrange)
@@ -258,6 +257,13 @@ function arrange() {
 let shrunk = false
 /** From the upper part to a column on the right and back. */
 function rotate(to = !turned) { turned = to; change({ turned }); shrunk = turned && open; if (w) { arrange(); stir() } drawMenu() }
+/** The button: opens it that way, turns it if it's open the other way, or closes it. */
+async function press(side) {
+  if (moving) await moving
+  if (open && turned === side) return toggle(false)
+  if (turned !== side) rotate(side)
+  if (!open) return toggle(true)
+}
 const turning = () => ({ label: 'VoidSync on the right side', type: 'checkbox', checked: turned, click: () => rotate() })
 function tell() {
   if (!alive(button)) return
@@ -559,7 +565,7 @@ function messages() {
   ipcMain.on('carry', home((_e, on) => carry(on === true)))
 
   const from = (v, f) => (e, ...a) => { if (alive(v()) && e.sender === v().webContents) f(...a) }
-  ipcMain.on('toggle', from(() => button, () => void toggle()))
+  ipcMain.on('toggle', from(() => button, side => void press(side === true)))
   // The mouse is on its way to the button: the page can begin to load.
   ipcMain.on('near', from(() => button, () => { if (w && config().home && !alive(voidsync) && !floats.all.size) { void makeVoidSync(); letGo(Math.max(REST, 20_000)) } }))
   ipcMain.on('rift', from(() => rift, (what, took) => { trace(what); answer?.(what, took) }))

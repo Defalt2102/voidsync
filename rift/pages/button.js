@@ -1,5 +1,8 @@
 const button = document.querySelector('button'), count = document.querySelector('b'), { style, classList } = document.body
-button.addEventListener('click', () => program.toggle())
+// Left: above Discord. Right: on its right side.
+button.addEventListener('click', () => program.toggle(false))
+button.addEventListener('pointerdown', e => { if (e.button === 2) program.toggle(true) })
+addEventListener('contextmenu', e => e.preventDefault())
 // Not when the mouse only passes by.
 let near = 0
 button.addEventListener('pointerenter', () => { near = setTimeout(() => program.near(), 120) }); button.addEventListener('pointerleave', () => clearTimeout(near))

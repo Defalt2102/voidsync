@@ -54,9 +54,9 @@ export { HOME }
 test('Discord and VoidSync in one window', { timeout: 300_000, skip: !!process.env.REST }, async () => {
   const { app, discord, voidsync, button, rift, drop, prof, again, end } = await setUp()
   /** Presses the button. For pictures, the rift stands still on the way. */
-  const riftAt = async (name, stops) => {
+  const riftAt = async (name, stops, press = () => button.click('button')) => {
     if (process.env.STOPS) await rift.run(t => { globalThis.at = -1; globalThis.hold = t }, stops[0])
-    await button.click('button')
+    await press()
     if (process.env.STOPS) for (const t of stops) { await rift.run(t => { globalThis.hold = t }, t); await until(`${t}`, () => rift.run(t => Math.abs(globalThis.at - t) < 1e-6, t)); await pause(windows ? 1500 : 200); shot(`${name}-${String(Math.round(t * 100)).padStart(2, '0')}`) }
     await rift.run(() => { delete globalThis.hold })
   }
@@ -191,10 +191,23 @@ test('Discord and VoidSync in one window', { timeout: 300_000, skip: !!process.e
 
     // On its side: a column on the right, and Discord gets narrower instead of being covered.
     await voidsync.run(() => { delete document.documentElement.dataset.calm }); await pause(200)
+    const right = () => button.run(() => { document.querySelector('button').dispatchEvent(new PointerEvent('pointerdown', { button: 2, bubbles: true })) })
     const wide = () => Promise.all([discord, voidsync].map(p => p.run(() => innerWidth))), [all] = await wide()
     assert.ok(await seen(voidsync)); again(['--turn']); await until('a column', async () => { const [d, v] = await wide(); return Math.abs(v / all - .4) < .01 && Math.abs(d + v - all) <= 1 }); await pause(900); shot('10-turned')
-    await button.click('button'); await until('Discord has all of it again', async () => (await wide())[0] === all && !await seen(voidsync))
-    await riftAt('10-turned', [.2, .5]); await until('both', async () => await seen(voidsync) && (await wide())[0] < all); again(['--turn']); await until('above again', async () => (await wide())[0] === all)
+    await right(); await until('Discord has all of it again', async () => (await wide())[0] === all && !await seen(voidsync))
+    await riftAt('10-turned', [.2, .5], right); await until('both', async () => await seen(voidsync) && (await wide())[0] < all); again(['--turn']); await until('above again', async () => (await wide())[0] === all)
+
+    // The right mouse button opens it on the side at once, the left one above. The other one turns it, the same one closes it.
+    const side = async () => (await wide())[0] < all
+    if (await seen(voidsync)) { await button.click('button'); await until('closed', async () => !await pressed(button) && !await seen(voidsync)) }
+    if (process.platform === 'win32') {
+      // With a real mouse, wherever Windows has the window.
+      const [x, y] = await button.run(() => { const r = document.querySelector('button').getBoundingClientRect(); return [(screenX + r.x + r.width / 2) * devicePixelRatio, (screenY + r.y + r.height / 2) * devicePixelRatio] })
+      execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(here, 'test', 'right.ps1'), ...[x, y].map(n => String(Math.round(n)))])
+    } else await right()
+    await until('on the side', async () => await seen(voidsync) && await side()); await pause(700); await button.click('button'); await until('turned to above', async () => await seen(voidsync) && !await side())
+    await right(); await until('turned to the side', side); await right(); await until('closed again', async () => !await seen(voidsync) && !await side())
+    await button.click('button'); await until('above', async () => await seen(voidsync) && !await side())
 
     // Discord changed, and the CSS doesn't fit anymore: the button stands beside a Discord that works as always.
     assert.ok((await packets()) > later)
