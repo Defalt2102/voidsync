@@ -14,8 +14,8 @@ import { findServer } from '../built/desktop/src/find.js'
 import { fetchWith } from '../built/desktop/src/net.js'
 import * as win from '../built/desktop/src/windows.js'
 import { dropOn, fromDiscord, toFile } from './carry.js'
-import { CSS, findIcon, findSide, ICON } from './discord.js'
-import { layout, LIST, SIDE, SPLIT } from './layout.js'
+import { BAR_CSS, BUTTONS, CSS, findIcon, findMark, findSide, ICON, MARK_CSS } from './discord.js'
+import { BAR, layout, LIST, SIDE, SPLIT } from './layout.js'
 
 const here = join(import.meta.dirname, '..'), shared = join(here, 'built', 'desktop'), KEY = 'Ctrl+Alt+P'
 app.setName('VoidSync Rift')
@@ -43,9 +43,11 @@ app.on('second-instance', (_e, argv) => (!config().home ? win.openSetup() : argv
 app.on('before-quit', () => { leaving = true; win.quitting() })
 app.on('window-all-closed', () => { if (!config().home) app.quit() })
 
-let w = null, discord = null, voidsync = null, button = null, edge = null, drop = null, rift = null, tray = null, helper = null, leaving = false
+let w = null, discord = null, voidsync = null, button = null, edge = null, drop = null, rift = null, bar = null, tray = null, helper = null, leaving = false
 let open = false, moving = null, wish = null, strip = true, icon = null, seen = false, since = 0, unread = 0, calm = config().notes.calm, split = config().split ?? SPLIT, side = 0
-const alive = v => v && !v.webContents.isDestroyed()
+/** Discord's own bar on top, once there's room in it for the window's buttons. `mark` is taken away again when it was seen. */
+let top = null, mark = ''
+const alive = v => !!v?.webContents && !v.webContents.isDestroyed()
 
 function start() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'VoidSync Rift', submenu: [
@@ -131,17 +133,19 @@ const own = name => {
 }
 function openWindow() {
   if (w) return
-  w = new BaseWindow({ ...win.place('rift', 1440, 900), minWidth: 640, minHeight: 480, title: 'VoidSync Rift', icon: win.art('icon.png'), backgroundColor: '#1e1f22', show: false, autoHideMenuBar: true })
+  w = new BaseWindow({ ...win.place('rift', 1440, 900), minWidth: 640, minHeight: 480, title: 'VoidSync Rift', titleBarStyle: 'hidden', icon: win.art('icon.png'), backgroundColor: '#1e1f22', show: false, autoHideMenuBar: true })
   w.setMenuBarVisibility(false)
   win.remember('rift', w)
   makeDiscord()
-  ;[button, edge, drop, rift] = ['button', 'edge', 'drop', 'rift'].map(own)
-  for (const v of [discord, edge, drop, button, rift]) w.contentView.addChildView(v)
+  ;[button, edge, drop, rift, bar] = ['button', 'edge', 'drop', 'rift', 'bar'].map(own)
+  for (const v of [discord, edge, drop, button, rift, bar]) w.contentView.addChildView(v)
   for (const v of [edge, drop, rift]) v.setVisible(false)
   button.webContents.on('did-finish-load', tell)
-  w.on('resize', arrange)
+  bar.webContents.on('did-finish-load', arrange)
+  edge.webContents.on('did-finish-load', () => edge.webContents.send('calm', calm))
+  for (const what of ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) w.on(what, arrange)
   w.on('close', e => { if (leaving) return; e.preventDefault(); w.hide(); hint() })
-  w.on('closed', () => { w = null; for (const v of [discord, voidsync, button, edge, drop, rift]) if (alive(v)) v.webContents.close() })
+  w.on('closed', () => { w = null; for (const v of [discord, voidsync, button, edge, drop, rift, bar]) if (alive(v)) v.webContents.close() })
   arrange()
   if (config().windows.rift?.max ?? true) w.maximize()
   w.show(); arrange()
@@ -165,13 +169,19 @@ async function go(to) {
 
 const list = () => (icon ? Math.round(icon.x * 2 + icon.size) : LIST)
 let places = null
+/** Until Discord's bar is there, on its sign-in page for one, the buttons lie over the page. If it never shows up, they get a bar of their own. */
+const barOf = () => (w.isFullScreen() ? { bar: 0 } : top ? { bar: top.tall } : { bar: BAR, above: inside(discord.webContents.getURL()) && Date.now() - since > 12_000 })
 function arrange() {
   if (!w) return
-  const { width, height } = w.getContentBounds(), p = places = layout(width, height, { split, strip, side, list: icon ? list() : places?.list ?? LIST })
+  const { width, height } = w.getContentBounds(), p = places = layout(width, height, { split, strip, side, ...barOf(), list: icon ? list() : places?.list ?? LIST })
   p.list = icon ? list() : places.list ?? LIST
   for (const [v, b] of [[discord, p.discord], [voidsync, p.voidsync], [edge, p.edge], [drop, p.drop], [rift, { x: 0, y: 0, width, height }]]) if (alive(v)) v.setBounds(b)
+  const b = barOf(), full = w.isFullScreen()
+  bar.setVisible(!full)
+  if (!full) bar.setBounds(top ? { x: width - BUTTONS, y: 0, width: BUTTONS, height: b.bar } : { x: 0, y: 0, width, height: b.bar })
+  bar.webContents.send('bar', { own: !!b.above, light: !!top?.light, max: w.isMaximized() })
   const size = strip || !icon ? 40 : icon.size, room = size + 10
-  button.setBounds(strip ? { x: 0, y: 0, width: LIST, height } : { x: 0, y: Math.round((icon?.y ?? 4) - 5), width: list(), height: Math.round(room) })
+  button.setBounds(strip ? { x: 0, y: b.bar, width: LIST, height: Math.max(height - b.bar, 1) } : { x: 0, y: Math.round(p.discord.y + (icon?.y ?? 4) - 5), width: list(), height: Math.round(room) })
 }
 function tell() {
   if (!alive(button)) return
@@ -283,9 +293,9 @@ function makeDiscord() {
     out(url); return { action: 'deny' }
   })
   c.on('will-navigate', e => { if (!isDiscord(e.url)) { e.preventDefault(); out(e.url) } })
-  c.on('dom-ready', () => { if (isDiscord(c.getURL())) void c.insertCSS(CSS) })
-  c.on('did-navigate', () => { seen = false; since = Date.now() })
-  c.on('did-navigate-in-page', (_e, url, main) => { if (main && !inside(url)) { seen = false; since = 0 } })
+  c.on('dom-ready', () => { if (isDiscord(c.getURL())) { void c.insertCSS(CSS + BAR_CSS); void c.insertCSS(MARK_CSS).then(k => { mark = k }) } })
+  c.on('did-navigate', () => { seen = false; since = Date.now(); top = null; mark = ''; if (places) arrange() })
+  c.on('did-navigate-in-page', (_e, url, main) => { if (!main) return; if (!inside(url)) { seen = false; since = 0; top = null } else if (!since) since = Date.now() })
   c.on('did-fail-load', (_e, code, _why, _url, main) => { if (main && code !== -3) setTimeout(() => { if (alive(discord)) void c.loadURL(`${DISCORD}/app`).catch(() => {}) }, 4000) })
   c.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') setTimeout(() => { if (alive(discord)) c.reload() }, 800) })
   c.on('activate', front)
@@ -298,6 +308,12 @@ async function lookForIcon() {
   if (looking || moving || !w?.isVisible() || w.isMinimized() || !alive(discord)) return
   looking = true
   try {
+    if (!top && inside(discord.webContents.getURL())) {
+      const { width: all } = discord.getBounds(), corner = await discord.webContents.capturePage({ x: all - 60, y: 0, width: 60, height: 64 }), bits = corner.toBitmap(), one = corner.getSize(1), k = Math.sqrt(bits.length / 4 / one.width / one.height), across = Math.round(one.width * k)
+      const at = bits.length ? findMark(bits, across, Math.floor(bits.length / 4 / across), across / one.width) : null
+      if (at) { top = at; if (mark) await discord.webContents.removeInsertedCSS(mark); mark = '' }
+      if (at || barOf().above !== (places.discord.y > 0)) arrange()
+    }
     const shot = await discord.webContents.capturePage({ x: 0, y: 0, width: 120, height: 180 }), { width, height } = shot.getSize(1)
     const pixels = shot.toBitmap(), scale = Math.sqrt(pixels.length / 4 / width / height), wide = Math.round(width * scale), found = pixels.length ? findIcon(pixels, wide, pixels.length / 4 / wide, wide / 120) : null
     // Signing in, or Discord changed: the button stands beside it. Behind a window of Discord's it just waits.
@@ -343,7 +359,7 @@ async function turn(to) {
     const { voidsync: v, discord: d } = places, shot = await discord.webContents.capturePage({ x: v.x - d.x, y: v.y - d.y, width: v.width, height: v.height }), picture = shot.toBitmap(), k = Math.sqrt(picture.length / 4 / v.width / v.height), width = Math.round(v.width * k)
     if (!picture.length) return set()
     // The crack comes out from behind Discord's column, as high as the button.
-    const b = button.getBounds(), from = { x: v.x, y: strip ? 34 : b.y + b.height / 2 }
+    const b = button.getBounds(), from = { x: v.x, y: strip ? places.voidsync.y + 34 : b.y + b.height / 2 }
     rift.setVisible(true); trace(to ? 'opens' : 'closes', width, picture.length)
     const ready = says('ready', trial ? 9000 : 900)
     rift.webContents.send('rift', { box: v, from, picture, width, height: Math.floor(picture.length / 4 / width), ms: to ? OPENING : CLOSING, backwards: !to })
@@ -402,7 +418,7 @@ function messages() {
     change({ notes })
     if (JSON.stringify(old.keys) !== JSON.stringify(keys)) shortcuts(true)
   }))
-  ipcMain.on('calm', home((_e, on) => { calm = on === true }))
+  ipcMain.on('calm', home((_e, on) => { calm = on === true; if (alive(edge)) edge.webContents.send('calm', calm) }))
   ipcMain.on('carry', home((_e, on) => carry(on === true)))
 
   const from = (v, f) => (e, ...a) => { if (alive(v()) && e.sender === v().webContents) f(...a) }
@@ -410,6 +426,7 @@ function messages() {
   // The mouse is on its way to the button: the page can begin to load.
   ipcMain.on('near', from(() => button, () => { if (w && config().home && !alive(voidsync)) { void makeVoidSync(); letGo() } }))
   ipcMain.on('rift', from(() => rift, (what, took) => { trace(what); answer?.(what, took) }))
+  ipcMain.on('bar', from(() => bar, what => { if (what === 'min') w.minimize(); else if (what === 'max') { if (w.isMaximized()) w.unmaximize(); else w.maximize() } else if (what === 'close') w.close() }))
   ipcMain.on('drop', from(() => drop, what => void hand(what)))
   ipcMain.on('edge', from(() => edge, done => {
     const { y, height } = w.getContentBounds()

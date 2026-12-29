@@ -4,6 +4,10 @@ import { addresses, fromDiscord } from '../src/carry.js'
 import { COLOUR, findIcon, findSide } from '../src/discord.js'
 import { layout } from '../src/layout.js'
 
+test('the bar on top stays free', () => {
+  const p = layout(1400, 900, { bar: 40 }); assert.deepEqual([p.voidsync.y, p.voidsync.y + p.voidsync.height, p.discord.y], [40, p.drop.y, 0])
+  assert.equal(layout(1400, 900, { bar: 32, above: true }).discord.y, 32)
+})
 test('the two fit together without a gap', () => {
   for (const strip of [true, false]) for (const [w, h] of [[640, 480], [1400, 900], [3840, 2160]]) for (const split of [.2, .58, .92]) {
     const p = layout(w, h, { split, strip, list: 72 })

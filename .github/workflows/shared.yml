@@ -57,8 +57,9 @@ jobs:
           SHOTS= node --test test/rift.test.js; still=$?
           powershell -Command "Add-Type -Namespace U -Name P -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool SystemParametersInfo(uint a, uint b, System.IntPtr c, uint d);'; [U.P]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 3)"
           SHOTS= node --test test/rift.test.js; quick=$?
+          REST=1 MEMORY=1 node --test test/rest.test.js; rest=$?
           STOPS=1 node --test test/rift.test.js; slow=$?
-          exit $((real + still + quick + slow))
+          exit $((real + still + quick + rest + slow))
         shell: bash --noprofile --norc {0}
       # Printed as text, for looking at a build from afar.
       - name: What it looks like

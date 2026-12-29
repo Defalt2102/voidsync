@@ -11,6 +11,23 @@ export const CSS = `
 [data-list-id="guildsnav"] { box-sizing: border-box !important; padding-top: calc(${SIZE} + 12px) !important; position: relative }
 [data-list-id="guildsnav"]::before { content: ''; position: absolute; top: 4px; left: calc(50% - ${SIZE} / 2); width: ${SIZE}; height: ${SIZE}; border-radius: 12px; background: ${ICON}; pointer-events: none }
 `
+/** Room for the window's three buttons at the end of Discord's bar on top. */
+export const BUTTONS = 132
+export const BAR_CSS = `[class*="bar_"]:has(> [class*="leading_"]) > [class*="trailing_"] { box-sizing: content-box !important; padding-inline-end: ${BUTTONS - 8}px !important }`
+/** A mark as high as that bar, just until it was seen: then the room is there. */
+const MARK = [102, 59, 227]
+export const MARK_CSS = `[class*="bar_"]:has(> [class*="leading_"]) > [class*="trailing_"]::after { content: ''; position: absolute; top: 50%; translate: 0 -50%; inset-inline-end: 0; width: 6px; height: var(--custom-app-top-bar-height, 32px); background: rgb(${MARK}) }`
+/** How high the bar is and whether it's a light one, from a picture of the page's upper right corner. */
+export function findMark(pixels, width, height, scale) {
+  let top = height, bottom = -1, left = width
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const i = (y * width + x) * 4
+    if (Math.abs(pixels[i + 2] - MARK[0]) > 3 || Math.abs(pixels[i + 1] - MARK[1]) > 3 || Math.abs(pixels[i] - MARK[2]) > 3) continue
+    top = Math.min(top, y); bottom = Math.max(bottom, y); left = Math.min(left, x)
+  }
+  const tall = Math.round((bottom + 1) / scale), i = (Math.round((top + bottom) / 2) * width + Math.max(0, left - Math.round(6 * scale))) * 4
+  return bottom < 0 || top > 4 * scale || tall < 18 || tall > 60 ? null : { tall, light: pixels[i] + pixels[i + 1] + pixels[i + 2] > 380 }
+}
 /** Where the icon is in a picture of the corner with the server list, in units of the page, or nothing. `shot` is an Electron picture. */
 export function findIcon(pixels, width, height, scale) {
   let left = width, right = -1, top = height, bottom = -1, n = 0

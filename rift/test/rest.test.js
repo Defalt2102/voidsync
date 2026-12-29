@@ -1,0 +1,33 @@
+/** VoidSync's page isn't loaded until it's wanted, goes when it isn't used, and messages arrive all the same. */
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { pause, until } from '../../desktop/test/drive.js'
+import { HOME, memory, seen, setUp } from './rift.test.js'
+
+test('VoidSync’s page only stays while it’s of use', { timeout: 150_000, skip: !process.env.REST }, async () => {
+  const { app, button, prof, end } = await setUp({ more: ['--rest=2500'] }), there = async () => (await app.targets()).some(t => t.url.startsWith(HOME))
+  try {
+    await until('room for the button', () => button.run(() => innerHeight < 80)); await pause(1500)
+    assert.equal(await there(), false, 'nothing is loaded that nobody asked for'); await memory('started', prof)
+    await button.click('button')
+    let page = await app.page(HOME)
+    await until('VoidSync', () => seen(page)); await page.see('[name=username]')
+    await page.run(() => localStorage.setItem('voidsync-welcome', 'done'))
+    await page.fill('[name=username]', 'sleeper'); await page.fill('[name=password]', 'correct horse'); await page.click('.auth-card .primary'); await page.see('.empty')
+    await page.api('PATCH', '/board', { upsert: [{ id: 'art', type: 'danbooru', x: 24, y: 84, w: 760, h: 380, z: 1, config: { mode: 'tags', tags: ['virtual_youtuber'], hide: [], size: 's' } }], remove: [] })
+    await page.run(() => { location.reload() }); await page.see('.block-danbooru [draggable=true]'); await pause(3500)
+    await memory('VoidSync open', prof)
+    await button.click('button')
+    await until('the page is gone', async () => !await there(), 30_000); await memory('VoidSync closed for a while', prof)
+
+    // Someone else asks to be friends: the number appears without the page.
+    const post = (path, body, cookie = '') => fetch(`${HOME}/api${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: HOME, cookie }, body: JSON.stringify(body) })
+    const r = await post('/auth/register', { username: 'friendly', password: 'correct horse' }); assert.ok(r.ok, `${r.status}`)
+    const asked = await post('/friends', { username: 'sleeper' }, r.headers.getSetCookie().map(c => c.split(';')[0]).join('; ')); assert.ok(asked.ok, `${asked.status} ${await asked.text()}`)
+    await until('the number', () => button.run(() => document.querySelector('b').textContent === '1' && !document.querySelector('b').hidden))
+
+    // And back, as if it had never been away.
+    const began = Date.now(); await button.click('button'); page = await app.page(HOME)
+    await until('VoidSync', () => seen(page)); await page.see('.block-danbooru [draggable=true]'); console.log('BACK', Date.now() - began, 'ms')
+  } catch (e) { console.error(app.said().slice(-3000)); throw e } finally { await end() }
+})

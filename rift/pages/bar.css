@@ -1,0 +1,12 @@
+/* The window's buttons, at the end of Discord's bar. While that isn't there, this is as wide as the window and moves it. */
+* { box-sizing: border-box; margin: 0 }
+body { height: 100vh; display: flex; justify-content: end; overflow: hidden; user-select: none; color: #dfe0e2; -webkit-app-region: drag }
+body.own { background: #121214 }
+body.light { color: #2b2d31 }
+button { width: 44px; height: 100%; border: 0; background: none; color: inherit; display: grid; place-content: center; -webkit-app-region: no-drag }
+button:hover { background: #80808033 }
+button:active { background: #80808055 }
+button[data-do=close]:hover { background: #c42b1c; color: #fff }
+button:focus-visible { outline: 2px solid #a78bfa; outline-offset: -2px }
+svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1 }
+.two, .max .one { display: none } .max .two { display: inline }
