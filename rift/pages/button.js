@@ -1,6 +1,8 @@
 const button = document.querySelector('button'), count = document.querySelector('b'), { style, classList } = document.body
 button.addEventListener('click', () => program.toggle())
-button.addEventListener('pointerenter', () => program.near())
+// Not when the mouse only passes by.
+let near = 0
+button.addEventListener('pointerenter', () => { near = setTimeout(() => program.near(), 120) }); button.addEventListener('pointerleave', () => clearTimeout(near))
 program.onButton(({ open, waiting, unread, size, around, icon, list }) => {
   button.ariaPressed = String(open)
   button.ariaLabel = unread ? `VoidSync, ${unread} unread` : 'VoidSync'

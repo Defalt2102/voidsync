@@ -1,5 +1,8 @@
 /* Added to VoidSync's page after what the Windows program has there, see scripts/prepare.js. Discord's page gets none of this, or anything else. */
 if (top && home && location.origin === home) {
+  // The radio that was heard before it moved to another window. The program says so once.
+  const tuned = ipcRenderer.sendSync('tuned')
+  try { if (tuned) sessionStorage.setItem('voidsync-radio-tuned', String(tuned)) } catch { /* a page without storage */ }
   const MINE = ['application/x-voidsync-art', 'application/x-voidsync-picture'], FROM = /^https:\/\/(cdn|media)\.discordapp\.(com|net)\/\S+$/
   let carrying = false
   const carry = on => { if (carrying !== on) ipcRenderer.send('carry', carrying = on) }
@@ -23,4 +26,13 @@ if (top && home && location.origin === home) {
   // Calm mode is on when the page says so.
   const calm = () => ipcRenderer.send('calm', 'calm' in document.documentElement.dataset)
   addEventListener('DOMContentLoaded', () => { calm(); new MutationObserver(calm).observe(document.documentElement, { attributes: true, attributeFilter: ['data-calm'] }) })
+
+  // A small window of its own gets its torn edge. Drawn again only when its size changes.
+  if (new URLSearchParams(location.search).get('widget')) addEventListener('DOMContentLoaded', () => {
+    const edge = document.createElement('canvas'); edge.id = 'rift-edge'; edge.ariaHidden = 'true'
+    let next = 0
+    const draw = () => { next = 0; if (innerWidth > 60 && innerHeight > 60) tear(edge, innerWidth, innerHeight, devicePixelRatio) }
+    document.documentElement.append(edge); draw()
+    addEventListener('resize', () => { next ||= requestAnimationFrame(draw) })
+  })
 }

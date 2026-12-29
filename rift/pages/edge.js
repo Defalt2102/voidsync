@@ -1,5 +1,5 @@
 /** The lower edge of VoidSync: torn like the rift, with the void showing and a little light on it. It moves slowly, and can be dragged. */
-let held = false, over = false, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, timer = 0
+let held = false, over = false, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, still = true, turned = false, timer = 0
 addEventListener('pointerdown', e => { if (e.button === 0) { held = true; document.body.setPointerCapture(e.pointerId) } })
 addEventListener('pointermove', () => { over = true; if (held) program.edge(false) })
 for (const up of ['pointerup', 'pointercancel']) addEventListener(up, () => { if (held) { held = false; program.edge(true) } })
@@ -13,9 +13,10 @@ const noise = x => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f)
 const tear = (x, t) => END + 5 + noise(x / 83) * 3 + noise(x / 29 + 40 + t * .12) * 2.2 + noise(x / 9 + 90) * 1.1 + Math.sin(x / 140 + t * .7) * .8
 let glow = 0
 function draw() {
-  const k = devicePixelRatio, W = innerWidth, H = innerHeight, t = calm ? 0 : performance.now() / 1000
-  if (canvas.width !== Math.round(W * k) || canvas.height !== Math.round(H * k)) { canvas.width = Math.round(W * k); canvas.height = Math.round(H * k) }
-  g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H)
+  const k = devicePixelRatio, [W, H] = turned ? [innerHeight, innerWidth] : [innerWidth, innerHeight], [cw, ch] = turned ? [H, W] : [W, H], t = calm ? 0 : performance.now() / 1000
+  if (canvas.width !== Math.round(cw * k) || canvas.height !== Math.round(ch * k)) { canvas.width = Math.round(cw * k); canvas.height = Math.round(ch * k) }
+  // On its side, VoidSync lies right of it instead of above.
+  if (turned) g.setTransform(0, k, -k, 0, H * k, 0); else g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H)
   const line = new Path2D(), hole = new Path2D()
   hole.moveTo(0, 0)
   for (let x = 0; x <= W + 3; x += 3) { const y = tear(x, t); if (x) line.lineTo(x, y); else line.moveTo(x, y); hole.lineTo(x, y) }
@@ -37,9 +38,10 @@ function draw() {
     g.strokeStyle = `rgb(167 139 250 / ${.3 + .2 * noise(n * 5 + t * .4)})`; g.beginPath(); g.moveTo(x, y); g.lineTo(x + lean * .3, y + long * .5); g.lineTo(x + lean, y + long); g.stroke()
   }
 }
-/** Twelve times a second is enough for something this slow, and none at all while nobody sees it. */
-function run() { clearInterval(timer); draw(); timer = document.hidden ? 0 : setInterval(draw, calm ? 250 : 80) }
+/** Every step makes Windows put the whole window together again. So few are made, and none in calm mode or while nobody is at it. */
+function run() { clearInterval(timer); draw(); timer = document.hidden || still || calm ? 0 : setInterval(draw, 160) }
 document.addEventListener('visibilitychange', run)
 addEventListener('resize', draw)
-program.onCalm(on => { calm = on || matchMedia('(prefers-reduced-motion: reduce)').matches; run() })
+for (const what of ['pointermove', 'pointerleave', 'pointerup']) document.addEventListener(what, () => { if (!timer) draw() })
+program.onCalm((on, rest, side) => { still = rest; turned = !!side; document.documentElement.classList.toggle('turned', turned); calm = on || matchMedia('(prefers-reduced-motion: reduce)').matches; run() })
 run()

@@ -2,6 +2,7 @@
 * { box-sizing: border-box; margin: 0 }
 body { height: 100vh; display: flex; justify-content: end; overflow: hidden; user-select: none; color: #dfe0e2; -webkit-app-region: drag }
 body.own { background: #121214 }
+body.void { background: #0c0716 }
 body.light { color: #2b2d31 }
 button { width: 44px; height: 100%; border: 0; background: none; color: inherit; display: grid; place-content: center; -webkit-app-region: no-drag }
 button:hover { background: #80808033 }

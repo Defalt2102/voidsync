@@ -7,8 +7,10 @@ A prototype on the branch `shared`: Discord's web version and VoidSync in one wi
 - `src/layout.js`: who gets which part. `src/carry.js`: a picture becomes a file and is dropped into Discord like one from the desktop; a picture of Discord's is loaded for VoidSync.
 - `pages/rift.*`: the rift, a WebGL shader over a picture of Discord. `button`, `edge`, `drop`: small pages of the program.
 - The window has no bar of its own: `pages/bar.*` are its buttons, `BAR_CSS` makes room for them in Discord's, and `MARK_CSS` shows for a moment whether that worked.
-- Memory: VoidSync's page is only loaded while it's open and 90 s after (`rest` in `src/main.js`), in between `desktop/src/background.js` listens for messages. The program's own pages share one process. `REST=1 MEMORY=1 node --test test/rest.test.js` measures.
+- Memory: VoidSync's page is only loaded while it's open and 10 s after (`rest` in `src/main.js`), in between `desktop/src/background.js` listens for messages. The program's own pages share one process. `REST=1 MEMORY=1 node --test test/rest.test.js` measures.
+- Music and watchrooms: `floatOut` and `floatIn` in `src/main.js` move their blocks into the desktop program's small windows (`openWidget`) and back. `desktop/src/page.js` says which blocks (`pop`, `tuned`), `src/tear.js` draws the edge once per size, `src/frame.js` has the look. `REST=1 node --test test/float.test.js` checks it
 - Where Discord's column ends: `SIDE_CSS` puts three tiny spots there that `findEnd` reads; without them `findSide` looks for the faint edge.
+- `turned` (tray menu, or a right click on the button): VoidSync is a column on the right with 40 % of the width, and Discord gets narrower while it's open.
 - Updates: `watchUpdates` in `src/main.js`, the rest is `desktop/src/update.js` with `of: 'rift'`. A new version in `package.json` is released as `rift-v<version>` with `NOTES.md` once the workflow's tests pass; the server (`server/desktop.ts`) hands it out. It's never put in place while Rift runs, because of calls. `test/passing-on.js` tries it on Windows.
 - Everything else comes from `desktop/`, copied by `scripts/prepare.js`. In `desktop/src/windows.js` this branch adds `on.link` and `adopt`.
 

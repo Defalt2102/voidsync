@@ -87,6 +87,7 @@ function watch(win) {
   c.on('did-change-theme-color', (_e, colour) => {
     const m = colour?.match(/^#(..)(..)(..)/)
     if (!m || !isHome(c.getURL())) return
+    if (win.framed) return
     dark = colour.slice(0, 7)
     nativeTheme.themeSource = m.slice(1).reduce((n, x) => n + parseInt(x, 16), 0) / 3 < 128 ? 'dark' : 'light'
     win.setBackgroundColor(dark)
@@ -169,11 +170,12 @@ const blockIn = url => { try { return isHome(url) ? new URL(url).searchParams.ge
 /** `features` are those of window.open: its size on the board, and where it was dropped. */
 export function openWidget(id, features = '') {
   const there = widgets.get(id)
-  if (there && !there.isDestroyed()) return there.focus()
+  if (there && !there.isDestroyed()) return void there.focus()
   const n = (name, or) => { const m = features.match(new RegExp(`\\b${name}=(-?\\d+)`)); return m ? Number(m[1]) : or }, size = { width: Math.max(180, n('width', 400)), height: Math.max(120, n('height', 400)) }
   const name = `widget:${id}`, at = n('left', null) === null ? {} : { x: n('left'), y: n('top', 0) }
-  const w = new BrowserWindow({ ...base(), ...(at.x === undefined ? place(name, size.width, size.height) : { ...size, ...at }), minWidth: 180, minHeight: 120, title: 'VoidSync', frame: false, maximizable: false, fullscreenable: false, skipTaskbar: true, webPreferences: withPage(true) })
+  const w = new BrowserWindow({ ...base(), ...(at.x === undefined ? place(name, size.width, size.height) : { ...size, ...at }), minWidth: 180, minHeight: 120, title: 'VoidSync', frame: false, maximizable: false, fullscreenable: false, skipTaskbar: true, webPreferences: { ...withPage(true), ...on.frame?.page }, ...on.frame?.options })
   widgets.set(id, w)
+  if (on.frame) { w.framed = true; w.webContents.on('dom-ready', () => { if (isHome(w.webContents.getURL())) void w.webContents.insertCSS(on.frame.css) }) }
   w.setMenuBarVisibility(false)
   w.setAlwaysOnTop(true, 'floating')
   remember(name, w)
@@ -186,6 +188,7 @@ export function openWidget(id, features = '') {
     if (!leaving) { const { [name]: _, ...rest } = config().windows; change({ widgets: config().widgets.filter(x => x !== id), windows: rest }) }
   })
   load(w, `/?widget=${encodeURIComponent(id)}`)
+  return w
 }
 export const openWidgets = () => { for (const id of config().widgets) openWidget(id) }
 
@@ -218,9 +221,11 @@ let note = null
 export function openNote({ hue, calm }) {
   if (note && !note.isDestroyed()) return note.focus()
   const { bounds } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
-  note = new BrowserWindow({ ...bounds, icon: art('icon.png'), title: 'Write a note', show: false, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, webPreferences: ownPage })
+  note = new BrowserWindow({ ...bounds, icon: art('icon.png'), title: 'Write a note', show: false, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, thickFrame: false, webPreferences: ownPage })
   const w = note
   w.setAlwaysOnTop(true, 'screen-saver')
+  // Hardly less than all of it. Otherwise what's behind counts as covered, stops drawing, and is blank for a moment when this closes.
+  w.setOpacity(.996)
   w.setBounds(bounds)
   w.once('ready-to-show', () => { if (!w.isDestroyed()) { w.show(); w.focus() } })
   w.on('closed', () => { if (note === w) note = null })
@@ -228,7 +233,14 @@ export function openNote({ hue, calm }) {
   void w.loadFile(page('capture.html'), { query: { hue: String(hue ?? ''), calm: calm ? 'yes' : 'no' } })
 }
 /** Hidden first, so Windows gives the keyboard back to the program that had it. */
-export function closeNote() { if (note && !note.isDestroyed()) { note.hide(); note.destroy() } }
+export function closeNote() {
+  const w = note
+  if (!w || w.isDestroyed()) return
+  note = null
+  // Windows may still be fading it out. A window that's gone by then is white.
+  w.setOpacity(0); w.hide()
+  setTimeout(() => { if (!w.isDestroyed()) w.destroy() }, 600)
+}
 
 let shelf = null
 export const shelfWindow = () => (shelf && !shelf.isDestroyed() ? shelf : null)

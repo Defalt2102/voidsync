@@ -7,7 +7,7 @@ contextBridge.exposeInMainWorld('program', {
   rift: (what, took) => ipcRenderer.send('rift', what, took),
   onRift: f => ipcRenderer.on('rift', (_e, o) => f(o)),
   onRiftOver: f => ipcRenderer.on('rift-over', () => f()),
-  onCalm: f => ipcRenderer.on('calm', (_e, on) => f(on)),
+  onCalm: f => ipcRenderer.on('calm', (_e, on, still, turned) => f(on, still, turned)),
   bar: what => ipcRenderer.send('bar', what),
   onBar: f => ipcRenderer.on('bar', (_e, s) => f(s)),
   edge: done => ipcRenderer.send('edge', done),

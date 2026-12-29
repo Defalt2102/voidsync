@@ -85,6 +85,12 @@ if (!api.mini) {
     const radio = document.querySelector('.tuner'), key = radio?.querySelector('[aria-label="Pause for everyone"], [aria-label="Play for everyone"]')
     const busy = radio && (!key || (key.ariaLabel === 'Pause for everyone' && !key.disabled)) ? 'the radio is on' : [...live].some(t => t.readyState === 'live') ? 'you’re sharing sound or a picture'
       : sending > 0 || document.querySelector('.going-up') ? 'a file is on its way up' : document.querySelector('.pending > li') ? 'a file waits in a chat to be sent' : document.querySelector('[role=status].strip') ? 'you’re live, on a tour or trying on a theme' : ''
-    return { busy, pings: pings() }
+    // For Rift: which blocks go on in a window of their own when VoidSync closes. A watchroom that plays or has others in it, and what else plays here.
+    const on = r => Number(r.querySelector('.faces small')?.textContent.match(/\d+/)) > 1 || (!r.matches('.bare') && (!!r.querySelector('[aria-label="Pause for everyone"]') || !r.querySelector('.play')))
+    const heard = [...document.querySelectorAll('audio, video')].filter(e => !e.paused && !e.muted && e.volume), at = e => e.closest('[data-block]')?.dataset.block
+    const pop = [...new Set([...[...document.querySelectorAll('.room.joint')].filter(on), ...heard.filter(e => !e.closest('.tuner, .block-radio'))].map(at).filter(Boolean))], sharing = [...live].some(t => t.readyState === 'live')
+    const tuned = !sharing && (key ? key.ariaLabel === 'Pause for everyone' : !!radio) && Number(sessionStorage.getItem('voidsync-radio-tuned')) || 0
+    const together = pop.length > 0 || heard.length > 0 || sharing || !!tuned
+    return { busy, together, pop, tuned, here: [...document.querySelectorAll('.block-radio')].map(at), sending: sending > 0 || !!document.querySelector('.going-up'), pings: pings() }
   })
 }

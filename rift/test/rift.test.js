@@ -11,17 +11,25 @@ import { pause, start, until } from '../../desktop/test/drive.js'
 
 const here = join(import.meta.dirname, '..'), PORT = 20000 + Math.floor(Math.random() * 9000), HOME = `http://localhost:${PORT}`, shots = process.env.SHOTS, windows = process.platform === 'win32'
 /** The whole screen, as people see it. */
-function shot(name) {
+export function shot(name) {
   if (!shots) return
   mkdirSync(shots, { recursive: true })
   const to = join(shots, `${name}.png`)
   if (windows) execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(here, 'test', 'screen.ps1'), to])
   else execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'x11grab', '-video_size', '1400x900', '-i', process.env.DISPLAY, '-frames:v', '1', to])
 }
+/** How much of one processor core all processes of the program take while nobody does anything, in percent. */
+async function busy(pid) {
+  if (windows) return execFileSync('powershell', ['-NoProfile', '-Command', "function T { $n = @{}; Get-Process 'VoidSync Rift' | ForEach-Object { $n[$_.Id] = $_.TotalProcessorTime.TotalMilliseconds }; $n }; $a = T; Start-Sleep 10; $b = T; ($b.Keys | ForEach-Object { [math]::Round(($b[$_] - $a[$_]) / 100, 1) }) -join ' '"], { encoding: 'utf8' }).trim()
+  const now = () => Object.fromEntries(readdirSync('/proc').filter(n => /^\d+$/.test(n)).flatMap(n => { try { const c = readFileSync(`/proc/${n}/cmdline`, 'utf8').replaceAll('\0', ' '), t = readFileSync(`/proc/${n}/stat`, 'utf8').split(') ')[1].split(' '); return c.includes(pid) && !c.includes('xvfb') ? [[`${(/--type=(\S+)/.exec(c)?.[1] ?? 'main').slice(0, 8)} ${n}`, Number(t[11]) + Number(t[12])]] : [] } catch { return [] } }))
+  const a = now(); await pause(10_000); const b = now()
+  return Object.keys(b).map(k => `${k.split(' ')[0]} ${((b[k] - (a[k] ?? 0)) / 10).toFixed(1)}`).join(', ')
+}
 /** What all processes of the program hold for themselves, in MB. */
 export async function memory(when, pid) {
   if (!process.env.MEMORY) return
   await pause(6000)
+  console.log('CPU', when, await busy(pid))
   if (windows) return console.log('MEMORY', when, execFileSync('powershell', ['-NoProfile', '-Command', "$p = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object { $_.Name -like 'VoidSync Rift*' }; '' + [math]::Round(($p | Measure-Object WorkingSetPrivate -Sum).Sum / 1MB) + ' in ' + $p.Count + ': ' + (($p | ForEach-Object { [math]::Round($_.WorkingSetPrivate / 1MB) }) -join ' ')"], { encoding: 'utf8' }).trim())
   const all = readdirSync('/proc').filter(n => /^\d+$/.test(n)).flatMap(n => { try { const c = readFileSync(`/proc/${n}/cmdline`, 'utf8').replaceAll('\0', ' '); return c.includes(pid) ? [[(/--type=(\S+)/.exec(c)?.[1] ?? 'main').slice(0, 9), Math.round(Number(/^Pss:\s+(\d+)/m.exec(readFileSync(`/proc/${n}/smaps_rollup`, 'utf8'))[1]) / 1024)]] : [] } catch { return [] } })
   console.log('MEMORY', when, all.reduce((n, a) => n + a[1], 0), 'in', all.length, all.map(a => a.join(' ')).join(', '))
@@ -180,6 +188,13 @@ test('Discord and VoidSync in one window', { timeout: 300_000, skip: !!process.e
     await voidsync.run(() => { document.documentElement.dataset.calm = '' }); await pause(200)
     for (const on of [false, true]) { await button.click('button'); await until(`${on}`, async () => await pressed(button) === on && await seen(voidsync) === on) }
     assert.equal(await rift.run(() => (window.times ?? []).length), n)
+
+    // On its side: a column on the right, and Discord gets narrower instead of being covered.
+    await voidsync.run(() => { delete document.documentElement.dataset.calm }); await pause(200)
+    const wide = () => Promise.all([discord, voidsync].map(p => p.run(() => innerWidth))), [all] = await wide()
+    assert.ok(await seen(voidsync)); again(['--turn']); await until('a column', async () => { const [d, v] = await wide(); return Math.abs(v / all - .4) < .01 && Math.abs(d + v - all) <= 1 }); await pause(900); shot('10-turned')
+    await button.click('button'); await until('Discord has all of it again', async () => (await wide())[0] === all && !await seen(voidsync))
+    await riftAt('10-turned', [.2, .5]); await until('both', async () => await seen(voidsync) && (await wide())[0] < all); again(['--turn']); await until('above again', async () => (await wide())[0] === all)
 
     // Discord changed, and the CSS doesn't fit anymore: the button stands beside a Discord that works as always.
     assert.ok((await packets()) > later)

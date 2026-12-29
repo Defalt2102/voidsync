@@ -1,13 +1,23 @@
 /** Where everything goes in the window. VoidSync lies on the upper part, and Discord stays around it like an L: the servers and the column with friends or channels on the left, the end of the chat below. */
-export const LIST = 72, SIDE = 300, SPLIT = .58, BAR = 32
+export const LIST = 72, SIDE = 300, SPLIT = .58, BAR = 32, SHARE = .4
 /** Narrower than this, VoidSync takes the column's room too. */
 const LEAST = 420
 const between = (n, least, most) => Math.min(most, Math.max(least, n))
 /**
  * `strip` is for when the button has no room in Discord: then it stands beside it. `list` is how wide the server list is, `side` where Discord's column with friends or channels ends, 0 without one.
  * `bar` is the height of the bar on top, which stays free for moving and closing the window. `above`: it isn't Discord's, so Discord begins below it.
+ * `turned`: VoidSync is a column on the right with `share` of the width, and Discord gets the rest while it's `open`.
  */
-export function layout(width, height, { split = SPLIT, strip = false, list = LIST, side = 0, bar = 0, above = false }) {
+export function layout(width, height, { split = SPLIT, strip = false, list = LIST, side = 0, bar = 0, above = false, turned = false, share = SHARE, open = false }) {
+  if (turned) {
+    const from = strip ? LIST : 0, top = above ? bar : 0, room = Math.max(320, width - from - 380), wide = Math.min(width, between(Math.round(width * share), Math.min(320, room), room)), left = width - wide, chat = Math.min(left, side ? side + from : from + (strip ? 0 : list))
+    return {
+      discord: { x: from, y: top, width: Math.max((open ? left : width) - from, 1), height: Math.max(height - top, 1) },
+      voidsync: { x: left, y: bar, width: wide, height: Math.max(height - bar, 1) },
+      edge: { x: left - 20, y: bar, width: 26, height: Math.max(height - bar, 1) },
+      drop: { x: chat, y: bar, width: Math.max(left - chat, 1), height: Math.max(height - bar, 1) },
+    }
+  }
   const least = Math.min(strip ? LIST : list, width), after = side + (strip ? LIST : 0), left = side && width - after >= LEAST ? Math.max(after, least) : least
   const end = between(Math.round(height * between(split, .2, .92)), Math.min(200 + bar, height), Math.max(height - 60, 0) || height), top = above ? bar : 0, wide = Math.max(width - left, 1)
   return {

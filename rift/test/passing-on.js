@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { pause, start, until } from '../../desktop/test/drive.js'
 
-const [exe, next, version] = process.argv.slice(2), here = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'desktop'), PORT = 3389, HOME = `http://localhost:${PORT}`
+const [exe, next, version] = process.argv.slice(2), here = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'desktop'), PORT = 3412, HOME = `http://localhost:${PORT}`
 const dir = mkdtempSync(join(tmpdir(), 'voidsync-')), RELEASE = join(dir, 'release'), own = join(process.env.APPDATA, 'VoidSync Rift'), file = join(own, 'voidsync.json')
 for (const d of [RELEASE, join(dir, 'server'), own]) mkdirSync(d, { recursive: true })
 writeFileSync(file, JSON.stringify({ home: HOME, told: true }))

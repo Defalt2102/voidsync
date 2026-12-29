@@ -8,4 +8,4 @@ execFileSync(process.execPath, [join(from, 'scripts', 'prepare.js')], { stdio: '
 rmSync(join(here, 'built'), { recursive: true, force: true })
 for (const part of ['src', 'pages', 'art', 'built']) cpSync(join(from, part), join(to, part), { recursive: true })
 // VoidSync's page gets what it has there, and a little for carrying pictures.
-writeFileSync(join(to, 'built', 'rift.cjs'), `${readFileSync(join(to, 'built', 'preload.cjs'), 'utf8')}\n${readFileSync(join(here, 'src', 'preload.js'), 'utf8')}`)
+writeFileSync(join(to, 'built', 'rift.cjs'), `${readFileSync(join(to, 'built', 'preload.cjs'), 'utf8')}\n${readFileSync(join(here, 'src', 'tear.js'), 'utf8')}\n${readFileSync(join(here, 'src', 'preload.js'), 'utf8')}`)

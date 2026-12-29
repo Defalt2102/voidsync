@@ -55,15 +55,16 @@ export function shape(count, w, h, scale) {
   return best
 }
 /** Three small spots at the end of the column with friends or channels. Nobody sees them, but they say exactly where it ends, also after someone made it wider. */
-const CODE = [[43, 37, 53], [37, 43, 53], [53, 43, 37]], [A, B, C] = CODE.map(c => `rgb(${c})`)
+const DARK = [[27, 22, 33], [22, 27, 33], [33, 27, 22]], LIGHT = DARK.map(c => c.map(n => 255 - n)), spots = code => { const [a, b, c] = code.map(c => `rgb(${c})`); return `linear-gradient(${a} 0 4px, ${b} 4px 8px, ${c} 8px)` }
 export const SIDE_CSS = `
 [class*="sidebarList_"] { position: relative }
-[class*="sidebarList_"]::after { content: ''; display: block !important; position: absolute; top: 12px; right: 0; width: 2px; height: 12px; z-index: 9999; pointer-events: none; background: linear-gradient(${A} 0 4px, ${B} 4px 8px, ${C} 8px) }
+[class*="sidebarList_"]::after { content: ''; display: block !important; position: absolute; top: 12px; right: 0; width: 2px; height: 12px; z-index: 9999; pointer-events: none; background: ${spots(DARK)} }
+.theme-light [class*="sidebarList_"]::after { background: ${spots(LIGHT)} }
 `
 /** Where these spots end, in units of the page. 0 if they aren't there. */
 export function findEnd(pixels, width, height, scale) {
   const is = (x, y, c) => { const i = (Math.floor(y) * width + x) * 4; return Math.abs(pixels[i + 2] - c[0]) < 3 && Math.abs(pixels[i + 1] - c[1]) < 3 && Math.abs(pixels[i] - c[2]) < 3 }
-  for (let x = width - 1; x >= 0; x--) for (let y = 0; y + 8 * scale < height; y++) if (is(x, y, CODE[0]) && is(x, y + 4 * scale, CODE[1]) && is(x, y + 8 * scale, CODE[2])) return Math.round((x + 1) / scale)
+  for (let x = width - 1; x >= 0; x--) for (let y = 0; y + 8 * scale < height; y++) for (const code of [DARK, LIGHT]) if (code.every((c, n) => is(x, y + n * 4 * scale, c))) return Math.round((x + 1) / scale)
   return 0
 }
 /**

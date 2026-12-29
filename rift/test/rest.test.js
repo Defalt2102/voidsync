@@ -18,7 +18,9 @@ test('VoidSync’s page only stays while it’s of use', { timeout: 150_000, ski
     await page.run(() => { location.reload() }); await page.see('.block-danbooru [draggable=true]'); await pause(3500)
     await until('it begins where Discord’s column ends', async () => Math.abs(await discord.run(() => innerWidth) - 340 - await page.run(() => innerWidth)) <= 1)
     await memory('VoidSync open', prof)
-    await button.click('button')
+    // A sound that's in no block can't move out, so it goes on here. What happens with blocks is in float.test.js.
+    await page.run(() => { const c = globalThis.mine = new AudioContext(), o = c.createOscillator(); o.connect(c.destination); o.start() })
+    await button.click('button'); await pause(9000); assert.equal(await there(), true, 'the sound goes on'); await page.run(() => globalThis.mine.close())
     await until('the page is gone', async () => !await there(), 30_000); await memory('VoidSync closed for a while', prof)
 
     // Someone else asks to be friends: the number appears without the page.

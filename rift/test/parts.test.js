@@ -15,6 +15,14 @@ test('the two fit together without a gap', () => {
     assert.equal(p.drop.y, p.voidsync.y + p.voidsync.height); assert.equal(p.drop.y + p.drop.height, h); assert.ok(p.voidsync.height > 0 && p.drop.height > 0)
   }
 })
+test('on its side, VoidSync is a column on the right', () => {
+  for (const open of [true, false]) {
+    const p = layout(1500, 900, { turned: true, open, side: 340, bar: 36 })
+    assert.deepEqual(p.voidsync, { x: 900, y: 36, width: 600, height: 864 }); assert.equal(p.discord.width, open ? 900 : 1500)
+    assert.deepEqual([p.drop.x, p.drop.x + p.drop.width, p.edge.x], [340, 900, 880])
+  }
+  for (const w of [640, 800, 3840]) { const p = layout(w, 600, { turned: true, open: true, strip: true, side: 340 }); assert.equal(p.voidsync.x + p.voidsync.width, w); assert.ok(p.discord.width > 200 && p.voidsync.width >= 320 - 72, `${w}: ${JSON.stringify(p)}`) }
+})
 test('the button’s place is found by its colour alone', () => {
   const W = 180, H = 270, px = new Uint8Array(W * H * 4).fill(20)
   assert.equal(findIcon(px, W, H, 1.5), null)
@@ -32,7 +40,7 @@ test('only Discord’s own pictures are fetched for VoidSync', async () => {
 const paint = (W, H, at) => { const px = new Uint8Array(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const [r, g, b] = at(x, y); px.set([b, g, r, 255], (y * W + x) * 4) } return px }
 test('the column with friends stays free', () => {
   // The spots, at 125 %.
-  const CODE = [[43, 37, 53], [37, 43, 53], [53, 43, 37]], spots = paint(900, 120, (x, y) => (x >= 459 && x < 461 && y >= 60 && y < 75 ? CODE[Math.floor((y - 60) / 5)] : [24, 18, 29]))
+  const CODE = [[27, 22, 33], [22, 27, 33], [33, 27, 22]], spots = paint(900, 120, (x, y) => (x >= 459 && x < 461 && y >= 60 && y < 75 ? CODE[Math.floor((y - 60) / 5)] : [24, 18, 29]))
   assert.equal(findEnd(spots, 900, 120, 1.25), 369)
   assert.equal(findEnd(paint(300, 100, () => [24, 18, 29]), 300, 100, 1.25), 0)
   // Without them: a dark theme with hardly a shade between column and chat, texts on both sides and a picture in the chat.
