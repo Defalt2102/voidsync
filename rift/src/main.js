@@ -23,6 +23,8 @@ const given = name => app.commandLine.getSwitchValue(name)
 if (given('user-data-dir')) app.setPath('userData', given('user-data-dir'))
 // Sites that see an unknown browser turn it away. This is the Chrome that Electron is made of.
 app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|VoidSync\w*|voidsync[\w-]*|Rift)\/\S+/gi, '')
+// Electron can't offer passkeys quietly in the field for the name, so Discord's sign-in would begin with a window of Windows asking for a security key.
+app.commandLine.appendSwitch('disable-blink-features', 'WebAuth')
 if (/^http:\/\/(?!localhost|127\.)/.test(config().home)) app.commandLine.appendSwitch('unsafely-treat-insecure-origin-as-secure', config().home)
 /** Tests put a page of their own here, on this computer only. */
 const trial = /^http:\/\/localhost:\d+$/.test(given('discord')) ? given('discord') : '', DISCORD = trial || 'https://discord.com'
@@ -35,7 +37,7 @@ app.on('before-quit', () => { leaving = true; win.quitting() })
 app.on('window-all-closed', () => { if (!config().home) app.quit() })
 
 let w = null, discord = null, voidsync = null, button = null, edge = null, drop = null, rift = null, tray = null, helper = null, leaving = false
-let open = false, moving = null, wish = null, strip = true, icon = null, seen = false, since = 0, unread = 0, calm = false, carrying = false
+let open = false, moving = null, wish = null, strip = true, icon = null, seen = false, since = 0, unread = 0, calm = false, split = config().split ?? SPLIT
 const alive = v => v && !v.webContents.isDestroyed()
 
 function start() {
@@ -141,7 +143,7 @@ const list = () => (icon ? Math.round(icon.x * 2 + icon.size) : LIST)
 let places = null
 function arrange() {
   if (!w) return
-  const { width, height } = w.getContentBounds(), p = places = layout(width, height, { split: config().split ?? SPLIT, strip, list: icon ? list() : places?.list ?? LIST })
+  const { width, height } = w.getContentBounds(), p = places = layout(width, height, { split, strip, list: icon ? list() : places?.list ?? LIST })
   p.list = icon ? list() : places.list ?? LIST
   for (const [v, b] of [[discord, p.discord], [voidsync, p.voidsync], [edge, p.edge], [drop, p.drop], [rift, { x: 0, y: 0, width, height }]]) if (alive(v)) v.setBounds(b)
   const size = strip || !icon ? 40 : icon.size, room = size + 10
@@ -233,7 +235,6 @@ const get = (url, o) => fetchWith(session.defaultSession, dress)(url, o)
 const sent = join(app.getPath('temp'), 'voidsync-rift')
 let sending = false
 function carry(on) {
-  carrying = on
   if (alive(drop) && !sending) { drop.webContents.send('drop', ''); drop.setVisible(on && open) }
 }
 async function hand({ raw, x, y }) {
@@ -283,7 +284,8 @@ function messages() {
   ipcMain.on('drop', from(() => drop, what => void hand(what)))
   ipcMain.on('edge', from(() => edge, done => {
     const { y, height } = w.getContentBounds()
-    if (done === 'reset') change({ split: SPLIT }); else change({ split: Math.min(.92, Math.max(.2, (screen.getCursorScreenPoint().y - y) / height)) })
+    split = done === 'reset' ? SPLIT : Math.min(.92, Math.max(.2, (screen.getCursorScreenPoint().y - y) / height))
+    if (done) change({ split })
     arrange()
   }))
 

@@ -57,7 +57,7 @@ test('Discord and VoidSync in one window', { timeout: 300_000 }, async () => {
     await voidsync.run(() => localStorage.setItem('voidsync-welcome', 'done'))
     await voidsync.fill('[name=username]', 'smoke'); await voidsync.fill('[name=password]', 'correct horse'); await voidsync.click('.auth-card .primary')
     await voidsync.see('.empty')
-    await voidsync.api('PATCH', '/board', { upsert: [{ id: 'art', type: 'danbooru', x: 0, y: 0, w: 620, h: 430, z: 1, config: { mode: 'tags', tags: ['virtual_youtuber'], hide: [], size: 's' } }, { id: 'chat', type: 'chat', x: 640, y: 0, w: 380, h: 430, z: 2, config: {} }], remove: [] })
+    await voidsync.api('PATCH', '/board', { upsert: [{ id: 'art', type: 'danbooru', x: 24, y: 84, w: 760, h: 380, z: 1, config: { mode: 'tags', tags: ['virtual_youtuber'], hide: [], size: 's' } }, { id: 'chat', type: 'chat', x: 800, y: 84, w: 360, h: 380, z: 2, config: {} }], remove: [] })
     await voidsync.run(() => { location.reload() }); await voidsync.see('.block-danbooru [draggable=true]')
     await pause(2500); shot('3-both')
     assert.equal(await discord.run(() => [innerWidth, innerHeight, location.href].join()), before, 'Discord is as it was')
@@ -115,10 +115,16 @@ test('Discord and VoidSync in one window', { timeout: 300_000 }, async () => {
       assert.match(hand.name, /^By hand/); await pause(400); shot('8-dropped-in-discord')
       await voidsync.run(() => { document.getElementById('mine').remove() })
       const pic = await discord.run(() => { const r = document.querySelector('#pic img').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }), had = await voidsync.api('GET', '/board')
-      mouse('9-dragging-to-voidsync', ox + pic[0], oy + pic[1], ox + size[0] - 160, oy + 200)
+      mouse('9-dragging-to-voidsync', ox + pic[0], oy + pic[1], ox + size[0] - 220, oy + 260)
       const added = await until('the picture on the board', async () => { const now = await voidsync.api('GET', '/board'); return now.find(b => !had.some(h => h.id === b.id)) }, 20_000)
       console.log('ADDED', JSON.stringify(added).slice(0, 500)); await pause(1500); shot('10-dropped-in-voidsync')
       assert.match(JSON.stringify(added), /\/api\/files\//, 'VoidSync has a copy, not an address that runs out')
+    }
+
+    // The keys do the same as the button, wherever one is.
+    if (windows) for (const on of [false, true]) {
+      execFileSync('powershell', ['-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^%p')"])
+      await until(`keys ${on}`, async () => await pressed(button) === on && await seen(voidsync) === on); await pause(300 * slowly)
     }
 
     // Calm: no effect.

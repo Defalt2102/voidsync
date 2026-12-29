@@ -16,11 +16,11 @@ test('Discord’s real page', { skip: !process.env.RIFT_EXE, timeout: 120_000 },
     await until('the sign-in', () => discord.run(() => !!document.querySelector('input[name=password]')), 60_000)
     await pause(2500); shot('20-discord-sign-in')
     const it = await discord.run(async () => ({
-      agent: navigator.userAgent, node: typeof process + typeof require, ours: Object.keys(window).filter(k => /voidsync|program|companion/i.test(k)), wide: innerWidth, notifications: Notification.permission,
+      agent: navigator.userAgent, passkeys: typeof PublicKeyCredential, node: typeof process + typeof require, ours: Object.keys(window).filter(k => /voidsync|program|companion/i.test(k)), wide: innerWidth, notifications: Notification.permission,
       microphone: await navigator.mediaDevices.getUserMedia({ audio: true, video: true }).then(m => m.getTracks().map(t => t.readyState), e => e.name),
     }))
     console.log('REAL', JSON.stringify(it))
-    assert.doesNotMatch(it.agent, /Electron|Rift|voidsync/i); assert.equal(it.node, 'undefinedundefined'); assert.deepEqual(it.ours, [])
+    assert.doesNotMatch(it.agent, /Electron|Rift|voidsync/i); assert.equal(it.passkeys, 'undefined'); assert.equal(it.node, 'undefinedundefined'); assert.deepEqual(it.ours, [])
     assert.equal(it.notifications, 'granted'); assert.deepEqual(it.microphone, ['live', 'live'])
     assert.ok(await button.run(() => innerHeight > 300), 'the button stands beside it while there’s no server list')
   } catch (e) { shot('20-failed'); console.error(app.said().slice(-3000)); throw e } finally { await app.stop() }

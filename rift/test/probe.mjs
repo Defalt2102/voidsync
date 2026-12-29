@@ -18,10 +18,14 @@ await run('page', () => ({ url: location.href, title: document.title, agent: nav
 await run('microphone', async () => { const m = await navigator.mediaDevices.getUserMedia({ audio: true }); return m.getTracks().map(t => [t.kind, t.readyState, t.label]) })
 await run('camera', async () => { const m = await navigator.mediaDevices.getUserMedia({ video: true }); return m.getTracks().map(t => [t.kind, t.readyState, t.label]) })
 await run('screen', async () => { const m = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }); return m.getTracks().map(t => [t.kind, t.readyState, t.label]) })
-sound = 'no-such-thing'
-await run('screen with a made-up sound', async () => { const m = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }); return m.getTracks().map(t => [t.kind, t.readyState, t.label]) })
-sound = 'loopbackWithoutChrome'
-await run('screen without own sound', async () => { const m = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }); await new Promise(r => setTimeout(r, 1000)); return m.getTracks().map(t => [t.kind, t.readyState, t.muted, t.label]) })
+// Is this program's own sound in what's shared? It plays a tone and listens for it.
+const hear = async () => {
+  const x = new AudioContext(), o = x.createOscillator(); o.frequency.value = 1000; o.connect(x.destination); o.start(); await x.resume()
+  const m = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }), a = x.createAnalyser(); a.fftSize = 2048; x.createMediaStreamSource(new MediaStream(m.getAudioTracks())).connect(a)
+  await new Promise(r => setTimeout(r, 2000)); const d = new Float32Array(1024); a.getFloatFrequencyData(d); const at = Math.round(1000 / x.sampleRate * 2048)
+  m.getTracks().forEach(t => t.stop()); o.stop(); return { state: x.state, tone: Math.max(...d.slice(at - 2, at + 3)), outputs: (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput').length }
+}
+for (sound of ['loopback', 'loopbackWithoutChrome']) await run(`own tone, ${sound}`, hear)
 await run('voice', () => ({ peer: typeof RTCPeerConnection, script: typeof RTCRtpScriptTransform, streams: 'createEncodedStreams' in RTCRtpSender.prototype, wasm: typeof WebAssembly, audio: RTCRtpSender.getCapabilities('audio').codecs.map(x => x.mimeType), video: [...new Set(RTCRtpSender.getCapabilities('video').codecs.map(x => x.mimeType))], isolated: crossOriginIsolated }))
 await run('notifications', async () => { const p = Notification.permission; return new Promise(d => { const n = new Notification('Probe', { body: 'from Discord’s page' }); n.onshow = () => d([p, 'shown']); n.onerror = () => d([p, 'error']); setTimeout(() => d([p, 'nothing']), 4000) }) })
 await run('connection', () => new Promise(async done => { const a = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }), found = new Set(); a.onicecandidate = e => { if (e.candidate) found.add(e.candidate.type); else done([...found]) }; a.createDataChannel('x'); await a.setLocalDescription(); setTimeout(() => done([...found, 'late']), 8000) }))
@@ -32,6 +36,5 @@ await run('styles', async () => {
   const all = css.match(/[^{}]+\{[^{}]*\}/g) ?? []
   return { size: css.length, js: js.length, rules: all.filter(r => /itemsContainer|guilds_|\.tree_|guild-list|guildbar|guild-bar|\.scroller_ef3116|sidebarList_|\.panels_|\.bar_c38106/.test(r)).map(r => r.replace(/\s+/g, ' ').slice(0, 400)).slice(0, 90) }
 })
-await run('server list', async () => { const found = []; for (const x of [...document.scripts].map(x => x.src).filter(Boolean)) { const t = await fetch(x).then(r => r.text(), () => ''); for (const m of t.matchAll(/guildsnav/g)) found.push(t.slice(Math.max(0, m.index - 500), m.index + 700)) } return found.slice(0, 6) })
 app.exit()
 })

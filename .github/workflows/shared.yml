@@ -50,11 +50,15 @@ jobs:
           sleep 3; taskkill //F //IM "VoidSync Rift.exe" || true
           exe="$(cygpath -u "$LOCALAPPDATA")/Programs/voidsync-rift/VoidSync Rift.exe"; ls -la "$exe"
           export RIFT_EXE=$(cygpath -w "$exe")
+          powershell -Command 'Set-DisplayResolution -Width 1920 -Height 1080 -Force' || true
           node --test test/parts.test.js
           node --test test/real.test.js; real=$?
+          # Animations are off on these machines, so this one goes without the rift, as it should.
+          SHOTS= node --test test/rift.test.js; still=$?
+          powershell -Command "Add-Type -Namespace U -Name P -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool SystemParametersInfo(uint a, uint b, System.IntPtr c, uint d);'; [U.P]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 3)"
           SHOTS= node --test test/rift.test.js; quick=$?
           SLOWLY=14 node --test test/rift.test.js; slow=$?
-          exit $((real + quick + slow))
+          exit $((real + still + quick + slow))
         shell: bash --noprofile --norc {0}
       # Printed as text, for looking at a build from afar.
       - name: What it looks like
