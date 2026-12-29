@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { jointOf, common, withChanges } from '../shared/own.ts'
 import { merge } from '../shared/merge.ts'
 import type { Block, Desk } from '../shared/types.ts'
-import { block, blocks, MAX_BLOCKS } from './board.ts'
+import { block, blocks, FOR_ADMINS, MAX_BLOCKS } from './board.ts'
 import { tx, type DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
 import { memberIds, type Hub } from './hub.ts'
@@ -73,6 +73,7 @@ export function desks(db: DB, hub: Hub) {
     const patch = parse(z.object({ add: blocks(z.array(block).max(MAX_BLOCKS)), change: z.array(z.object({ id, top: values, config: values })).max(MAX_BLOCKS), remove: z.array(id).max(MAX_BLOCKS) }), req.body)
     limit(String(me))
     if (patch.add.some(b => b.type === 'bot')) throw new HttpError(400, 'A Discord bot connection can’t be on a shared board.')
+    if (!req.user.admin && patch.add.some(b => FOR_ADMINS.includes(b.type))) throw new HttpError(403, 'Only admins can add this block.')
     const find = db.prepare('SELECT data FROM desk_blocks WHERE desk_id = ? AND id = ?'), placed: Block[] = []
     const upsert = tx(db, () => {
       for (const x of patch.remove) db.prepare('DELETE FROM desk_blocks WHERE desk_id = ? AND id = ?').run(d.id, x)

@@ -113,7 +113,7 @@ export type BlockType =
   | 'activity' | 'draw' | 'radio' | 'countdown' | 'pick' | 'guess' | 'gallery' | 'frame'
   | 'character' | 'tiers' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'suggest' | 'delivery' | 'finance' | 'gacha' | 'steam' | 'free' | 'cal'
   /** Only for admins, and never on a shared board. */
-  | 'bot'
+  | 'bot' | 'diffusion'
   /** Only admins can place it and go live. On a shared board, everyone there can watch. */
   | 'stream'
   /** A mat other blocks lie on. It's stored like a block, so it syncs like one. */
@@ -272,6 +272,18 @@ export interface Stroke { id: string; by: number | null; color: string; size: nu
 export interface Place { x: number; y: number; w: number; r: number; z: number }
 /** `src` is an upload, or an address on another website that doesn't hand out copies. `link` is where it's from, `art` the artwork it was. */
 export interface Pic { id: string; src: string; /** Smaller, for the wall. */ thumb?: string; w: number; h: number; title: string; by: number | null; pos: number; link?: string; explicit?: boolean; art?: Art; /** A film. Only frames have those. */ video?: boolean; /** Missing until it was placed. */ at?: Place }
+/** What a picture is made with, see server/forge.ts. Empty names leave the choice to Forge. */
+export interface ForgeSet {
+  prompt: string; negative: string; styles: string[]; model: string; /** VAE and text encoders. Null keeps those chosen in Forge. */ modules: string[] | null
+  sampler: string; scheduler: string; steps: number; cfg: number; w: number; h: number; count: number; /** -1 is a new one each time. */ seed: number
+  hires: boolean; upscaler: string; scale: number; hiresSteps: number; denoise: number; explicit: boolean
+}
+export interface ForgePic { id: string; w: number; h: number; seed: number; by: number; at: number; title: string; explicit: boolean }
+/** `ahead`: how many are before it. `part` is null until the first step, `shot` counts the previews. */
+export interface ForgeJob { id: string; by: number; ahead: number; part: number | null; left: number | null; shot: number; w: number; h: number; explicit: boolean; stopping?: boolean }
+export interface Forge { set: ForgeSet; /** Everyone on the shared board may make pictures, not only admins. */ open: boolean; pics: ForgePic[]; jobs: ForgeJob[]; /** What went wrong last. */ error: string | null }
+/** What Forge has to offer. `cover`: there may be a picture of it. */
+export interface ForgeStock { models: string[]; model: string; modules: string[]; samplers: string[]; schedulers: { name: string; label: string }[]; upscalers: string[]; styles: { name: string; prompt: string; negative: string }[]; loras: string[]; embeddings: string[] }
 /** Belongs to one block, on someone's own board or on the shared one `desk`. */
 export interface Gallery extends Joint { block: string | null; desk: number | null; pics: Pic[] }
 
@@ -352,6 +364,8 @@ export interface Notice { key: string; kind: NoticeKind; user?: User; what: stri
 export interface Courier { id: number; name: string; used: number; on: boolean; here: boolean }
 export type ServerEvent =
   | { t: 'circles'; circles: Circle[] }
+  /** A Stable Diffusion block: only what changed about it. `desk` is null on one's own boards. */
+  | { t: 'forge'; desk: number | null; block: string; now: Partial<Forge> }
   /** One was connected or disconnected. */
   | { t: 'couriers' }
   | { t: 'birthdays' }

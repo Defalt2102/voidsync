@@ -1,7 +1,7 @@
 /** Uploaded avatars, images and videos shared in chats, and pictures in galleries. The files sit next to the database. */
 import { randomBytes } from 'node:crypto'
 import { copyFileSync, createWriteStream, linkSync, mkdirSync } from 'node:fs'
-import { open, readdir, rename, rm, stat } from 'node:fs/promises'
+import { open, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -26,6 +26,8 @@ const MAX_PAST = 10
 export function files(db: DB, dir: string, changed: (me: Me) => void) {
   mkdirSync(dir, { recursive: true })
   const r = Router()
+  /** Set by forge.ts: whether someone may see a picture that was made there. */
+  const more: { made: (id: string, me: number) => boolean } = { made: () => false }
   const limit = rateLimiter(60, 10 * 60_000, 'That’s a lot of uploads. Wait a few minutes and try again.')
   /** People drop whole folders into a gallery. */
   const limitPics = rateLimiter(1200, 10 * 60_000, 'That’s a lot of pictures. Wait a few minutes and try again.')
@@ -174,7 +176,7 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     const f = db.prepare('SELECT * FROM files WHERE id = ?').get(id) as any
     // Avatars are for everyone signed in, shared files only for people in that chat.
     // Earlier avatars only for the person they show.
-    return !!f && !!(f.gallery_id ? jointPeople(db, 'gallery', f.gallery_id).includes(me) : f.room_id ? jointPeople(db, 'room', f.room_id).includes(me) : f.conversation_id ? memberIds(db, f.conversation_id).includes(me) : f.role === 'sticker' || f.user_id === me || (f.role === 'back' ? inTheme(id) : f.role === 'cover' ? findUser(db, f.user_id).cover === id : findUser(db, f.user_id).avatar === id))
+    return !!f && !!(f.gallery_id ? jointPeople(db, 'gallery', f.gallery_id).includes(me) : f.room_id ? jointPeople(db, 'room', f.room_id).includes(me) : f.conversation_id ? memberIds(db, f.conversation_id).includes(me) : f.role === 'sticker' || (f.role === 'made' && more.made(id, me)) || f.user_id === me || (f.role === 'back' ? inTheme(id) : f.role === 'cover' ? findUser(db, f.user_id).cover === id : findUser(db, f.user_id).avatar === id))
   }
   r.get('/files/:id', (req, res) => {
     const id = parse(z.string().regex(/^[0-9a-f]{32}$/), req.params.id)
@@ -191,6 +193,15 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     res.set({ 'Content-Type': 'image/webp', 'Cache-Control': 'private, max-age=31536000, immutable' })
     res.sendFile(path, { cacheControl: false, dotfiles: 'allow' }, () => {})
   })
+
+  /** A picture the server got itself, for a Stable Diffusion block. It goes with `drop`. */
+  async function put(buf: Buffer, o: { user: number; w: number; h: number; name: string }): Promise<string> {
+    const type = sniff(buf.subarray(0, HEAD)), id = randomBytes(16).toString('hex')
+    if (!type?.startsWith('image/') || !shareable(type)) throw new Error('That isn’t a picture.')
+    await writeFile(join(dir, id), buf, { flag: 'wx' })
+    db.prepare("INSERT INTO files (id, user_id, role, used, type, size, w, h, created, name) VALUES (?, ?, 'made', 1, ?, ?, ?, ?, ?, ?)").run(id, o.user, type, buf.length, o.w, o.h, Date.now(), called(o.name) || null)
+    return id
+  }
 
   const past = (userId: number) => (db.prepare('SELECT f.id FROM files f JOIN users u ON u.id = f.user_id WHERE f.user_id = ? AND f.conversation_id IS NULL AND f.gallery_id IS NULL AND f.room_id IS NULL AND f.role IS NULL AND f.used = 1 AND f.id IS NOT u.avatar ORDER BY f.created DESC').all(userId) as any[]).map(f => f.id as string)
   function earlier(req: Request) {
@@ -317,5 +328,5 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     db.prepare('UPDATE files SET used = 1 WHERE id = ?').run(id)
     return id
   }
-  return { router: r, give, save, bring, pathOf, drop, claim, claimForRoom, keepSound, keepFilm, isFilm, release, keep, letGo, again, collect }
+  return { router: r, more, put, give, save, bring, pathOf, drop, claim, claimForRoom, keepSound, keepFilm, isFilm, release, keep, letGo, again, collect }
 }

@@ -301,6 +301,8 @@ export function openDb(path: string): DB {
     -- Birthdays someone entered for themselves, see people.ts.
     CREATE TABLE IF NOT EXISTS own_birthdays (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, day TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS own_birthdays_user ON own_birthdays(user_id);
+    -- Stable Diffusion blocks, see forge.ts. "place" is whose board and which block, "gone" since when that block is missing.
+    CREATE TABLE IF NOT EXISTS forges (place TEXT PRIMARY KEY, data TEXT NOT NULL, gone INTEGER) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `)
   // Columns added after 1.0. Older databases get them on the next start.

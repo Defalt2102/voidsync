@@ -182,8 +182,8 @@ export function updateAnywhere(id: string, config: Record<string, unknown>) {
   dirty.add(id); spreadOut(all); schedule()
 }
 
-/** Blocks that can be added here. The Discord bot is for admins, on their own boards. */
-export const offered = () => { const shared = !!deskId(useBoard.getState().board), admin = !!useSession.getState().me?.admin; return blockOrder.filter(t => (t !== 'bot' || (admin && !shared))) }
+/** Blocks that can be added here. The Discord bot is for admins, on their own boards. So is Stable Diffusion, which they can share. */
+export const offered = () => { const shared = !!deskId(useBoard.getState().board), admin = !!useSession.getState().me?.admin; return blockOrder.filter(t => (t !== 'bot' || (admin && !shared)) && (t !== 'diffusion' || admin)) }
 const topZ = () => Math.max(0, ...Object.values(useBoard.getState().blocks).map(b => b.z))
 export function raise(id: string) {
   // Nothing lies on top of each other there.

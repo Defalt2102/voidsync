@@ -35,6 +35,7 @@ export const meta: Record<BlockType, Meta> = {
   tiers: { name: 'Tier list', blurb: 'From S to F, alone or together', w: 624, h: 576, minW: 312, minH: 288, config: { id: null, size: 'm' } },
   slides: { name: 'Slideshow', blurb: 'A folder or tag, passing by calmly', w: 528, h: 408, minW: 240, minH: 192, config: { from: 'saved', tags: ['scenery'], hide: [], every: 12, motion: 'drift' } },
   character: { name: 'Character sheet', blurb: 'Your own character, with looks and story', w: 480, h: 624, minW: 288, minH: 312, config: {} },
+  diffusion: { name: 'Stable Diffusion', blurb: 'Make pictures with your own models', also: 'forge a1111 image generator ai lora', w: 816, h: 720, minW: 312, minH: 432, config: {} },
   palette: { name: 'Palette', blurb: 'The colours of a picture', w: 360, h: 456, minW: 240, minH: 240, config: {} },
   watchlist: { name: 'Anime Watchlist', blurb: 'Your shows, when episodes air, every season', also: 'season chart release tracker series', w: 456, h: 600, minW: 288, minH: 288, config: { sort: 'popular', kind: 'all' } },
   birthdays: { name: 'Birthdays', blurb: 'When your friends celebrate', w: 360, h: 528, minW: 264, minH: 264, config: {} },
@@ -44,7 +45,7 @@ export const meta: Record<BlockType, Meta> = {
 /** The block menu, sorted by what someone is after. Every block stands in one of these, and all other lists of blocks follow this order. */
 export const shelves: { name: string; types: BlockType[] }[] = [
   { name: 'Find art', types: ['danbooru', 'gelbooru', 'pixiv', 'saved', 'pick', 'slides'] },
-  { name: 'Make and show', types: ['gallery', 'frame', 'draw', 'character', 'palette', 'tiers'] },
+  { name: 'Make and show', types: ['gallery', 'frame', 'draw', 'character', 'palette', 'tiers', 'diffusion'] },
   { name: 'Watch and listen', types: ['streams', 'room', 'radio', 'watchlist', 'stream'] },
   { name: 'With friends', types: ['chat', 'activity', 'birthdays', 'guess'] },
   { name: 'Every day', types: ['twitter', 'news', 'note', 'delivery', 'checklist', 'cal', 'finance', 'countdown'] },
