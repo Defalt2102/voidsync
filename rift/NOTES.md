@@ -7,4 +7,4 @@ Discord and VoidSync in one window.
 - Much less work for the computer while VoidSync is closed or Discord is in the background
 - The rift no longer stretches Discord at a Windows scaling like 125 %
 - VoidSync begins exactly where Discord's column with friends or channels ends
-- No white flash when a note closes
+- Notes lie see-through over whatever is on the screen again, and no longer flash white when they close

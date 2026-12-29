@@ -12,22 +12,7 @@ permissions:
 concurrency: { group: shared, cancel-in-progress: true }
 jobs:
   # What Discord's web version can do in Electron, without an account.
-  try:
-    if: contains(github.event.head_commit.message, '[try]')
-    runs-on: windows-latest
-    timeout-minutes: 12
-    defaults: { run: { shell: bash } }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm ci && npx vite build && (cd rift && npm ci --ignore-scripts && node node_modules/electron/install.js); (cd desktop && npm ci --ignore-scripts); cd rift && npm run prepare-app
-      - run: |
-          powershell -Command "Add-Type -Namespace U -Name P -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool SystemParametersInfo(uint a, uint b, System.IntPtr c, uint d);'; [U.P]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 3)"
-          mkdir -p shots; echo ONE; cd rift; for i in 1 2; do SHOTS="$GITHUB_WORKSPACE/shots" REST=1 timeout 100 node --test test/note.test.js || true; done
-          cd ..; for f in shots/*.png; do echo "PICTURE $(basename "$f")"; base64 -w 2000 "$f" | sed 's/^/PIC:/'; done
   probe:
-    if: ${{ !contains(github.event.head_commit.message, '[try]') }}
     runs-on: windows-latest
     timeout-minutes: 10
     defaults: { run: { shell: bash } }
@@ -38,7 +23,6 @@ jobs:
       - run: npm ci && node node_modules/electron/install.js && (PROBE=probe.txt timeout 100 node_modules/electron/dist/electron.exe ../rift/test/probe.mjs || true); cat probe.txt
         working-directory: desktop
   build:
-    if: ${{ !contains(github.event.head_commit.message, '[try]') }}
     runs-on: windows-latest
     timeout-minutes: 30
     defaults: { run: { shell: bash } }
@@ -108,20 +92,3 @@ jobs:
           if [ -n "$(git ls-remote --tags origin "refs/tags/rift-v$version")" ]; then echo "rift-v$version is already released."; exit 0; fi
           node desktop/scripts/card.js rift/out/VoidSync-Rift-Setup-$version.exe $version update.json rift
           gh release create "rift-v$version" rift/out/VoidSync-Rift-Setup-$version.exe update.json --prerelease --latest=false --target "$GITHUB_SHA" --title "VoidSync Rift $version" --notes-file rift/NOTES.md
-  # Only for now: the same with 0.1.0, to see that the test sees what people saw.
-  before:
-    if: ${{ !contains(github.event.head_commit.message, '[try]') }}
-    runs-on: windows-latest
-    timeout-minutes: 12
-    defaults: { run: { shell: bash } }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm ci && npx vite build
-      - env: { GH_TOKEN: "${{ github.token }}" }
-        working-directory: rift
-        run: |
-          gh run download 52441359273 -n VoidSync-Rift-Setup -D old
-          powershell -Command "Start-Process -Wait -FilePath '$(cygpath -w "$(ls "$PWD"/old/*.exe)")' -ArgumentList '/S /D=C:\\Old\\Rift'"
-          sleep 2; RIFT_EXE='C:\Old\Rift\VoidSync Rift.exe' REST=1 timeout 150 node --test test/note.test.js || true

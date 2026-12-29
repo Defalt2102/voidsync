@@ -8,6 +8,7 @@ A prototype on the branch `shared`: Discord's web version and VoidSync in one wi
 - `pages/rift.*`: the rift, a WebGL shader over a picture of Discord. `button`, `edge`, `drop`: small pages of the program.
 - The window has no bar of its own: `pages/bar.*` are its buttons, `BAR_CSS` makes room for them in Discord's, and `MARK_CSS` shows for a moment whether that worked.
 - Memory: VoidSync's page is only loaded while it's open and 10 s after (`rest` in `src/main.js`), in between `desktop/src/background.js` listens for messages. The program's own pages share one process. `REST=1 MEMORY=1 node --test test/rest.test.js` measures.
+- The window for a note has a session of its own (`win.on.note`): a page that shares its process with solid ones turns solid and white. `REST=1 node --test test/note.test.js` looks for it on Windows
 - Music and watchrooms: `floatOut` and `floatIn` in `src/main.js` move their blocks into the desktop program's small windows (`openWidget`) and back. `desktop/src/page.js` says which blocks (`pop`, `tuned`), `src/tear.js` draws the edge once per size, `src/frame.js` has the look. `REST=1 node --test test/float.test.js` checks it
 - Where Discord's column ends: `SIDE_CSS` puts three tiny spots there that `findEnd` reads; without them `findSide` looks for the faint edge.
 - `turned` (tray menu, or a right click on the button): VoidSync is a column on the right with 40 % of the width, and Discord gets narrower while it's open.
