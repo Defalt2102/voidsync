@@ -196,6 +196,9 @@ async function lookForIcon() {
 
 /* ---------- The rift ---------- */
 
+/** Tests look at how it went. */
+const note = (...a) => { if (trial) console.error('RIFT', Date.now() % 1e6, ...a) }
+
 let answer = null
 const says = (what, ms) => new Promise(done => { const t = setTimeout(() => done('late'), ms); answer = (now, took) => { if (now === what || now === 'failed') { clearTimeout(t); if (took) times.push(took); done(now) } } })
 export const times = []
@@ -215,14 +218,14 @@ async function turn(to) {
     const { voidsync: v, discord: d } = places, shot = await discord.webContents.capturePage({ x: v.x - d.x, y: v.y - d.y, width: v.width, height: v.height }), picture = shot.toBitmap(), k = Math.sqrt(picture.length / 4 / v.width / v.height), width = Math.round(v.width * k)
     if (!picture.length) return set()
     const b = button.getBounds(), from = strip ? { x: LIST / 2, y: 34 } : { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-    rift.setVisible(true)
+    rift.setVisible(true); note(to ? 'opens' : 'closes', width, picture.length)
     const ready = says('ready', trial ? 9000 : 900)
     rift.webContents.send('rift', { box: v, from, picture, width, height: Math.floor(picture.length / 4 / width), ms: to ? OPENING : CLOSING, backwards: !to })
     const how = await ready
     if (how !== 'ready') { console.error('Rift:', how); return set() }
     const done = says('done', (to ? OPENING : CLOSING) * 2 + 1500)
     if (to) { voidsync.setVisible(true); open = true; tell() } else { edge.setVisible(false); open = false; tell() }
-    await done
+    note('ended', await done)
     set()
     // The page behind needs a moment until it's gone.
     if (!to) await new Promise(r => setTimeout(r, 50))
@@ -280,7 +283,7 @@ function messages() {
 
   const from = (v, f) => (e, ...a) => { if (alive(v()) && e.sender === v().webContents) f(...a) }
   ipcMain.on('toggle', from(() => button, () => void toggle()))
-  ipcMain.on('rift', from(() => rift, (what, took) => answer?.(what, took)))
+  ipcMain.on('rift', from(() => rift, (what, took) => { note(what); answer?.(what, took) }))
   ipcMain.on('drop', from(() => drop, what => void hand(what)))
   ipcMain.on('edge', from(() => edge, done => {
     const { y, height } = w.getContentBounds()

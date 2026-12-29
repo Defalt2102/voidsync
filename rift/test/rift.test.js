@@ -129,10 +129,10 @@ test('Discord and VoidSync in one window', { timeout: 300_000 }, async () => {
     }
 
     // Calm: no effect.
-    await until('both', () => seen(voidsync)); const n = await rift.run(() => window.times.length)
+    await until('both', () => seen(voidsync)); const n = await rift.run(() => (window.times ?? []).length)
     await voidsync.run(() => { document.documentElement.dataset.calm = '' }); await pause(200)
     for (const on of [false, true]) { await button.click('button'); await until(`${on}`, async () => await pressed(button) === on && await seen(voidsync) === on) }
-    assert.equal(await rift.run(() => window.times.length), n)
+    assert.equal(await rift.run(() => (window.times ?? []).length), n)
 
     // Discord changed, and the CSS doesn't fit anymore: the button stands beside a Discord that works as always.
     assert.ok((await packets()) > later)
@@ -140,5 +140,5 @@ test('Discord and VoidSync in one window', { timeout: 300_000 }, async () => {
     await discord.run(() => { document.cookie = 'changed=1'; location.reload() })
     await until('the button beside it', async () => await button.run(() => innerHeight > 300) && (await discord.run(() => innerWidth)) < Number(before.split(',')[0]), 25_000)
     await pause(500); shot('11-changed'); await button.click('button'); await until('VoidSync', () => seen(voidsync)); await pause(400); shot('12-changed-both')
-  } catch (e) { shot('failed'); console.error(app.said().slice(-4000)); throw e } finally { await end() }
+  } catch (e) { shot('failed'); console.error(app.said().slice(-4000)); throw e } finally { console.log(app.said().split('\n').filter(l => /^RIFT|^Rift:|^Drop:/.test(l)).slice(0, 40).join('\n')); await end() }
 })
