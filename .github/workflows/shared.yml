@@ -113,7 +113,8 @@ jobs:
         working-directory: rift
         run: |
           sudo apt-get install -y -qq --no-install-recommends pulseaudio && pulseaudio --start --exit-idle-time=-1 || true
-          PROBE=$PWD/probe.txt timeout 100 xvfb-run -a node_modules/electron/dist/electron --no-sandbox test/probe.mjs >/dev/null 2>&1 || true; cat probe.txt
+          node node_modules/electron/install.js
+          PROBE=$PWD/probe.txt timeout 100 xvfb-run -a node_modules/electron/dist/electron --no-sandbox test/probe.mjs >/dev/null 2>&1 || true; cat probe.txt || true
       - name: Install the .deb and use it
         working-directory: rift
         run: |
