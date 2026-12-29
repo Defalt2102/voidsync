@@ -21,7 +21,7 @@ test('a note closes without a white screen', { timeout: 120_000, skip: !process.
       await note.run(() => { document.querySelector('dialog.capture').dispatchEvent(new Event('cancel', { cancelable: true })) }).catch(() => {})
       await over
       for (const l of text.trim().split(/\r?\n/).slice(1)) all.push(l.split(' ').map(Number))
-      console.log('WHITE', all.map(a => `${a[0]}ms:${a[1]}%`).join(' ')); white.push(Math.max(...all.map(a => a[1])))
+      console.log('WHITE', all.filter(a => a[1]).map(a => `${a[0]}ms:${a[1]}%`).join(' ') || 'never', `of ${all.length} looks`); white.push(Math.max(...all.map(a => a[1])))
       await until('it’s gone', async () => !(await app.targets()).some(t => t.url.includes('capture.html')))
     }
     assert.ok(Math.max(...white) < 20, `${white} % of the screen was white`)
