@@ -36,5 +36,10 @@ await run('styles', async () => {
   const all = css.match(/[^{}]+\{[^{}]*\}/g) ?? []
   return { size: css.length, js: js.length, rules: all.filter(r => /itemsContainer|guilds_|\.tree_|guild-list|guildbar|guild-bar|\.scroller_ef3116|sidebarList_|\.panels_|\.bar_c38106/.test(r)).map(r => r.replace(/\s+/g, ' ').slice(0, 400)).slice(0, 90) }
 })
+await run('title bar', async () => {
+  const css = (await Promise.all([...document.querySelectorAll('link[rel=stylesheet]')].map(l => fetch(l.href).then(r => r.text(), () => '')))).join('\n'), all = css.match(/[^{}]+\{[^{}]*\}/g) ?? []
+  const hash = all.map(r => /\.bar_(\w+)\{[^}]*title-bar/.exec(r)?.[1]).find(Boolean)
+  return [hash, all.filter(r => (hash && r.includes('_' + hash)) || /app-region|title-bar|top-bar/.test(r)).map(r => r.replace(/\s+/g, ' ').slice(0, 420)).slice(0, 80)]
+})
 app.exit()
 })

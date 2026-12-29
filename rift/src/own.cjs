@@ -2,6 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('program', {
   toggle: () => ipcRenderer.send('toggle'),
+  near: () => ipcRenderer.send('near'),
   onButton: f => ipcRenderer.on('button', (_e, s) => f(s)),
   rift: (what, took) => ipcRenderer.send('rift', what, took),
   onRift: f => ipcRenderer.on('rift', (_e, o) => f(o)),

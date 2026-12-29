@@ -112,6 +112,7 @@ if (globalThis.program) {
       await frame(); globalThis.program.rift('done', took)
     } catch (e) { console.error(e); globalThis.program.rift('failed') }
   })
-  globalThis.program.onRiftOver(clear)
+  // What it was drawn with needn't stay in memory.
+  globalThis.program.onRiftOver(() => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); canvas.width = canvas.height = 1; clear() })
 }
 globalThis.rift = { set, draw }

@@ -3,10 +3,11 @@
  * sign-ins, and Discord's has no way into this program. Most of what VoidSync needs comes from the Windows program in
  * `desktop/`, which scripts/prepare.js copies to `built/desktop`.
  */
-import { app, BaseWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, screen, session, shell, systemPreferences, Tray, WebContentsView } from 'electron'
+import { app, BaseWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, screen, session, shell, systemPreferences, Tray, WebContentsView, BrowserWindow } from 'electron'
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { dress, openSites } from '../built/desktop/src/sites.js'
+import { background } from '../built/desktop/src/background.js'
 import { companion } from '../built/desktop/src/companion.js'
 import { change, config } from '../built/desktop/src/config.js'
 import { findServer } from '../built/desktop/src/find.js'
@@ -28,6 +29,12 @@ app.commandLine.appendSwitch('disable-blink-features', 'WebAuth')
 if (/^http:\/\/(?!localhost|127\.)/.test(config().home)) app.commandLine.appendSwitch('unsafely-treat-insecure-origin-as-secure', config().home)
 /** Tests put a page of their own here, on this computer only. */
 const trial = /^http:\/\/localhost:\d+$/.test(given('discord')) ? given('discord') : '', DISCORD = trial || 'https://discord.com'
+// The button, the edge and so on share one process instead of taking 20 to 60 MB each, and none is kept ready for a page that may never come.
+app.commandLine.appendSwitch('process-per-site')
+app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess')
+app.commandLine.appendSwitch('disk-cache-size', String(256 * 1048576))
+/** For how long VoidSync's page stays loaded once it's closed. Tests keep it, unless they say otherwise. */
+const REST = trial ? Number(given('rest')) || Infinity : 90_000
 const OPENING = 560, CLOSING = 380
 
 if (!app.requestSingleInstanceLock()) app.quit()
@@ -37,7 +44,7 @@ app.on('before-quit', () => { leaving = true; win.quitting() })
 app.on('window-all-closed', () => { if (!config().home) app.quit() })
 
 let w = null, discord = null, voidsync = null, button = null, edge = null, drop = null, rift = null, tray = null, helper = null, leaving = false
-let open = false, moving = null, wish = null, strip = true, icon = null, seen = false, since = 0, unread = 0, calm = false, split = config().split ?? SPLIT, side = 0
+let open = false, moving = null, wish = null, strip = true, icon = null, seen = false, since = 0, unread = 0, calm = config().notes.calm, split = config().split ?? SPLIT, side = 0
 const alive = v => v && !v.webContents.isDestroyed()
 
 function start() {
@@ -52,7 +59,7 @@ function start() {
   helper = companion({
     dir: join(shared, 'built'), session: s, fetch: fetchWith(s, dress), find: id => win.homes().find(x => x.webContents.id === id)?.webContents,
     pages: { list: () => win.homes().filter(x => win.isHome(x.webContents.getURL())).map(x => ({ id: x.webContents.id, url: x.webContents.getURL(), main: x === win.mainWindow() })), send: (id, m) => win.homes().find(x => x.webContents.id === id)?.webContents.send('companion', m), front: () => void show(), go: to => void go(to) },
-    page: async (f, ...a) => voidsync.webContents.executeJavaScript(`(${f})(...${JSON.stringify(a)})`),
+    page: async (f, ...a) => { await makeVoidSync(); return voidsync.webContents.executeJavaScript(`(${f})(...${JSON.stringify(a)})`) },
   })
   win.rules((p, c) => (c === discord?.webContents ? [] : helper.menu(p, c)))
   // VoidSync opens links in windows of its own. Here they belong in the browser, except for signing in to what blocks show.
@@ -85,7 +92,7 @@ function shortcuts(fromPage = false) {
 }
 /** While someone is in VoidSync, the page does it itself, so the note can fly into its block. */
 function note() {
-  if (open && !moving && w?.isFocused() && voidsync.webContents.isFocused()) voidsync.webContents.send('write')
+  if (open && !moving && w?.isFocused() && alive(voidsync) && voidsync.webContents.isFocused()) voidsync.webContents.send('write')
   else if (config().home) win.openNote(config().notes)
 }
 
@@ -128,16 +135,10 @@ function openWindow() {
   w.setMenuBarVisibility(false)
   win.remember('rift', w)
   makeDiscord()
-  voidsync = new WebContentsView({ webPreferences: { ...safe, spellcheck: true, autoplayPolicy: 'no-user-gesture-required', v8CacheOptions: 'bypassHeatCheck', nodeIntegrationInSubFrames: true, preload: join(shared, 'built', 'rift.cjs'), additionalArguments: [`--voidsync-home=${config().home}`, '--voidsync-mini=no'] } })
-  voidsync.setBackgroundColor('#0c0716')
   ;[button, edge, drop, rift] = ['button', 'edge', 'drop', 'rift'].map(own)
-  for (const v of [discord, voidsync, edge, drop, button, rift]) w.contentView.addChildView(v)
-  for (const v of [voidsync, edge, drop, rift]) v.setVisible(false)
+  for (const v of [discord, edge, drop, button, rift]) w.contentView.addChildView(v)
+  for (const v of [edge, drop, rift]) v.setVisible(false)
   button.webContents.on('did-finish-load', tell)
-  // The window with VoidSync's page in it, as the shared part knows it.
-  win.adopt(new Proxy(w, {
-    get: (t, k) => { if (k === 'webContents') return voidsync.webContents; if (k === 'loadURL' || k === 'loadFile') return (...a) => voidsync.webContents[k](...a); if (k === 'setBackgroundColor') return c => voidsync.setBackgroundColor(c); if (k === 'isFocused') return () => t.isFocused() && open; const x = t[k]; return typeof x === 'function' ? x.bind(t) : x },
-  }))
   w.on('resize', arrange)
   w.on('close', e => { if (leaving) return; e.preventDefault(); w.hide(); hint() })
   w.on('closed', () => { w = null; for (const v of [discord, voidsync, button, edge, drop, rift]) if (alive(v)) v.webContents.close() })
@@ -145,7 +146,10 @@ function openWindow() {
   if (config().windows.rift?.max ?? true) w.maximize()
   w.show(); arrange()
   win.openWidgets()
-  clearInterval(openWindow.timer); openWindow.timer = setInterval(() => void lookForIcon(), 400)
+  // VoidSync's page comes when someone wants it. Until then the program hears of messages by itself.
+  if (REST === Infinity) void makeVoidSync(); else void listen().then(how => { if (how === 'no') void makeVoidSync() })
+  for (const what of ['hide', 'minimize']) w.on(what, () => setTimeout(() => { if (w && (!w.isVisible() || w.isMinimized())) { slim(discord); slim(voidsync) } }, 10_000))
+  clearInterval(openWindow.timer); openWindow.timer = setInterval(() => void lookForIcon(), 600)
 }
 function hint() {
   if (config().told) return
@@ -154,7 +158,10 @@ function hint() {
 }
 function front() { if (!config().home) return win.openSetup(); if (!w) return openWindow(); if (w.isMinimized()) w.restore(); w.show(); w.focus() }
 const show = async () => { front(); if (!open) await toggle(true) }
-async function go(to) { await show(); voidsync.webContents.send('go', to) }
+async function go(to) {
+  if (alive(voidsync)) { await show(); return voidsync.webContents.send('go', to) }
+  front(); await makeVoidSync(`/?go=${encodeURIComponent(to)}`); await show()
+}
 
 const list = () => (icon ? Math.round(icon.x * 2 + icon.size) : LIST)
 let places = null
@@ -169,7 +176,97 @@ function arrange() {
 function tell() {
   if (!alive(button)) return
   button.setVisible(strip || !!icon)
-  button.webContents.send('button', { open, unread, size: strip ? 40 : icon?.size ?? 40, around: icon?.list, ...(strip && { icon: ICON, list: '#1e1f22' }) })
+  button.webContents.send('button', { open, waiting, unread, size: strip ? 40 : icon?.size ?? 40, around: icon?.list, ...(strip && { icon: ICON, list: '#1e1f22' }) })
+}
+
+/* ---------- VoidSync's page, which only stays while it's of use ---------- */
+
+let coming = null, ear = null, letting = 0
+/** Resolves once there's something to see. */
+function makeVoidSync(path = '/') {
+  clearTimeout(letting)
+  if (alive(voidsync)) return coming
+  const v = voidsync = new WebContentsView({ webPreferences: { ...safe, spellcheck: true, autoplayPolicy: 'no-user-gesture-required', v8CacheOptions: 'bypassHeatCheck', nodeIntegrationInSubFrames: true, preload: join(shared, 'built', 'rift.cjs'), additionalArguments: [`--voidsync-home=${config().home}`, '--voidsync-mini=no'] } }), c = v.webContents
+  v.setBackgroundColor('#0c0716'); v.setVisible(false)
+  w.contentView.addChildView(v, 1)
+  arrange()
+  coming = new Promise(done => { c.once('did-finish-load', () => setTimeout(done, 350)); c.once('did-fail-load', () => setTimeout(done, 350)); setTimeout(done, 8000) })
+  c.on('did-finish-load', () => { if (win.isHome(c.getURL())) setTimeout(() => { if (alive(v)) { ear?.stop(); ear = null } }, 3000) })
+  // The window with the page in it, as the shared part knows it.
+  win.adopt(new Proxy(w, {
+    get: (t, k) => {
+      if (k === 'webContents') return c
+      if (k === 'isDestroyed') return () => t.isDestroyed() || c.isDestroyed()
+      if (k === 'loadURL' || k === 'loadFile') return (...a) => c[k](...a)
+      if (k === 'setBackgroundColor') return x => v.setBackgroundColor(x)
+      if (k === 'isFocused') return () => t.isFocused() && open
+      const x = t[k]
+      return typeof x === 'function' ? x.bind(t) : x
+    },
+  }), path)
+  return coming
+}
+/** One connection to the server for messages, pings and the number on the button, while there's no page. */
+function listen() {
+  const { home } = config(), s = session.defaultSession, ask = fetchWith(s)
+  ear ??= background({
+    home, cookies: s.cookies, ask: path => ask(home + path, { credentials: 'include', signal: AbortSignal.timeout(20_000) }),
+    count: badge, told: t => { void helper.fresh(); void told(t, path => ask(home + path, { credentials: 'include' })) },
+    // The server can't be heard from here. Then the page has to stay.
+    lost: () => { ear = null; void makeVoidSync() },
+  })
+  return ear.start()
+}
+function letGo(wait = REST) {
+  clearTimeout(letting)
+  if (wait < Infinity && alive(voidsync)) letting = setTimeout(() => void rest(), wait)
+}
+/** Nobody has looked at VoidSync for a while. Nothing goes that plays, is shared or waits to be sent. */
+async function rest() {
+  const v = voidsync, still = () => alive(v) && !open && !moving
+  if (!still()) return
+  if (win.homes().some(x => x.webContents !== v.webContents) || v.webContents.isCurrentlyAudible() || !win.isHome(v.webContents.getURL())) return letGo(30_000)
+  const now = await new Promise(done => {
+    const t = setTimeout(done, 3000, { busy: 'no answer' }), got = (e, a) => { if (e.sender === v.webContents) { clearTimeout(t); done(a ?? {}) } }
+    ipcMain.on('busy', got); setTimeout(() => ipcMain.off('busy', got), 3100)
+    v.webContents.send('busy')
+  })
+  if (now.pings) change({ pings: { sound: now.pings.sound !== false, popup: now.pings.popup !== false } })
+  if (!still()) return
+  if (now.busy) return letGo(30_000)
+  const how = await listen()
+  if (!still()) return
+  if (how === 'no') { ear = null; return letGo(10 * 60_000) }
+  w.contentView.removeChildView(v); v.webContents.close()
+}
+/** As if the computer ran out of memory: a page nobody sees throws away what it can make again. Never one that's in a call. */
+function slim(v) {
+  if (!alive(v) || v.webContents.isCurrentlyAudible()) return
+  const d = v.webContents.debugger
+  if (d.isAttached()) return
+  try { d.attach(); void d.sendCommand('Memory.simulatePressureNotification', { level: 'critical' }).catch(() => {}).finally(() => { try { d.detach() } catch { /* gone with the page */ } }) } catch { /* not now, then */ }
+}
+/** What the page would do for a message: its sound, and a notification with the face. */
+async function told(t, ask) {
+  const { pings } = config(), sound = pings.sound !== false && (t.ping || t.private), face = /^\/api\/files\/[0-9a-f]{32}$/.test(t.who.avatar ?? '')
+  let icon = ''
+  if (sound || face) {
+    // Only pages can play sounds and read all kinds of pictures. This one is there for a few seconds.
+    const b = new BrowserWindow({ show: false, width: 200, height: 200, webPreferences: { ...safe, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false } })
+    setTimeout(() => b.destroy(), 8000)
+    try {
+      await b.loadFile(join(shared, 'pages', 'ring.html'))
+      if (sound) void b.webContents.executeJavaScript('ring()').catch(() => {})
+      const r = face && await ask(t.who.avatar), type = r ? r.headers.get('content-type') ?? '' : ''
+      if (r?.ok && /^image\/[\w.+-]+$/.test(type)) icon = await b.webContents.executeJavaScript(`face(${JSON.stringify(`data:${type};base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}`)})`)
+    } catch { /* without them, then */ }
+  }
+  if (pings.popup !== false) toast({ ...t, icon })
+}
+function badge(n, picture) {
+  unread = Number(n) || 0; tell()
+  w?.setOverlayIcon(unread && String(picture).startsWith('data:image/png') ? nativeImage.createFromDataURL(picture) : null, unread ? `${unread} unread in VoidSync` : '')
+  tray.setImage(nativeImage.createFromPath(win.art(unread ? 'tray-new.png' : 'tray.png')))
 }
 
 /* ---------- Discord ---------- */
@@ -178,7 +275,7 @@ function makeDiscord() {
   const s = session.fromPartition('persist:discord'), isDiscord = url => originOf(url) === DISCORD
   // Everything the PC plays except this program, so people in a call don't hear themselves.
   permissions(s, isDiscord, 'loopbackWithoutChrome')
-  discord = new WebContentsView({ webPreferences: { ...safe, session: s, spellcheck: true, backgroundThrottling: false } })
+  discord = new WebContentsView({ webPreferences: { ...safe, session: s, spellcheck: true } })
   const c = discord.webContents, out = url => { if (/^https?:/.test(url)) void shell.openExternal(url) }
   c.setWindowOpenHandler(({ url }) => {
     // A call in a window of its own is a page Discord fills itself.
@@ -196,7 +293,7 @@ function makeDiscord() {
 }
 const inside = url => /^\/(app|channels)\b/.test(URL.parse(url)?.pathname ?? '')
 /** Looks at the corner of Discord with the server list, whether there's room for the button. */
-let looking = false
+let looking = false, looks = 0
 async function lookForIcon() {
   if (looking || moving || !w?.isVisible() || w.isMinimized() || !alive(discord)) return
   looking = true
@@ -208,7 +305,7 @@ async function lookForIcon() {
     const beside = !found && !seen && (strip || !inside(discord.webContents.getURL()) || Date.now() - since > 12_000)
     let column = side
     if (!inside(discord.webContents.getURL())) column = 0
-    else if (found || beside) {
+    else if ((found || beside) && (!side || JSON.stringify(found) !== JSON.stringify(icon) || looks++ % 8 === 0)) {
       // What people made of the width themselves counts too. Without a line to go by, it stays as it was.
       const { height: tall } = discord.getBounds(), base = found ? Math.round(found.x * 2 + found.size) : LIST, part = await discord.webContents.capturePage({ x: 0, y: Math.round(tall * .45), width: 640, height: Math.max(40, Math.round(tall * .15)) })
       const bits = part.toBitmap(), size = part.getSize(1), k = Math.sqrt(bits.length / 4 / size.width / size.height), across = Math.round(size.width * k)
@@ -235,8 +332,11 @@ async function toggle(to = !(wish ?? open)) {
   moving = (async () => { while (w && wish !== open) await turn(wish); wish = null })()
   try { await moving } finally { moving = null }
 }
+let waiting = false
 async function turn(to) {
-  const set = () => { open = to; voidsync.setVisible(to); edge.setVisible(to); if (!to) carry(false); (to ? voidsync : discord).webContents.focus(); tell() }
+  const set = () => { open = to; if (!alive(voidsync)) return tell(); voidsync.setVisible(to); edge.setVisible(to); if (!to) carry(false); (to ? voidsync : discord).webContents.focus(); tell(); if (!to) letGo() }
+  if (to && !alive(voidsync)) { waiting = true; tell(); await makeVoidSync() } else if (to) await coming
+  waiting = false
   if (!w.isVisible() || w.isMinimized() || still()) return set()
   try {
     // Discord as it is right now, also where VoidSync covers it.
@@ -294,11 +394,7 @@ function messages() {
   ipcMain.handle('picture', () => '')
   ipcMain.handle('from-discord', home((_e, urls) => fromDiscord([urls].flat().map(String), (u, o) => session.defaultSession.fetch(u, o))))
   ipcMain.on('front', home(() => void show()))
-  ipcMain.on('badge', home((_e, n, picture) => {
-    unread = Number(n) || 0; tell()
-    w?.setOverlayIcon(unread && String(picture).startsWith('data:image/png') ? nativeImage.createFromDataURL(picture) : null, unread ? `${unread} unread in VoidSync` : '')
-    tray.setImage(nativeImage.createFromPath(win.art(unread ? 'tray-new.png' : 'tray.png')))
-  }))
+  ipcMain.on('badge', home((_e, n, picture) => badge(n, picture)))
   ipcMain.on('toast', home((_e, t) => { if (!w?.isFocused() || !open) toast(t) }))
   ipcMain.on('know', home((_e, k) => {
     const keys = (Array.isArray(k?.notes) ? k.notes : []).filter(x => typeof x === 'string' && x.length < 60).slice(0, 5), notes = { keys, hue: /^[\d.]{1,8}$/.test(k?.hue) ? k.hue : '', calm: k?.calm === true }, old = config().notes
@@ -311,6 +407,8 @@ function messages() {
 
   const from = (v, f) => (e, ...a) => { if (alive(v()) && e.sender === v().webContents) f(...a) }
   ipcMain.on('toggle', from(() => button, () => void toggle()))
+  // The mouse is on its way to the button: the page can begin to load.
+  ipcMain.on('near', from(() => button, () => { if (w && config().home && !alive(voidsync)) { void makeVoidSync(); letGo() } }))
   ipcMain.on('rift', from(() => rift, (what, took) => { trace(what); answer?.(what, took) }))
   ipcMain.on('drop', from(() => drop, what => void hand(what)))
   ipcMain.on('edge', from(() => edge, done => {
