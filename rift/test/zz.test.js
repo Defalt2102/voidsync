@@ -9,5 +9,5 @@ test('click', { timeout: 80000 }, async () => {
     const info = p => p.run(() => JSON.stringify({ sx: screenX, sy: screenY, w: innerWidth, h: innerHeight, k: devicePixelRatio, ev: window.ev.splice(0) }))
     console.log('B', await info(button)); console.log('D', await info(discord))
     const [x, y] = await button.run(() => { const r = document.querySelector('button').getBoundingClientRect(); return [(screenX + r.x + r.width / 2) * devicePixelRatio, (screenY + r.y + r.height / 2) * devicePixelRatio] })
-    for (const at of [[x, y], [36, 60], [x, y]]) { execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(import.meta.dirname, 'right.ps1'), ...at.map(n => String(Math.round(n)))]); await pause(1200); shot(`zz-${Math.round(at[0])}-${Date.now() % 10000}`); console.log('AT', at.join(), 'B', await info(button), 'D', await info(discord)); await pause(3500) }
+    for (const at of [[36, 60], [36, 60], [36, 120]]) { execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(import.meta.dirname, 'right.ps1'), ...at.map(n => String(Math.round(n)))]); await pause(1200); shot(`zz-${Math.round(at[0])}-${Date.now() % 10000}`); console.log('AT', at.join(), 'B', await info(button), 'D', await info(discord)); await pause(3500) }
   } finally { await end() } })
