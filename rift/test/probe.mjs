@@ -3,7 +3,7 @@ import { app, BrowserWindow, desktopCapturer, session } from 'electron'
 const say = (k, v) => console.log(`PROBE ${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`)
 app.commandLine.appendSwitch('use-fake-device-for-media-stream')
 app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|voidsync[\w-]*)\/\S+/gi, '')
-await app.whenReady()
+void app.whenReady().then(async () => {
 const s = session.fromPartition('probe')
 s.setPermissionRequestHandler((_c, what, ok, d) => { say('asks', [what, d.mediaTypes, d.requestingUrl]); ok(true) }); s.setPermissionCheckHandler(() => true)
 s.setDisplayMediaRequestHandler((_r, ok) => void desktopCapturer.getSources({ types: ['screen'] }).then(([video]) => ok({ video, audio: 'loopback' })))
@@ -27,3 +27,4 @@ await run('styles', async () => {
   return { size: css.length, js: js.length, rules: all.filter(r => /itemsContainer|guilds_|\.tree_|guild-list|guildbar|guild-bar|\.scroller_ef3116|sidebarList_|\.panels_|\.bar_c38106/.test(r)).map(r => r.replace(/\s+/g, ' ').slice(0, 400)).slice(0, 90) }
 })
 app.exit()
+})
