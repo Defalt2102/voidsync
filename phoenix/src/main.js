@@ -160,7 +160,7 @@ function messages() {
   ipcMain.handle('own:home', only(async text => {
     const found = await findServer(text, (u, o) => session.defaultSession.fetch(u, o))
     if (found.error) return found
-    save({ home: found.home, open: true }); where = ''
+    save({ home: found.home }); where = ''
     setTimeout(() => { setup?.close(); look(); void load() }, 600)
     return found
   }))
