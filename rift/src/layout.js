@@ -1,5 +1,5 @@
 /** Where everything goes in the window. VoidSync lies on the upper part, and Discord stays around it like an L: the servers and the column with friends or channels on the left, the end of the chat below. */
-export const LIST = 72, SIDE = 268, SPLIT = .58, BAR = 32
+export const LIST = 72, SIDE = 300, SPLIT = .58, BAR = 32
 /** Narrower than this, VoidSync takes the column's room too. */
 const LEAST = 420
 const between = (n, least, most) => Math.min(most, Math.max(least, n))

@@ -10,7 +10,7 @@ const github = createServer((req, res) => {
   if (!existsSync(card)) return void res.end('[]')
   const exe = readdirSync(RELEASE).find(f => f.endsWith('.exe'))
   if (asset) return void res.end(readFileSync(asset === '1' ? card : join(RELEASE, exe)))
-  res.end(JSON.stringify([{ tag_name: `desktop-v${JSON.parse(readFileSync(card, 'utf8')).version}`, draft: false, assets: [{ id: 1, name: 'update.json', state: 'uploaded' }, { id: 2, name: exe, state: 'uploaded' }] }]))
+  res.end(JSON.stringify([{ tag_name: `${process.env.OF ?? 'desktop'}-v${JSON.parse(readFileSync(card, 'utf8')).version}`, draft: false, assets: [{ id: 1, name: 'update.json', state: 'uploaded' }, { id: 2, name: exe, state: 'uploaded' }] }]))
 })
 github.listen(0, '127.0.0.1', () => {
   const { server, db, program } = createApp({ dbPath: join(DATA_DIR, 'voidsync.db'), githubApi: `http://127.0.0.1:${github.address().port}`, demo: true })

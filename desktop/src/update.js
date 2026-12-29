@@ -17,11 +17,11 @@ const good = p => p && /^\d+\.\d+\.\d+$/.test(p.version) && /^[0-9a-f]{64}$/.tes
 
 /**
  * `ask(path)` gets from the server, signed in. `keys()` are GitHub's public keys. `install(file)` ends the program and starts it
- * again as the new one. `tried` remembers how often a version was started. `ready(version)` is called once one lies there.
+ * again as the new one. `of` is which program this is: `desktop`, or `rift` for the one with Discord in it. `tried` remembers how often a version was started. `ready(version)` is called once one lies there.
  */
-export function updater({ version, dir, ask, keys, install, tried, ready = () => {}, changed = () => {}, wanted = () => true, later = ms => ms, again = 5000 }) {
+export function updater({ of = 'desktop', version, dir, ask, keys, install, tried, ready = () => {}, changed = () => {}, wanted = () => true, later = ms => ms, again = 5000 }) {
   let state = { phase: 'none' }, job = null, timer = 0, stopped = false
-  const card = join(dir, 'ready.json'), file = v => join(dir, `VoidSync-Setup-${v}.exe`)
+  const card = join(dir, 'ready.json'), file = v => join(dir, `VoidSync-${of === 'rift' ? 'Rift-' : ''}Setup-${v}.exe`)
   const set = s => { state = s; changed(s) }
   const often = v => (tried.get()?.version === v ? tried.get().n : 0)
   /** Whether nothing is left. */
@@ -43,15 +43,15 @@ export function updater({ version, dir, ask, keys, install, tried, ready = () =>
   }
   /** What the server has, if it's newer than this. */
   async function offer(ms = 15_000) {
-    const r = await ask('/desktop', AbortSignal.timeout(ms))
+    const r = await ask(`/${of}`, AbortSignal.timeout(ms))
     if (!r.ok) return null
     const p = await r.json()
     return good(p) && newer(p.version, version) ? p : null
   }
   async function load(p, onPart) {
-    if (!proven(p, await keys())) throw new Error('GitHub didn’t build this one')
+    if (!proven(p, await keys(), of)) throw new Error('GitHub didn’t build this one')
     mkdirSync(dir, { recursive: true }); clean()
-    const r = await ask('/desktop/setup', AbortSignal.timeout(HOUR))
+    const r = await ask(`/${of}/setup`, AbortSignal.timeout(HOUR))
     if (!r.ok || !r.body) throw new Error(`The server answered with ${r.status}`)
     const hash = createHash('sha256'), part = join(dir, 'new.part')
     let size = 0

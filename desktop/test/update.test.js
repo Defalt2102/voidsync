@@ -26,6 +26,10 @@ test('only takes what GitHub built from the right place', () => {
   for (const head of [{ alg: 'none' }, { alg: 'HS256' }, { kid: 'two' }]) assert.equal(proven(describe('1.3.0', exe, { head }), keys), false)
   for (const proof of ['', 'a.b.c', p.proof.split('.').slice(0, 2).join('.') + '.']) assert.equal(proven({ ...p, proof }, keys), false)
 })
+test('the two programs can’t pass for each other', () => {
+  const exe = randomBytes(100), p = describe('1.3.0', exe), rift = describe('1.3.0', exe, { claims: { ref: 'refs/heads/shared', workflow_ref: 'defalt2102/voidsync/.github/workflows/shared.yml@refs/heads/shared', aud: purpose('1.3.0', p.sha256, 'rift') } })
+  assert.deepEqual([proven(p, keys, 'rift'), proven(rift, keys), proven(rift, keys, 'rift')], [false, false, true])
+})
 test('knows which version is newer', () => {
   assert.deepEqual([['1.10.0', '1.9.9'], ['2.0.0', '1.9.9'], ['1.2.0', '1.2.0'], ['1.1.9', '1.2.0']].map(([a, b]) => newer(a, b)), [true, true, false, false])
 })

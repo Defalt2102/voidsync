@@ -5,7 +5,7 @@ import { pause, until } from '../../desktop/test/drive.js'
 import { HOME, memory, seen, setUp } from './rift.test.js'
 
 test('VoidSync’s page only stays while it’s of use', { timeout: 150_000, skip: !process.env.REST }, async () => {
-  const { app, button, prof, end } = await setUp({ more: ['--rest=2500'] }), there = async () => (await app.targets()).some(t => t.url.startsWith(HOME))
+  const { app, discord, button, prof, end } = await setUp({ more: ['--rest=2500'] }), there = async () => (await app.targets()).some(t => t.url.startsWith(HOME))
   try {
     await until('room for the button', () => button.run(() => innerHeight < 80)); await pause(1500)
     assert.equal(await there(), false, 'nothing is loaded that nobody asked for'); await memory('started', prof)
@@ -16,6 +16,7 @@ test('VoidSync’s page only stays while it’s of use', { timeout: 150_000, ski
     await page.fill('[name=username]', 'sleeper'); await page.fill('[name=password]', 'correct horse'); await page.click('.auth-card .primary'); await page.see('.empty')
     await page.api('PATCH', '/board', { upsert: [{ id: 'art', type: 'danbooru', x: 24, y: 84, w: 760, h: 380, z: 1, config: { mode: 'tags', tags: ['virtual_youtuber'], hide: [], size: 's' } }], remove: [] })
     await page.run(() => { location.reload() }); await page.see('.block-danbooru [draggable=true]'); await pause(3500)
+    await until('it begins where Discord’s column ends', async () => Math.abs(await discord.run(() => innerWidth) - 340 - await page.run(() => innerWidth)) <= 1)
     await memory('VoidSync open', prof)
     await button.click('button')
     await until('the page is gone', async () => !await there(), 30_000); await memory('VoidSync closed for a while', prof)

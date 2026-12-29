@@ -3,6 +3,7 @@
  * sign-ins, and Discord's has no way into this program. Most of what VoidSync needs comes from the Windows program in
  * `desktop/`, which scripts/prepare.js copies to `built/desktop`.
  */
+import { spawn } from 'node:child_process'
 import { app, BaseWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, screen, session, shell, systemPreferences, Tray, WebContentsView, BrowserWindow } from 'electron'
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -12,9 +13,11 @@ import { companion } from '../built/desktop/src/companion.js'
 import { change, config } from '../built/desktop/src/config.js'
 import { findServer } from '../built/desktop/src/find.js'
 import { fetchWith } from '../built/desktop/src/net.js'
+import { KEYS } from '../built/desktop/src/proof.js'
+import { updater } from '../built/desktop/src/update.js'
 import * as win from '../built/desktop/src/windows.js'
 import { dropOn, fromDiscord, toFile } from './carry.js'
-import { BAR_CSS, BUTTONS, CSS, findIcon, findMark, findSide, ICON, MARK_CSS } from './discord.js'
+import { BAR_CSS, BUTTONS, CSS, findEnd, findIcon, findMark, findSide, ICON, MARK_CSS, shape, SIDE_CSS } from './discord.js'
 import { BAR, layout, LIST, SIDE, SPLIT } from './layout.js'
 
 const here = join(import.meta.dirname, '..'), shared = join(here, 'built', 'desktop'), KEY = 'Ctrl+Alt+P'
@@ -40,13 +43,13 @@ const OPENING = 560, CLOSING = 380
 if (!app.requestSingleInstanceLock()) app.quit()
 else void app.whenReady().then(start)
 app.on('second-instance', (_e, argv) => (!config().home ? win.openSetup() : argv.includes('--note') ? note() : front()))
-app.on('before-quit', () => { leaving = true; win.quitting() })
+app.on('before-quit', () => { leaving = true; win.quitting(); updates?.stop() })
 app.on('window-all-closed', () => { if (!config().home) app.quit() })
 
 let w = null, discord = null, voidsync = null, button = null, edge = null, drop = null, rift = null, bar = null, tray = null, helper = null, leaving = false
 let open = false, moving = null, wish = null, strip = true, icon = null, seen = false, since = 0, unread = 0, calm = config().notes.calm, split = config().split ?? SPLIT, side = 0
 /** Discord's own bar on top, once there's room in it for the window's buttons. `mark` is taken away again when it was seen. */
-let top = null, mark = ''
+let top = null, mark = '', marked = false
 const alive = v => !!v?.webContents && !v.webContents.isDestroyed()
 
 function start() {
@@ -72,13 +75,69 @@ function start() {
   helper.start()
   tray = new Tray(nativeImage.createFromPath(win.art('tray.png')))
   tray.on('click', front); tray.setToolTip('VoidSync Rift')
+  drawMenu()
+  shortcuts()
+  watchUpdates()
+  if (config().home) void begin(); else win.openSetup()
+}
+function drawMenu() {
+  const { phase, version } = updates?.state ?? {}
   tray.setContextMenu(Menu.buildFromTemplate([
+    ...(phase === 'ready' ? [{ label: `Restart to update to ${version}`, click: () => void putIn() }, { type: 'separator' }] : []),
     { label: 'Open', click: front }, { label: 'Show or hide VoidSync', accelerator: KEY, registerAccelerator: false, click: () => { front(); void toggle() } },
     { label: 'Write a note', click: () => win.openNote(config().notes) },
-    { label: 'Change VoidSync’s address', click: win.openSetup }, { type: 'separator' }, { label: 'Quit', click: () => app.quit() },
+    { label: 'Change VoidSync’s address', click: win.openSetup }, { type: 'separator' },
+    { label: `Version ${app.getVersion()}`, enabled: false },
+    { label: 'Update by itself', type: 'checkbox', checked: config().update, click: i => { change({ update: i.checked }); if (i.checked) void updates?.check() } },
+    { type: 'separator' }, { label: 'Quit', click: () => void quit() },
   ]))
-  shortcuts()
-  if (config().home) openWindow(); else win.openSetup()
+}
+
+/* ---------- New versions of this program, see desktop/src/update.js ---------- */
+
+let updates = null, splash = null, again = true
+function watchUpdates() {
+  if (trial || !app.isPackaged || process.platform !== 'win32') return
+  const s = session.defaultSession
+  updates = updater({
+    of: 'rift', version: app.getVersion(), dir: join(app.getPath('userData'), 'updates'), wanted: () => config().update && !!config().home,
+    ask: (path, signal) => s.fetch(`${config().home}/api${path}`, { credentials: 'include', cache: 'no-store', signal }),
+    keys: async () => (await (await s.fetch(KEYS, { credentials: 'omit', signal: AbortSignal.timeout(15_000) })).json()).keys,
+    tried: { get: () => config().tried, set: t => change({ tried: t }) },
+    // It goes to the folder it's in now, whichever that is.
+    install: file => {
+      const kid = spawn(file, ['/S', '--updated', ...(again ? ['--force-run'] : [])], { detached: true, stdio: 'ignore' })
+      kid.on('error', e => { console.error('Update:', e.message); if (again) app.relaunch(); app.exit() })
+      kid.on('spawn', async () => { kid.unref(); await Promise.all([s, session.fromPartition('persist:discord')].map(x => x.cookies.flushStore().catch(() => {}))); app.quit(); setTimeout(() => app.exit(), 5000) })
+    },
+    changed: drawMenu,
+    ready: v => {
+      if (splash) return
+      const n = new Notification({ title: `VoidSync Rift ${v} is ready`, body: 'Click to restart it now, which also ends a call. Otherwise it’s installed the next time you quit or start it.', icon: win.art('icon.png'), silent: true })
+      toasts.add(n); n.on('click', () => { toasts.delete(n); void putIn() }); n.show()
+    },
+  })
+}
+/** Never by itself while it runs, even with the window closed: there may be a call. */
+const putIn = () => { again = true; return updates.install() }
+async function quit() {
+  if (updates?.state.phase === 'ready' && config().update) { again = false; if (await updates.install()) return }
+  app.quit()
+}
+/** Updates first, if there's something new. It can be skipped, and a slow server isn't waited for. */
+async function begin() {
+  if (!updates || !config().update) return openWindow()
+  if (await updates.left() && await putIn()) return
+  const p = await updates.offer(2500).catch(() => null)
+  if (!p || updates.often(p.version) || w) { openWindow(); return void updates.check(null, p ?? undefined) }
+  const box = splash = win.openUpdate(() => { splash = null; openWindow() })
+  const say = code => { if (!box.isDestroyed()) void box.webContents.executeJavaScript(code).catch(() => {}) }
+  let last = 0
+  const { phase } = await updates.check(n => { if (Date.now() - last > 150) { last = Date.now(); say(`part(${n})`) } }, p)
+  if (splash !== box) return
+  if (phase === 'ready' && !w) { say('last()'); if (await putIn()) return }
+  splash = null
+  openWindow(); box.destroy()
 }
 const focused = () => [voidsync, discord].find(v => alive(v) && v.webContents.isFocused())?.webContents ?? discord?.webContents
 
@@ -224,6 +283,7 @@ function listen() {
     count: badge, told: t => { void helper.fresh(); void told(t, path => ask(home + path, { credentials: 'include' })) },
     // The server can't be heard from here. Then the page has to stay.
     lost: () => { ear = null; void makeVoidSync() },
+    newer: () => void updates?.check(),
   })
   return ear.start()
 }
@@ -293,8 +353,8 @@ function makeDiscord() {
     out(url); return { action: 'deny' }
   })
   c.on('will-navigate', e => { if (!isDiscord(e.url)) { e.preventDefault(); out(e.url) } })
-  c.on('dom-ready', () => { if (isDiscord(c.getURL())) { void c.insertCSS(CSS + BAR_CSS); void c.insertCSS(MARK_CSS).then(k => { mark = k }) } })
-  c.on('did-navigate', () => { seen = false; since = Date.now(); top = null; mark = ''; if (places) arrange() })
+  c.on('dom-ready', () => { if (isDiscord(c.getURL())) { void c.insertCSS(CSS + BAR_CSS + SIDE_CSS); void c.insertCSS(MARK_CSS).then(k => { mark = k }) } })
+  c.on('did-navigate', () => { seen = false; marked = false; since = Date.now(); top = null; mark = ''; if (places) arrange() })
   c.on('did-navigate-in-page', (_e, url, main) => { if (!main) return; if (!inside(url)) { seen = false; since = 0; top = null } else if (!since) since = Date.now() })
   c.on('did-fail-load', (_e, code, _why, _url, main) => { if (main && code !== -3) setTimeout(() => { if (alive(discord)) void c.loadURL(`${DISCORD}/app`).catch(() => {}) }, 4000) })
   c.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') setTimeout(() => { if (alive(discord)) c.reload() }, 800) })
@@ -304,28 +364,35 @@ function makeDiscord() {
 const inside = url => /^\/(app|channels)\b/.test(URL.parse(url)?.pathname ?? '')
 /** Looks at the corner of Discord with the server list, whether there's room for the button. */
 let looking = false, looks = 0
+/** Part of Discord's page, and how its pixels lie in memory. */
+async function look(x, y, width, height) {
+  const { width: w0, height: h0 } = discord.getBounds(), r = { x, y, width: Math.min(width, w0 - x), height: Math.min(height, h0 - y) }
+  const bits = (await discord.webContents.capturePage(r)).toBitmap(), s = bits.length ? shape(bits.length / 4, r.width, r.height, screen.getDisplayMatching(w.getBounds()).scaleFactor) : null
+  return s && [bits, s.width, s.height, s.scale]
+}
 async function lookForIcon() {
   if (looking || moving || !w?.isVisible() || w.isMinimized() || !alive(discord)) return
   looking = true
   try {
     if (!top && inside(discord.webContents.getURL())) {
-      const { width: all } = discord.getBounds(), corner = await discord.webContents.capturePage({ x: all - 60, y: 0, width: 60, height: 64 }), bits = corner.toBitmap(), one = corner.getSize(1), k = Math.sqrt(bits.length / 4 / one.width / one.height), across = Math.round(one.width * k)
-      const at = bits.length ? findMark(bits, across, Math.floor(bits.length / 4 / across), across / one.width) : null
+      const corner = await look(discord.getBounds().width - 60, 0, 60, 64), at = corner && findMark(...corner)
       if (at) { top = at; if (mark) await discord.webContents.removeInsertedCSS(mark); mark = '' }
       if (at || barOf().above !== (places.discord.y > 0)) arrange()
     }
-    const shot = await discord.webContents.capturePage({ x: 0, y: 0, width: 120, height: 180 }), { width, height } = shot.getSize(1)
-    const pixels = shot.toBitmap(), scale = Math.sqrt(pixels.length / 4 / width / height), wide = Math.round(width * scale), found = pixels.length ? findIcon(pixels, wide, pixels.length / 4 / wide, wide / 120) : null
+    const shot = await look(0, 0, 120, 180), found = shot && findIcon(...shot)
     // Signing in, or Discord changed: the button stands beside it. Behind a window of Discord's it just waits.
     if (found) seen = true
     const beside = !found && !seen && (strip || !inside(discord.webContents.getURL()) || Date.now() - since > 12_000)
     let column = side
     if (!inside(discord.webContents.getURL())) column = 0
-    else if ((found || beside) && (!side || JSON.stringify(found) !== JSON.stringify(icon) || looks++ % 8 === 0)) {
-      // What people made of the width themselves counts too. Without a line to go by, it stays as it was.
-      const { height: tall } = discord.getBounds(), base = found ? Math.round(found.x * 2 + found.size) : LIST, part = await discord.webContents.capturePage({ x: 0, y: Math.round(tall * .45), width: 640, height: Math.max(40, Math.round(tall * .15)) })
-      const bits = part.toBitmap(), size = part.getSize(1), k = Math.sqrt(bits.length / 4 / size.width / size.height), across = Math.round(size.width * k)
-      column = (bits.length && findSide(bits, across, Math.floor(bits.length / 4 / across), across / size.width, base + 120)) || side || base + SIDE
+    else if ((found || beside) && (!side || JSON.stringify(found) !== JSON.stringify(icon) || looks++ % 3 === 0)) {
+      // What people made of the width themselves counts too. Without anything to go by, it stays as it was.
+      const base = found ? Math.round(found.x * 2 + found.size) : LIST, head = await look(0, 0, base + 640, 220), end = head ? findEnd(...head) : 0
+      if (end) { marked = true; column = end }
+      else if (!marked) {
+        const { height: tall } = discord.getBounds(), all = await look(0, Math.round(tall * .15), base + 500, Math.round(tall * .8))
+        column = (all && findSide(...all, base + 150, base + 480)) || side || base + SIDE
+      }
     }
     if (moving || (beside === strip && column === side && JSON.stringify(found) === JSON.stringify(icon))) return
     strip = beside; icon = found; side = column; arrange(); tell()
@@ -356,13 +423,14 @@ async function turn(to) {
   if (!w.isVisible() || w.isMinimized() || still()) return set()
   try {
     // Discord as it is right now, also where VoidSync covers it.
-    const { voidsync: v, discord: d } = places, shot = await discord.webContents.capturePage({ x: v.x - d.x, y: v.y - d.y, width: v.width, height: v.height }), picture = shot.toBitmap(), k = Math.sqrt(picture.length / 4 / v.width / v.height), width = Math.round(v.width * k)
-    if (!picture.length) return set()
+    const { voidsync: v, discord: d } = places, shot = await look(v.x - d.x, v.y - d.y, v.width, v.height)
+    if (!shot) return set()
+    const [picture, width, height] = shot
     // The crack comes out from behind Discord's column, as high as the button.
     const b = button.getBounds(), from = { x: v.x, y: strip ? places.voidsync.y + 34 : b.y + b.height / 2 }
     rift.setVisible(true); trace(to ? 'opens' : 'closes', width, picture.length)
     const ready = says('ready', trial ? 9000 : 900)
-    rift.webContents.send('rift', { box: v, from, picture, width, height: Math.floor(picture.length / 4 / width), ms: to ? OPENING : CLOSING, backwards: !to })
+    rift.webContents.send('rift', { box: v, from, picture, width, height, ms: to ? OPENING : CLOSING, backwards: !to })
     const how = await ready
     if (how !== 'ready') { console.error('Rift:', how); return set() }
     const done = says('done', (to ? OPENING : CLOSING) * 2 + (trial ? 200_000 : 1500))
@@ -410,6 +478,7 @@ function messages() {
   ipcMain.handle('picture', () => '')
   ipcMain.handle('from-discord', home((_e, urls) => fromDiscord([urls].flat().map(String), (u, o) => session.defaultSession.fetch(u, o))))
   ipcMain.on('front', home(() => void show()))
+  ipcMain.on('update', home(() => void updates?.check()))
   ipcMain.on('badge', home((_e, n, picture) => badge(n, picture)))
   ipcMain.on('toast', home((_e, t) => { if (!w?.isFocused() || !open) toast(t) }))
   ipcMain.on('know', home((_e, k) => {

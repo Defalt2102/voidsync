@@ -42,12 +42,43 @@ export function findIcon(pixels, width, height, scale) {
   const around = (Math.round((top + bottom) / 2) * width + Math.max(0, left - Math.round(4 * scale))) * 4
   return { x: left / scale, y: top / scale, size: w, list: `rgb(${[pixels[around + 2], pixels[around + 1], pixels[around]]})` }
 }
-/** Where the column with friends or channels ends: the first line right of `from` that goes all the way down a picture of the page. 0 if there's none. */
-export function findSide(pixels, width, height, scale, from) {
-  for (let x = Math.round(from * scale); x < width; x++) {
-    let n = 0
-    for (let y = 0; y < height; y++) { const i = (y * width + x) * 4; if (Math.abs(pixels[i] - pixels[i - 4]) + Math.abs(pixels[i + 1] - pixels[i - 3]) + Math.abs(pixels[i + 2] - pixels[i - 2]) > 6) n++ }
-    if (n > height * .92) return Math.round(x / scale)
+/**
+ * How a picture of `w` × `h` of the page lies in memory. At 125 % and the like its width isn't a whole number, and one pixel off
+ * would slant everything. So it's the width that fits its size exactly, closest to what `scale` says.
+ */
+export function shape(count, w, h, scale) {
+  let best = null
+  for (const k of [scale, Math.sqrt(count / w / h)]) for (let c = Math.max(1, Math.floor(w * k) - 3); c <= Math.ceil(w * k) + 3; c++) {
+    const off = Math.abs(c - w * k) + Math.abs(count / c - h * k)
+    if (count % c === 0 && off < (best?.off ?? 7)) best = { width: c, height: count / c, scale: c / w, off }
   }
+  return best
+}
+/** Three small spots at the end of the column with friends or channels. Nobody sees them, but they say exactly where it ends, also after someone made it wider. */
+const CODE = [[43, 37, 53], [37, 43, 53], [53, 43, 37]], [A, B, C] = CODE.map(c => `rgb(${c})`)
+export const SIDE_CSS = `
+[class*="sidebarList_"] { position: relative }
+[class*="sidebarList_"]::after { content: ''; display: block !important; position: absolute; top: 12px; right: 0; width: 2px; height: 12px; z-index: 9999; pointer-events: none; background: linear-gradient(${A} 0 4px, ${B} 4px 8px, ${C} 8px) }
+`
+/** Where these spots end, in units of the page. 0 if they aren't there. */
+export function findEnd(pixels, width, height, scale) {
+  const is = (x, y, c) => { const i = (Math.floor(y) * width + x) * 4; return Math.abs(pixels[i + 2] - c[0]) < 3 && Math.abs(pixels[i + 1] - c[1]) < 3 && Math.abs(pixels[i] - c[2]) < 3 }
+  for (let x = width - 1; x >= 0; x--) for (let y = 0; y + 8 * scale < height; y++) if (is(x, y, CODE[0]) && is(x, y + 4 * scale, CODE[1]) && is(x, y + 8 * scale, CODE[2])) return Math.round((x + 1) / scale)
   return 0
+}
+/**
+ * The same without the spots, should Discord change: between `from` and `to`, the place where nearly every row gets lighter, or
+ * nearly every row darker. In some themes it's hardly a shade. `pixels` are of nearly the whole height, which no picture in a chat fills. 0 if there's none.
+ */
+export function findSide(pixels, width, height, scale, from, to) {
+  const sum = i => pixels[i] + pixels[i + 1] + pixels[i + 2]
+  let best = 0, most = height * .85
+  for (let x = Math.max(2, Math.round(from * scale)); x < Math.min(width - 2, to * scale); x++) {
+    let up = 0, down = 0
+    for (let y = 0; y < height; y++) { const i = (y * width + x) * 4, d = sum(i + 8) - sum(i - 8); if (d >= 3) up++; else if (d <= -3) down++ }
+    const n = Math.max(up, down)
+    // Of several beside each other, the last one that's as clear: it's looked at two pixels to both sides.
+    if (n > most || (best && n >= most && x - best < 4)) { most = n; best = x } else if (best && x - best > 6) break
+  }
+  return best && Math.round((best - 1) / scale)
 }

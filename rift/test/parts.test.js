@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { addresses, fromDiscord } from '../src/carry.js'
-import { COLOUR, findIcon, findSide } from '../src/discord.js'
+import { COLOUR, findEnd, findIcon, findSide, shape } from '../src/discord.js'
 import { layout } from '../src/layout.js'
 
 test('the bar on top stays free', () => {
@@ -28,13 +28,21 @@ test('only Discord’s own pictures are fetched for VoidSync', async () => {
   assert.deepEqual(asked, [])
   assert.deepEqual(addresses(JSON.stringify({ full: 'file:///c:/a.png', src: 'http://192.168.0.1/a.png', thumb: '/api/files/a' }), 'http://localhost:1'), ['http://localhost:1/api/files/a'])
 })
+/** A picture of a page, from what colour is at x, y. */
+const paint = (W, H, at) => { const px = new Uint8Array(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const [r, g, b] = at(x, y); px.set([b, g, r, 255], (y * W + x) * 4) } return px }
 test('the column with friends stays free', () => {
-  const p = layout(1400, 900, { list: 72, side: 340 }); assert.equal(p.voidsync.x, 340); assert.equal(p.voidsync.width, 1060)
-  assert.equal(layout(1400, 900, { strip: true, side: 340 }).voidsync.x, 412)
-  assert.equal(layout(640, 480, { list: 72, side: 340 }).voidsync.x, 72, 'not in a narrow window')
-  const W = 960, H = 60, px = new Uint8Array(W * H * 4)
-  // Channels with some text, the line of the chat at 340, and a picture in it.
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) px.fill(x < 108 ? 18 : x < 510 ? (y % 20 < 8 && x % 7 < 3 && x < 400 ? 200 : 20) : x > 600 && x < 700 && y > 20 ? 150 : 26, (y * W + x) * 4, (y * W + x) * 4 + 4)
-  assert.equal(findSide(px, W, H, 1.5, 192), 340)
-  assert.equal(findSide(new Uint8Array(W * H * 4).fill(9), W, H, 1.5, 192), 0)
+  // The spots, at 125 %.
+  const CODE = [[43, 37, 53], [37, 43, 53], [53, 43, 37]], spots = paint(900, 120, (x, y) => (x >= 459 && x < 461 && y >= 60 && y < 75 ? CODE[Math.floor((y - 60) / 5)] : [24, 18, 29]))
+  assert.equal(findEnd(spots, 900, 120, 1.25), 369)
+  assert.equal(findEnd(paint(300, 100, () => [24, 18, 29]), 300, 100, 1.25), 0)
+  // Without them: a dark theme with hardly a shade between column and chat, texts on both sides and a picture in the chat.
+  const px = paint(960, 200, (x, y) => (x < 461 ? (y % 20 < 8 && x % 7 < 3 && x < 440 ? [200, 200, 200] : [24, 18, 29]) : x > 550 && x < 700 && y > 60 ? [150, 90, 40] : [22, 17, 28]))
+  assert.equal(findSide(px, 960, 200, 1.25, 224, 554), 369)
+  assert.equal(findSide(paint(960, 200, () => [9, 9, 9]), 960, 200, 1.25, 224, 554), 0)
+})
+test('a picture of the page is read without slanting it', () => {
+  for (const k of [1, 1.1, 1.25, 1.5, 1.75, 2]) for (let w = 300; w < 1500; w += 37) for (let h = 200; h < 900; h += 23) for (const f of [Math.ceil, Math.round, Math.floor]) {
+    const W = f(w * k), H = f(h * k), s = shape(W * H, w, h, k)
+    assert.deepEqual([s.width, s.height], [W, H], `${w} × ${h} at ${k}`)
+  }
 })
