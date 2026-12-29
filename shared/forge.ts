@@ -40,9 +40,11 @@ export function resolved(e: ForgeEdit, models: ForgeEditor[]) {
   const model = models.find(m => m.name === e.model) ?? models[0]
   if (!model) return null
   const profile = model.profiles.find(p => p.name === e.profile) ?? model.profiles.find(p => p.name === 'Normal') ?? model.profiles[0], modes = modesOf(model.kind, !!e.mask)
+  const encoder = [...model.encoders, ...model.others].includes(e.encoder) ? e.encoder : model.encoder, vae = [...model.vaes, ...model.others].includes(e.vae) ? e.vae : model.vae
   return {
     model, profile, modes, mode: modes.includes(e.mode) ? e.mode : modes[0], steps: e.steps || profile.steps, sampler: e.sampler || profile.sampler, scheduler: e.scheduler || profile.scheduler, cache: model.kind === 'qwen' && (e.cache ?? profile.cache),
     // Only Fibo Dev was made for more than 1.
-    cfg: model.kind === 'dev' ? e.cfg || 5 : 1, shift: e.shift || (model.kind === 'qwen' ? 0.69 : 1.15), encoder: model.encoders.includes(e.encoder) ? e.encoder : model.encoder, vae: model.vaes.includes(e.vae) ? e.vae : model.vae,
+    cfg: model.kind === 'dev' ? e.cfg || 5 : 1, shift: e.shift || (model.kind === 'qwen' ? 0.69 : 1.15), encoder, vae,
+    /** Files it wouldn't take for one by their names. */ custom: !!encoder && !!vae && !(model.encoders.includes(encoder) && model.vaes.includes(vae)),
   }
 }

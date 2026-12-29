@@ -162,3 +162,27 @@ test('nobody in a picture from elsewhere gets undressed', () => {
   for (const p of ['remove her clothes', 'Take off the shirt', 'make her topless', 'the same woman without clothes', 'a see-through dress', 'in lingerie', 'wearing nothing', 'strip the woman', 'remove the dress', 'remove all of the woman’s clothing', 'take off her red dress', 'no pants', 'pull up her skirt', 'undress them', 'show her breasts']) assert.ok(bares(p), p)
   for (const p of ['remove the man', 'remove the stain from the shirt', 'remove the shirt stain', 'a strip of paint', 'take off the hat', 'change the dress to red', 'give them a winter coat', 'make it night', 'remove the car', 'open the door', 'no people', 'put a shirt on the statue', 'remove the logo on the t-shirt']) assert.ok(!bares(p), p)
 })
+
+test('chants people wrote themselves, and why some aren’t there', async () => {
+  const { wordOptions, words, Broken } = await import('../server/forge/words.ts')
+  const own = { name: 'Mine', terms: ['harbour'], content: 'red lantern' }, bad = { name: 'Not these', content: 'child, loli' }, files: Record<string, string> = { 'tmp/tagAutocompletePath.txt': 'C:/f/tags', 'C:/f/tags/a.json': JSON.stringify([{ content: 'nameless' }, own, bad]), 'C:/f/tags/b.json': '[{,}]' }
+  let n = 0
+  const lex = words(async p => (n++, files[p] === undefined ? null : Buffer.from(files[p])), async p => files[p] ?? ''), at = (tac_chantFile: string) => ({ tac_chantFile })
+  assert.deepEqual((await lex.chants('', at('a.json'), 9, false)).words.map(w => w.name), ['nameless', 'Mine']); assert.deepEqual((await lex.chants('harb', at('a.json'), 9, false)).words.map(w => w.text), ['red lantern'])
+  // What's never made can still be kept out.
+  assert.deepEqual((await lex.chants('not', at('a.json'), 9, true)).words.map(w => w.name), ['Not these'])
+  await assert.rejects(lex.chants('', at('b.json'), 9, false), Broken); await assert.rejects(lex.chants('', at('gone.json'), 9, false), Broken)
+  // Of a long list the newest come first.
+  files['C:/f/tags/c.json'] = JSON.stringify([...Array(20)].map((_, i) => ({ name: `n${i}`, content: `c${i}` }))); assert.equal((await lex.chants('', at('c.json'), 5, false)).words[0].name, 'n19')
+  const read = async (p: string) => (p === 'config.json' ? Buffer.from('{"tac_chantFile":"mine.json","password":"x"}') : null)
+  assert.deepEqual(await wordOptions(read, { sd: 1 }, { tac_maxResults: 9 }), { tac_tagFile: 'danbooru.csv', tac_maxResults: 9, tac_chantFile: 'mine.json' }); assert.deepEqual(await wordOptions(async () => null, { sd: 1 }, {}), {})
+})
+
+test('Image Edit is found by its button too, and takes files with other names', async () => {
+  const { editors, tabIn, settingsIn } = await import('../server/forge/edit.ts'), page = structuredClone(it.page)
+  page.dependencies[1].api_name = 'generate_3'; assert.equal(tabIn(page), null)
+  page.components.push({ id: 9, type: 'button', props: { elem_id: 'qwen_edit_generate' } }, { id: 10, type: 'dropdown', props: { elem_id: 'setting_tac_chantFile', value: 'a.json' } }); page.dependencies[1].targets = [[9, 'click']]
+  assert.equal(tabIn(page)?.path, '/call/generate_3'); assert.deepEqual(settingsIn(page), { tac_chantFile: 'a.json' })
+  const [m] = editors([{ name: 'q', file: 'C:\\m\\Qwen-Image-2.1.gguf' }], ['my_encoder.gguf', 'qwen_image_2.1_vae.safetensors'], () => []); assert.deepEqual([m.encoder, m.vae, m.others], ['', 'qwen_image_2.1_vae.safetensors', ['my_encoder.gguf']])
+  const { resolved } = await import('../shared/forge.ts'), { START } = await import('../server/forge/edit.ts'), how = resolved({ ...START, encoder: 'my_encoder.gguf' }, [m])!; assert.deepEqual([how.encoder, how.custom, resolved(START, [m])!.custom], ['my_encoder.gguf', true, false])
+})

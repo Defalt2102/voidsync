@@ -23,7 +23,7 @@ export function Prompt({ label, value, rows, placeholder, at, stock, negative, o
         return show((got?.words ?? []).map(w => ({ key: w.name, name: w.name, detail: [w.detail, GROUPS[w.group], many(w.count)].filter(Boolean).join(', '), tone: `is-${w.group}`, text: w.text + got!.end })), got?.used ?? '')
       }
       const [, only, rest] = now.text.match(/^<(?:(chant|c|lora|l|e):)?(.*)$/s)!, q = rest.trim().toLowerCase(), fits = (n: string) => `${n} ${nice(n)}`.toLowerCase().includes(q), want = (k: string) => !only || only.startsWith(k)
-      const chants = stock.chants && want('c') ? await get<{ words: ForgeWord[] }>(`${at}/words?kind=chant&q=${encodeURIComponent(q)}`).catch(() => null) : null
+      const chants = stock.chants && want('c') ? await get<{ words: ForgeWord[] }>(`${at}/words?kind=chant&q=${encodeURIComponent(q)}${negative ? '&negative=1' : ''}`).catch(() => null) : null
       show([
         ...(chants?.words ?? []).slice(0, 8).map(w => ({ key: `c${w.name}`, name: w.name, detail: 'Chant', tone: 'is-chant', text: `${w.text}, ` })),
         ...(want('l') ? stock.loras.filter(fits).slice(0, 8).map(n => ({ key: `l${n}`, name: nice(n), detail: 'LoRA', tone: '', text: `<lora:${n}:0.8> ` })) : []),

@@ -25,8 +25,13 @@ await run(async ({ mk, inApp, shot, db }) => {
   await b.waitForSelector('.profile-side .d-voidling'); ok('others see it without doing anything', true)
   await pick('Effect', 'rift'); await pick('Frame', 'constellation'); await pick('Name', 'nebula')
   await b.waitForSelector('.app-right > .effect'); await b.waitForSelector('.names .nm-nebula'); await b.waitForSelector('.msg .by .nm-nebula'); ok('the name has its style in the chat too', true)
-  await a.waitForSelector('.profile-room > .effect[data-now=plays]'); await a.waitForSelector('.profile-room > .effect[data-now=rests]'); const from = Date.now(); await a.waitForSelector('.profile-room > .effect[data-now=plays]', { timeout: 7000 })
-  const rested = Date.now() - from; ok('the effect rests five seconds and plays again', rested > 4500 && rested < 5900, rested)
+  await a.waitForSelector('.profile-room > .effect[data-now=plays]')
+  // Timed in the page: from out here, the start is noticed late when the computer is busy.
+  const rested = await a.evaluate(() => new Promise((ok, no) => {
+    const e = document.querySelector('.profile-room > .effect'); let from = 0
+    setTimeout(() => no(new Error('It never rested and played again.')), 20000)
+    new MutationObserver((_, o) => { if (e.dataset.now === 'rests') from ||= performance.now(); else if (from) { o.disconnect(); ok(performance.now() - from) } }).observe(e, { attributes: true, attributeFilter: ['data-now'] })
+  })); ok('the effect rests five seconds and plays again', rested > 4500 && rested < 5900, rested)
   ok('the frame sticks out of the window', await a.evaluate(() => { const f = document.querySelector('.profile-room > .pframe').getBoundingClientRect(), w = document.querySelector('.profile-room').getBoundingClientRect(); return f.left < w.left && f.bottom > w.bottom }))
   // The colour picker sends one change after another, only the last counts.
   for (const c of ['#ff0000', '#00ff00', '#12ab34']) await a.locator('.flair-picker input[type=color]').fill(c)

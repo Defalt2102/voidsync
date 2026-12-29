@@ -6,29 +6,42 @@ import type { ReadFile } from './presets.ts'
 type Options = Record<string, any>
 interface Tag { name: string; group: number; count: number; also: string; /** What a search looks through. */ in: string; own: string }
 interface Chant { name: string; terms: string; content: string; color: number }
-const HOME = 'extensions/a1111-sd-webui-tagcomplete/tags', OLD = 10 * 60_000, SOON = 30_000
+const HOME = 'extensions/a1111-sd-webui-tagcomplete/tags', OLD = 10 * 60_000, SOON = 15_000
 const fits = (name: unknown, end: string): name is string => typeof name === 'string' && name.toLowerCase().endsWith(end) && !/[\\/:]|\.\./.test(name)
+/** The API leaves out what extensions added, so these are read from Forge's settings file, and from its page as it opened. Empty without the extension. */
+export async function wordOptions(read: ReadFile, api: Options, page: Options): Promise<Options> {
+  const mine = (o: unknown): Options => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k]) => k.startsWith('tac_')))
+  const saved = await read('config.json').then(b => mine(JSON.parse(b?.toString().replace(/^\uFEFF/, '') ?? 'null'))).catch(() => ({}))
+  const there = { ...mine(page), ...mine(api), ...saved }
+  // Never changed there, so it's as it came.
+  return Object.keys(there).length || (await read('tmp/tagAutocompletePath.txt').catch(() => null)) ? { tac_tagFile: 'danbooru.csv', tac_chantFile: 'demo-chants.json', ...there } : {}
+}
 export const hasTags = (o: Options) => fits(o.tac_tagFile, '.csv')
 export const hasChants = (o: Options) => fits(o.tac_chantFile, '.json')
 
+/** Something about the files that people can put right. */
+export class Broken extends Error {}
 /** Lines of a CSV. Only few of them have quotes. */
 export function csv(text: string): string[][] {
   return text.split(/\r?\n/).filter(Boolean).map(l => (l.includes('"') ? [...l.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/g)].map(m => (m[1]?.replace(/""/g, '"') ?? m[2]).trim()) : l.split(',').map(x => x.trim())))
 }
 
-export function words(read: ReadFile) {
-  /** Files are kept for a while: the lists are some megabytes. Small ones are looked at again soon, as those are the ones people write in. */
-  const held = new Map<string, { at: number; big: boolean; got: Promise<any> }>()
+export function words(read: ReadFile, /** Changes when the file does. */ stamp: (path: string) => Promise<string>) {
+  /** Files are kept, as the lists are some megabytes, and read again once they changed. */
+  const held = new Map<string, { at: number; stamp: string; got: Promise<any> }>()
   async function home() { const p = (await read('tmp/tagAutocompletePath.txt'))?.toString().trim() ?? ''; return p && !/\.\.|:\/\//.test(p) ? p.replace(/\\/g, '/').replace(/\/$/, '') : HOME }
-  function hold<T>(key: string, get: () => Promise<{ big: boolean; it: T }>): Promise<T> {
-    const had = held.get(key)
-    if (had && Date.now() - had.at < (had.big ? OLD : SOON)) return had.got
-    const now = { at: Date.now(), big: false, got: get().then(r => { now.big = r.big; return r.it }) }
-    held.set(key, now)
-    now.got.catch(() => { if (held.get(key) === now) held.delete(key) })
+  let place = { at: 0, is: Promise.resolve(HOME) }
+  async function list<T>(name: string, make: (text: string) => T, none: T): Promise<T> {
+    if (Date.now() - place.at > OLD) { const now = { at: Date.now(), is: home() }; place = now; now.is.catch(() => { if (place === now) place.at = 0 }) }
+    const path = `${await place.is}/${name}`, had = held.get(path)
+    if (had && Date.now() - had.at < SOON) return had.got
+    const is = await stamp(path)
+    if (had && is && had.stamp === is) { had.at = Date.now(); return had.got }
+    const now = { at: Date.now(), stamp: is, got: read(path).then(b => (b ? make(b.toString('utf8').replace(/^\uFEFF/, '')) : none)) }
+    held.set(path, now)
+    now.got.catch(() => { if (held.get(path) === now) held.delete(path) })
     return now.got
   }
-  const list = <T>(name: string, make: (text: string) => T, none: T) => hold(name, async () => { const b = await read(`${await hold('home', async () => ({ big: true, it: await home() }))}/${name}`); return { big: !!b && b.length > 500_000, it: b ? make(b.toString('utf8').replace(/^\uFEFF/, '')) : none } })
 
   async function tags(o: Options): Promise<Tag[]> {
     const to = fits(o['tac_translation.translationFile'], '.csv') ? await list(o['tac_translation.translationFile'], t => new Map(csv(t).map(r => [r[0], (o['tac_translation.oldFormat'] && r[2]) || r[1] || ''])), new Map<string, string>()) : new Map<string, string>()
@@ -54,7 +67,7 @@ export function words(read: ReadFile) {
       const q = rest.trim().toLowerCase().replace(/\\/g, '').replace(/\s+/g, '_'), any = q.startsWith('*'), look = new RegExp(`${any ? '' : '(?:^|[^a-z])'}${escape(any ? q.slice(1) : q)}`), out: ForgeWord[] = []
       if (q.length < 2) break
       for (const t of all) {
-        if (!look.test(alias ? t.in : t.own) || refused(`${t.name}, ${t.also}`, false)) continue
+        if (!look.test(alias ? t.in : t.own) || (!negative && refused(`${t.name}, ${t.also}`, false))) continue
         const by = look.test(t.own) ? '' : t.in.split(',').find(a => look.test(a)) ?? ''
         out.push({ kind: 'tag', text: written(t, o), name: t.name.replaceAll('_', ' '), detail: by.replaceAll('_', ' '), group: t.group, count: t.count })
         if (out.length >= most) break
@@ -63,15 +76,23 @@ export function words(read: ReadFile) {
     }
     return none
   }
-  async function chants(q: string, o: Options, most: number): Promise<{ words: ForgeWord[]; more: number }> {
-    const all = hasChants(o) ? await list(o.tac_chantFile, t => (JSON.parse(t) as Partial<Chant>[]).filter((c): c is Chant => typeof c?.content === 'string' && typeof c.name === 'string').map(c => ({ ...c, terms: String(c.terms ?? '') })), []) : []
-    const parts = q.toLowerCase().split(/\s+/).filter(Boolean), hits = all.filter(c => { const t = `${c.name} ${c.terms}`.toLowerCase(); return parts.every(p => t.includes(p)) }), out: ForgeWord[] = []
+  /** `negative`: for what shouldn't be in it. Only there can they name what's never made. */
+  async function chants(q: string, o: Options, most: number, negative: boolean): Promise<{ words: ForgeWord[]; more: number; from: string }> {
+    const from = String(o.tac_chantFile ?? '')
+    const all = hasChants(o) ? await list<Chant[] | null>(from, t => {
+      let read: unknown
+      try { read = JSON.parse(t) } catch (e) { throw new Broken(`Forge’s chant file ${from} isn’t valid JSON, so nothing in it can be read. ${e instanceof Error ? e.message : ''}`.trim()) }
+      return (Array.isArray(read) ? read as Partial<Chant>[] : []).filter(c => typeof c?.content === 'string' && c.content.trim()).map(c => ({ name: String(c.name || c.terms || c.content!.slice(0, 60)), terms: String(c.terms ?? ''), content: c.content!.trim(), color: Number(c.color) || 0 }))
+    }, null) : []
+    if (!all) throw new Broken(`Forge doesn’t hand out its chant file ${from}. Is it still in the tag completion’s folder?`)
+    const parts = q.toLowerCase().split(/\s+/).filter(Boolean), fits = all.filter(c => { const t = `${c.name} ${c.terms}`.toLowerCase(); return parts.every(p => t.includes(p)) })
+    // In a long list what people added themselves is at the end.
+    const hits = parts.length || all.length <= most ? fits : fits.toReversed(), out: ForgeWord[] = []
     for (const c of hits) {
       if (out.length >= most) break
-      const text = c.content.trim()
-      if (text && !refused(`${c.name}, ${text}`, isExplicit(text))) out.push({ kind: 'chant', text, name: c.name, detail: text.slice(0, 200), group: Number(c.color) || 0, count: 0 })
+      if (negative || !refused(`${c.name}, ${c.content}`, isExplicit(c.content))) out.push({ kind: 'chant', text: c.content, name: c.name, detail: c.content.slice(0, 200), group: c.color, count: 0 })
     }
-    return { words: out, more: Math.max(0, hits.length - out.length) }
+    return { words: out, more: Math.max(0, hits.length - out.length), from }
   }
   return { find, chants }
 }

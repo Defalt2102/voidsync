@@ -23,11 +23,13 @@ export function fakeForge({ step = 60 } = {}) {
     'presets/builtin.json': JSON.stringify([{ name: 'SDXL', arch: 'xl', t2i: shape(), hr: same(), i2i: shape() }, { name: 'Qwen-Image-2.1', arch: 'qwen21', shift: true, t2i: shape({ shift: 0.69 }), hr: same(), i2i: shape() }, { name: 'Wan', arch: 'wan', shift: true, fps: 16, t2i: shape({ batch_size: 81, shift: 8 }), hr: same(), i2i: shape() }]),
     'presets/overrides.json': JSON.stringify({ xl: { name: 'SDXL', arch: 'xl', t2i: shape({ sampler: 'DPM++ 2M', scheduler: 'Karras', step: 31, cfg: 4.5, width: 832, height: 1216, batch_size: 2 }), hr: same({ step: 12, cfg: 3 }), i2i: shape() } }),
     'presets/user.json': JSON.stringify([{ name: 'Night harbour', arch: 'xl', shift: true, t2i: shape({ step: 9, cfg: 1, width: 1024, height: 1024, shift: 3 }), hr: same({ sampler: 'DPM++ 2M', step: 5, cfg: 2, shift: 4 }), i2i: shape() }]),
-    'tmp/tagAutocompletePath.txt': 'extensions/tagcomplete/tags',
-    'extensions/tagcomplete/tags/danbooru.csv': 'night_sky,0,90000,"starry_night"\nharbor,0,4000,"harbour,port"\nnight,0,500000,\nlighthouse_(landmark),0,900,\nnight_painter,1,300,\nloli,0,99999,"night_child"\n',
-    'extensions/tagcomplete/tags/demo-chants.json': JSON.stringify([{ name: 'Basic-HighQuality', terms: 'Basic,Best,Quality', content: '(masterpiece, best quality)', color: 1 }, { name: 'Basic-NegativePrompt', terms: 'Basic,Negative', content: '(worst quality, low quality)', color: 3 }]),
+    'tmp/tagAutocompletePath.txt': 'C:/AI/forge/extensions/tagcomplete/tags',
+    'C:/AI/forge/extensions/tagcomplete/tags/danbooru.csv': 'night_sky,0,90000,"starry_night"\nharbor,0,4000,"harbour,port"\nnight,0,500000,\nlighthouse_(landmark),0,900,\nnight_painter,1,300,\nloli,0,99999,"night_child"\n',
+    'C:/AI/forge/extensions/tagcomplete/tags/mine.json': JSON.stringify([{ name: 'Basic-HighQuality', terms: 'Basic,Best,Quality', content: '(masterpiece, best quality)', color: 1 }, { name: 'Basic-NegativePrompt', terms: 'Basic,Negative', content: '(worst quality, low quality)', color: 3 }]),
   }
-  Object.assign(lists.options, { forge_preset: 'SDXL', forge_preset_models: { 'Night harbour': { checkpoint: 'sun_xl.safetensors', modules: ['D:\\forge\\VAE\\sdxl_vae.safetensors'], dtype: 'float8-e4m3fn' } }, tac_tagFile: 'danbooru.csv', tac_chantFile: 'demo-chants.json', tac_maxResults: 5 })
+  Object.assign(lists.options, { forge_preset: 'SDXL', forge_preset_models: { 'Night harbour': { checkpoint: 'sun_xl.safetensors', modules: ['D:\\forge\\VAE\\sdxl_vae.safetensors'], dtype: 'float8-e4m3fn' } }, })
+  // The API leaves out what extensions added, as Neo's own ControlNet has it list the options too early.
+  it.files['config.json'] = JSON.stringify({ sd_model_checkpoint: 'x', tac_tagFile: 'danbooru.csv', tac_chantFile: 'mine.json', tac_maxResults: 5 })
   lists['cmd-flags'] = { disable_preset: null, sort_preset: false }
   lists['sd-models'].push({ title: 'qwen_image_2.1_fp8.safetensors', model_name: 'qwen_image_2.1_fp8', filename: 'D:\\forge\\models\\qwen_image_2.1_fp8.safetensors' })
   lists['sd-modules'].push({ model_name: 'qwen3vl_8b_int8.safetensors', filename: 'D:\\forge\\te\\qwen3vl_8b_int8.safetensors' }, { model_name: 'qwen_image_2.1_vae.safetensors', filename: 'D:\\forge\\VAE\\qwen_image_2.1_vae.safetensors' })
@@ -58,8 +60,8 @@ export function fakeForge({ step = 60 } = {}) {
       if (it.down) return req.socket.destroy()
       it.calls.push(`${req.method} ${u.pathname}`)
       if (u.pathname === '/sd_extra_networks/thumb') { if (/(moon_xl|soft_light)\.preview\.png$/.test(u.searchParams.get('filename'))) { res.writeHead(200, { 'content-type': 'image/png' }); return res.end(png(4, 512, 768)) } return say(404, {}) }
-      if (u.pathname.startsWith('/file=')) { const f = decodeURIComponent(u.pathname.slice(6)), b = it.files[f] ?? results.get(f); if (b === undefined) return say(404, {}); res.writeHead(200); return res.end(b) }
-      if (u.pathname === '/config') return say(200, it.page)
+      if (u.pathname.startsWith('/file=')) { const f = decodeURIComponent(u.pathname.slice(6)), b = it.files[f] ?? results.get(f); if (b === undefined) return say(404, {}); res.writeHead(200, { etag: `"${crc32(Buffer.from(b))}"` }); return res.end(req.method === 'HEAD' ? undefined : b) }
+      if (u.pathname === '/config') return it.locked ? say(401, {}) : say(200, it.page)
       if (u.pathname === '/upload') { it.lent.push(Buffer.concat(parts)); return say(200, [`C:\\Temp\\gradio\\${it.lent.length}.png`]) }
       if (u.pathname === '/call/image_edit_generate') { const id = `e${calls.size}`; calls.set(id, edit(JSON.parse(Buffer.concat(parts)).data)); return say(200, { event_id: id }) }
       if (calls.has(u.pathname.split('/').at(-1))) { res.writeHead(200, { 'content-type': 'text/event-stream' }); res.write('event: heartbeat\ndata: null\n\n'); return res.end(`event: complete\ndata: ${JSON.stringify(await calls.get(u.pathname.split('/').at(-1)))}\n\n`) }

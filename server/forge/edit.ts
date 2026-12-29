@@ -41,7 +41,7 @@ export function editors(models: { name: string; file: string }[], modules: strin
     const k = KINDS[kind === 'qwen' ? 'qwen' : 'fibo'], had = chosen(k.arch), of = (fits: (n: string) => boolean) => modules.filter(m => fits(m.toLowerCase())).sort()
     const [encoders, vaes] = [of(k.encoder), of(k.vae)], one = (all: string[], preferred: string) => all.find(m => had.includes(m)) ?? (all.includes(preferred) ? preferred : all[0] ?? '')
     const profiles = kind === 'qwen' ? (/turbo/i.test(file) ? TURBO : QWEN) : kind === 'fibo' ? [quality('Turbo (4 steps)', 4, 'Euler', 'Simple', false)] : [quality('Standard (50 steps)', 50, 'Euler', 'Simple', false), quality('Preview (30 steps)', 30, 'Euler', 'Simple', false)]
-    return [{ name, kind, profiles, encoders, vaes, encoder: one(encoders, k.defaults[0]), vae: one(vaes, k.defaults[1]) }]
+    return [{ name, kind, profiles, encoders, vaes, encoder: one(encoders, k.defaults[0]), vae: one(vaes, k.defaults[1]), others: modules.filter(m => !encoders.includes(m) && !vaes.includes(m)) }]
   })
 }
 
@@ -50,11 +50,17 @@ interface Part { type: string; props: { elem_id?: string; elem_classes?: string 
 export interface Tab { path: string; takes: Part[]; gives: string[] }
 /** Null if the page has no such tab. */
 export function tabIn(page: any): Tab | null {
-  const press = Array.isArray(page?.dependencies) ? page.dependencies.find((d: any) => d?.api_name === 'image_edit_generate') : null
+  if (!Array.isArray(page?.dependencies) || !Array.isArray(page.components)) return null
+  // By its name, else by its button.
+  const button = page.components.find((c: any) => c?.props?.elem_id === 'qwen_edit_generate')?.id, all = page.dependencies.filter((d: any) => typeof d?.api_name === 'string')
+  const press = all.find((d: any) => /^image_edit_generate(_\d+)?$/.test(d.api_name)) ?? all.find((d: any) => button !== undefined && d.inputs?.length > 10 && d.targets?.some((t: any) => t?.[0] === button))
   if (!press) return null
   const parts = new Map<number, Part>(page.components.map((c: any) => [c.id, { type: String(c.type), props: c.props ?? {} }])), none: Part = { type: '', props: {} }
-  return { path: `${typeof page.api_prefix === 'string' ? page.api_prefix : ''}/call/image_edit_generate`, takes: press.inputs.map((i: number) => parts.get(i) ?? none), gives: press.outputs.map((i: number) => parts.get(i)?.type ?? '') }
+  return { path: `${typeof page.api_prefix === 'string' ? page.api_prefix : ''}/call/${encodeURIComponent(press.api_name)}`, takes: press.inputs.map((i: number) => parts.get(i) ?? none), gives: press.outputs.map((i: number) => parts.get(i)?.type ?? '') }
 }
+
+/** What Forge's page has its settings on, for those the API leaves out. */
+export const settingsIn = (page: any): Record<string, unknown> => Object.fromEntries((Array.isArray(page?.components) ? page.components : []).flatMap((c: any) => { const id = c?.props?.elem_id; return typeof id === 'string' && id.startsWith('setting_tac_') && c.props.value !== undefined ? [[id.slice(8), c.props.value]] : [] }))
 
 export interface Given { task: string; source: string; mask: string | null; /** Files that were handed to Gradio before. */ second: unknown; third: unknown; checkpoint: string; dtype: string }
 /** The row of values. Null if this version is missing something it can't go without. */
@@ -64,7 +70,7 @@ export function valuesFor(tab: Tab, e: ForgeEdit, r: NonNullable<ReturnType<type
     image_edit_reference2: g.second, image_edit_reference3: g.third, qwen_edit_instruction: e.prompt, fibo_edit_result_description: e.describe, qwen_edit_resolution: e.resolution, qwen_edit_seed: e.seed, image_edit_sampler: r.sampler, image_edit_schedule: label(r.scheduler),
     setting_sd_model_checkpoint: g.checkpoint, setting_sd_modules: [r.encoder, r.vae], forge_ui_dtype: g.dtype, qwen_edit_area_mode: r.mode, image_edit_keep_metadata: e.keep, image_edit_batch_count: e.count, [`image_edit_${shift}_shift_mode`]: auto, [`image_edit_${shift}_shift`]: r.shift, [`image_edit_${shift}_rope`]: e.rope,
     image_edit_canvas_enabled: e.canvas, image_edit_canvas_left: e.left, image_edit_canvas_right: e.right, image_edit_canvas_top: e.top, image_edit_canvas_bottom: e.bottom, image_edit_seam_blend: e.seam,
-    image_edit_output_size_enabled: e.size !== 'off', image_edit_output_size_mode: e.size === 'by' ? 'Resize by' : 'Resize to', image_edit_output_width: w, image_edit_output_height: h, image_edit_output_scale: e.outBy, image_edit_custom_components: false, image_edit_custom_vae: null,
+    image_edit_output_size_enabled: e.size !== 'off', image_edit_output_size_mode: e.size === 'by' ? 'Resize by' : 'Resize to', image_edit_output_width: w, image_edit_output_height: h, image_edit_output_scale: e.outBy, image_edit_custom_components: r.custom, image_edit_custom_vae: r.custom ? r.vae : null,
   }
   const byLabel: [RegExp, unknown][] = [[/^steps$/i, r.steps], [/^cfg/i, r.cfg], [/^negative prompt/i, e.negative], [/^cache reference/i, r.cache], [/^painted edge/i, e.feather]]
   const needed = new Set(['source', 'qwen_edit_instruction', 'setting_sd_model_checkpoint', 'setting_sd_modules', 'qwen_edit_seed'])

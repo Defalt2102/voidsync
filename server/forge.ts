@@ -16,9 +16,9 @@ import type { Block, Forge, ForgeEdit, ForgeJob, ForgePic, ForgeSet, ForgeSource
 import { bares, refused, isExplicit, resolved } from '../shared/forge.ts'
 import type { DB } from './db.ts'
 import type { files } from './files.ts'
-import { editors, FRESH, outcome, settings as editing, START as EDIT, tabIn, valuesFor, type Tab } from './forge/edit.ts'
+import { editors, FRESH, outcome, settings as editing, START as EDIT, settingsIn, tabIn, valuesFor, type Tab } from './forge/edit.ts'
 import { base as fileOf, presets, type Presets } from './forge/presets.ts'
-import { hasChants, hasTags, words } from './forge/words.ts'
+import { Broken, hasChants, hasTags, wordOptions, words } from './forge/words.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
 import type { Hub } from './hub.ts'
 import { preview } from './previews.ts'
@@ -48,14 +48,14 @@ interface Fresh { buf: Buffer; seed: number | string }
 class Unwell extends Error {}
 export function forge(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof files>, 'put' | 'drop' | 'more' | 'save' | 'pathOf'>, url: string, covers: string) {
   /** Not `fetch`, which gives up after five minutes without an answer. A big picture can take longer. */
-  const load = (method: string, path: string, body?: unknown, ms = 15_000, type = 'application/json') => new Promise<{ status: number; body: Buffer }>((ok, no) => {
+  const load = (method: string, path: string, body?: unknown, ms = 15_000, type = 'application/json') => new Promise<{ status: number; body: Buffer; stamp: string }>((ok, no) => {
     if (!url) return no(new Unwell('This is a demo, so there’s no Stable Diffusion here.'))
     const said = body === undefined ? undefined : Buffer.isBuffer(body) ? body : JSON.stringify(body), away = () => no(new Unwell('Stable Diffusion doesn’t answer. Is Forge running?'))
     const req = request(url + path, { method, headers: { Accept: 'application/json', ...(said && { 'Content-Type': type, 'Content-Length': Buffer.byteLength(said) }) } }, res => {
       const parts: Buffer[] = []
       let size = 0
       res.on('data', (d: Buffer) => { size += d.length; if (size > MOST) req.destroy(new Error('Too much.')); else parts.push(d) })
-      res.on('end', () => { clearTimeout(timer); ok({ status: res.statusCode ?? 0, body: Buffer.concat(parts) }) })
+      res.on('end', () => { clearTimeout(timer); ok({ status: res.statusCode ?? 0, body: Buffer.concat(parts), stamp: `${res.headers.etag ?? ''} ${res.headers['last-modified'] ?? ''} ${res.headers['content-length'] ?? ''}`.trim() }) })
       res.on('error', () => { clearTimeout(timer); away() })
     })
     const timer = setTimeout(() => req.destroy(new Error('Too slow.')), ms)
@@ -78,21 +78,38 @@ export function forge(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof files>, 
   }
 
   /** Out of Forge's own folder, which it hands out to its page the same way. */
+  const fileAt = (path: string) => `/file=${path.split(/[\\/]/).map(encodeURIComponent).join('/')}`
   async function readFile(path: string): Promise<Buffer | null> {
     if (/\.\.|:\/\//.test(path)) return null
-    const got = await load('GET', `/file=${path.split(/[\\/]/).map(encodeURIComponent).join('/')}`, undefined, 60_000)
+    const got = await load('GET', fileAt(path), undefined, 60_000)
     return got.status === 200 ? got.body : null
   }
-  const lexicon = words(readFile)
-  let page: { at: number; tab: Tab | null } | null = null
+  const lexicon = words(readFile, async path => { const got = await load('HEAD', fileAt(path)).catch(() => null); return got?.status === 200 ? got.stamp : '' })
+  interface Page { /** Or why it can't be used. */ tab: Tab | string; settings: Record<string, unknown> }
+  let page: (Page & { at: number }) | null = null
   /** The page is some megabytes, so it's only looked at now and then. */
-  async function tabNow(): Promise<Tab | null> {
-    if (page && Date.now() - page.at < (page.tab ? 10 : 1) * 60_000) return page.tab
-    const got = await load('GET', '/config', undefined, 60_000)
-    let tab: Tab | null = null
-    if (got.status === 200) try { tab = tabIn(JSON.parse(got.body.toString())) } catch { /* not a page it knows */ }
-    page = { at: Date.now(), tab }
-    return tab
+  async function pageNow(): Promise<Page> {
+    if (page && Date.now() - page.at < (typeof page.tab === 'string' ? 1 : 10) * 60_000) return page
+    const no = (tab: string): Page => ({ tab, settings: {} })
+    async function open(): Promise<Page> {
+      let status = 0, it: any = null
+      const got = await load('GET', '/config', undefined, 60_000)
+      status = got.status
+      if (status === 401) return no('Forge’s page asks for a password (--gradio-auth), so Image Edit, presets, tags and chants can’t be reached. Start Forge without it.')
+      if (status === 200) try { it = JSON.parse(got.body.toString()) } catch { /* the page itself has it too */ }
+      if (!it?.components) {
+        const html = await load('GET', '/', undefined, 60_000), text = html.body.toString(), from = text.indexOf('window.gradio_config = ')
+        status = html.status
+        if (from >= 0) try { it = JSON.parse(text.slice(from + 23, text.indexOf(';</script>', from))) } catch { /* said below */ }
+      }
+      if (!it?.components) return no(`Forge’s page couldn’t be read (answer ${status}). With --nowebui there’s no Image Edit.`)
+      return { tab: tabIn(it) ?? 'Forge’s page has no Image Edit tab right now. If the extension is new or was just updated, close Forge completely and start it again, Reload UI isn’t enough.', settings: settingsIn(it) }
+    }
+    const now = await open().catch(() => no('Forge’s page took too long to answer. It’s tried again in a minute.'))
+    // Why it can't be used is for whoever looks after it.
+    if (typeof now.tab === 'string') console.warn('Stable Diffusion:', now.tab)
+    page = { at: Date.now(), ...now }
+    return page
   }
 
   // What it has to offer. Whatever a version doesn't know stays empty.
@@ -109,7 +126,7 @@ export function forge(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof files>, 
     for (const [n, m] of byName) if (typeof m.filename === 'string') paths.set(`model:${n}`, m.filename)
     for (const l of loras) if (typeof l?.path === 'string') paths.set(`lora:${l.name}`, l.path)
     const text = (x: unknown) => (typeof x === 'string' ? x : '')
-    const [flags, tab] = await Promise.all([ask('GET', 'cmd-flags').catch(() => null), tabNow().catch(() => null)]), bare = (t: string) => fileOf(t).replace(/ \[\w+\]$/, ''), shortly = names(extra, 'model_name')
+    const [flags, { tab, settings }] = await Promise.all([ask('GET', 'cmd-flags').catch(() => null), pageNow()]), about = await wordOptions(readFile, options, settings), bare = (t: string) => fileOf(t).replace(/ \[\w+\]$/, ''), shortly = names(extra, 'model_name')
     const ready = await presets(readFile, options, flags ?? {}, {
       model: saved => (typeof saved === 'string' && saved ? [...byName].find(([n, m]) => m.title === saved || n === saved)?.[0] ?? [...byName].find(([n, m]) => bare(saved) === fileOf(m.filename) || bare(saved) === n)?.[0] ?? '' : ''),
       module: saved => shortly.find(n => n === fileOf(saved)) ?? null,
@@ -117,13 +134,13 @@ export function forge(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof files>, 
     })
     const edit = editors([...byName].map(([n, m]) => ({ name: n, file: text(m.filename) || n })), shortly, arch => ready.all.filter(p => p.arch === arch).flatMap(p => p.modules))
     return {
-      at: Date.now(), paths, options, tab, presets: ready, models: new Map([...byName].map(([n, m]) => [n, text(m.title) || n])), modules: new Map(names(extra, 'model_name').map(n => [n, text(extra.find((m: any) => m.model_name === n).filename) || n])),
+      at: Date.now(), paths, options: about, tab: typeof tab === 'string' ? null : tab, presets: ready, models: new Map([...byName].map(([n, m]) => [n, text(m.title) || n])), modules: new Map(names(extra, 'model_name').map(n => [n, text(extra.find((m: any) => m.model_name === n).filename) || n])),
       shown: {
         models: [...byName.keys()].sort((a, b) => a.localeCompare(b)), model: [...byName].find(([n, m]) => m.title === now || n === now || now.startsWith(`${n}.`))?.[0] ?? '', modules: names(extra, 'model_name'),
         samplers: names(samplers), schedulers: names(schedulers).map(n => ({ name: n, label: text(schedulers.find((s: any) => s.name === n).label) || n })), upscalers: [...names(upscalers).filter(n => n !== 'None'), ...names(latent)],
         styles: names(styles).map(n => { const s = styles.find((x: any) => x.name === n); return { name: n, prompt: text(s.prompt), negative: text(s.negative_prompt) } }).filter(s => s.prompt || s.negative), loras: names(loras).sort((a, b) => a.localeCompare(b)), embeddings: Object.keys(known?.loaded ?? {}),
-        presets: ready.all, preset: ready.now, tags: hasTags(options), chants: hasChants(options),
-        edit: !tab ? 'Forge has no Image Edit tab. Install the extension forge-image-edit there, or turn it on.' : edit.length ? edit : 'Image Edit needs a Qwen Image 2.1 or Fibo 2.0 model, and there’s none in Forge.',
+        presets: ready.all, preset: ready.now, tags: hasTags(about), chants: hasChants(about),
+        edit: typeof tab === 'string' ? tab : edit.length ? edit : 'Image Edit goes by file names, and none of Forge’s checkpoints fits. It takes ones with “qwen” and “2.1” in the name, “fibo”, “edit” and “turbo”, or “fibo” and “dev”.',
       },
     }
   }
@@ -226,7 +243,7 @@ export function forge(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof files>, 
     const has = await offer(60_000), how = Array.isArray(has.shown.edit) ? resolved(e, has.shown.edit) : null
     if (typeof has.shown.edit === 'string') throw new Unwell(has.shown.edit)
     if (!how || !has.tab || !e.source) throw new Unwell('Image Edit has nothing to work on.')
-    if (!how.encoder || !how.vae) throw new Unwell(`${how.model.name} needs a text encoder and a VAE of its own, and Forge doesn’t have both.`)
+    if (!how.encoder || !how.vae) throw new Unwell(`${how.model.name} needs a text encoder and a VAE. Pick them in the Image edit tab.`)
     if (j.done) return
     j.at = Date.now()
     const bytes = (p: ForgeSource) => readUpload(uploads.pathOf(p.id)).catch(() => { throw new Unwell('One of the pictures is gone. Pick it again.') }), url = async (p: ForgeSource) => { const b = await bytes(p); return `data:${sniff(b.subarray(0, HEAD))};base64,${b.toString('base64')}` }
@@ -250,7 +267,7 @@ export function forge(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof files>, 
     for (const f of files) { const got = await load('GET', `${prefix}/file=${f.path.split(/[\\/]/).map(encodeURIComponent).join('/')}`, undefined, 120_000); if (got.status === 200) done.push({ buf: got.body, seed: f.seed }) }
     if (done.length) await finish(j, done)
     // Some may have worked out before one didn't.
-    if (!j.view.stopping && (broke || !done.length)) throw new Unwell(/memory/i.test(said) ? 'The graphics card ran out of memory. Try a lower resolution.' : said ? `Image Edit says: ${said}` : 'Forge couldn’t make this edit.')
+    if (!j.view.stopping && (broke || !done.length)) throw new Unwell(/memory/i.test(said) ? 'The graphics card ran out of memory. Try a lower resolution.' : said ? `Image Edit says: ${said}` : 'Image Edit stopped with an error it doesn’t name. The reason is in Forge’s console window.')
   }
   const drop = (id: string) => void uploads.drop(id).catch(e => console.error('Deleting a picture failed:', e))
   /** Unless the block still needs one of them, such as to edit it. */
@@ -308,7 +325,7 @@ export function forge(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof files>, 
   r.get(`${base}/words`, async (req, res) => {
     mayUse(req, at(req))
     const { q, kind, negative } = parse(z.object({ q: z.string().max(300), kind: z.enum(['tag', 'chant']), negative: z.string().optional() }), req.query)
-    try { const { options } = await offer(); res.json(kind === 'tag' ? await lexicon.find(q, options, !!negative) : await lexicon.chants(q, options, 60)) } catch (e) { throw e instanceof Unwell ? new HttpError(502, e.message) : e }
+    try { const { options } = await offer(); res.json(kind === 'tag' ? await lexicon.find(q, options, !!negative) : await lexicon.chants(q, options, 60, !!negative)) } catch (e) { throw e instanceof Unwell || e instanceof Broken ? new HttpError(502, e.message) : e }
   })
   const slot = z.enum(SLOTS)
   function place(p: Place, which: Slot, pic: ForgeSource | null): ForgeEdit {

@@ -26,7 +26,9 @@ export function Edit({ it, e, stock, trouble, desk, block, onSend }: { it: Forge
   return <>
     {trouble && <p className="error" role="alert">{trouble}</p>}
     {models.length > 1 ? <Choose label="Model" value={model.name} options={models.map(m => [m.name, nice(m.name)])} onChange={v => put({ model: v, profile: '', ...anew })} /> : <p className="dim sd-with">With {nice(model.name)}</p>}
-    {(!model.encoder || !model.vae) && <p className="error" role="alert">This model needs {!model.encoder && !model.vae ? 'its own text encoder and VAE' : model.encoder ? 'its own VAE' : 'its own text encoder'}, and Forge has none that fits.</p>}
+    {(!model.encoder || !model.vae) && <><p className="dim">None of Forge’s files is named like {!model.encoder && !model.vae ? 'the text encoder and VAE' : model.encoder ? 'the VAE' : 'the text encoder'} for this model. Pick {!model.encoder && !model.vae ? 'them' : 'it'} here.</p>
+      <div className="sd-two">{!model.encoder && <Choose label="Text encoder" value={how.encoder} options={[['', 'Pick one'], ...model.others.map(n => [n, nice(n)] as [string, string])]} onChange={encoder => put({ encoder })} />}
+        {!model.vae && <Choose label="VAE" value={how.vae} options={[['', 'Pick one'], ...model.others.map(n => [n, nice(n)] as [string, string])]} onChange={vae => put({ vae })} />}</div></>}
     <div className="field"><span className="label">Picture</span>
       <Drop slot="source" pic={src} busy={busy === 'source'} onGive={give} canvas={e.canvas && src ? { cw, ch, e } : undefined} mask={e.mask} />
       <div className="sd-adds">

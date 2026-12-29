@@ -294,7 +294,7 @@ export interface ForgeEdit {
   canvas: boolean; left: number; right: number; top: number; bottom: number; seam: number; size: 'off' | 'to' | 'by'; outW: number; outH: number; outBy: number
 }
 export interface ForgeProfile { name: string; steps: number; sampler: string; scheduler: string; cache: boolean }
-export interface ForgeEditor { name: string; kind: 'qwen' | 'fibo' | 'dev'; profiles: ForgeProfile[]; encoders: string[]; vaes: string[]; /** The ones it takes by itself. */ encoder: string; vae: string }
+export interface ForgeEditor { name: string; kind: 'qwen' | 'fibo' | 'dev'; profiles: ForgeProfile[]; encoders: string[]; vaes: string[]; /** The ones it takes by itself. */ encoder: string; vae: string; /** Files whose names it doesn't know. */ others: string[] }
 /** A tag or chant that fits what's being typed. `text` is what gets written. */
 export interface ForgeWord { kind: 'tag' | 'chant'; text: string; name: string; detail: string; /** Danbooru's number for artist, character and so on. */ group: number; count: number }
 export interface ForgePic { id: string; w: number; h: number; seed: number | string; by: number; at: number; title: string; explicit: boolean; /** Came out of Image Edit. */ edited?: boolean; /** Goes back to a picture that wasn't made here. */ outside?: boolean }
