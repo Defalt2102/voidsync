@@ -8,10 +8,10 @@ import { pause, until } from '../../desktop/test/drive.js'
 import { hands, seen, setUp, shot } from './rift.test.js'
 
 const NAMES = { rift: 'Rift', hole: 'Black hole', nova: 'Supernova', stars: 'Constellation', dawn: 'Sunrise', meteor: 'Meteor shower' }, ORDER = ['hole', 'nova', 'stars', 'dawn', 'meteor', 'rift']
-/** Where each is worth a picture. */
-const AT = { hole: [.5, .78], nova: [.3, .56], stars: [.16, .4, .54, .66], dawn: [.26, .36, .48, .66], meteor: [.16, .4, .6, .7] }
+/** Where each is worth a picture. Windows without a graphics card needs long for each. */
+const AT = process.platform === 'win32' ? { hole: [.5], nova: [.56], stars: [.54], dawn: [.48], meteor: [.6] } : { hole: [.5, .78], nova: [.3, .56], stars: [.16, .4, .54, .66], dawn: [.26, .36, .48, .66], meteor: [.16, .4, .6, .7] }
 const windows = process.platform === 'win32', xdo = (...a) => execFileSync('xdotool', a.map(String))
-test('Holding the button', { timeout: 330_000 }, async () => {
+test('Holding the button', { timeout: windows ? 600_000 : 330_000 }, async () => {
   const { app, discord, voidsync, button, rift, prof, end } = await setUp()
   const open = async () => (await app.targets()).some(t => t.url.includes('choose.html')), kind = () => JSON.parse(readFileSync(join(prof, 'voidsync.json'), 'utf8')).effect
   /** Presses the left button for that long. */
@@ -54,6 +54,8 @@ test('Holding the button', { timeout: 330_000 }, async () => {
       await rift.run(t => { globalThis.at = -1; if (t) globalThis.hold = t; globalThis.kinds = [] }, process.env.SHOTS && AT[name] ? .5 : 0)
       await button.click('button')
       if (process.env.SHOTS && AT[name]) for (const t of AT[name]) { await rift.run(t => { globalThis.hold = t }, t); await until(`${t}`, () => rift.run(t => Math.abs(globalThis.at - t) < 1e-6, t)); await pause(windows ? 1500 : 250); shot(`43-${name}-${Math.round(t * 100)}`) }
+      // The same place, drawn again and again as when it plays: whatever is wrong only while it stands still is gone then.
+      if (process.env.SHOTS && AT[name]) { await rift.run(() => { const h = globalThis.hold; globalThis.again = setInterval(() => { globalThis.hold = h + Math.random() * 1e-7 }, 30) }); for (const n of [1, 2]) { await pause(windows ? 900 : 200); shot(`44-${name}-moving-${n}`) } await rift.run(() => clearInterval(globalThis.again)) }
       await rift.run(() => { delete globalThis.hold })
       await until('VoidSync', () => seen(voidsync)); await until('played', () => rift.run(() => globalThis.kinds?.length === 1)); assert.deepEqual(await rift.run(() => globalThis.kinds), [name]); await pause(500)
       await button.click('button'); await until('Discord', async () => !await seen(voidsync)); await pause(500); assert.deepEqual(await rift.run(() => globalThis.kinds), [name, name])
