@@ -19,14 +19,14 @@ function shot(name) {
   else execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'x11grab', '-video_size', '1400x900', '-i', process.env.DISPLAY, '-frames:v', '1', to])
 }
 /** VoidSync's server and "Discord", and the program with someone signed in. */
-export async function setUp({ slowly = 1, port = 30000 + Math.floor(Math.random() * 9000) } = {}) {
+export async function setUp({ port = 30000 + Math.floor(Math.random() * 9000) } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'rift-')), prof = join(dir, 'prof')
   const site = createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(readFileSync(join(here, 'test', 'discord.html'))) })
   await new Promise(r => site.listen(0, r))
   const server = spawn(process.execPath, ['server/index.ts'], { cwd: join(here, '..'), env: { ...process.env, PORT: String(PORT), DATA_DIR: join(dir, 'server'), DEMO: '1' }, stdio: 'ignore' })
   await until('the server', () => fetch(HOME))
   mkdirSync(prof); writeFileSync(join(prof, 'voidsync.json'), JSON.stringify({ home: HOME }))
-  const exe = process.env.RIFT_EXE, args = [...(exe ? [] : [here]), `--user-data-dir=${prof}`, `--discord=http://localhost:${site.address().port}`, `--slowly=${slowly}`, '--use-fake-device-for-media-stream', /* No graphics card on build machines. */ '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', ...(windows ? [] : ['--no-sandbox'])]
+  const exe = process.env.RIFT_EXE, args = [...(exe ? [] : [here]), `--user-data-dir=${prof}`, `--discord=http://localhost:${site.address().port}`, '--use-fake-device-for-media-stream', /* No graphics card on build machines. */ '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', ...(windows ? [] : ['--no-sandbox'])]
   const app = start(exe ?? createRequire(import.meta.url)('electron'), args, port)
   const discord = await app.page(`localhost:${site.address().port}`), voidsync = await app.page(HOME), button = await app.page('button.html'), rift = await app.page('rift.html'), drop = await app.page('drop.html')
   return { app, discord, voidsync, button, rift, drop, end: async () => { await app.stop(); server.kill(); site.close() } }
@@ -35,7 +35,14 @@ const pressed = b => b.run(() => document.querySelector('button').getAttribute('
 const seen = p => p.run(() => document.visibilityState === 'visible')
 
 test('Discord and VoidSync in one window', { timeout: 300_000 }, async () => {
-  const slowly = Number(process.env.SLOWLY) || 1, { app, discord, voidsync, button, rift, drop, end } = await setUp({ slowly })
+  const { app, discord, voidsync, button, rift, drop, end } = await setUp()
+  /** Presses the button. For pictures, the rift stands still on the way. */
+  const riftAt = async (name, stops) => {
+    if (process.env.STOPS) await rift.run(t => { globalThis.at = -1; globalThis.hold = t }, stops[0])
+    await button.click('button')
+    if (process.env.STOPS) for (const t of stops) { await rift.run(t => { globalThis.hold = t }, t); await until(`${t}`, () => rift.run(t => Math.abs(globalThis.at - t) < 1e-6, t)); await pause(windows ? 1500 : 200); shot(`${name}-${String(Math.round(t * 100)).padStart(2, '0')}`) }
+    await rift.run(() => { delete globalThis.hold })
+  }
   try {
     await button.see('button')
     // The button found its room in the server list.
@@ -50,8 +57,7 @@ test('Discord and VoidSync in one window', { timeout: 300_000 }, async () => {
     const packets = () => discord.run(() => window.packets()), some = await until('the call', async () => await packets() > 20 && packets())
 
     // The rift.
-    await button.click('button')
-    if (slowly > 5) for (const t of [.06, .16, .26, .36, .44, .52, .62, .75, .9]) { await until(`${t}`, () => rift.run(t => globalThis.at >= t, t)); shot(`2-rift-${String(t * 100).padStart(2, 0)}`) }
+    await riftAt('2-rift', [.06, .16, .26, .36, .44, .52, .62, .75, .9])
     await until('VoidSync', async () => await pressed(button) && seen(voidsync))
     await voidsync.see('[name=username]')
     await voidsync.run(() => localStorage.setItem('voidsync-welcome', 'done'))
@@ -66,11 +72,10 @@ test('Discord and VoidSync in one window', { timeout: 300_000 }, async () => {
     const later = await packets(); assert.ok(later > some, `the call goes on: ${some} ${later}`)
 
     // Away again, and there and back a few times.
-    await button.click('button')
-    if (slowly > 5) for (const t of [.2, .4, .55, .7, .85]) { await until(`${t}`, () => rift.run(t => globalThis.at >= t && globalThis.at < 1, t)); shot(`4-closing-${Math.round(t * 100)}`) }
+    await riftAt('4-closing', [.2, .4, .55, .7, .85])
     await until('only Discord', async () => !await pressed(button) && !await seen(voidsync)); await pause(300); shot('5-discord-again')
     assert.equal(await discord.run(() => [innerWidth, innerHeight, location.href].join()), before)
-    for (const on of [true, false, true]) { await button.click('button'); await until(`${on}`, async () => await pressed(button) === on && await seen(voidsync) === on); await pause(150 * slowly) }
+    for (const on of [true, false, true]) { await button.click('button'); await until(`${on}`, async () => await pressed(button) === on && await seen(voidsync) === on); await pause(150) }
     const frames = await rift.run(() => window.times ?? null); if (frames) console.log('FRAMES', JSON.stringify(frames.map(f => ({ n: f.length, ms: Math.round(f.reduce((a, b) => a + b, 0)), slowest: Math.round(Math.max(...f)) }))))
 
     // An artwork is let go of over Discord, the way the page of the drop zone hears of it.
@@ -125,7 +130,7 @@ test('Discord and VoidSync in one window', { timeout: 300_000 }, async () => {
     // The keys do the same as the button, wherever one is.
     if (windows) for (const on of [false, true]) {
       execFileSync('powershell', ['-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^%p')"])
-      await until(`keys ${on}`, async () => await pressed(button) === on && await seen(voidsync) === on); await pause(300 * slowly)
+      await until(`keys ${on}`, async () => await pressed(button) === on && await seen(voidsync) === on); await pause(300)
     }
 
     // Calm: no effect.

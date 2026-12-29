@@ -8,4 +8,4 @@ A prototype on the branch `shared`: Discord's web version and VoidSync in one wi
 - `pages/rift.*`: the rift, a WebGL shader over a picture of Discord. `button`, `edge`, `drop`: small pages of the program.
 - Everything else comes from `desktop/`, copied by `scripts/prepare.js`. In `desktop/src/windows.js` this branch adds `on.link` and `adopt`.
 
-`npm start` runs it, `npm test` uses it with `test/discord.html` in Discord's place (`SHOTS=folder` for pictures, `SLOWLY=14` for a slow rift). `--discord=http://localhost:…` only takes this computer. The workflow `shared.yml` builds, installs and tests it on Windows; `[look]` in a commit message prints the pictures into the log.
+`npm start` runs it, `npm test` uses it with `test/discord.html` in Discord's place (`SHOTS=folder` for pictures, `STOPS=1` to stop the rift on the way for them). `--discord=http://localhost:…` only takes this computer. The workflow `shared.yml` builds, installs and tests it on Windows; `[look]` in a commit message prints the pictures into the log.

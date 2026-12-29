@@ -28,7 +28,7 @@ app.commandLine.appendSwitch('disable-blink-features', 'WebAuth')
 if (/^http:\/\/(?!localhost|127\.)/.test(config().home)) app.commandLine.appendSwitch('unsafely-treat-insecure-origin-as-secure', config().home)
 /** Tests put a page of their own here, on this computer only. */
 const trial = /^http:\/\/localhost:\d+$/.test(given('discord')) ? given('discord') : '', DISCORD = trial || 'https://discord.com'
-const SLOW = trial ? Number(given('slowly')) || 1 : 1, OPENING = 560 * SLOW, CLOSING = 380 * SLOW
+const OPENING = 560, CLOSING = 380
 
 if (!app.requestSingleInstanceLock()) app.quit()
 else void app.whenReady().then(start)
@@ -223,7 +223,7 @@ async function turn(to) {
     rift.webContents.send('rift', { box: v, from, picture, width, height: Math.floor(picture.length / 4 / width), ms: to ? OPENING : CLOSING, backwards: !to })
     const how = await ready
     if (how !== 'ready') { console.error('Rift:', how); return set() }
-    const done = says('done', (to ? OPENING : CLOSING) * 2 + 1500)
+    const done = says('done', (to ? OPENING : CLOSING) * 2 + (trial ? 200_000 : 1500))
     if (to) { voidsync.setVisible(true); open = true; tell() } else { edge.setVisible(false); open = false; tell() }
     note('ended', await done)
     set()
