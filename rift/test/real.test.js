@@ -9,7 +9,7 @@ import { pause, start, until } from '../../desktop/test/drive.js'
 
 test('Discord’s real page', { skip: !process.env.RIFT_EXE, timeout: 120_000 }, async () => {
   const prof = join(mkdtempSync(join(tmpdir(), 'rift-')), 'prof'); mkdirSync(prof); writeFileSync(join(prof, 'voidsync.json'), JSON.stringify({ home: 'http://localhost:9' }))
-  const shot = name => process.env.SHOTS && (mkdirSync(process.env.SHOTS, { recursive: true }), execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(import.meta.dirname, 'screen.ps1'), join(process.env.SHOTS, `${name}.png`)]))
+  const shot = name => process.env.SHOTS && (mkdirSync(process.env.SHOTS, { recursive: true }), process.platform !== 'win32' ? execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'x11grab', '-video_size', '1400x900', '-i', process.env.DISPLAY, '-frames:v', '1', join(process.env.SHOTS, `${name}.png`)]) : execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(import.meta.dirname, 'screen.ps1'), join(process.env.SHOTS, `${name}.png`)]))
   const app = start(process.env.RIFT_EXE, [`--user-data-dir=${prof}`, '--use-fake-device-for-media-stream'], 39_321)
   try {
     const discord = await app.page('discord.com'), button = await app.page('button.html')

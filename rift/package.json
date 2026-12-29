@@ -1,7 +1,7 @@
 {
   "name": "voidsync-rift",
   "productName": "VoidSync Rift",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Discord and VoidSync in one window",
   "author": "VoidSync",
   "private": true,
@@ -11,18 +11,93 @@
     "prepare-app": "node scripts/prepare.js",
     "start": "npm run prepare-app && electron .",
     "test": "node --test test/*.test.js",
-    "dist": "npm run prepare-app && electron-builder --win --x64 --publish never"
+    "dist": "npm run prepare-app && electron-builder --win --x64 --publish never",
+    "dist:linux": "npm run prepare-app && electron-builder --linux --x64 --publish never"
   },
-  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
   "build": {
     "appId": "voidsync.rift",
     "publish": null,
     "artifactName": "VoidSync-Rift-Setup-${version}.${ext}",
-    "directories": { "output": "out", "buildResources": "built/desktop/art" },
-    "files": ["src/**", "pages/**", "built/**", "package.json"],
-    "electronLanguages": ["en-US", "en-GB", "de"],
-    "win": { "target": ["nsis"], "icon": "built/desktop/art/icon.png" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "perMachine": false, "differentialPackage": false, "include": "rift.nsh" },
-    "electronFuses": { "runAsNode": false, "enableCookieEncryption": true, "enableNodeOptionsEnvironmentVariable": false, "enableNodeCliInspectArguments": false, "enableEmbeddedAsarIntegrityValidation": true, "onlyLoadAppFromAsar": true }
-  }
+    "directories": {
+      "output": "out",
+      "buildResources": "built/desktop/art"
+    },
+    "files": [
+      "src/**",
+      "pages/**",
+      "built/**",
+      "package.json"
+    ],
+    "electronLanguages": [
+      "en-US",
+      "en-GB",
+      "de"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "built/desktop/art/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "differentialPackage": false,
+      "include": "rift.nsh"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "built/desktop/art/icon.png",
+      "category": "Network",
+      "synopsis": "Discord and VoidSync in one window",
+      "executableName": "voidsync-rift",
+      "maintainer": "VoidSync <voidsync@users.noreply.github.com>",
+      "syncDesktopName": true,
+      "executableArgs": [
+        "--ozone-platform=x11"
+      ]
+    },
+    "appImage": {
+      "artifactName": "VoidSync-Rift.${ext}"
+    },
+    "deb": {
+      "artifactName": "VoidSync-Rift-${version}.${ext}",
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "libgbm1",
+        "libasound2t64 | libasound2",
+        "xwayland | xserver-xorg-core"
+      ],
+      "packageCategory": "net"
+    },
+    "toolsets": {
+      "appimage": "1.0.3"
+    }
+  },
+  "homepage": "https://github.com/Defalt2102/voidsync",
+  "desktopName": "voidsync-rift.desktop"
 }

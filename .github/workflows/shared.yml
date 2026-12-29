@@ -1,4 +1,4 @@
-# Builds "VoidSync Rift", installs it on a real Windows and uses it. A new version in rift/package.json is released as rift-v<version>, a pre-release, so it never becomes the latest VoidSync.
+# Builds "VoidSync Rift", installs it on a real Windows and on Ubuntu, and uses it. A new version in rift/package.json is released as rift-v<version>, a pre-release, so it never becomes the latest VoidSync.
 # Lives on the branch "shared" only.
 name: VoidSync Rift
 on:
@@ -85,10 +85,80 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pictures, path: shots, if-no-files-found: ignore }
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    env:
+      SHOTS: ${{ github.workspace }}/shots
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+            rift/package-lock.json
+      - run: npm ci && npx vite build
+      - run: npm ci --ignore-scripts
+        working-directory: desktop
+      - run: npm ci && npm run dist:linux && ls -la out
+        working-directory: rift
+      - uses: actions/upload-artifact@v4
+        with: { name: VoidSync-Rift-Linux, path: "rift/out/VoidSync-Rift*" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends xvfb xdotool openbox ffmpeg x11-utils
+      - name: What Discord's page can do here
+        working-directory: rift
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends pulseaudio && pulseaudio --start --exit-idle-time=-1 || true
+          PROBE=$PWD/probe.txt timeout 100 xvfb-run -a node_modules/electron/dist/electron --no-sandbox test/probe.mjs >/dev/null 2>&1 || true; cat probe.txt
+      - name: Install the .deb and use it
+        working-directory: rift
+        run: |
+          sudo apt-get install -y "$PWD"/out/VoidSync-Rift-*.deb
+          cat /usr/share/applications/voidsync-rift.desktop; ls -la "/opt/VoidSync Rift/chrome-sandbox"
+          export RIFT_EXE="/opt/VoidSync Rift/voidsync-rift"; on() { xvfb-run -a -s "-screen 0 1400x900x24" bash -c 'openbox & sleep 1; exec "$@"' - "$@"; }
+          node --test test/parts.test.js; parts=$?
+          on env timeout 100 node --test test/real.test.js; real=$?
+          HANDS=1 on timeout 300 node --test test/rift.test.js; hands=$?
+          SCALE=1.25 REST=1 MEMORY=1 on node --test test/rest.test.js; rest=$?
+          REST=1 on node --test test/note.test.js; note=$?
+          REST=1 MEMORY=1 on node --test test/float.test.js; float=$?
+          exit $((parts + real + hands + rest + note + float))
+        shell: bash --noprofile --norc {0}
+      # Ubuntu doesn't let an AppImage have a sandbox. Then it must say so instead of going without.
+      - name: Without a sandbox it refuses
+        working-directory: rift
+        run: |
+          sysctl kernel.apparmor_restrict_unprivileged_userns
+          xvfb-run -a -s "-screen 0 1400x900x24" bash -c 'openbox & sleep 1; ./out/VoidSync-Rift.AppImage & sleep 12; ffmpeg -loglevel error -y -f x11grab -video_size 1400x900 -i $DISPLAY -frames:v 1 "$SHOTS/20-refuses.png"; pgrep -x voidsync-rift >/dev/null && ! pgrep -af type=renderer; r=$?; pkill -x voidsync-rift; exit $r'
+      - name: The AppImage becomes the next version by itself
+        working-directory: rift
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          next=$(node -p "require('./package.json').version.replace(/\d+\$/, n => +n + 1)")
+          mkdir -p "$HOME/My apps"; cp out/VoidSync-Rift.AppImage "$HOME/My apps/Rift.AppImage"
+          npx electron-builder --linux AppImage --x64 --publish never -c.extraMetadata.version=$next -c.directories.output=next
+          node ../desktop/scripts/card.js next/VoidSync-Rift.AppImage $next next/update.json rift-linux
+          xvfb-run -a -s "-screen 0 1400x900x24" bash -c 'openbox & sleep 1; exec node test/passing-on.js "$HOME/My apps/Rift.AppImage" next '$next
+      - name: What it looks like
+        if: always() && contains(github.event.head_commit.message, '[look]')
+        run: for f in shots/*.png; do echo "PICTURE $(basename "$f")"; base64 -w 2000 "$f" | sed 's/^/PIC:/'; done
+  publish:
+    needs: [build, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: VoidSync-Rift-*, path: files, merge-multiple: true }
       - name: Publish if the version is new
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          version=$(node -p "require('./rift/package.json').version")
+          version=$(node -p "require('./rift/package.json').version"); ls -la files
           if [ -n "$(git ls-remote --tags origin "refs/tags/rift-v$version")" ]; then echo "rift-v$version is already released."; exit 0; fi
-          node desktop/scripts/card.js rift/out/VoidSync-Rift-Setup-$version.exe $version update.json rift
-          gh release create "rift-v$version" rift/out/VoidSync-Rift-Setup-$version.exe update.json --prerelease --latest=false --target "$GITHUB_SHA" --title "VoidSync Rift $version" --notes-file rift/NOTES.md
+          node desktop/scripts/card.js files/VoidSync-Rift-Setup-$version.exe $version update.json rift
+          node desktop/scripts/card.js files/VoidSync-Rift.AppImage $version update-linux.json rift-linux
+          gh release create "rift-v$version" files/VoidSync-Rift-Setup-$version.exe files/VoidSync-Rift.AppImage files/VoidSync-Rift-$version.deb update.json update-linux.json --prerelease --latest=false --target "$GITHUB_SHA" --title "VoidSync Rift $version" --notes-file rift/NOTES.md

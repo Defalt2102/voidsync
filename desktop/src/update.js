@@ -17,11 +17,11 @@ const good = p => p && /^\d+\.\d+\.\d+$/.test(p.version) && /^[0-9a-f]{64}$/.tes
 
 /**
  * `ask(path)` gets from the server, signed in. `keys()` are GitHub's public keys. `install(file)` ends the program and starts it
- * again as the new one. `of` is which program this is: `desktop`, or `rift` for the one with Discord in it. `tried` remembers how often a version was started. `ready(version)` is called once one lies there.
+ * again as the new one. `of` is which program this is: `desktop`, `rift` for the one with Discord in it, or `rift-linux`. `tried` remembers how often a version was started. `ready(version)` is called once one lies there.
  */
 export function updater({ of = 'desktop', version, dir, ask, keys, install, tried, ready = () => {}, changed = () => {}, wanted = () => true, later = ms => ms, again = 5000 }) {
   let state = { phase: 'none' }, job = null, timer = 0, stopped = false
-  const card = join(dir, 'ready.json'), file = v => join(dir, `VoidSync-${of === 'rift' ? 'Rift-' : ''}Setup-${v}.exe`)
+  const card = join(dir, 'ready.json'), file = v => join(dir, of === 'rift-linux' ? `VoidSync-Rift-${v}.AppImage` : `VoidSync-${of === 'rift' ? 'Rift-' : ''}Setup-${v}.exe`)
   const set = s => { state = s; changed(s) }
   const often = v => (tried.get()?.version === v ? tried.get().n : 0)
   /** Whether nothing is left. */

@@ -7,7 +7,7 @@ import { createPublicKey, verify } from 'node:crypto'
 
 const FROM = 'https://token.actions.githubusercontent.com', REPO = 'defalt2102/voidsync'
 /** Which branch each program is built on, and by which workflow. One can't pass for the other. */
-const BUILT = { desktop: { ref: 'refs/heads/desktop', flow: 'desktop.yml' }, rift: { ref: 'refs/heads/shared', flow: 'shared.yml' } }
+const BUILT = { desktop: { ref: 'refs/heads/desktop', flow: 'desktop.yml' }, rift: { ref: 'refs/heads/shared', flow: 'shared.yml' }, 'rift-linux': { ref: 'refs/heads/shared', flow: 'shared.yml' } }
 export const KEYS = `${FROM}/.well-known/jwks`
 export const purpose = (version, sha256, of = 'desktop') => `voidsync-${of}/${version}/${sha256}`
 const read = part => JSON.parse(Buffer.from(part, 'base64url').toString())

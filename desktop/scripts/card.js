@@ -1,4 +1,4 @@
-/** Writes the description of an installer, with GitHub's word that it built it (src/proof.js). Only works in GitHub's workflow: node scripts/card.js <installer> <version> <where to> [rift] */
+/** Writes the description of an installer, with GitHub's word that it built it (src/proof.js). Only works in GitHub's workflow: node scripts/card.js <installer> <version> <where to> [rift|rift-linux] */
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { purpose } from '../src/proof.js'

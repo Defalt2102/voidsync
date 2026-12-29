@@ -10,6 +10,22 @@ import test from 'node:test'
 import { pause, start, until } from '../../desktop/test/drive.js'
 
 const here = join(import.meta.dirname, '..'), PORT = 20000 + Math.floor(Math.random() * 9000), HOME = `http://localhost:${PORT}`, shots = process.env.SHOTS, windows = process.platform === 'win32'
+/** Whether there's a mouse and a keyboard to use: always on Windows, on Linux with `HANDS=1`, a window manager and xdotool. */
+const hands = windows || !!process.env.HANDS, ps = (file, n, env) => execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(here, 'test', file), ...n.map(v => String(Math.round(v)))], { env: { ...process.env, ...env }, stdio: 'inherit' })
+const xdo = (...a) => execFileSync('xdotool', a.map(v => String(typeof v === 'number' ? Math.round(v) : v)))
+/** Goes to the first place, and with four numbers holds the button from there to the second. */
+async function mouse(hold, x, y, x2, y2) {
+  if (windows) return ps('drag.ps1', [x, y, ...(x2 === undefined ? [] : [x2, y2])], { HOLD: hold && shots ? join(shots, `${hold}.png`) : '' })
+  xdo('mousemove', x - 1, y); xdo('mousemove', x, y); await pause(200)
+  if (x2 === undefined) return
+  xdo('mousedown', 1); await pause(150)
+  for (let i = 1; i <= 25; i++) { xdo('mousemove', x + (x2 - x) * i / 25, y + (y2 - y) * i / 25); await pause(40) }
+  if (hold) shot(hold)
+  await pause(400); xdo('mouseup', 1)
+}
+async function rightClick(x, y) { if (windows) return ps('right.ps1', [x, y]); xdo('mousemove', x, y); await pause(200); xdo('click', 3); await pause(200); xdo('mousemove', x + 600, y + 400) }
+/** Ctrl+Alt and a letter, wherever the keyboard is. */
+const keys = k => (windows ? execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^%${k}')`]) : xdo('key', `ctrl+alt+${k}`))
 /** The whole screen, as people see it. */
 export function shot(name) {
   if (!shots) return
@@ -42,7 +58,7 @@ export async function setUp({ more = [], port = 30000 + Math.floor(Math.random()
   const server = spawn(process.execPath, ['server/index.ts'], { cwd: join(here, '..'), env: { ...process.env, PORT: String(PORT), DATA_DIR: join(dir, 'server'), DEMO: '1' }, stdio: 'ignore' })
   await until('the server', () => fetch(HOME))
   mkdirSync(prof); writeFileSync(join(prof, 'voidsync.json'), JSON.stringify({ home: HOME }))
-  const exe = process.env.RIFT_EXE, args = [...(exe ? [] : [here]), `--user-data-dir=${prof}`, `--discord=http://localhost:${site.address().port}`, ...more, '--use-fake-device-for-media-stream', /* No graphics card on build machines. */ '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', ...(process.env.SCALE ? [`--force-device-scale-factor=${process.env.SCALE}`] : []), ...(windows ? [] : ['--no-sandbox'])]
+  const exe = process.env.RIFT_EXE, args = [...(exe ? [] : [here]), `--user-data-dir=${prof}`, `--discord=http://localhost:${site.address().port}`, ...more, '--use-fake-device-for-media-stream', /* No graphics card on build machines. */ '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', ...(process.env.SCALE ? [`--force-device-scale-factor=${process.env.SCALE}`] : []), ...(windows || exe ? [] : ['--no-sandbox'])]
   const app = start(exe ?? createRequire(import.meta.url)('electron'), args, port)
   const discord = await app.page(`localhost:${site.address().port}`), voidsync = more.length ? null : await app.page(HOME), button = await app.page('button.html'), rift = await app.page('rift.html'), drop = await app.page('drop.html')
   return { app, prof, again: more => spawn(exe ?? createRequire(import.meta.url)('electron'), [...args, ...more], { stdio: 'ignore' }), discord, voidsync, button, rift, drop, end: async () => { await app.stop(); server.kill(); site.close() } }
@@ -50,7 +66,7 @@ export async function setUp({ more = [], port = 30000 + Math.floor(Math.random()
 const pressed = b => b.run(() => document.querySelector('button').getAttribute('aria-pressed') === 'true')
 export const seen = p => p.run(() => document.visibilityState === 'visible')
 
-export { HOME }
+export { hands, HOME, mouse }
 test('Discord and VoidSync in one window', { timeout: 300_000, skip: !!process.env.REST }, async () => {
   const { app, discord, voidsync, button, rift, drop, prof, again, end } = await setUp()
   /** Presses the button. For pictures, the rift stands still on the way. */
@@ -75,9 +91,11 @@ test('Discord and VoidSync in one window', { timeout: 300_000, skip: !!process.e
     await until('Discord’s bar', () => bar.run(() => innerWidth === 132 && innerHeight === 36 && !document.body.classList.contains('own')))
     assert.ok(await discord.run(() => innerWidth - document.querySelector('.trailing_3zSH5d i:last-child').getBoundingClientRect().right >= 130))
     assert.equal(await discord.run(() => getComputedStyle(document.querySelector('.trailing_3zSH5d'), '::after').content), 'none', 'the mark is gone')
-    if (windows) {
+    if (hands) {
       const at = () => discord.run(() => [screenX, screenY, innerWidth].join()), was = await at()
-      execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(here, 'test', 'drag.ps1'), '700', '16', '760', '190'])
+      // Not every window manager on Linux lets go of a window that fills the screen.
+      if (!windows) { await bar.click('[data-do=max]'); await pause(1200) }
+      await mouse('', 700, 16, 760, 190)
       await until('Discord’s bar moves the window', async () => await at() !== was); console.log('MOVED', was, await at())
       await bar.click('[data-do=max]'); await until('it fills the screen again', async () => await at() === was); await pause(1500)
     }
@@ -135,11 +153,10 @@ test('Discord and VoidSync in one window', { timeout: 300_000, skip: !!process.e
     if (!windows) { assert.equal(await discord.run(() => window.open('https://example.org/') === null), true); await discord.run(() => { location.href = 'https://example.org/' }); await pause(500); assert.equal(await discord.run(() => location.href), where) }
 
     // With a real mouse, both ways.
-    if (windows) {
-      const mouse = (hold, ...n) => execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(here, 'test', 'drag.ps1'), ...n.map(v => String(Math.round(v)))], { env: { ...process.env, HOLD: hold && shots ? join(shots, `${hold}.png`) : '' }, stdio: 'inherit' })
+    if (hands) {
       await discord.run(() => { window.got = []; addEventListener('mousemove', e => { window.off = [e.screenX - e.clientX, e.screenY - e.clientY] }) })
       const size = await discord.run(() => [innerWidth, innerHeight])
-      mouse('', size[0] / 2, size[1] - 20); mouse('', size[0] / 2 + 9, size[1] - 25)
+      await mouse('', size[0] / 2, size[1] - 20); await mouse('', size[0] / 2 + 9, size[1] - 25)
       const [ox, oy] = await until('the mouse', () => discord.run(() => window.off)), art = await voidsync.run(src => {
         // One of the page's artworks, with a picture that's there.
         const a = Object.assign(document.createElement('div'), { draggable: true, id: 'mine', textContent: 'drag me' })
@@ -149,7 +166,7 @@ test('Discord and VoidSync in one window', { timeout: 300_000, skip: !!process.e
       }, own)
       assert.ok(art)
       const list = 340
-      mouse('7-dragging-to-discord', ox + list + 360, oy + 160, ox + size[0] * .6, oy + size[1] - 60)
+      await mouse('7-dragging-to-discord', ox + list + 360, oy + 160, ox + size[0] * .6, oy + size[1] - 60)
       const [hand] = await until('the picture by hand', async () => { const g = await discord.run(() => window.got); return g.length && g }, 20_000)
       assert.match(hand.name, /^By hand/); await pause(400); shot('8-dropped-in-discord')
       await voidsync.run(() => { document.getElementById('mine').remove() })
@@ -157,31 +174,31 @@ test('Discord and VoidSync in one window', { timeout: 300_000, skip: !!process.e
       await voidsync.api('PATCH', '/board', { upsert: [{ id: 'chat', type: 'chat', x: 2400, y: 84, w: 360, h: 380, z: 2, config: {} }, { id: 'notes', type: 'delivery', x: 2000, y: 84, w: 300, h: 380, z: 3, config: { key: 'Ctrl+Alt+J' } }], remove: [] })
       await voidsync.run(() => { location.reload() }); await voidsync.see('.block-danbooru [draggable=true]'); await pause(2000)
       const pic = await discord.run(() => { const r = document.querySelector('#pic img').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }), had = await voidsync.api('GET', '/board')
-      mouse('9-dragging-to-voidsync', ox + pic[0], oy + pic[1], ox + size[0] - 220, oy + 260)
+      await mouse('9-dragging-to-voidsync', ox + pic[0], oy + pic[1], ox + size[0] - 220, oy + 260)
       const added = await until('the picture on the board', async () => { const now = await voidsync.api('GET', '/board'); return now.find(b => !had.some(h => h.id === b.id)) }, 20_000)
-      console.log('ADDED', JSON.stringify(added).slice(0, 500)); 
+      console.log('ADDED', JSON.stringify(added).slice(0, 500))
       const src = await until('the picture itself', () => voidsync.run(() => [...document.querySelectorAll('.block-frame img')].find(i => i.naturalWidth)?.src))
       assert.match(src, /\/api\/files\//, 'VoidSync has a copy, not an address that runs out'); await pause(800); shot('10-dropped-in-voidsync')
     }
 
     // The keys do the same as the button, wherever one is.
-    if (windows) for (const on of [false, true]) {
-      execFileSync('powershell', ['-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^%p')"])
+    if (hands) for (const on of [false, true]) {
+      keys('p')
       await until(`keys ${on}`, async () => await pressed(button) === on && await seen(voidsync) === on); await pause(300)
     }
 
     // A note from anywhere, also while the program is out of the way.
     await until('the program knows the keys', () => JSON.parse(readFileSync(join(prof, 'voidsync.json'), 'utf8')).notes?.keys?.[0] === 'Ctrl+Alt+J')
-    if (windows) {
+    if (hands) {
       await bar.click('[data-do=min]'); await pause(2000)
-      execFileSync('powershell', ['-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^%j')"])
+      keys('j')
     } else again(['--note'])
     const note = await app.page('capture.html')
     await note.see('dialog.capture textarea'); await note.fill('.capture textarea', 'Written over another program'); await pause(700); shot('13-note')
     await note.run(() => { document.querySelector('.capture textarea').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
     await until('it lands in the block', () => voidsync.run(() => document.querySelector('.deliveries')?.textContent.includes('Written over another program')))
     await until('the dark screen goes', async () => !(await app.targets()).some(t => t.url.includes('capture.html')))
-    if (windows) { again([]); await until('the window is back', () => seen(voidsync)); await pause(1500) }
+    if (hands) { again([]); await until('the window is back', () => seen(voidsync)); await pause(1500) }
 
     // Calm: no effect.
     await until('both', () => seen(voidsync)); const n = await rift.run(() => (window.times ?? []).length)
@@ -200,11 +217,8 @@ test('Discord and VoidSync in one window', { timeout: 300_000, skip: !!process.e
     // The right mouse button opens it on the side at once, the left one above. The other one turns it, the same one closes it.
     const side = async () => (await wide())[0] < all
     if (await seen(voidsync)) { await button.click('button'); await until('closed', async () => !await pressed(button) && !await seen(voidsync)) }
-    if (process.platform === 'win32') {
-      // With a real mouse, wherever Windows has the window.
-const [ox, oy] = await discord.run(() => window.off ?? [0, 0]), [x, y] = [ox + 36, oy + 60]
-      execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(here, 'test', 'right.ps1'), ...[x, y].map(n => String(Math.round(n)))])
-    } else await right()
+    // With a real mouse, wherever the window is.
+    if (hands) { const [ox, oy] = await discord.run(() => window.off ?? [0, 0]); await rightClick(ox + 36, oy + 60) } else await right()
     await until('on the side', async () => await seen(voidsync) && await side()); await pause(700); await button.click('button'); await until('turned to above', async () => await seen(voidsync) && !await side())
     await right(); await until('turned to the side', side); await right(); await until('closed again', async () => !await seen(voidsync) && !await side())
     await button.click('button'); await until('above', async () => await seen(voidsync) && !await side())

@@ -5,8 +5,8 @@
  */
 import { spawn } from 'node:child_process'
 import { app, BaseWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, screen, session, shell, systemPreferences, Tray, WebContentsView, BrowserWindow } from 'electron'
-import { rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { accessSync, constants, rmSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { dress, openSites } from '../built/desktop/src/sites.js'
 import { background } from '../built/desktop/src/background.js'
 import { companion } from '../built/desktop/src/companion.js'
@@ -20,6 +20,7 @@ import { dropOn, fromDiscord, toFile } from './carry.js'
 import { BAR_CSS, BUTTONS, CSS, findEnd, findIcon, findMark, findSide, ICON, MARK_CSS, shape, SIDE_CSS } from './discord.js'
 import { FRAME } from './frame.js'
 import { BAR, layout, LIST, SHARE, SIDE, SPLIT } from './layout.js'
+import { exposed, needsX11, replace } from './linux.js'
 
 const here = join(import.meta.dirname, '..'), shared = join(here, 'built', 'desktop'), KEY = 'Ctrl+Alt+P'
 app.setName('VoidSync Rift')
@@ -41,7 +42,12 @@ app.commandLine.appendSwitch('disk-cache-size', String(256 * 1048576))
 const REST = trial ? Number(given('rest')) || Infinity : 10_000
 const OPENING = 2600, CLOSING = 1300
 
-if (!app.requestSingleInstanceLock()) app.quit()
+/** The AppImage this runs from, if it does. */
+const image = process.env.APPIMAGE ?? ''
+const alone = { linux: process.platform === 'linux', packaged: app.isPackaged, env: process.env, has: name => app.commandLine.hasSwitch(name) }
+if (needsX11(alone)) { app.relaunch({ execPath: image || process.execPath, args: ['--ozone-platform=x11', ...process.argv.slice(1)] }); app.exit() }
+else if (exposed(alone) && !trial) void app.whenReady().then(() => { dialog.showErrorBox('VoidSync Rift can’t start safely', 'This Linux doesn’t let the AppImage shield web pages from your files, and Discord’s page would run without that. Install the .deb of VoidSync Rift instead, which sets it up.'); app.exit(1) })
+else if (!app.requestSingleInstanceLock()) app.quit()
 else void app.whenReady().then(start)
 app.on('second-instance', (_e, argv) => (!config().home ? win.openSetup() : argv.includes('--note') ? note() : trial && argv.includes('--turn') ? rotate() : front()))
 app.on('before-quit', () => { leaving = true; win.quitting(); updates?.stop() })
@@ -58,6 +64,8 @@ function start() {
     { role: 'zoomIn', accelerator: 'CmdOrCtrl+Plus' }, { role: 'zoomIn', accelerator: 'CmdOrCtrl+=' }, { role: 'zoomOut' }, { role: 'resetZoom' },
     { label: 'Load again', accelerator: 'F5', click: () => focused()?.reload() }, { label: 'Full screen', accelerator: 'F11', click: () => w?.setFullScreen(!w.isFullScreen()) },
     { label: 'Show VoidSync', accelerator: KEY, click: () => void toggle() },
+    // Not every Linux desktop has a place next to the clock to quit from.
+    ...(alone.linux ? [{ label: 'Quit', accelerator: 'Ctrl+Q', click: () => void quit() }] : []),
   ] }]))
   const s = session.defaultSession
   openSites(s, () => config().home, win.isOurs)
@@ -93,7 +101,7 @@ function drawMenu() {
     { label: 'Write a note', click: () => win.openNote(config().notes) },
     { label: 'Change VoidSync’s address', click: win.openSetup }, { type: 'separator' },
     { label: `Version ${app.getVersion()}`, enabled: false },
-    { label: 'Update by itself', type: 'checkbox', checked: config().update, click: i => { change({ update: i.checked }); if (i.checked) void updates?.check() } },
+    ...(alone.linux && !updates ? [] : [{ label: 'Update by itself', type: 'checkbox', checked: config().update, click: i => { change({ update: i.checked }); if (i.checked) void updates?.check() } }]),
     { type: 'separator' }, { label: 'Quit', click: () => void quit() },
   ]))
 }
@@ -102,15 +110,23 @@ function drawMenu() {
 
 let updates = null, splash = null, again = true
 function watchUpdates() {
-  if (trial || !app.isPackaged || process.platform !== 'win32') return
+  // On Linux only the AppImage can replace itself. A .deb belongs to the system.
+  if (trial || !app.isPackaged || (alone.linux ? !image : process.platform !== 'win32')) return
+  if (image) try { accessSync(dirname(image), constants.W_OK) } catch { return }
   const s = session.defaultSession
   updates = updater({
-    of: 'rift', version: app.getVersion(), dir: join(app.getPath('userData'), 'updates'), wanted: () => config().update && !!config().home,
+    of: image ? 'rift-linux' : 'rift', version: app.getVersion(), dir: join(app.getPath('userData'), 'updates'), wanted: () => config().update && !!config().home,
     ask: (path, signal) => s.fetch(`${config().home}/api${path}`, { credentials: 'include', cache: 'no-store', signal }),
     keys: async () => (await (await s.fetch(KEYS, { credentials: 'omit', signal: AbortSignal.timeout(15_000) })).json()).keys,
     tried: { get: () => config().tried, set: t => change({ tried: t }) },
     // It goes to the folder it's in now, whichever that is.
     install: file => {
+      if (image) return void (async () => {
+        try { replace(file, image) } catch (e) { console.error('Update:', e.message); if (again) app.relaunch({ execPath: image }); return app.exit() }
+        await Promise.all([s, session.fromPartition('persist:discord')].map(x => x.cookies.flushStore().catch(() => {})))
+        if (again) app.relaunch({ execPath: image, args: ['--ozone-platform=x11'] })
+        app.quit(); setTimeout(() => app.exit(), 5000)
+      })()
       const kid = spawn(file, ['/S', '--updated', ...(again ? ['--force-run'] : [])], { detached: true, stdio: 'ignore' })
       kid.on('error', e => { console.error('Update:', e.message); if (again) app.relaunch(); app.exit() })
       kid.on('spawn', async () => { kid.unref(); await Promise.all([s, session.fromPartition('persist:discord')].map(x => x.cookies.flushStore().catch(() => {}))); app.quit(); setTimeout(() => app.exit(), 5000) })
@@ -226,7 +242,7 @@ function openWindow() {
 function hint() {
   if (config().told) return
   change({ told: true })
-  new Notification({ title: 'VoidSync Rift is still running', body: 'It’s next to the clock, so calls and messages go on. Right-click it there to quit.', silent: true }).show()
+  new Notification({ title: 'VoidSync Rift is still running', body: alone.linux ? 'Calls and messages go on. Start it again to open it, or press Ctrl+Q in it to quit.' : 'It’s next to the clock, so calls and messages go on. Right-click it there to quit.', silent: true }).show()
 }
 function front() { if (!config().home) return win.openSetup(); if (!w) return openWindow(); if (w.isMinimized()) w.restore(); w.show(); w.focus() }
 const show = async () => { front(); if (!open) await toggle(true) }

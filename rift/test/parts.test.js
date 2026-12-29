@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 import { addresses, fromDiscord } from '../src/carry.js'
 import { COLOUR, findEnd, findIcon, findSide, shape } from '../src/discord.js'
 import { layout } from '../src/layout.js'
+import { exposed, needsX11, replace } from '../src/linux.js'
 
 test('the bar on top stays free', () => {
   const p = layout(1400, 900, { bar: 40 }); assert.deepEqual([p.voidsync.y, p.voidsync.y + p.voidsync.height, p.discord.y], [40, p.drop.y, 0])
@@ -53,4 +57,15 @@ test('a picture of the page is read without slanting it', () => {
     const W = f(w * k), H = f(h * k), s = shape(W * H, w, h, k)
     assert.deepEqual([s.width, s.height], [W, H], `${w} × ${h} at ${k}`)
   }
+})
+test('on Linux it asks for X11 once, and never runs without the sandbox', () => {
+  const on = (env, ...has) => ({ linux: true, packaged: true, env, has: n => has.includes(n) }), both = { DISPLAY: ':0', WAYLAND_DISPLAY: 'wayland-0' }
+  assert.deepEqual([on(both), on(both, 'ozone-platform'), on({ DISPLAY: ':0' }), on({ WAYLAND_DISPLAY: 'wayland-0' }), { ...on(both), linux: false }].map(needsX11), [true, false, false, false, false])
+  assert.deepEqual([on(both), on(both, 'no-sandbox'), { ...on(both, 'no-sandbox'), linux: false }].map(exposed), [false, true, false])
+})
+test('an AppImage is replaced all at once', { skip: process.platform === 'win32' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rift-')), now = join(dir, 'My Rift.AppImage'), next = join(dir, 'next')
+  writeFileSync(now, 'old'); writeFileSync(next, 'new'); replace(next, now)
+  assert.equal(readFileSync(now, 'utf8'), 'new'); assert.equal(statSync(now).mode & 0o777, 0o755)
+  assert.throws(() => replace(join(dir, 'gone'), now)); assert.equal(readFileSync(now, 'utf8'), 'new'); assert.deepEqual(readdirSync(dir).sort(), ['My Rift.AppImage', 'next'])
 })
