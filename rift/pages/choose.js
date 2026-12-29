@@ -1,4 +1,4 @@
-/** Small pictures of the drawings, made by the drawings themselves. Only the one people look at moves. */
+/** Small pictures of the ways to open. They come with the program (scripts/stills.mjs makes them from the drawings), so they're there at once: only the one people look at is prepared, and moves. */
 import { EFFECTS, painter } from './effects.js'
 
 const main = document.querySelector('main'), box = document.querySelector('div'), tiles = {}, STILL = { rift: .56, hole: .56, nova: .575, stars: .58, dawn: .47, meteor: .56 }
@@ -27,22 +27,31 @@ function scenes() {
 const place = () => ({ box: { x: 0, y: 0, width: W / k, height: H / k }, from: { x: 0, y: H / k * .16 }, unit: .27 })
 function show(kind, t) {
   const g = tiles[kind].querySelector('canvas').getContext('2d')
-  if (!tiles[kind].ready) return
   paint.use(kind); paint.place(place(), k * fine); paint.clear(); paint.draw(t)
   g.drawImage(page.behind, 0, 0); g.drawImage(paint.canvas, 0, 0, W, H)
 }
-let running = 0
+/** Gets a drawing ready. Graphics cards need a moment for each. */
+let filled = false
+async function prepare(kind) {
+  if (tiles[kind].ready || !paint) return
+  await paint.ready(kind); if (leaving) return
+  paint.use(kind); if (!filled) { filled = true; paint.set({ ...place(), picture: page.picture, width: W, height: H }, k * fine, W / k, H / k) }
+  tiles[kind].ready = true
+}
+let running = 0, slow = 0
 function run() {
   running = 0
-  if (!on || still || leaving) return
-  const at = (performance.now() - since) % (OPEN + STAY + CLOSE + REST)
+  if (!on || still || leaving || !tiles[on].ready) return
+  const began = performance.now(), at = (began - since) % (OPEN + STAY + CLOSE + REST)
   show(on, at < OPEN ? at / OPEN : at < OPEN + STAY ? 1 : Math.max(0, 1 - (at - OPEN - STAY) / CLOSE))
-  running = requestAnimationFrame(run)
+  // Without a graphics card it takes long. It gets coarser then, and leaves the rest of the program as much time as it takes itself.
+  const took = paint.wait() - began; slow = took > 24 ? slow + 1 : 0; if (slow > 5 && fine > 1) { fine = 1; paint.set(place(), k, W / k, H / k) }
+  if (slow > 5) running = setTimeout(run, took); else running = requestAnimationFrame(run)
 }
 function look(kind) {
   if (on === kind) return
-  if (on) show(on, STILL[on])
-  on = kind; since = performance.now(); if (kind && !running) run()
+  if (on && tiles[on].ready) show(on, STILL[on])
+  on = kind; if (kind && !still) void prepare(kind).then(() => { if (on === kind) { since = performance.now(); if (!running) run() } }).catch(e => console.error(e))
 }
 function pick(kind) {
   if (leaving) return
@@ -68,15 +77,8 @@ program.onChoose(async o => {
   mark(EFFECTS[o.effect] ? o.effect : 'rift'); still = o.still; document.querySelector('p').hidden = !still
   const first = tiles[chosen].querySelector('canvas'); k = devicePixelRatio; W = Math.round(first.clientWidth * k); H = Math.round(first.clientHeight * k)
   // Lines this thin would break up into dots, so they're drawn larger than they're shown.
-  fine = k < 2 ? 2 : 1; const sheet = canvas(W * fine, H * fine); paint = painter(sheet); page = scenes()
-  for (const b of Object.values(tiles)) { const c = b.querySelector('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(page.behind, 0, 0) }
-  if (!paint) return
-  paint.canvas = sheet
-  // The chosen one first, so there's something to see at once.
-  for (const kind of Object.keys(tiles).sort((a, b) => (b === chosen) - (a === chosen))) {
-    await paint.ready(kind); if (leaving) return
-    paint.use(kind); if (kind === chosen) paint.set({ ...place(), picture: page.picture, width: W, height: H }, k * fine, W / k, H / k)
-    tiles[kind].ready = true; if (kind !== on || still) show(kind, STILL[kind])
-  }
+  fine = k < 2 ? 2 : 1; const sheet = canvas(W * fine, H * fine); paint = still ? null : painter(sheet); page = scenes()
+  for (const b of Object.values(tiles)) { const c = b.querySelector('canvas'); c.width = W; c.height = H }
+  if (paint) paint.canvas = sheet
   if (!on) tiles[chosen].focus({ focusVisible: false })
 })

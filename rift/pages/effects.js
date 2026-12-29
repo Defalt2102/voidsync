@@ -591,6 +591,8 @@ export function painter(canvas) {
       gl.uniform4f(uniform('box'), ...['x', 'y', 'width', 'height'].map(n => Math.round(box[n] * k)))
     },
     draw(t, fine = 1) { gl.uniform1f(uniform('fine'), fine); gl.uniform1f(uniform('t'), t); gl.drawArrays(gl.TRIANGLES, 0, 3) },
+    /** Until what was drawn is really there. Says when that is. */
+    wait() { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return performance.now() },
     clear() { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT) },
     warm() { it.set({ box: { x: 0, y: 0, width: 8, height: 8 }, from: { x: 0, y: 0 }, picture: new Uint8Array(4), width: 1, height: 1 }); it.draw(.5); it.clear() },
     /** What it was drawn with needn't stay in memory. */

@@ -7,7 +7,13 @@ main.gone { opacity: 0; transform: scale(.94); transition: .16s ease-in }
 h1 { font-size: 14px; font-weight: 700; margin: 0 2px 10px }
 div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 10px }
 button { position: relative; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; outline: 0 }
-canvas { display: block; width: 100%; aspect-ratio: 16 / 10; border-radius: 10px; background: #1a1a1e; box-shadow: 0 0 0 1px #ffffff1a; transition: box-shadow .18s }
+canvas { display: block; width: 100%; aspect-ratio: 16 / 10; border-radius: 10px; background: #1a1a1e 0 / 100% 100%; box-shadow: 0 0 0 1px #ffffff1a; transition: box-shadow .18s }
+[data-kind=rift] canvas { background-image: url(stills/rift.webp) }
+[data-kind=hole] canvas { background-image: url(stills/hole.webp) }
+[data-kind=nova] canvas { background-image: url(stills/nova.webp) }
+[data-kind=stars] canvas { background-image: url(stills/stars.webp) }
+[data-kind=dawn] canvas { background-image: url(stills/dawn.webp) }
+[data-kind=meteor] canvas { background-image: url(stills/meteor.webp) }
 button:hover canvas { box-shadow: 0 0 0 1px #a78bfa99 }
 button[aria-checked=true] canvas { box-shadow: 0 0 0 2px #a78bfa, 0 0 18px #8b5cf680 }
 button:focus-visible canvas { box-shadow: 0 0 0 2px #fff }

@@ -45,7 +45,7 @@ test('Holding the button', { timeout: windows ? 600_000 : 330_000 }, async () =>
       assert.equal(await seen(voidsync), false, 'letting go doesn’t open it')
       assert.deepEqual(await choice.run(() => [...document.querySelectorAll('button')].map(b => b.innerText.split('\n')[0])), Object.values(NAMES))
       assert.equal(await choice.run(() => document.querySelector('[aria-checked=true]').dataset.kind), ['rift', ...ORDER][i])
-      if (!i) { await until('drawn', () => choice.run(() => { const c = document.querySelector('[data-kind=meteor] canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; return d.some((_, i) => i % 4 === 0 && d[i] + d[i + 1] + d[i + 2] > 720) })); await pause(700); shot('42-choice') }
+      if (!i) { await until('drawn', () => choice.run(() => { const c = document.querySelector('[data-kind=rift] canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; return d.some((_, i) => i % 4 === 0 && d[i] + d[i + 1] + d[i + 2] > 720) })); await pause(700); shot('42-choice') }
       // The keyboard walks through them and Escape leaves everything as it was.
       if (i === 1) { await choice.run(() => { setTimeout(() => dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })), 50) }); await until('gone', async () => !await open()); assert.equal(kind(), 'hole'); await hold(3300); await (await app.page('choose.html')).see('[data-kind=nova]') }
       const now = i === 1 ? await app.page('choose.html') : choice; await until('ready', () => now.run(() => document.activeElement?.dataset.kind))

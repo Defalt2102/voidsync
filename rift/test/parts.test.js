@@ -7,6 +7,7 @@ import { addresses, fromDiscord } from '../src/carry.js'
 import { COLOUR, findEnd, findIcon, findSide, shape } from '../src/discord.js'
 import { layout } from '../src/layout.js'
 import { exposed, needsX11, replace } from '../src/linux.js'
+import { EFFECTS } from '../pages/effects.js'
 
 test('the bar on top stays free', () => {
   const p = layout(1400, 900, { bar: 40 }); assert.deepEqual([p.voidsync.y, p.voidsync.y + p.voidsync.height, p.discord.y], [40, p.drop.y, 0])
@@ -68,4 +69,10 @@ test('an AppImage is replaced all at once', { skip: process.platform === 'win32'
   writeFileSync(now, 'old'); writeFileSync(next, 'new'); replace(next, now)
   assert.equal(readFileSync(now, 'utf8'), 'new'); assert.equal(statSync(now).mode & 0o777, 0o755)
   assert.throws(() => replace(join(dir, 'gone'), now)); assert.equal(readFileSync(now, 'utf8'), 'new'); assert.deepEqual(readdirSync(dir).sort(), ['My Rift.AppImage', 'next'])
+})
+test('every way to open has its name, its picture and a place in the menu', () => {
+  const css = readFileSync(join(import.meta.dirname, '../pages/choose.css'), 'utf8'), main = readFileSync(join(import.meta.dirname, '../src/main.js'), 'utf8')
+  for (const [kind, { name }] of Object.entries(EFFECTS)) {
+    assert.ok(statSync(join(import.meta.dirname, `../pages/stills/${kind}.webp`)).size > 1000, kind); assert.ok(css.includes(`stills/${kind}.webp`), kind); assert.ok(main.includes(`${kind}: '${name}'`), kind)
+  }
 })
