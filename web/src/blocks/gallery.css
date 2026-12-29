@@ -37,7 +37,7 @@
 .gallery .covered img { filter: blur(22px) }
 .gallery .covered .take { display: none }
 .gallery .cover { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; color: #fff; font-weight: 600; background: #0c071680 }
-.gallery .linked { position: absolute; left: 7px; bottom: 7px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #0c0716b8; color: #fff }
+.gallery .linked { pointer-events: none; position: absolute; left: 7px; bottom: 7px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #0c0716b8; color: #fff }
 .gallery .coming img { opacity: .45 }
 .gallery .coming { animation: breathe 1.2s infinite alternate }
 .gallery .coming progress { position: absolute; inset: auto 10px 10px; width: calc(100% - 20px); height: 5px }

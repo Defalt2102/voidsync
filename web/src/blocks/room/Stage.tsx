@@ -7,6 +7,7 @@ import { useSession } from '../../state/session.ts'
 import { called } from '../../state/social.ts'
 import { Controls, toggle } from './Controls.tsx'
 import { Glow } from './Glow.tsx'
+import { ours } from '../../lib/pull.ts'
 import { clock, type Show } from './links.ts'
 import { Playing, type Remote } from './Playing.tsx'
 import { usePrefs } from './prefs.ts'
@@ -29,7 +30,7 @@ export function Stage({ room, show, remote, full, onFull, chat, onChat, onAdd, o
   // Frames swallow what's dragged over them, so something lies on top while a link is in the air.
   useEffect(() => {
     // A picture out of a page is both a link and a file, and nothing to watch.
-    const on = (e: globalThis.DragEvent) => { const d = e.dataTransfer; if (d && d.types.includes('text/uri-list') !== d.types.includes('Files') && ![...d.items].some(i => i.type.startsWith('image/'))) setDragging(true) }
+    const on = (e: globalThis.DragEvent) => { const d = e.dataTransfer; if (d && !ours(d.types) && d.types.includes('text/uri-list') !== d.types.includes('Files') && ![...d.items].some(i => i.type.startsWith('image/'))) setDragging(true) }
     const off = (e: globalThis.DragEvent) => { if (e.type !== 'dragleave' || !e.relatedTarget) setDragging(false) }
     addEventListener('dragenter', on); for (const t of ['dragend', 'drop', 'dragleave'] as const) addEventListener(t, off)
     return () => { removeEventListener('dragenter', on); for (const t of ['dragend', 'drop', 'dragleave'] as const) removeEventListener(t, off) }

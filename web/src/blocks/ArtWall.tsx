@@ -6,6 +6,7 @@ import { SaveButton } from '../components/SaveButton.tsx'
 import { dragArt } from '../lib/drag.ts'
 import { artItems, offer, type Section } from '../lib/menu.ts'
 import { useWalled } from '../lib/remoteImage.ts'
+import { usePull } from '../lib/pull.ts'
 import { NOTHING, useThumb } from '../lib/thumb.ts'
 import { openArt } from '../state/ui.ts'
 
@@ -58,7 +59,7 @@ export function ArtWall({ items, size, scroller, onEnd, veil, more, onLook, pick
         <div className={`tile ${hidden(t.art) ? 'veil' : ''} ${pick?.keys?.has(t.art.key) ? 'picked' : ''}`} key={t.art.key} data-explicit={t.art.explicit || undefined} style={{ transform: `translate(${t.x}px,${t.y}px)`, width: t.w, height: t.h }}
           onPointerEnter={() => look(t.art)} onPointerLeave={() => clearTimeout(pointing.current)} draggable onDragStart={e => dragArt(e, t.art, pick?.along(t.art))} onContextMenu={e => offer(e, ...(pick?.menu(t.art) ?? [...(more ? [more(t.art)] : []), ...artItems(t.art, hidden(t.art) ? undefined : () => open(i))]))}>
           <button aria-pressed={pick?.keys ? pick.keys.has(t.art.key) : undefined} onClick={e => (pick && (pick.keys || e.ctrlKey || e.metaKey || e.shiftKey) ? pick.toggle(t.art, e.shiftKey) : hidden(t.art) ? uncover(new Set(bare).add(t.art.key)) : open(i))} aria-label={hidden(t.art) ? 'Explicit picture. Show it' : t.art.artist ? `${t.art.title} by ${t.art.artist}` : t.art.title}>
-            <Thumb url={t.art.thumb} side={Math.max(t.w, t.h)} />{t.art.video && !hidden(t.art) && <span className="clip-mark" title="Video"><Play size={13} /></span>}{hidden(t.art) && <span className="cover"><EyeOff size={18} />Explicit</span>}
+            <Thumb whole={hidden(t.art) || t.art.video ? undefined : t.art.full} url={t.art.thumb} side={Math.max(t.w, t.h)} />{t.art.video && !hidden(t.art) && <span className="clip-mark" title="Video"><Play size={13} /></span>}{hidden(t.art) && <span className="cover"><EyeOff size={18} />Explicit</span>}
             <span className="caption"><b>{t.art.title}</b><small>{t.art.artist}</small></span>
           </button>
           {pick?.keys ? <span className="tick" aria-hidden><Check size={16} strokeWidth={3} /></span> : <SaveButton art={t.art} />}
@@ -67,9 +68,10 @@ export function ArtWall({ items, size, scroller, onEnd, veil, more, onLook, pick
     </div>
   )
 }
-function Thumb({ url, side }: { url: string; side: number }) {
-  const { ref, src, failed, onError } = useThumb(url, side), walled = useWalled(s => url.startsWith('https:') && s[new URL(url).hostname])
+function Thumb({ url, whole, side }: { url: string; whole?: string; side: number }) {
+  const shown = useThumb(url, side), { failed } = shown, { className, ...pull } = usePull(whole, shown), walled = useWalled(s => url.startsWith('https:') && s[new URL(url).hostname])
   if (failed) return <span className="broken">{walled ? 'Needs the companion' : 'Image didn’t load'}</span>
-  return <img ref={ref} src={src} alt="" decoding="async" referrerPolicy="no-referrer" onError={onError} onLoad={e => e.currentTarget.classList.toggle('in', src !== NOTHING)} />
+  // Its class is changed as it loads, so whether it can be pulled is told otherwise.
+  return <img {...pull} data-pull={className} alt="" decoding="async" referrerPolicy="no-referrer" onLoad={e => e.currentTarget.classList.toggle('in', pull.src !== NOTHING)} />
 }
 export const sizes: ['s' | 'm' | 'l', string][] = [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]

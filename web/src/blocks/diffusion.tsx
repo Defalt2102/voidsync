@@ -10,6 +10,7 @@ import { copyItem, folderItem, offer, saveItem, type Section } from '../lib/menu
 import { lorasIn, SHAPES, withLora } from '../lib/prompt.ts'
 import { canCopyPictures, copyPicture, keepFile } from '../lib/save.ts'
 import { starOf } from '../lib/star.ts'
+import { usePull } from '../lib/pull.ts'
 import { useThumb } from '../lib/thumb.ts'
 import { deskId, desks } from '../state/desks.ts'
 import { forgeAt, giveEdit, lookForStock, saveForge, setForge, useForge, useForges } from '../state/forge.ts'
@@ -67,8 +68,8 @@ function Stage({ it, at, mayUse, desk, onTab, onEdit }: { it: Forge; at: string;
   )
 }
 function Made({ pic, onOpen, menu }: { pic: ForgePic; onOpen: () => void; menu: () => Section[] }) {
-  const as = asPic(pic), { ref, src, onError } = useThumb(as.src, 900)
-  return <img ref={ref} className="sd-made" src={src} onError={onError} alt={as.title} title="Drag it anywhere, or click to open it" draggable onDragStart={(e: DragEvent) => dragPic(e, as)} onClick={onOpen} onContextMenu={e => offer(e, ...menu())} style={{ aspectRatio: `${pic.w} / ${pic.h}` }} />
+  const as = asPic(pic), pull = usePull(as.src, useThumb(as.src, 900))
+  return <img {...pull} className="sd-made pull" alt={as.title} title="Drag it anywhere, or click to open it" onDragStart={(e: DragEvent) => dragPic(e, as)} onClick={onOpen} onContextMenu={e => offer(e, ...menu())} style={{ aspectRatio: `${pic.w} / ${pic.h}` }} />
 }
 function Small({ pic, on, covered, onPick, onOpen, menu }: { pic: ForgePic; on: boolean; covered: boolean; onPick: () => void; onOpen: () => void; menu: () => Section[] }) {
   const as = asPic(pic), { ref, src, onError } = useThumb(as.src, 90)

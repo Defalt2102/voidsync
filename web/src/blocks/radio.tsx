@@ -28,6 +28,7 @@ import { openProfile, toast } from '../state/ui.ts'
 import { Genres, Results, Stations } from './radio/Find.tsx'
 import { JamCard, JamStart } from './radio/Jam.tsx'
 import { useReorder } from '../lib/reorder.ts'
+import { ours } from '../lib/pull.ts'
 import { useOver } from '../lib/over.ts'
 import type { BlockProps } from './registry.ts'
 import './radio.css'
@@ -140,8 +141,8 @@ function Station({ room }: { room: Room }) {
   const art = song?.cover ?? (typeof track === 'object' ? track?.cover : undefined)
   return (
     <div className={`joint radio ${over ? 'over' : ''}`} onContextMenu={e => offer(e, room.desk ? [] : [shareItem({ attachment: { room: room.id } }), copyItem('Copy code', room.code)])}
-      onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; setOver(e) } }} onDragLeave={left}
-      onDrop={e => { setOver(false); if (e.dataTransfer.files.length) { e.preventDefault(); e.stopPropagation(); void bring([...e.dataTransfer.files]) } }}>
+      onDragOver={e => { if (e.dataTransfer.types.includes('Files') && !ours(e.dataTransfer.types)) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; setOver(e) } }} onDragLeave={left}
+      onDrop={e => { setOver(false); if (e.dataTransfer.files.length && !ours(e.dataTransfer.types)) { e.preventDefault(); e.stopPropagation(); void bring([...e.dataTransfer.files]) } }}>
       {room.desk ? <header><b className="name">{board ?? room.name}</b>{here.length > 0 && <span className="faces" title={`Listening: ${here.map(called).join(', ')}`}>{here.slice(0, 4).map(m => <Avatar key={m.id} user={m} size={24} />)}{here.length > 4 && <small>+{here.length - 4}</small>}</span>}</header>
         : <Head kit={kit} it={room} share={share} onShare={setShare} faces={jam ? undefined : { users: here, title: `Listening: ${here.map(called).join(', ')}` }} />}
       {share && !room.desk && <Share kit={kit} it={room} listening={jam ? undefined : room.here} />}

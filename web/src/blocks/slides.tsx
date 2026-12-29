@@ -121,7 +121,7 @@ function Slide({ art, veil, onIn, onBroken }: { art: Art; veil: boolean; onIn: (
   const covered = veil && !bare
   return (
     <div className={`slide s${side} ${ready || failed ? 'in' : ''}`} data-explicit={art.explicit || undefined}>
-      {failed ? <span className="dim">This picture didn’t load</span> : <><img className="haze" src={src} alt="" aria-hidden draggable={false} referrerPolicy="no-referrer" /><img className={`main ${covered ? 'veiled' : ''}`} src={src} alt={art.artist ? `${art.title} by ${art.artist}` : art.title} draggable={false} referrerPolicy="no-referrer" onError={onError} onLoad={() => setReady(true)} /></>}
+      {failed ? <span className="dim">This picture didn’t load</span> : <><img className="haze" src={src} alt="" aria-hidden draggable={false} referrerPolicy="no-referrer" /><img className={`main ${covered ? 'veiled' : 'pull'}`} src={src} alt={art.artist ? `${art.title} by ${art.artist}` : art.title} draggable={covered ? false : undefined} referrerPolicy="no-referrer" onError={onError} onLoad={() => setReady(true)} /></>}
       {covered && !failed && <button type="button" className="uncover" onClick={() => setBare(true)}><EyeOff size={17} />Explicit. Click to see it</button>}
     </div>
   )

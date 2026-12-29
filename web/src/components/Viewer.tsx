@@ -18,7 +18,7 @@ import { part } from '../lib/fresh.ts'
 const Article = lazy(() => part(() => import('./Article.tsx')))
 function Picture({ src, title, full }: { src: string; title: string; full?: string }) {
   const image = useRemoteImage(src, true), [ready, setReady] = useState(false), whole = useWhole(full ?? src, ready)
-  return image.failed ? <p>This picture didn’t load.</p> : <img className="whole" src={whole ?? image.src} onClick={closer} alt={title} referrerPolicy="no-referrer" onLoad={() => setReady(true)} onError={whole ? undefined : image.onError} />
+  return image.failed ? <p>This picture didn’t load.</p> : <img className="whole pull" src={whole ?? image.src} onClick={closer} alt={title} referrerPolicy="no-referrer" onLoad={() => setReady(true)} onError={whole ? undefined : image.onError} />
 }
 function Content({ view }: { view: View }) {
   if (view.kind === 'article') return <Suspense><Article key={view.url} view={view} /></Suspense>

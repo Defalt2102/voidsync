@@ -1,6 +1,7 @@
 /** A watchroom for “Only you”: a plain player with a list of its own. On a shared board everyone has their own, see `film` and `films` in shared/own.ts. */
 import { useEffect, useRef, useState } from 'react'
 import { ListPlus, Play, SkipForward, UsersRound, X } from 'lucide-react'
+import { ours } from '../../lib/pull.ts'
 import { useOver } from '../../lib/over.ts'
 import { IconButton } from '../../components/ui.tsx'
 import { framePlayer, frameSrc, siteOf } from '../../lib/players.ts'
@@ -43,7 +44,7 @@ export function Solo({ config, setConfig }: Part) {
     else { setFile(null); setConfig({ film: text.trim(), play: true }) }
   }
   return (
-    <div className={`player ${over ? 'over' : ''}`} onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(e) } }} onDragLeave={left}
+    <div className={`player ${over ? 'over' : ''}`} onDragOver={e => { if (e.dataTransfer.types.includes('Files') && !ours(e.dataTransfer.types)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(e) } }} onDragLeave={left}
       onDrop={e => { setOver(false); const f = [...e.dataTransfer.files].find(f => !f.type.startsWith('image/')); if (f) { e.preventDefault(); setFile({ src: URL.createObjectURL(f), name: f.name }) } }}>
       <div className="screen">
         {file ? <video key={file.src} src={file.src} title={file.name} controls autoPlay playsInline onEnded={() => (queue.length ? next() : undefined)} onError={() => { setFile(null); setError('This browser can’t play that file. MP4 and WebM work best.') }} />

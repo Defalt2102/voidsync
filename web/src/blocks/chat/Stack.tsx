@@ -6,6 +6,7 @@ import { SaveButton } from '../../components/SaveButton.tsx'
 import { dragArt, dragPic } from '../../lib/drag.ts'
 import { show } from '../../lib/inside.ts'
 import { artItems, offer } from '../../lib/menu.ts'
+import { usePull } from '../../lib/pull.ts'
 import { useThumb } from '../../lib/thumb.ts'
 import { openArt, type View } from '../../state/ui.ts'
 import { fileItems, placeOf, uncovered } from './Attachment.tsx'
@@ -27,13 +28,13 @@ export function Stack({ items, open }: { items: Piece[]; /** Explicit ones aren'
   )
 }
 export function Tile({ a, span, covered, onOpen }: { a: Piece; span: number; covered: boolean; onOpen: () => void }) {
-  const { ref, src, failed, onError } = useThumb((a.kind === 'image' && a.thumb) || a.src, 200, true), what = a.kind === 'video' ? 'video' : 'picture'
+  const shown = useThumb((a.kind === 'image' && a.thumb) || a.src, 200, true), { failed } = shown, pull = usePull(covered || a.kind === 'video' || (a.kind === 'art' && a.art?.video) ? undefined : a.src, shown), what = a.kind === 'video' ? 'video' : 'picture'
   return (
     <div className={`piece ${covered ? 'covered' : ''}`} style={{ gridColumn: `span ${span}`, aspectRatio: span === 6 ? 2 : 1 }} draggable={!covered && a.kind !== 'video'}
       onDragStart={e => { if (a.kind === 'art' && a.art) dragArt(e, a.art); else dragPic(e, { src: a.src, title: a.title, ...(a.explicit && { explicit: true }) }) }}
       onContextMenu={e => { if (covered) return; if (a.kind !== 'art') offer(e, fileItems(a, onOpen)); else if (a.art) offer(e, ...artItems(a.art, onOpen)) }}>
       <button type="button" className="open" aria-label={covered ? `Explicit ${what}. Show it` : a.title || `View ${what}`} title={a.title || undefined} onClick={onOpen}>
-        {failed ? <small>{a.src.startsWith('/') ? `This ${what} isn’t available anymore` : `This ${what} didn’t load`}</small> : a.kind === 'video' ? <video src={`${a.src}#t=0.1`} muted playsInline preload="metadata" /> : <img ref={ref} src={src} alt="" draggable={false} referrerPolicy="no-referrer" onError={onError} />}
+        {failed ? <small>{a.src.startsWith('/') ? `This ${what} isn’t available anymore` : `This ${what} didn’t load`}</small> : a.kind === 'video' ? <video src={`${a.src}#t=0.1`} muted playsInline preload="metadata" /> : <img {...pull} alt="" draggable={pull.className ? undefined : false} referrerPolicy="no-referrer" />}
         {covered ? <span className="cover"><EyeOff size={19} /><b>Explicit</b><small>Click to show</small></span> : (a.kind === 'video' || (a.kind === 'art' && a.art?.video)) && <span className="clip-mark"><Play size={22} /></span>}
       </button>
       {a.kind === 'art' && a.art && !covered && !failed && <SaveButton art={a.art} />}

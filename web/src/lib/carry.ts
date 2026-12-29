@@ -22,7 +22,7 @@ export function stopCarrying() {
   tag = over = row = null
 }
 /** Dropped on a chat in the list: that chat opens and takes it. */
-function dropInto(row: Element, fill: Fill) {
+export function dropInto(row: Element, fill: Fill) {
   const block = row.closest('.block-chat')!, before = block.querySelector('.thread'), same = !!row.querySelector('.person.on'), until = Date.now() + 2000
   row.querySelector<HTMLElement>('.person')!.click()
   const look = () => {
@@ -32,23 +32,29 @@ function dropInto(row: Element, fill: Fill) {
   }
   requestAnimationFrame(look)
 }
+function put(label: () => Node | string) {
+  if (tag) return
+  tag = document.createElement('div')
+  tag.className = 'carried'; tag.popover = 'manual'
+  tag.append(label())
+  document.body.append(tag); document.documentElement.dataset.carrying = ''
+  // Also above pinned chats.
+  tag.showPopover()
+}
+const mark = (to: Element | null) => { if (row !== to) { row?.classList.remove('taking'); to?.classList.add('taking'); row = to } }
+const go = (at: { x: number; y: number }) => { tag!.style.transform = `translate(${at.x + 14}px,${at.y + 12}px)` }
+/** What's at the pointer while the browser itself does the dragging. `listed` is a chat in the list that would take it. */
+export function showTag(at: { x: number; y: number }, label: () => Node | string, listed: Element | null) { put(label); mark(listed); tag!.classList.toggle('ready', !!listed); go(at) }
 /** `takers` is what may get it, besides the chats in the list. `label` makes what's shown at the pointer. */
 export function carryOver(at: { x: number; y: number }, takers: string, fill: Fill, label: () => Node | string) {
   const under = document.elementFromPoint(at.x, at.y), to = under?.closest(takers) ?? null, listed = under?.closest('.chat-row') ?? null
   pointAt(under, true)
-  if (!tag) {
-    tag = document.createElement('div')
-    tag.className = 'carried'; tag.popover = 'manual'
-    tag.append(label())
-    document.body.append(tag); document.documentElement.dataset.carrying = ''
-    // Also above pinned chats.
-    tag.showPopover()
-  }
+  put(label)
   if (over && over !== to) pass('dragleave', over)
   over = to
-  if (row !== listed) { row?.classList.remove('taking'); listed?.classList.add('taking'); row = listed }
-  tag.classList.toggle('ready', !!listed || !!to && pass('dragover', to, fill, at))
-  tag.style.transform = `translate(${at.x + 14}px,${at.y + 12}px)`
+  mark(listed)
+  tag!.classList.toggle('ready', !!listed || !!to && pass('dragover', to, fill, at))
+  go(at)
 }
 export function carryDrop(at: { x: number; y: number }, takers: string, fill: Fill) {
   const under = document.elementFromPoint(at.x, at.y), to = under?.closest(takers) ?? null, listed = under?.closest('.chat-row') ?? null

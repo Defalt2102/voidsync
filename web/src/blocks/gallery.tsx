@@ -154,5 +154,5 @@ export function Show({ it, id, hidden, menu, onGo }: { it: Gallery; id: string |
 }
 function Big({ pic }: { pic: Pic }) {
   const { src, onError } = useRemoteImage(pic.src), [ready, setReady] = useState(false), whole = useWhole(pic.art?.video ? undefined : pic.art?.full ?? pic.src, ready)
-  return <motion.img src={whole ?? src} onClick={closer} onLoad={() => setReady(true)} onError={whole ? undefined : onError} alt={pic.title} referrerPolicy="no-referrer" style={{ aspectRatio: `${pic.w}/${pic.h}`, backgroundImage: pic.thumb && `url("${pic.thumb}")` }} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={spring} />
+  return <motion.img className="pull" src={whole ?? src} onClick={closer} onLoad={() => setReady(true)} onError={whole ? undefined : onError} alt={pic.title} referrerPolicy="no-referrer" style={{ aspectRatio: `${pic.w}/${pic.h}`, backgroundImage: pic.thumb && `url("${pic.thumb}")` }} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={spring} />
 }

@@ -9,6 +9,7 @@ import { dragPic } from '../lib/drag.ts'
 import { copyItem, folderItem, offer, openMenu, openOne, saveItem, windowItem, type Section } from '../lib/menu.ts'
 import { maybePictures, sourcesIn, type Source } from '../lib/pictures.ts'
 import { starOf } from '../lib/star.ts'
+import { usePull } from '../lib/pull.ts'
 import { useEnough, useThumb } from '../lib/thumb.ts'
 import { canCopyPictures, copyPicture, picture, keepFile } from '../lib/save.ts'
 import { deskId } from '../state/desks.ts'
@@ -71,7 +72,7 @@ function Media({ it, pic: p, wide, onReplace }: { wide: number; it: Gallery; pic
   // On the canvas, dragging moves the frame itself.
   const app = useInApp()
   const me = useSession(s => s.me)!, [bare, setBare] = useState(false), [open, setOpen] = useState<string | null>(null), [playing, setPlaying] = useState(false), [gone, setGone] = useState(false)
-  const small = useEnough(wide, 720), { ref, src, failed, onError } = useThumb((small && p.thumb) || p.src, wide), hidden = !!p.explicit && !me.explicit && p.by !== me.id && !bare
+  const small = useEnough(wide, 720), shown = useThumb((small && p.thumb) || p.src, wide), { failed } = shown, hidden = !!p.explicit && !me.explicit && p.by !== me.id && !bare, pull = usePull(!app || hidden || p.video || p.art?.video ? undefined : p.src, shown)
   const star = hidden ? null : starOf(p), kept = useLibrary(s => !!star && s.saved.has(star.key))
   const menu = (): Section[] => [
     [!p.video && !hidden && { label: 'View picture', icon: Maximize2, run: () => setOpen(p.id) }, p.art && { label: 'Show the artwork', icon: Images, run: openOne(p.art) }],
@@ -84,7 +85,7 @@ function Media({ it, pic: p, wide, onReplace }: { wide: number; it: Gallery; pic
       {failed || gone ? <p className="dim">{p.video ? 'This browser can’t play this video. Right-click to download it.' : 'This picture isn’t there anymore.'}</p>
         : playing && p.art?.video && !hidden ? <ArtVideo art={p.art} />
         : p.video ? <video src={p.src} controls={!hidden} loop playsInline preload="metadata" aria-label={p.title} onLoadedMetadata={e => { if (!e.currentTarget.videoWidth) setGone(true) }} onError={() => setGone(true)} />
-        : <img ref={ref} src={src} alt={p.title} draggable={false} decoding="async" referrerPolicy="no-referrer" onError={() => (p.src.startsWith('/') ? setGone(true) : onError())} />}
+        : <img {...pull} alt={p.title} draggable={pull.className ? undefined : false} decoding="async" referrerPolicy="no-referrer" onError={() => (p.src.startsWith('/') && pull.onError === shown.onError ? setGone(true) : pull.onError())} />}
       {p.art?.video && !playing && !hidden && <button type="button" className="play" aria-label="Play the video" onClick={() => setPlaying(true)}><Play size={24} fill="currentColor" /></button>}
       {star && !playing && !failed && !gone && <button type="button" className={`keep ${kept ? 'on' : ''}`} aria-haspopup="menu" onClick={e => openMenu(e.currentTarget, [saveItem(star)], [folderItem([star])])}><Star size={14} fill={kept ? 'currentColor' : 'none'} />{kept ? 'In your collection' : 'Add to collection'}<ChevronDown size={13} /></button>}
       {hidden && <button type="button" className="cover" onClick={() => setBare(true)}><EyeOff size={18} />Explicit. Show it</button>}

@@ -3,6 +3,7 @@
 ## Next
 
 ### Bugfixes
+- Pictures can be dragged out of the browser, straight into Discord or a folder
 - VoidSync Rift, the Windows program with Discord in it, updates itself from now on
 - VoidSync Rift for Linux updates itself too, as an AppImage
 

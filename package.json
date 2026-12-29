@@ -1,6 +1,6 @@
 {
   "name": "voidsync",
-  "version": "1.94.5",
+  "version": "1.94.6",
   "private": true,
   "type": "module",
   "engines": {

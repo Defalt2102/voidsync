@@ -83,7 +83,7 @@ function Picture({ art }: { art: Art }) {
   const { src, failed, onError } = useRemoteImage(art.full), [ready, setReady] = useState(false)
   return (
     <div className={`random-pic ${ready ? 'in' : ''}`} data-explicit={art.explicit || undefined} draggable onDragStart={e => dragArt(e, art)}>
-      <button type="button" aria-label={`${art.title} by ${art.artist}`} onClick={openOne(art)}>{failed ? <span className="dim">The picture didn’t load</span> : <img src={src} alt="" draggable={false} referrerPolicy="no-referrer" onError={onError} onLoad={() => setReady(true)} />}</button>
+      <button type="button" aria-label={`${art.title} by ${art.artist}`} onClick={openOne(art)}>{failed ? <span className="dim">The picture didn’t load</span> : <img className="pull" src={src} alt="" referrerPolicy="no-referrer" onError={onError} onLoad={() => setReady(true)} />}</button>
       {art.video && <span className="clip-mark"><Play size={13} /></span>}
       <SaveButton art={art} />
     </div>

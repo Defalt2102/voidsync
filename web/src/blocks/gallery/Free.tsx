@@ -2,15 +2,17 @@
  * A gallery's free layout: pictures lie anywhere, in any size, turned as you like. The places are shared, how far someone zoomed in isn't.
  * While something moves, it's written to the page directly. The arithmetic is in lib/pinboard.ts.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as Press, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as Lift, type KeyboardEvent, type MouseEvent, type PointerEvent as Press, type RefObject } from 'react'
 import { LayoutGrid, Maximize, RotateCw } from 'lucide-react'
 import type { Gallery, Pic, Place } from '../../../../shared/types.ts'
 import { usePhone } from '../../components/Phone.tsx'
-import { carryDrop, carryOver, stopCarrying } from '../../lib/carry.ts'
+import { carryDrop, carryOver, dropInto, showTag, stopCarrying } from '../../lib/carry.ts'
 import { PIC, picData } from '../../lib/drag.ts'
+import { lifted } from '../../lib/intake.ts'
 import { offer, type Section } from '../../lib/menu.ts'
 import { angle, around, fitting, inRows, inside, missing, pull, zoomed, type Box, type Eye } from '../../lib/pinboard.ts'
 import { hold, letGo, placePics, removePic, tellShift, useShifts, type Coming, type Spot } from '../../state/galleries.ts'
+import { NOTHING } from '../../lib/thumb.ts'
 import { called } from '../../state/social.ts'
 import { PicStar, Tile } from './Tile.tsx'
 import './free.css'
@@ -20,6 +22,9 @@ export interface Tools { fit: () => void; /** Where something goes that's droppe
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const
 const place = (a: Place) => `translate(${a.x}px,${a.y}px) translate(-50%,-50%) rotate(${a.r}deg)`
 const none = {}
+interface At { clientX: number; clientY: number }
+/** The picture itself moves, so there's nothing at the pointer. It has to be loaded before a drag starts. */
+const blank = Object.assign(new Image(), { src: NOTHING })
 
 export function Free({ it, waiting, tools, hidden, menu, onOpen, onReveal }: { it: Gallery; waiting: Coming[]; tools: RefObject<Tools | null>; hidden: (p: Pic) => boolean; menu: (p: Pic) => Section[]; onOpen: (id: string) => void; onReveal: (id: string) => void }) {
   const root = useRef<HTMLDivElement>(null), board = useRef<HTMLUListElement>(null), eye = useRef<Eye>({ x: 0, y: 0, s: 1 }), touched = useRef(false), phone = usePhone()
@@ -122,10 +127,14 @@ export function Free({ it, waiting, tools, hidden, menu, onOpen, onReveal }: { i
 
   const save = (id: string, a: Place) => placePics(it.id, { ...now.current.rest, [id]: a })
   const top = () => Math.max(0, ...now.current.it.pics.map(p => (p.at ?? now.current.rest[p.id]).z))
-  const stop = useRef(() => {})
+  const stop = useRef(() => {}), lift = useRef<((e: Lift) => void) | null>(null)
   useEffect(() => () => stop.current(), [])
-  /** Moving, or with a corner resizing, or turning. */
+  /**
+   * Moving, or with a corner resizing, or turning. The mouse moves a picture with the browser's own dragging, as only that goes on outside the page:
+   * into Discord, say, or a folder. Fingers and pens don't start one, so for them it's done by hand.
+   */
   function grab(e: Press, p: Pic, how: 'move' | 'turn' | readonly [number, number]) {
+    lift.current = null
     if (phone || e.button) return
     if (how !== 'move') e.stopPropagation()
     setPicked(p.id)
@@ -136,20 +145,55 @@ export function Free({ it, waiting, tools, hidden, menu, onOpen, onReveal }: { i
     const show = (a: Place) => { el.style.transform = place(a); el.style.width = `${a.w}px` }
     const fill = (d: DataTransfer) => d.setData(PIC, picData(p)), takers = '.thread, .gallery, .folder, .collection .scroll, .app-mode :is(.frame > .first, .notepad, .character, .shades, .tiers), .viewport'
     const outside = (e: PointerEvent) => how === 'move' && !hidden(p) && !root.current!.closest('.shell')!.contains(document.elementFromPoint(e.clientX, e.clientY))
+    const label = () => { const img = new Image(); img.src = el.querySelector('img')?.src ?? p.src; img.referrerPolicy = 'no-referrer'; img.className = 'pic'; return img }
+    const shift = (e: At) => { const to = toBoard(e.clientX, e.clientY); cur = { ...from, x: Math.round((from.x + to.x - start.x) * 100) / 100, y: Math.round((from.y + to.y - start.y) * 100) / 100, z }; show(cur); tellShift(it.id, { [p.id]: cur }) }
+    const begin = () => { moved = true; touched.current = true; hold(it.id, [p.id]); el.dataset.grab = ''; el.style.zIndex = '99999' }
+    const leave = () => { if (!out) { out = true; el.dataset.out = ''; show(from); tellShift(it.id, { [p.id]: from }, true) } }
+    const back = () => { if (out) { out = false; delete el.dataset.out; stopCarrying() } }
+    const lay = (keep: boolean) => {
+      delete el.dataset.grab; delete el.dataset.out; el.style.zIndex = String(layers.get(p.id))
+      if (keep) save(p.id, cur); else { show(from); tellShift(it.id, { [p.id]: from }, true) }
+      letGo(it.id, [p.id])
+    }
+    if (how === 'move' && e.pointerType === 'mouse') return void (lift.current = e => {
+      const off = new AbortController(), on = { signal: off.signal, capture: true }, d = e.dataTransfer
+      if (hidden(p)) d.setData('application/x-voidsync-move', p.id); else fill(d)
+      d.effectAllowed = 'all'; d.setDragImage(blank, 0, 0)
+      lifted.now = { gallery: it.id, id: p.id }
+      begin()
+      const end = (keep: boolean) => { off.abort(); stop.current = () => {}; lifted.now = null; stopCarrying(); lay(keep) }
+      const inside = (e: At) => root.current!.closest('.shell')!.contains(document.elementFromPoint(e.clientX, e.clientY)), listed = (e: Event) => (hidden(p) ? null : (e.target as Element).closest?.('.chat-row') ?? null)
+      document.addEventListener('dragover', e => {
+        if (inside(e)) { e.preventDefault(); e.dataTransfer!.dropEffect = 'move'; back(); return shift(e) }
+        leave()
+        const row = listed(e)
+        if (row) { e.preventDefault(); e.dataTransfer!.dropEffect = 'copy' }
+        if (!hidden(p)) showTag({ x: e.clientX, y: e.clientY }, label, row)
+      }, on)
+      document.addEventListener('dragleave', e => { if (!e.relatedTarget) { leave(); stopCarrying() } }, on)
+      document.addEventListener('drop', e => {
+        const row = listed(e)
+        if (inside(e)) { e.preventDefault(); e.stopPropagation(); shift(e); end(true) } else if (row) { e.preventDefault(); e.stopPropagation(); end(false); dropInto(row, fill) }
+      }, on)
+      document.addEventListener('dragend', () => end(false), on)
+      // There's none during a drag. `dragend` stays away when the picture is gone.
+      document.addEventListener('mousemove', () => end(false), on)
+      stop.current = () => end(false)
+    })
     const move = (e: PointerEvent) => {
       if (e.pointerId !== id) return
       if (!moved) {
         if (Math.hypot(e.clientX - sx, e.clientY - sy) < 4) return
-        moved = true; touched.current = true; hold(it.id, [p.id]); el.setPointerCapture(id); el.dataset.grab = ''; el.style.zIndex = '99999'
+        begin(); el.setPointerCapture(id)
       }
       const to = toBoard(e.clientX, e.clientY)
       if (outside(e)) {
-        if (!out) { out = true; el.dataset.out = ''; show(from); tellShift(it.id, { [p.id]: from }, true) }
-        return carryOver({ x: e.clientX, y: e.clientY }, takers, fill, () => { const img = new Image(); img.src = el.querySelector('img')?.src ?? p.src; img.referrerPolicy = 'no-referrer'; img.className = 'pic'; return img })
+        leave()
+        return carryOver({ x: e.clientX, y: e.clientY }, takers, fill, label)
       }
-      if (out) { out = false; delete el.dataset.out; stopCarrying() }
-      if (how === 'move') cur = { ...from, x: Math.round((from.x + to.x - start.x) * 100) / 100, y: Math.round((from.y + to.y - start.y) * 100) / 100, z }
-      else if (how === 'turn') cur = { ...from, z, r: angle((Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI + 90, e.shiftKey) }
+      back()
+      if (how === 'move') return shift(e)
+      if (how === 'turn') cur = { ...from, z, r: angle((Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI + 90, e.shiftKey) }
       else cur = { ...pull(p, from, how[0], how[1], { x: corner.x + to.x - start.x, y: corner.y + to.y - start.y }), z }
       show(cur); tellShift(it.id, { [p.id]: cur })
     }
@@ -157,11 +201,8 @@ export function Free({ it, waiting, tools, hidden, menu, onOpen, onReveal }: { i
       removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); removeEventListener('keydown', key, true)
       stop.current = () => {}
       if (!moved) return
-      delete el.dataset.grab; delete el.dataset.out; el.style.zIndex = String(layers.get(p.id))
       if (out) { if (keep && e) carryDrop({ x: e.clientX, y: e.clientY }, takers, fill); else stopCarrying() }
-      if (keep && !out) save(p.id, cur)
-      else { show(from); tellShift(it.id, { [p.id]: from }, true) }
-      letGo(it.id, [p.id])
+      lay(keep && !out)
     }
     const up = (e: PointerEvent) => { if (e.pointerId === id) end(true, e) }, cancel = (e: PointerEvent) => { if (e.pointerId === id) end(false) }
     const key = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false) } }
@@ -186,7 +227,7 @@ export function Free({ it, waiting, tools, hidden, menu, onOpen, onReveal }: { i
           if (!on && !by && !(part && inside(part, p, a))) return null
           return (
             <li key={p.id} data-pic={p.id} data-by={by && ''} className={`${on ? 'picked' : ''} ${clock - seen.get(p.id)! < 500 ? 'fresh' : ''} ${hidden(p) ? 'covered' : ''}`} style={{ ...style(a, by ? 99998 : layers.get(p.id)), aspectRatio: `${p.w}/${p.h}`, '--h': by?.hue } as CSSProperties}
-              onPointerDown={e => grab(e, p, 'move')} onFocus={() => setPicked(p.id)} onKeyDown={e => keys(e, p)} onDoubleClick={() => { if (!phone && !hidden(p)) onOpen(p.id) }} onContextMenu={e => { setPicked(p.id); offer(e, ...menu(p)) }}>
+              draggable={!phone} onDragStart={e => { e.stopPropagation(); const go = lift.current; lift.current = null; if (go) go(e); else e.preventDefault() }} onPointerDownCapture={() => { lift.current = null }} onPointerDown={e => grab(e, p, 'move')} onFocus={() => setPicked(p.id)} onKeyDown={e => keys(e, p)} onDoubleClick={() => { if (!phone && !hidden(p)) onOpen(p.id) }} onContextMenu={e => { setPicked(p.id); offer(e, ...menu(p)) }}>
               <Tile pic={p} it={it} hidden={hidden(p)} full={a.w * sharp * devicePixelRatio > 860} side={Math.max(a.w, (a.w * p.h) / p.w) * sharp} onOpen={e => press(e, p)} />
               <PicStar pic={p} hidden={hidden(p)} />
               {by && <small className="who">{called(by)}</small>}

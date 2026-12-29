@@ -39,6 +39,8 @@ img { display: block }
 body { user-select: none; -webkit-user-select: none }
 input, textarea, .msg p, .tweet .text, .details h2, .details .row > span, .error { user-select: text; -webkit-user-select: text }
 img { -webkit-user-drag: none }
+/* Dragged out of the browser as a file. See lib/pull.ts. */
+:is(.pull.pull, img[data-pull]) { -webkit-user-drag: auto }
 ::selection { background: var(--accent); color: var(--accent-ink) }
 * { scrollbar-width: thin; scrollbar-color: var(--line) transparent }
 
