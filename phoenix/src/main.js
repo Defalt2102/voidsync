@@ -84,8 +84,9 @@ function follow() {
   const p = places(screen.screenToDipRect(null, f), config.width, config.spot), now = JSON.stringify(p)
   if (now !== before) { before = now; panel.setBounds(p.panel); button.setBounds(p.button) }
   if (panel.isVisible() !== config.open) { if (config.open) panel.showInactive(); else panel.hide() }
-  // Later than the view, so it's on top wherever it was put.
   if (!button.isVisible()) button.showInactive()
+  // Each goes right in front of Phoenix, so the button ends up in front of the view.
+  for (const w of [button, panel]) if (w.isVisible() && !os.above(handle(w), phoenix.h)) os.putAbove(handle(w), phoenix.h)
 }
 function show(open) {
   save({ open }); follow(); tell()

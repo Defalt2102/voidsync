@@ -20,9 +20,9 @@ test('the chat sits on Phoenix and follows it', { timeout: 240_000, skip: proces
   const tellFake = s => writeFileSync(`${fake}.txt`, s)
   const server = spawn(process.execPath, ['server/index.ts'], { cwd: join(here, '..'), env: { ...process.env, PORT: String(PORT), DATA_DIR: join(dir, 'server'), DEMO: '1' }, stdio: 'ignore' })
   const exe = process.env.PHOENIX_EXE, app = start(exe ?? createRequire(import.meta.url)('electron'), [...(exe ? [] : [here]), `--user-data-dir=${join(dir, 'prof')}`], 9388)
-  /** What Windows says, not what the program thinks: the windows that belong to Phoenix, the chat first. */
+  /** What Windows says, not what the program thinks: what's in front of Phoenix and belongs to it, the chat first. */
   const phoenix = () => choose(os.list())
-  const mine = () => { const p = phoenix(); return p ? os.owned(p.h).filter(os.shown).map(h => ({ h, ...os.frame(h) })).sort((a, b) => b.width - a.width) : [] }
+  const mine = () => { const p = phoenix(); return p ? os.owned(p.h).filter(h => os.shown(h) && os.above(h, p.h)).map(h => ({ h, ...os.frame(h) })).sort((a, b) => b.width - a.width) : [] }
   const inside = () => { const p = phoenix(), f = p && os.frame(p.h), [a] = mine(); return a && a.width > 200 && Math.abs(a.x + a.width - f.x - f.width) <= 4 && a.y > f.y && a.y + a.height <= f.y + f.height + 2 && a }
   try {
     await until('the server', () => fetch(HOME))

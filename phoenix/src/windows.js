@@ -11,12 +11,13 @@ const IsVisible = user.func('bool __stdcall IsWindowVisible(intptr h)')
 const IsIconic = user.func('bool __stdcall IsIconic(intptr h)')
 const GetWindow = user.func('intptr __stdcall GetWindow(intptr h, uint32 which)')
 const SetLong = user.func('intptr __stdcall SetWindowLongPtrW(intptr h, int which, intptr value)')
+const SetPos = user.func('bool __stdcall SetWindowPos(intptr h, intptr after, int x, int y, int w, int height, uint32 flags)')
 const Attribute = dwm.func('int32 __stdcall DwmGetWindowAttribute(intptr h, uint32 which, void *value, uint32 size)')
 const OpenProcess = kernel.func('intptr __stdcall OpenProcess(uint32 access, bool inherit, uint32 pid)')
 const ImageName = kernel.func('bool __stdcall QueryFullProcessImageNameW(intptr p, uint32 flags, void *name, void *size)')
 const CloseHandle = kernel.func('bool __stdcall CloseHandle(intptr h)')
 
-const OWNER = 4, GWLP_HWNDPARENT = -8, FRAME = 9, CLOAKED = 14, LIMITED = 0x1000
+const PREVIOUS = 3, STAY = 0x1 | 0x2 | 0x10 | 0x200, OWNER = 4, GWLP_HWNDPARENT = -8, FRAME = 9, CLOAKED = 14, LIMITED = 0x1000
 const number = (h, which) => { const b = Buffer.alloc(4); return Attribute(h, which, b, 4) === 0 ? b.readUInt32LE() : 0 }
 
 /** The visible edge of a window in real pixels, without its shadow. */
@@ -32,6 +33,14 @@ export const shown = h => IsVisible(h) && !IsIconic(h) && !number(h, CLOAKED)
 export const ownerOf = h => Number(GetWindow(h, OWNER))
 /** Windows then keeps `h` right above `owner`, and nothing else. */
 export const setOwner = (h, owner) => { SetLong(h, GWLP_HWNDPARENT, owner) }
+
+/** Whether `h` lies in front of `other`. */
+export function above(h, other) {
+  for (let w = other, n = 0; n < 2000 && (w = Number(GetWindow(w, PREVIOUS))); n++) if (w === h) return true
+  return false
+}
+/** Puts `h` right in front of `other`, without taking the keyboard. An owner alone doesn't do that for a window that just opened. */
+export const putAbove = (h, other) => { SetPos(h, Number(GetWindow(other, PREVIOUS)), 0, 0, 0, 0, STAY) }
 
 function program(pid) {
   const p = OpenProcess(LIMITED, false, pid)
