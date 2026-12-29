@@ -33,7 +33,7 @@ test('the chat sits on Phoenix and follows it', { timeout: 240_000, skip: proces
     const button = await app.page('button.html')
     const small = await until('the button on Phoenix', () => { const all = mine(); return all.length === 1 && all[0] }), bar = os.frame(phoenix().h)
     assert.ok(small.width < 60 && small.x > bar.x && small.y >= bar.y && small.y + small.height < bar.y + 60, JSON.stringify({ small, bar }))
-    shot('0-button')
+    await button.see('img'); await pause(1000); shot('0-button')
     await button.click('button')
 
     let page = await app.page(HOME)
