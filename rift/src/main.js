@@ -535,7 +535,8 @@ async function turn(to) {
 /* ---------- Pictures from one to the other ---------- */
 
 const get = (url, o) => fetchWith(session.defaultSession, dress)(url, o)
-const sent = join(app.getPath('temp'), 'voidsync-rift')
+// On Linux, everyone at the computer shares one folder for passing things.
+const sent = process.platform === 'linux' ? join(app.getPath('userData'), 'sent') : join(app.getPath('temp'), 'voidsync-rift')
 let sending = false
 function carry(on) {
   if (alive(drop) && !sending) { drop.webContents.send('drop', ''); drop.setVisible(on && open) }

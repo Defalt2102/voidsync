@@ -134,7 +134,7 @@ jobs:
         working-directory: rift
         run: |
           sysctl kernel.apparmor_restrict_unprivileged_userns
-          xvfb-run -a -s "-screen 0 1400x900x24" bash -c 'openbox & sleep 1; ./out/VoidSync-Rift.AppImage & sleep 12; ffmpeg -loglevel error -y -f x11grab -video_size 1400x900 -i $DISPLAY -frames:v 1 "$SHOTS/20-refuses.png"; pgrep -x voidsync-rift >/dev/null && ! pgrep -af type=renderer; r=$?; pkill -x voidsync-rift; exit $r'
+          xvfb-run -a -s "-screen 0 1400x900x24" bash -c 'openbox & sleep 1; ./out/VoidSync-Rift.AppImage & sleep 12; ffmpeg -loglevel error -y -f x11grab -video_size 1400x900 -i $DISPLAY -frames:v 1 "$SHOTS/20-refuses.png"; pgrep -x voidsync-rift >/dev/null && ! pgrep -af "[t]ype=renderer"; r=$?; pkill -x voidsync-rift; exit $r'
       - name: The AppImage becomes the next version by itself
         working-directory: rift
         run: |
