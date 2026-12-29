@@ -22,6 +22,11 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci && node node_modules/electron/install.js && (PROBE=probe.txt timeout 100 node_modules/electron/dist/electron.exe ../rift/test/probe.mjs || true); cat probe.txt
         working-directory: desktop
+      # The ways to open, prepared through Direct3D as on people's computers, and without it as on this one.
+      - run: |
+          for how in d3d11-warp swiftshader; do ANGLE=$how PICTURES=${{ contains(github.event.head_commit.message, '[look]') && '1' || '' }} PROBE=cost-$how.txt timeout 150 node_modules/electron/dist/electron.exe ../rift/test/cost.mjs > /dev/null; echo "left with $?" >> cost-$how.txt; cat cost-$how.txt; done
+          grep -q "left with 0" cost-d3d11-warp.txt
+        working-directory: desktop
   build:
     runs-on: windows-latest
     timeout-minutes: 30
