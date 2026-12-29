@@ -258,7 +258,7 @@ export interface Room extends Joint { radio: boolean; queue: RoomVideo[]; state:
   /** The shared board it belongs to. Its people are those on the board. */ desk?: number
   rules: RadioRules; /** Stations that were on, the last one first. */ stations: RoomVideo[]; /** Who wants to skip the song. */ votes: number[]; cast: Cast | null }
 /** Something written in a watchroom. It stays for a day. */
-export interface RoomNote { id: number; userId: number; body: string; attachment: Attachment | null; createdAt: number }
+export interface RoomNote { id: number; userId: number; body: string; attachment: Attachment | null; createdAt: number; reply?: Quote | null }
 /** Runs in the Spotify app. `now` is what its host is playing, if they linked Spotify, as of `at` on the server's clock. */
 export interface Jam { url: string; by: number; now: (JamSong & { at: number }) | null }
 export interface JamSong { title: string; artist: string; cover: string | null; url: string; /** In seconds. */ pos: number; duration: number; playing: boolean }

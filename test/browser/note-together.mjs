@@ -3,6 +3,8 @@ import { desk, ok, pal, run } from './lib.mjs'
 
 run(async ({ mk }) => {
   const a = await mk('ann'), b = await mk('bob'), wait = ms => a.waitForTimeout(ms); await pal(a, b)
+  // The list of what's on the board reaches bob late, after ann has added the note. He sees it all the same.
+  let held = 0; await b.route(/\/desks\/\d+\/blocks$/, async r => { const got = await r.fetch(); if (!held++) await wait(900); await r.fulfill({ response: got }) })
   const d = await desk(a, b, [{ type: 'note', config: { text: '# Together\nfirst line\nlast line' } }])
   const ea = a.locator('.block-note .page'), eb = b.locator('.block-note .page'); await ea.waitFor(); await eb.waitFor(); await wait(400)
   const lines = p => p.evaluate(() => [...document.querySelectorAll('.block-note .ln')].map(e => e.textContent)), both = async () => { await wait(1300); return [await lines(a), await lines(b)] }

@@ -1,18 +1,19 @@
 /** One picture, GIF or video in a plain border. Pictures dropped on the canvas become one. See state/frames.ts. */
 import { useEffect, useRef, useState, type DragEvent } from 'react'
-import { EyeOff, FolderDown, ImagePlus, Images, Maximize2, Play, RefreshCw, ScanSearch } from 'lucide-react'
+import { ChevronDown, EyeOff, FolderDown, ImagePlus, Images, Maximize2, Play, RefreshCw, ScanSearch, Star } from 'lucide-react'
 import type { Gallery, Pic } from '../../../shared/types.ts'
 import { ArtVideo } from '../components/ArtVideo.tsx'
 import { SaveButton } from '../components/SaveButton.tsx'
 import { errorText } from '../lib/api.ts'
 import { dragPic } from '../lib/drag.ts'
-import { copyItem, offer, openOne, windowItem, type Section } from '../lib/menu.ts'
+import { copyItem, folderItem, offer, openMenu, openOne, saveItem, windowItem, type Section } from '../lib/menu.ts'
 import { maybePictures, sourcesIn, type Source } from '../lib/pictures.ts'
 import { starOf } from '../lib/star.ts'
 import { useEnough, useThumb } from '../lib/thumb.ts'
 import { canCopyPictures, copyPicture, picture, keepFile } from '../lib/save.ts'
 import { deskId } from '../state/desks.ts'
 import { fill, useFilling } from '../state/frames.ts'
+import { useLibrary } from '../state/library.ts'
 import { useInApp } from '../state/app.ts'
 import { bindGallery, changePic, galleries, galleryOf } from '../state/galleries.ts'
 import { useSession } from '../state/session.ts'
@@ -71,8 +72,10 @@ function Media({ it, pic: p, wide, onReplace }: { wide: number; it: Gallery; pic
   const app = useInApp()
   const me = useSession(s => s.me)!, [bare, setBare] = useState(false), [open, setOpen] = useState<string | null>(null), [playing, setPlaying] = useState(false), [gone, setGone] = useState(false)
   const small = useEnough(wide, 720), { ref, src, failed, onError } = useThumb((small && p.thumb) || p.src, wide), hidden = !!p.explicit && !me.explicit && p.by !== me.id && !bare
+  const star = hidden ? null : starOf(p), kept = useLibrary(s => !!star && s.saved.has(star.key))
   const menu = (): Section[] => [
     [!p.video && !hidden && { label: 'View picture', icon: Maximize2, run: () => setOpen(p.id) }, p.art && { label: 'Show the artwork', icon: Images, run: openOne(p.art) }],
+    star ? [saveItem(star), folderItem([star])] : [],
     [{ label: p.video ? 'Download video' : 'Download picture', icon: FolderDown, run: () => say(keepFile(p)) }, !p.video && canCopyPictures() && { label: 'Copy picture', icon: Images, run: () => say(copyPicture(p.src), 'Picture copied.') }, !p.video && { label: 'Find its source', icon: ScanSearch, run: () => useUI.setState({ source: picture(p.src) }) }, !!p.link && copyItem('Copy link', p.link), !!p.link && windowItem(p.link)],
     [{ label: 'Replace', icon: RefreshCw, run: onReplace }, { label: p.explicit ? 'Not explicit' : 'Mark as explicit', icon: EyeOff, run: () => { setBare(false); changePic(it.id, p.id, { explicit: !p.explicit }) } }],
   ]
@@ -83,6 +86,7 @@ function Media({ it, pic: p, wide, onReplace }: { wide: number; it: Gallery; pic
         : p.video ? <video src={p.src} controls={!hidden} loop playsInline preload="metadata" aria-label={p.title} onLoadedMetadata={e => { if (!e.currentTarget.videoWidth) setGone(true) }} onError={() => setGone(true)} />
         : <img ref={ref} src={src} alt={p.title} draggable={false} decoding="async" referrerPolicy="no-referrer" onError={() => (p.src.startsWith('/') ? setGone(true) : onError())} />}
       {p.art?.video && !playing && !hidden && <button type="button" className="play" aria-label="Play the video" onClick={() => setPlaying(true)}><Play size={24} fill="currentColor" /></button>}
+      {star && !playing && !failed && !gone && <button type="button" className={`keep ${kept ? 'on' : ''}`} aria-haspopup="menu" onClick={e => openMenu(e.currentTarget, [saveItem(star)], [folderItem([star])])}><Star size={14} fill={kept ? 'currentColor' : 'none'} />{kept ? 'In your collection' : 'Add to collection'}<ChevronDown size={13} /></button>}
       {hidden && <button type="button" className="cover" onClick={() => setBare(true)}><EyeOff size={18} />Explicit. Show it</button>}
       {!p.video && <Show it={{ ...it, pics: [p] }} id={open} hidden={() => hidden} menu={menu} onGo={setOpen} />}
     </div>

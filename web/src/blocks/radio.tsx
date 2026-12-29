@@ -4,7 +4,7 @@
  * On a shared board it's the board's own radio, which everyone there is in.
  */
 import { useEffect, useRef, useState } from 'react'
-import { AudioLines, CircleAlert, FolderUp, Heart, ListStart, Pause, Play, Plus, Power, RadioTower, Shuffle, SkipBack, SkipForward, Trash2, X } from 'lucide-react'
+import { AudioLines, CircleAlert, FolderUp, GripVertical, Heart, ListStart, Pause, Play, Plus, Power, RadioTower, Shuffle, SkipBack, SkipForward, Trash2, X } from 'lucide-react'
 import type { Room, RoomVideo } from '../../../shared/types.ts'
 import { HEAD, sniffSound } from '../../../shared/media.ts'
 import { Head, Manage, Share, Start, type Kit } from '../components/Joint.tsx'
@@ -27,6 +27,7 @@ import { useLinked, useSpotify } from '../state/spotify.ts'
 import { openProfile, toast } from '../state/ui.ts'
 import { Genres, Results, Stations } from './radio/Find.tsx'
 import { JamCard, JamStart } from './radio/Jam.tsx'
+import { useReorder } from '../lib/reorder.ts'
 import { useOver } from '../lib/over.ts'
 import type { BlockProps } from './registry.ts'
 import './radio.css'
@@ -118,13 +119,15 @@ function Station({ room }: { room: Room }) {
     for (let n = rest.length - 1; n > 0; n--) { const j = Math.floor(Math.random() * (n + 1)); [rest[n], rest[j]] = [rest[j], rest[n]] }
     order([...(i >= 0 ? [song!.id] : []), ...rest])
   }
+  const sort = useReorder(queue.map(v => v.id), order)
   const row = (v: RoomVideo, n: number) => {
     const on = v.id === song?.id, who = by(v.by), loved = !!v.likes?.includes(me)
     return (
-      <li key={v.id} className={`${on ? 'on' : ''} ${v.broken ? 'broken' : ''}`} onContextMenu={e => offer(e, [{ label: 'Play now for everyone', icon: Play, run: () => go(room, v.id) }, !on && i >= 0 && { label: 'Play next', icon: ListStart, run: () => { const rest = queue.filter(x => x !== v).map(x => x.id); rest.splice(rest.indexOf(song!.id) + 1, 0, v.id); order(rest) } }],
+      <li key={v.id} className={`${on ? 'on' : ''} ${v.broken ? 'broken' : ''}`} {...sort.row(v.id)} onContextMenu={e => offer(e, [{ label: 'Play now for everyone', icon: Play, run: () => go(room, v.id) }, !on && i >= 0 && { label: 'Play next', icon: ListStart, run: () => { const rest = queue.filter(x => x !== v).map(x => x.id); rest.splice(rest.indexOf(song!.id) + 1, 0, v.id); order(rest) } }, ...sort.items(v.id)],
         [!v.url.startsWith('/') && copyItem('Copy link', v.url), !v.url.startsWith('/') && windowItem(v.url), { label: 'Remove from the playlist', icon: Trash2, danger: true, run: () => roomCall('DELETE', `${room.id}/videos/${v.id}`) }])}>
         <button type="button" title={v.broken ? 'It couldn’t be played, so it’s passed over. Click to try again' : 'Play now for everyone'} onClick={() => go(room, v.id)}>
           <i>{on && state.playing ? <em className="bars" aria-label="Playing"><i /><i /><i /></em> : v.broken ? <CircleAlert size={14} /> : n + 1}</i><span><b>{nameOf(v)}</b></span>{who && room.members.length > 1 && <span className="by" title={`Added by ${called(who)}`}><Avatar user={who} size={20} /></span>}</button>
+        {queue.length > 1 && <span className="row-grip" aria-hidden title="Drag to change the order"><GripVertical size={14} /></span>}
         <IconButton className={loved ? 'on heart' : 'heart'} aria-pressed={loved} label={v.likes?.length ? `Liked by ${v.likes.map(id => by(id)).flatMap(m => (m ? [called(m)] : [])).join(', ')}` : 'Like this song'} onClick={() => like(room, v)}><Heart size={14} fill={v.likes?.length ? 'currentColor' : 'none'} />{!!v.likes?.length && <small>{v.likes.length}</small>}</IconButton>
         <IconButton label="Remove from the playlist" onClick={() => void roomCall('DELETE', `${room.id}/videos/${v.id}`)}><X size={14} /></IconButton></li>
     )

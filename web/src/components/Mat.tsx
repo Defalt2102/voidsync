@@ -1,12 +1,13 @@
 /** A group on the canvas: a mat that blocks lie on. */
 import { memo, useEffect, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
-import { Boxes, Focus, LayoutGrid, Lock, Minimize2, Palette, Pencil, Trash2, Ungroup } from 'lucide-react'
+import { Archive, Boxes, Focus, LayoutGrid, Lock, Minimize2, Palette, Pencil, Trash2, Ungroup } from 'lucide-react'
 import { carrying } from '../lib/cursors.ts'
 import { ghost, place } from '../lib/ghost.ts'
 import { drawLines, type Aligned } from '../lib/guides.ts'
 import { membersOf } from '../lib/mats.ts'
 import { offer } from '../lib/menu.ts'
-import { camera, edgePan, flyTo, GRID, snap, toWorld, updateBlock, updateConfig, useBoard } from '../state/board.ts'
+import { camera, edgePan, flyTo, GRID, putAway, snap, toWorld, updateBlock, updateConfig, useBoard } from '../state/board.ts'
+import { deskId } from '../state/desks.ts'
 import { focusOn, groupSize, leaveFocus, moveGroup, nameOf, removeGroup, resizeGroup, tidyGroup } from '../state/groups.ts'
 import { Ties } from './Arrows.tsx'
 import { accents, arrowItem, boardItem, heldBack, hueOf, lockItem, neighbours } from './BlockFrame.tsx'
@@ -104,7 +105,7 @@ export const Mat = memo(function Mat({ id }: { id: string }) {
     <section ref={el} className={`mat ${at ? 'focused' : ''} ${dim ? 'dimmed' : ''} ${locked ? 'locked' : ''}`} data-mat={id} inert={dim} aria-label={`Group ${name}, ${count} ${count === 1 ? 'block' : 'blocks'}`}
       style={{ transform: place(r.x, r.y), width: r.w, height: r.h, '--unit': 1 / scale, ...(mat.accent && { '--hue': hueOf(mat.accent) }) } as any}
       onContextMenu={e => offer(e, at ? [{ label: 'Leave focus', icon: Minimize2, run: leaveFocus }] : [
-        { label: 'Focus on this group', icon: Focus, run: () => focusOn(id) }, { label: 'Zoom to this group', icon: Boxes, run: () => flyTo(mat) }, { label: 'Tidy this group', icon: LayoutGrid, run: () => tidyGroup(id) }, lockItem(mat), arrowItem(mat, e), !locked && boardItem(mat),
+        { label: 'Focus on this group', icon: Focus, run: () => focusOn(id) }, { label: 'Zoom to this group', icon: Boxes, run: () => flyTo(mat) }, { label: 'Tidy this group', icon: LayoutGrid, run: () => tidyGroup(id) }, lockItem(mat), arrowItem(mat, e), !locked && boardItem(mat), !locked && count > 0 && !deskId(mat.board) && { label: 'Put away for later', icon: Archive, run: () => putAway(id) },
         { label: 'Rename', icon: Pencil, run: rename }, { label: 'Colour', icon: Palette, more: [{ label: 'Your accent colour', run: () => updateBlock(id, { accent: undefined }) }, ...Object.keys(accents).map(a => ({ label: a[0].toUpperCase() + a.slice(1), run: () => updateBlock(id, { accent: a }) }))] }],
         at || locked ? [] : [{ label: 'Ungroup', icon: Ungroup, run: () => removeGroup(id, false) }, count > 0 && { label: 'Remove with its blocks', icon: Trash2, danger: true, run: () => removeGroup(id, true) }])}>
       <header className="mat-head" tabIndex={0} onPointerDown={e => grab(e, null)} onKeyDown={keys} onDoubleClick={e => { if (!(e.target as Element).closest('button, input')) rename() }}

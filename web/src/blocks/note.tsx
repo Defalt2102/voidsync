@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react'
 import { Bold, Code, Download, Heading, ImagePlus, Images, Italic, Link2, List, ListChecks, ListOrdered, Maximize2, Quote, Strikethrough, Trash2, Unlink } from 'lucide-react'
 import type { Gallery } from '../../../shared/types.ts'
-import { IconButton } from '../components/ui.tsx'
+import { IconButton, Toggle } from '../components/ui.tsx'
 import { errorText } from '../lib/api.ts'
 import { ART, dragPic, PIC } from '../lib/drag.ts'
 import { offer, openMenu } from '../lib/menu.ts'
@@ -10,8 +10,10 @@ import { write, type Kind } from '../lib/note.ts'
 import { sourcesIn, type Source } from '../lib/pictures.ts'
 import { imageUrl } from '../lib/remoteImage.ts'
 import { canCopyPictures, copyPicture, keepFile } from '../lib/save.ts'
+import { GRID, isStacked, useBoard } from '../state/board.ts'
 import { deskId } from '../state/desks.ts'
 import { addPictures, bindGallery, galleries, galleryOf, newPicId, useComing } from '../state/galleries.ts'
+import { settle } from '../state/groups.ts'
 import { useSession } from '../state/session.ts'
 import { toast, useUI } from '../state/ui.ts'
 import { Editor, type Shown, type Style } from './note/Editor.ts'
@@ -27,12 +29,29 @@ function pictures(data: DataTransfer): Source[] {
   return /<img\b/i.test(html) && !new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim() || /^https:\/\/\S+\.(jpe?g|png|gif|webp|avif)$/i.test(text) ? sourcesIn(data) : []
 }
 
+/** From here on it scrolls. */
+const TALLEST = 1200
+
 export function View({ block, config, setConfig }: BlockProps) {
   const desk = deskId(block.board), all = galleries.use(s => s.all), loaded = galleries.use(s => s.loaded), from = Number(config.id) || null, it = galleryOf(all, block.id, desk), me = useSession(s => s.me!)
   const page = useRef<HTMLDivElement>(null), editor = useRef<Editor | null>(null), [style, setStyle] = useState<Style | null>(null), [linking, setLinking] = useState<string | null>(null), { over, set: setOver, left } = useOver(), [bare, setBare] = useState<string[]>([]), file = useRef<HTMLInputElement>(null)
   const changed = useNoteSync(() => editor.current, block.id, desk, String(config.text ?? ''), Number(config.rev) || 0, text => setConfig({ text }))
   const say = useRef(changed)
   say.current = changed
+  /** Makes the block taller once the text doesn't fit, as far as there's room below. Locked, pinned and focused ones keep their size. */
+  const grow = useRef((_tries?: number) => {})
+  grow.current = (tries = 5) => {
+    const el = page.current, { blocks, focus } = useBoard.getState(), b = blocks[block.id]
+    if (config.still || !el || !b || focus || b.config.lock || b.config.pin || isStacked()) return
+    // The last step isn't drawn yet, so measuring now would add it twice.
+    if (Math.abs((el.closest<HTMLElement>('.block')?.offsetHeight ?? b.h) - b.h) > 1) return void (tries && requestAnimationFrame(() => grow.current(tries - 1)))
+    const more = el.scrollHeight - el.clientHeight
+    if (more < 1) return
+    const below = Object.values(blocks).filter(o => o.id !== b.id && o.id !== b.group && !o.config.pin && o.y >= b.y + b.h - GRID && o.x < b.x + b.w && o.x + o.w > b.x)
+    // A few lines at once, so it doesn't move with every one.
+    const h = Math.min(b.h + Math.ceil(more / (GRID * 3)) * GRID * 3, Math.max(TALLEST, b.h), ...below.map(o => o.y - GRID - b.y))
+    if (h > b.h) settle(b.id, { h })
+  }
 
   /* Pictures lie in a gallery of the note's own, as in the gallery block. */
   const wants = !!from || /\(pic:/.test(String(config.text ?? '')), [asked, setAsked] = useState('')
@@ -49,7 +68,7 @@ export function View({ block, config, setConfig }: BlockProps) {
 
   useEffect(() => {
     const e = editor.current = new Editor(page.current!)
-    e.onText = t => say.current(t); e.onStyle = setStyle; e.onFull = () => toast('This note is full. It holds 40,000 characters.')
+    e.onText = t => { say.current(t); requestAnimationFrame(() => grow.current()) }; e.onStyle = setStyle; e.onFull = () => toast('This note is full. It holds 40,000 characters.')
     e.setText(String(config.text ?? ''))
     return () => { e.close(); editor.current = null }
   }, [])
@@ -103,8 +122,9 @@ export function View({ block, config, setConfig }: BlockProps) {
     </div>
   )
 }
-export function Settings({ block }: BlockProps) {
+export function Settings({ block, config, setConfig }: BlockProps) {
   return <>
+    <Toggle label="Grow while you type" hint="The note gets taller once the text doesn’t fit, as far as there’s room below it." on={!config.still} onChange={on => setConfig({ still: !on })} />
     {deskId(block.board) && <p className="dim">Everyone on this board can write at the same time.</p>}
     <div className="field"><span className="label">While you type</span><dl className="note-keys">{[['# ', 'Heading, ## and ### for smaller ones'], ['- ', 'List'], ['1. ', 'Numbered list'], ['[] ', 'Checkbox'], ['> ', 'Quote'], ['**bold**', '*italic*, ~~crossed out~~, `code`'], ['Tab', 'Moves a list entry in, Shift+Tab out'], ['Alt+↑↓', 'Moves a line'], ['---', 'A line across']].map(([k, w]) => <div key={k}><dt>{k}</dt><dd>{w}</dd></div>)}</dl></div>
     <p className="dim">Drop or paste pictures anywhere. It’s all kept as Markdown, so copying it into another app works too.</p>

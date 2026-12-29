@@ -88,8 +88,10 @@ function commit(blocks: Record<string, Block>) {
 export const everything = () => ({ ...useBoard.getState().elsewhere, ...useBoard.getState().blocks })
 /** Your own boards, then the shared ones. */
 export const allBoards = () => { const { boards, desks } = useBoard.getState(); return [...boards, ...desks] }
+/** Where groups wait that were put away. No board of its own: the block menu brings them back. */
+export const AWAY = 'away'
 /** Blocks of a board that's gone are on the first one. */
-export const boardOf = (b: Block) => (b.board && allBoards().some(x => x.id === b.board) ? b.board : 'main')
+export const boardOf = (b: Block) => (b.board === AWAY ? AWAY : b.board && allBoards().some(x => x.id === b.board) ? b.board : 'main')
 /** Sorts all blocks into the board that's shown and the others. */
 function spreadOut(all: Record<string, Block>) {
   const { board } = useBoard.getState(), here: Record<string, Block> = {}, elsewhere: Record<string, Block> = {}
@@ -228,6 +230,7 @@ export function restore(before: Before): Before {
   schedule(true)
   // Shows what came back, or where something went.
   const one = Object.keys(before).map(id => all[id]).find(b => b && !b.config.pin)
+  if (one && boardOf(one) === AWAY) return inverse
   if (one && boardOf(one) !== useBoard.getState().board) switchBoard(boardOf(one))
   const v = viewRect()
   if (one && (one.x + one.w < v.x || one.y + one.h < v.y || one.x > v.x + v.w || one.y > v.y + v.h)) setTimeout(() => flyTo(one), 60)
@@ -288,11 +291,45 @@ export function moveToBoard(id: string, to: string) {
   change({ [id]: { x: b.x + dx, board: to, ...(b.type !== 'group' && { group: undefined }) }, ...Object.fromEntries(on.map(m => [m.id, { x: m.x + dx, board: to }])) }, true)
   toast(`Moved to ${allBoards().find(x => x.id === to)?.name}.${deskId(to) ? ' Everyone there can use it now.' : ''}`, { label: 'Go there', run: () => switchBoard(to) })
 }
+/** Closes a group with what's on it, without losing anything. */
+export function putAway(id: string) {
+  const { blocks } = useBoard.getState(), mat = blocks[id]
+  if (!mat) return
+  const on = membersOf(blocks, id)
+  // A chat pinned to the screen stays there.
+  change({ [id]: { board: AWAY }, ...Object.fromEntries(on.map(b => [b.id, b.config.pin ? { group: undefined } : { board: AWAY }])) }, true)
+  toast(`${mat.title || meta.group.name} is put away. You’ll find it in the block menu.`, { label: 'Undo', run: undoLast() })
+}
+export const awayGroups = (elsewhere: Record<string, Block>) => Object.values(elsewhere).filter(b => b.type === 'group' && b.board === AWAY).map(mat => ({ mat, on: membersOf(elsewhere, mat.id) }))
+/** Brings a group back that was put away, by its id or that of a block on it: onto this board, or onto one's own first one instead of a shared one. */
+export function takeBack(id: string) {
+  const it = awayGroups(useBoard.getState().elsewhere).find(g => g.mat.id === id || g.on.some(b => b.id === id))
+  if (!it) return
+  if (deskId(useBoard.getState().board)) switchBoard('main')
+  const { mat, on } = it, { board } = useBoard.getState()
+  if (!roomFor(on.length + 1)) return
+  const at = freeSpot(mat.w, mat.h), dx = at.x - mat.x, dy = at.y - mat.y, all = everything(), list = [mat, ...on]
+  record(Object.fromEntries(list.map(b => [b.id, b])))
+  useBoard.setState(s => ({ spawned: new Set([...s.spawned, ...list.map(b => b.id)]) }))
+  for (const b of list) { all[b.id] = { ...b, x: b.x + dx, y: b.y + dy, board }; dirty.add(b.id) }
+  spreadOut(all); schedule(true)
+  setTimeout(() => flyTo(all[id]), 60)
+}
+/** Deletes one that was put away. */
+export function dropAway(id: string) {
+  const it = awayGroups(useBoard.getState().elsewhere).find(g => g.mat.id === id)
+  if (!it) return
+  const all = everything(), list = [it.mat, ...it.on]
+  record(Object.fromEntries(list.map(b => [b.id, b])))
+  for (const b of list) { delete all[b.id]; dirty.delete(b.id); removed.add(b.id) }
+  spreadOut(all); schedule(true)
+  toast(`${it.mat.title || meta.group.name} fell into the void.`, { label: 'Undo', run: undoLast() })
+}
 /** The block that fits best, on this board or else on another, which is then shown. */
 export function seek(fits: (b: Block) => boolean) {
   const { blocks, elsewhere } = useBoard.getState(), here = Object.values(blocks).find(fits), there = here ? undefined : Object.values(elsewhere).find(fits)
-  if (there) switchBoard(boardOf(there))
-  return here ?? there
+  if (there) { if (boardOf(there) === AWAY) takeBack(there.id); else switchBoard(boardOf(there)) }
+  return here ?? (there && useBoard.getState().blocks[there.id])
 }
 
 const GAP = GRID

@@ -9,3 +9,4 @@
 .player li > button:first-child { flex: 1; min-width: 0; text-align: left; padding: 7px 14px; font-size: 13.5px }
 .player li small { display: block; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .player li:hover { background: var(--raised) }
+.player.over .screen { outline: 2px dashed var(--accent); outline-offset: -8px }

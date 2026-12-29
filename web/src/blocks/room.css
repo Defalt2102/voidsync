@@ -117,7 +117,14 @@
 .next-up { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px }
 .next-up li { flex: none; width: 226px; display: flex; align-items: center; border-radius: 12px; background: var(--raised); border: 1px solid var(--line); padding-right: 3px; animation: pop .3s var(--spring); transition: border-color .2s }
 .next-up li:hover { border-color: var(--accent) }
-.next-up li > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 5px; text-align: left; font-size: 13px }
+.next-up li { position: relative }
+.next-up .row-grip { position: absolute; left: 7px; top: 7px; z-index: 1; display: grid; place-items: center; width: 20px; height: 24px; border-radius: 6px; background: #0c0716b8; color: #fff; cursor: grab; opacity: 0; transition: opacity .15s }
+.next-up li:hover .row-grip { opacity: 1 }
+@media (hover: none) { .next-up .row-grip { display: none } }
+.next-up li[data-held] { opacity: .4 }
+.next-up li[data-drop=before] { box-shadow: -3px 0 var(--accent) }
+.next-up li[data-drop=after] { box-shadow: 3px 0 var(--accent) }
+.next-up li > button:not(.icon-btn) { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 5px; text-align: left; font-size: 13px }
 .next-up li span:last-child { min-width: 0 }
 .next-up li b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .next-up .icon-btn { width: 28px; height: 28px }
@@ -146,9 +153,11 @@
 .wr-note p { line-height: 1.4; font-size: 14.5px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text }
 .wr-note p.big { font-size: 30px }
 .wr-note .shared { max-width: min(100%, 260px); margin: 4px 0 }
-.wr-note .bin { position: absolute; top: 0; right: 0; width: 28px; height: 26px; opacity: 0; background: var(--raised) }
-.wr-note:is(:hover, :focus-within) .bin { opacity: 1 }
-@media (hover: none) { .wr-note:not(:focus-within) .bin { pointer-events: none } }
+.wr-note .wr-acts { position: absolute; top: 0; right: 0; display: flex; border-radius: 9px; opacity: 0; background: var(--raised) }
+.wr-note .wr-acts .icon-btn { width: 28px; height: 26px }
+.wr-note .quote { max-width: 100% }
+.wr-note:is(:hover, :focus-within) .wr-acts { opacity: 1 }
+@media (hover: none) { .wr-note:not(:focus-within) .wr-acts { pointer-events: none } }
 .talk .compose { border-top: 1px solid var(--line) }
 .talk textarea::placeholder { white-space: nowrap }
 /* Narrow and high: the buttons get their own line. */

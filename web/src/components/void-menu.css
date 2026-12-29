@@ -38,3 +38,10 @@
   .void-menu section button { min-height: 50px }
   .void-menu section small { display: block }
 }
+
+/* Groups that were put away. */
+.void-menu .away { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; max-height: 96px; overflow: auto; padding: 8px 14px 10px }
+.void-menu .away > small { margin-right: 4px; color: var(--dim); font-size: 12.5px }
+.void-menu .away .btn { min-height: 32px; padding: 4px 11px; font-size: 13.5px }
+.void-menu .away .btn svg { color: var(--accent) }
+.void-menu .away .btn small { color: var(--dim) }

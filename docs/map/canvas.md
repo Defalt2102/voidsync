@@ -11,6 +11,8 @@
 | What arrows do (`does` in an arrow, `chat` if it's about one): the list everything reads, also the help / on the server, also while nobody's here / in the browser of whoever clicks / the help with its connecting | `shared/wires.ts` / `server/wires.ts` (hears of things through `hub.sent`, `played`, `planned`, `live`; tested in `test/wires.test.ts`) / `web/src/state/wires.ts` / `web/src/components/Connections.tsx`, `Does` in `Arrows.tsx` |
 | Decoration that holds still while nobody looks (`data-rest`, `useRest`): add endless animations there | `web/src/lib/rest.ts`, `web/src/styles/void.css` |
 | Pictures riding on conveyor belts | `web/src/lib/freight.ts` (takes whatever pictures a block shows; mark explicit ones with `data-explicit`) |
+| Groups put away for later: they lie on a board that isn't one (`AWAY`) and come back from the block menu | `putAway`, `takeBack`, `awayGroups` in `web/src/state/board.ts`, `Mat.tsx`, `VoidDock.tsx` |
+| Compass at the top of the canvas / whether it's on | `web/src/components/Compass.tsx` / `web/src/state/compass.ts` |
 | Groups: joining, moving, focus | `web/src/state/groups.ts`, `web/src/components/Mat.tsx`, `web/src/lib/mats.ts` (arithmetic) |
 | Camera, tidy, board sync | `web/src/state/board.ts` |
 | Several boards: switching, moving blocks (`blocks` is only the one shown, `everything()` is all) | `web/src/state/board.ts`, `web/src/components/Boards.tsx`, `server/board.ts` |

@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { BarChart3, EyeOff, Film, Image, Pencil, Plus, Reply, SendHorizontal, Smile, Footprints, Sticker, X } from 'lucide-react'
 import { EVERYONE } from '../../../../shared/mentions.ts'
-import type { Gif, Message, Outgoing, Pic, User } from '../../../../shared/types.ts'
+import type { Gif, Message, Outgoing, Pic, RoomNote, User } from '../../../../shared/types.ts'
 import { EmojiPicker } from '../../components/EmojiPicker.tsx'
 import { IconButton, spring } from '../../components/ui.tsx'
 import { errorText } from '../../lib/api.ts'
@@ -40,7 +40,7 @@ let keys = 0
 const free = (i: Item) => { i.stop.abort(); if (i.preview.startsWith('blob:')) URL.revokeObjectURL(i.preview) }
 
 export function Composer({ chatId, people, everyone, focus, reply, replyName, editing, onReply, onEdit, onEditLast, onSent, room, ref }: {
-  chatId: number; /** It's a watchroom's chat, so `chatId` is that room: shorter, without polls, replies and pings. */ room?: boolean; people: User[]; /** May ping everyone, as this group's owner. */ everyone?: boolean; focus: number; reply: Message | null; replyName: string | null; editing: Message | null; onEdit: (m: Message | null) => void; onEditLast: () => void; onReply: (m: Message | null) => void; onSent: () => void; ref: Ref<Handle>
+  chatId: number; /** It's a watchroom's chat, so `chatId` is that room: shorter, without polls and pings. */ room?: boolean; people: User[]; /** May ping everyone, as this group's owner. */ everyone?: boolean; focus: number; reply: Message | RoomNote | null; replyName: string | null; editing: Message | null; onEdit: (m: Message | null) => void; onEditLast: () => void; onReply: (m: any) => void; onSent: () => void; ref: Ref<Handle>
 }) {
   const [emoji, setEmoji] = useState<Spot | null>(null)
   const [text, setText] = useDraft(`${room ? 'room' : 'chat'}-${chatId}`)

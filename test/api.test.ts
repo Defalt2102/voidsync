@@ -1345,12 +1345,11 @@ test('radio: the sound of a tab, passed on only between its owner and those list
 
 test('radio: own files are heard by its people only, and go with their song', async () => {
   const a = await signUp('so_a'), b = await signUp('so_b'), c = await signUp('so_c')
-  const r = (await a.call('POST', '/rooms', { name: 'Mix', radio: true })).body, room = (await a.call('POST', '/rooms', { name: 'Films' })).body, at = `/rooms/${r.id}`
+  const r = (await a.call('POST', '/rooms', { name: 'Mix', radio: true })).body, at = `/rooms/${r.id}`
   await b.call('POST', '/rooms/join', { code: r.code })
   const send = (id: number, body: Buffer) => fetch(`${base}/api/rooms/${id}/sound-files`, { method: 'POST', body: body as any, headers: { 'Content-Type': 'application/octet-stream', cookie: a.cookie() } })
   const mp3 = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(400)])
   assert.equal((await send(r.id, Buffer.from('<html><script>alert(1)</script></html>'))).status, 415)
-  assert.equal((await send(room.id, mp3)).status, 400)
   const up = await send(r.id, mp3); assert.equal(up.status, 201); const file = (await up.json() as any).id
   assert.equal((await b.call('POST', `${at}/sounds`, { file, title: 'Theirs' })).status, 400)
   assert.equal((await a.call('POST', `${at}/sounds`, { file, title: 'My song' })).status, 201)
@@ -1358,6 +1357,19 @@ test('radio: own files are heard by its people only, and go with their song', as
   const ok = await get(b); assert.deepEqual([ok.status, ok.headers.get('content-type')], [200, 'audio/mpeg']); await ok.arrayBuffer(); assert.equal((await get(c)).status, 404)
   const s = (await a.call('GET', '/rooms')).body.find((x: any) => x.id === r.id); assert.deepEqual([s.queue[0].title, s.state.video.url], ['My song', `/api/files/${file}`])
   await b.call('DELETE', `${at}/videos/${s.queue[0].id}`); await new Promise(done => setTimeout(done, 60)); assert.equal((await get(a)).status, 404)
+})
+
+test('watchrooms: own files are seen by its people only, and stay on one room’s list', async () => {
+  const a = await signUp('fi_a'), b = await signUp('fi_b'), c = await signUp('fi_c'), r = (await a.call('POST', '/rooms', { name: 'Films' })).body, other = (await a.call('POST', '/rooms', { name: 'Other' })).body, tunes = (await a.call('POST', '/rooms', { name: 'Tunes', radio: true })).body
+  await b.call('POST', '/rooms/join', { code: r.code })
+  const send = async (id: number) => (await (await fetch(`${base}/api/rooms/${id}/sound-files`, { method: 'POST', body: Buffer.concat([Buffer.from('ID3'), Buffer.alloc(400)]) as any, headers: { 'Content-Type': 'application/octet-stream', cookie: a.cookie() } })).json() as any).id
+  const file = await send(r.id), put = (x: any, id: number, f = file) => x.call('POST', `/rooms/${id}/films`, { file: f, title: 'Song' })
+  assert.equal((await put(b, r.id)).status, 400); assert.equal((await put(a, other.id)).status, 400); assert.equal((await put(a, r.id)).status, 201); assert.equal((await put(a, r.id)).status, 400)
+  assert.equal((await put(a, tunes.id, await send(tunes.id))).status, 400)
+  const url = `/api/files/${file}#audio`; assert.equal((await b.call('GET', '/rooms')).body[0].state.video.url, url)
+  const get = async (x: any) => { const g = await fetch(`${base}/api/files/${file}`, { headers: { cookie: x.cookie() } }); await g.arrayBuffer(); return g.status }; assert.deepEqual([await get(b), await get(c)], [200, 404])
+  const list = (x: any, id: number, u = url) => x.call('POST', `/rooms/${id}/list`, { videos: [{ url: u }], later: true })
+  assert.equal((await list(b, r.id)).status, 201); assert.equal((await list(a, other.id)).status, 400); assert.equal((await list(a, r.id, `/api/files/${'0'.repeat(32)}`)).status, 400); assert.equal((await list(a, r.id, '/api/me')).status, 400)
 })
 
 test('radio: a shared board has its own, and its people are those on the board', async () => {

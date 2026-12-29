@@ -29,6 +29,13 @@
 :where(.block-frame) .frame .first svg { color: var(--accent) }
 :where(.block-frame) .frame .first small { color: var(--dim) }
 :where(.block-frame) .frame .first:is(:hover, .over) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)) }
+:where(.block-frame) .frame .media { container-type: inline-size }
+:where(.block-frame) .frame .keep { position: absolute; z-index: 6; left: 50%; bottom: 12px; translate: -50% 0; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border-radius: 99px; background: #0c0716d0; color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; opacity: 0; transition: opacity .2s, background .2s }
+:where(.block-frame) .frame .keep.on svg:first-child { color: var(--ember) }
+:where(.block-frame) .frame .keep:hover { background: #0c0716 }
+:where(.block-frame):hover .frame .keep, :where(.block-frame) .frame .keep:focus-visible { opacity: 1 }
+.block-frame.dragging .frame .keep { opacity: 0 }
+@container (max-width: 170px) { :where(.block-frame) .frame .keep { font-size: 0; gap: 3px } }
 /* Nothing points at it on touch screens, so only the buttons stay there. */
 @media (hover: none) {
   .block-frame .shell:not([data-set]) .block-head { left: auto; right: 6px; top: 6px; height: 36px; padding: 0 1px; border-radius: 99px; opacity: 1; pointer-events: auto }

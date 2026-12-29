@@ -1,8 +1,24 @@
 # Patch notes
 
-## Next
+## 1.94.0 (December 29, 2026)
+<!-- tags: Compass, Groups to go, Files to watch, Room replies -->
+
+### Canvas
+- **Put groups away** with a right-click, and bring them back from the block menu
+- **Compass** at the top: scroll through your blocks and click one to fly there. Right-click hides it
+- **Notes grow** while you type, as far as there’s room below
+- **Add to collection** is now right on pictures you pulled out
+
+### Watchroom and radio
+- **Drop a file** into a watchroom to watch it together
+- **Reply** to someone in the room chat
+- **Change the order** of playlists and what’s up next by dragging
+
+### Everything else
+- **Searches stay** in the bar of Danbooru, Gelbooru and Pixiv, so you can edit them
 
 ### Bugfixes
+- Blocks added to a shared board while you’re joining it no longer go missing
 - The search above your chats no longer has a dark box behind it on see-through blocks, and its buttons aren’t cut off
 - Themes and colours are only in the settings now, under Appearance, no longer a second time in your profile
 

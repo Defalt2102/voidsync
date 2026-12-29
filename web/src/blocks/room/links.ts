@@ -5,7 +5,10 @@ import { parseVideo, type Playable } from '../../lib/video.ts'
 
 export interface Show extends Playable { site: string; /** Only something to hear. */ audio?: boolean; /** A still picture of it. */ cover?: string }
 const SITES: [RegExp, string][] = [[/youtube/, 'YouTube'], [/vimeo/, 'Vimeo'], [/twitch/, 'Twitch'], [/kick/, 'Kick'], [/bilibili/, 'Bilibili'], [/nicovideo/, 'Niconico']]
+/** A file someone brought along, see `films` in server/rooms.ts. */
+export const isOwn = (url?: string) => !!url?.startsWith('/api/files/')
 export function parseShow(url: string): Show | null {
+  if (isOwn(url)) return { kind: 'file', src: url.split('#')[0], label: url.endsWith('#audio') ? 'Song' : 'Video', site: 'File', audio: url.endsWith('#audio') }
   const v = parseVideo(url)
   if (v) {
     const id = v.src.match(/youtube-nocookie\.com\/embed\/([\w-]{11})\?/)?.[1]

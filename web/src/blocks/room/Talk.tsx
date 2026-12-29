@@ -1,18 +1,19 @@
 /** The room's chat: beside the picture, below it, or in a window of its own. */
-import { memo, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Copy, PictureInPicture2, Trash2, X } from 'lucide-react'
+import { Copy, PictureInPicture2, Reply, Trash2, X } from 'lucide-react'
 import type { Room, RoomNote, User } from '../../../../shared/types.ts'
 import { inWords } from '../../../../shared/emotes.ts'
 import { showCard } from '../../components/ProfileCard.tsx'
 import { Avatar, IconButton } from '../../components/ui.tsx'
+import { calm } from '../../lib/calm.ts'
 import { ART, PIC } from '../../lib/drag.ts'
 import { offer } from '../../lib/menu.ts'
 import { copyText } from '../../lib/save.ts'
 import { onlyEmotes } from '../../state/emotes.ts'
 import { deleteNote, seeNotes, useNotes } from '../../state/notes.ts'
 import { useSession } from '../../state/session.ts'
-import { called, useSocial } from '../../state/social.ts'
+import { called, gist, useSocial } from '../../state/social.ts'
 import { Clock } from '../chat/When.tsx'
 import { Attachment, MediaActions } from '../chat/Attachment.tsx'
 import { Composer, type Handle } from '../chat/Composer.tsx'
@@ -23,9 +24,18 @@ import { linkify } from '../chat/Message.tsx'
 const none: RoomNote[] = [], former = { displayName: 'Former member', hue: 0, avatar: null }
 const accepts = (e: DragEvent) => ['Files', ART, PIC].some(t => e.dataTransfer.types.includes(t))
 
+/** Shows the message an answer is about, if it's still there. */
+function jump(from: Element, id: number) {
+  const to = from.closest('.wr-notes')?.querySelector(`[data-note="${id}"]`)
+  to?.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' })
+  to?.animate({ background: ['color-mix(in srgb, var(--accent) 30%, transparent)', 'transparent'] }, 1400)
+}
+
 export function Talk({ room, apart, onApart, onClose }: { room: Room; /** In its own window. */ apart?: boolean; onApart: () => void; onClose: () => void }) {
   const talk = useNotes(s => s[room.id]), me = useSession(s => s.me!.id), notes = talk?.notes ?? none, last = notes.at(-1)?.id
   const list = useRef<HTMLDivElement>(null), stick = useRef(true), composer = useRef<Handle>(null), { over, set: setOver, left } = useOver()
+  const [reply, setReply] = useState<RoomNote | null>(null), whoIs = (id: number) => room.members.find(m => m.id === id) ?? talk?.people[id], nameOf = (id: number) => { const u = whoIs(id); return id === me ? 'You' : u ? called(u) : former.displayName }
+  const answer = useCallback((n: RoomNote) => { setReply(n); composer.current?.focus() }, [])
   useLayoutEffect(() => { if (stick.current) list.current!.scrollTop = list.current!.scrollHeight }, [last, notes.length])
   useEffect(() => { seeNotes(room.id) }, [last, room.id])
   useEffect(() => {
@@ -45,28 +55,30 @@ export function Talk({ room, apart, onApart, onClose }: { room: Room; /** In its
         {talk && !notes.length && <div className="hello"><b>Good company makes it better.</b><p>Say hello. What’s written here disappears after a day.</p></div>}
         {notes.map((n, i) => {
           const prev = notes[i - 1]
-          return <Note key={n.id} n={n} room={room.id} from={room.members.find(m => m.id === n.userId) ?? talk.people[n.userId]} mine={n.userId === me} can={n.userId === me || room.ownerId === me}
+          return <Note key={n.id} n={n} room={room.id} from={whoIs(n.userId)} quoted={n.reply ? nameOf(n.reply.userId) : undefined} onReply={answer} mine={n.userId === me} can={n.userId === me || room.ownerId === me}
             lead={!prev || prev.userId !== n.userId || n.createdAt - prev.createdAt > 5 * 60_000} />
         })}
       </div>
-      <Composer ref={composer} room chatId={room.id} people={room.members} focus={0} reply={null} replyName={null} editing={null} onReply={() => {}} onEdit={() => {}} onEditLast={() => {}} onSent={() => { stick.current = true }} />
+      <Composer ref={composer} room chatId={room.id} people={room.members} focus={0} reply={reply} replyName={reply && (reply.userId === me ? 'yourself' : nameOf(reply.userId))} editing={null} onReply={setReply} onEdit={() => {}} onEditLast={() => {}} onSent={() => { stick.current = true }} />
     </aside>
   )
 }
 
-const Note = memo(function Note({ n, room, from, mine, can, lead }: { n: RoomNote; room: number; from?: User; mine: boolean; can: boolean; lead: boolean }) {
+const Note = memo(function Note({ n, room, from, quoted, onReply, mine, can, lead }: { n: RoomNote; room: number; from?: User; /** Whom it answers. */ quoted?: string; onReply: (n: RoomNote) => void; mine: boolean; can: boolean; lead: boolean }) {
   const blocked = useSocial(s => s.blocked.some(b => b.id === n.userId)), [shown, setShown] = useState(false), [, look] = useState(0), who = from ?? former
   if (blocked && !shown) return <div className="wr-note lead"><button type="button" className="btn ghost dim" onClick={() => setShown(true)}>Message from someone you blocked. Show it</button></div>
   const text = inWords(n.body)
   return (
-    <div className={`wr-note ${lead ? 'lead' : ''}`} style={{ '--h': who.hue } as any} onContextMenu={e => offer(e, [!!text && { label: 'Copy message', icon: Copy, run: () => copyText(text) }, can && { label: 'Delete message', icon: Trash2, danger: true, run: () => deleteNote(room, n.id) }])}>
+    <div className={`wr-note ${lead ? 'lead' : ''}`} style={{ '--h': who.hue } as any} data-note={n.id} onContextMenu={e => offer(e, [{ label: 'Reply', icon: Reply, run: () => onReply(n) }, !!text && { label: 'Copy message', icon: Copy, run: () => copyText(text) }, can && { label: 'Delete message', icon: Trash2, danger: true, run: () => deleteNote(room, n.id) }])}>
       {lead ? <button type="button" className="face-btn" aria-label={`Profile of ${who.displayName}`} disabled={!from} onClick={e => from && showCard(from, e.currentTarget)}><Avatar user={who} size={28} /></button> : <i />}
       <div>
         {lead && <small><b>{from ? called(from) : who.displayName}</b><Clock t={n.createdAt} /></small>}
+        {n.reply && <button type="button" className="quote" title="Go to this message" onClick={e => jump(e.currentTarget, n.reply!.id)}><b>{quoted}</b><span>{gist(n.reply)}</span></button>}
         {n.body && <p className={onlyEmotes(n.body) ? 'big' : ''}>{linkify(n.body, [], 0)}</p>}
         {n.attachment && <><Attachment a={n.attachment} mine={mine} onShow={() => look(n => n + 1)} />{(n.attachment.kind === 'art' || n.attachment.kind === 'image' || n.attachment.kind === 'gif') && <div className="reactions"><span className="acts"><MediaActions a={n.attachment} mine={mine} /></span></div>}</>}
       </div>
-      {can && <IconButton className="bin" label="Delete message" onClick={() => void deleteNote(room, n.id)}><Trash2 size={14} /></IconButton>}
+      <span className="wr-acts"><IconButton label="Reply" onClick={() => onReply(n)}><Reply size={14} /></IconButton>
+        {can && <IconButton label="Delete message" onClick={() => void deleteNote(room, n.id)}><Trash2 size={14} /></IconButton>}</span>
     </div>
   )
 })

@@ -55,16 +55,22 @@ export async function fetchDesks(): Promise<Block[]> {
   known.clear()
   return Object.values(all).flat().map(b => arrived(b))
 }
+/** How many changes of a board have come in. */
+const heard = new Map<number, number>()
 /** After a refused change: back to how it is for everyone. */
-export async function reloadDesk(id: number) {
-  const blocks = await get<Block[]>(`/desks/${id}/blocks`).catch(() => null)
+export async function reloadDesk(id: number): Promise<void> {
+  const before = heard.get(id), blocks = await get<Block[]>(`/desks/${id}/blocks`).catch(() => null)
   if (!blocks) return
+  // Something changed while the list was on its way, so it may be from before that.
+  if (heard.get(id) !== before) return reloadDesk(id)
   for (const [k, b] of known) if (deskId(b.board) === id) known.delete(k)
   takeIn(keyOf(id), { upsert: blocks, remove: [] }, true)
 }
 
 onLive(e => {
-  if (e.t === 'desk-blocks') takeIn(keyOf(e.desk), e.patch as BoardPatch, false, e.by)
+  if (e.t !== 'desk-blocks') return
+  heard.set(e.desk, (heard.get(e.desk) ?? 0) + 1)
+  takeIn(keyOf(e.desk), e.patch as BoardPatch, false, e.by)
 })
 desks.use.subscribe((s, p) => {
   if (s.all === p.all || !s.loaded) return

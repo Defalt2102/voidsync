@@ -40,6 +40,14 @@
 .genres .btn[aria-pressed=true] { background: var(--accent); border-color: transparent; color: var(--accent-ink) }
 .radio .songs li { display: flex; align-items: center; border-radius: 10px }
 .radio .songs li:hover { background: var(--raised) }
+/* The handle takes the place of the number. */
+.radio .songs li { position: relative }
+.radio .songs .row-grip { position: absolute; left: 6px; top: 0; bottom: 0; width: 26px; display: grid; place-items: center; color: var(--dim); cursor: grab; opacity: 0 }
+@media (hover: hover) { .radio .songs li:hover .row-grip { opacity: 1 } .radio .songs li:hover:has(.row-grip) > button > i { opacity: 0 } }
+@media (hover: none) { .radio .songs .row-grip { display: none } }
+.radio .songs li[data-held] { opacity: .4 }
+.radio .songs li[data-drop=before] { box-shadow: 0 -2px var(--accent) }
+.radio .songs li[data-drop=after] { box-shadow: 0 2px var(--accent) }
 .radio .songs li.on b { color: var(--accent) }
 .radio .songs li.broken > button:first-child { opacity: .5 }
 .radio .songs li > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 6px 8px; text-align: left; font-size: 14px }

@@ -81,9 +81,9 @@ export function board(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof files>, 
       const put = db.prepare('INSERT INTO blocks VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET data = excluded.data')
       for (const id of patch.remove) del.run(me, id)
       for (const b of patch.upsert) put.run(me, b.id, JSON.stringify(b))
-      // A deleted board's leftovers count for the first one, where they're shown.
+      // A deleted board's leftovers count for the first one, where they're shown. Groups that were put away are on none (`AWAY` in web/src/state/board.ts).
       const most = db.prepare(`SELECT count(*) n FROM blocks b LEFT JOIN boards o ON o.user_id = b.user_id AND o.id = json_extract(b.data, '$.board')
-        WHERE b.user_id = ? GROUP BY coalesce(o.id, 'main') ORDER BY n DESC LIMIT 1`).get(me) as any
+        WHERE b.user_id = ? GROUP BY CASE json_extract(b.data, '$.board') WHEN 'away' THEN b.id ELSE coalesce(o.id, 'main') END ORDER BY n DESC LIMIT 1`).get(me) as any
       if (most?.n > MAX_BLOCKS && patch.upsert.length) throw new HttpError(400, `A board holds up to ${MAX_BLOCKS} blocks.`)
     })
     hub.send([me], { t: 'board', patch: patch as BoardPatch, origin: req.get('x-client') ?? '' })

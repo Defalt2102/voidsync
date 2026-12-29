@@ -1,13 +1,14 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent as Key, type PointerEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { CornerDownRight } from 'lucide-react'
+import { Boxes, CornerDownRight, Trash2 } from 'lucide-react'
 import { meta, shelves } from '../blocks/meta.ts'
 import { Seek } from '../blocks/chat/Seek.tsx'
 import { registry } from '../blocks/registry.ts'
 import { fits } from '../lib/crowd.ts'
 import type { BlockType } from '../../../shared/types.ts'
 import { ghost } from '../lib/ghost.ts'
-import { addBlock, isStacked, offered, spotAt, toWorld } from '../state/board.ts'
+import { offer } from '../lib/menu.ts'
+import { addBlock, awayGroups, dropAway, isStacked, offered, spotAt, takeBack, toWorld, useBoard } from '../state/board.ts'
 import { useUI } from '../state/ui.ts'
 import { Void } from './Void.tsx'
 import './void-menu.css'
@@ -21,6 +22,7 @@ function Menu({ carrying, carry, pick }: { carrying: boolean; carry: (e: Pointer
   const may = offered().filter(t => !isStacked() || (t !== 'group' && t !== 'chat')), seeking = !!q.trim()
   const hit = (t: BlockType) => fits(q, meta[t].name, meta[t].blurb, meta[t].also ?? ''), named = (t: BlockType) => fits(q, meta[t].name)
   const hits = seeking ? may.filter(hit).sort((a, b) => Number(named(b)) - Number(named(a))) : [], first = hits[0], told = at ?? first
+  const elsewhere = useBoard(s => s.elsewhere), away = isStacked() ? [] : awayGroups(elsewhere)
   const point = (t: BlockType, or = false) => { setAt(t); setOther(or) }, or = at && other ? meta[at].or : undefined
   // Typing finds a block right away. On a touchscreen that would only bring up the keyboard.
   useEffect(() => { if (!matchMedia('(pointer: coarse)').matches) root.current?.querySelector('input')?.focus({ preventScroll: true }) }, [])
@@ -60,6 +62,11 @@ function Menu({ carrying, carry, pick }: { carrying: boolean; carry: (e: Pointer
           </motion.section>
         ))}
       </div>
+      {away.length > 0 && <div className="away" role="group" aria-label="Put away"><small>Put away</small>{away.map(({ mat, on }) => {
+        const name = mat.title || meta.group.name
+        return <button key={mat.id} type="button" className="btn" title={`Bring back ${name}: ${on.map(b => b.title || meta[b.type].name).join(', ')}`} onClick={() => { useUI.setState({ voidOpen: false, spot: null }); takeBack(mat.id) }}
+          onContextMenu={e => offer(e, [{ label: 'Bring back', icon: Boxes, run: () => { useUI.setState({ voidOpen: false }); takeBack(mat.id) } }], [{ label: 'Remove with its blocks', icon: Trash2, danger: true, run: () => dropAway(mat.id) }])}><Boxes size={15} /><b>{name}</b><small>{on.length}</small></button>
+      })}</div>}
       <p className="about" aria-live="polite">{seeking && !first ? 'No block fits that' : told ? <><b>{meta[told].name}{or && `: ${or.name.toLowerCase()}`}</b> {or?.blurb ?? meta[told].blurb}</> : isStacked() ? 'Click a block to add it' : 'Click a block to add it, or drag it to where you want it'}</p>
     </motion.div>
   )

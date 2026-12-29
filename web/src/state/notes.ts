@@ -38,9 +38,9 @@ function add(room: number, note: RoomNote, from?: User) {
     return { [room]: { ...t, notes: [...t.notes.filter(n => n.createdAt > old), note].sort((a, b) => a.id - b.id), people: from ? { ...t.people, [from.id]: from } : t.people } }
   })
 }
-export async function sendNote(room: number, body: string, given?: Outgoing) {
+export async function sendNote(room: number, body: string, given?: Outgoing, replyTo?: number) {
   const attachment = await attachable(given)
-  add(room, await api<RoomNote>('POST', `/rooms/${room}/notes`, { body, attachment }), useSession.getState().me!)
+  add(room, await api<RoomNote>('POST', `/rooms/${room}/notes`, { body, attachment, replyTo }), useSession.getState().me!)
 }
 export const deleteNote = (room: number, id: number) => api('DELETE', `/rooms/${room}/notes/${id}`).catch(e => toast(errorText(e)))
 

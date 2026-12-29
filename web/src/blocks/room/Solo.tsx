@@ -1,6 +1,7 @@
 /** A watchroom for “Only you”: a plain player with a list of its own. On a shared board everyone has their own, see `film` and `films` in shared/own.ts. */
 import { useEffect, useRef, useState } from 'react'
 import { ListPlus, Play, SkipForward, UsersRound, X } from 'lucide-react'
+import { useOver } from '../../lib/over.ts'
 import { IconButton } from '../../components/ui.tsx'
 import { framePlayer, frameSrc, siteOf } from '../../lib/players.ts'
 import { parseVideo, type Playable } from '../../lib/video.ts'
@@ -28,20 +29,25 @@ export function Solo({ config, setConfig }: Part) {
   const [text, setText] = useState('')
   const [error, setError] = useState('')
   const { url, queue } = listOf(config)
+  // A file stays on this computer. It's gone after a reload.
+  const [file, setFile] = useState<{ src: string; name: string } | null>(null), { over, set: setOver, left } = useOver()
+  useEffect(() => () => { if (file) URL.revokeObjectURL(file.src) }, [file])
   const now = url ? parseVideo(url, !!config.play) : null
   useWatched(url || undefined, now?.label ?? 'Video', !!config.play)
-  const next = () => setConfig({ film: queue[0] ?? '', films: queue.slice(1), play: true })
+  const next = () => { setFile(null); setConfig({ film: queue[0] ?? '', films: queue.slice(1), play: true }) }
   const take = (later: boolean) => {
     if (!text.trim()) return
     if (!parseVideo(text)) return setError('That link can’t be played here. Try YouTube, Twitch, Kick, Vimeo, Niconico, Bilibili or a direct .mp4 link.')
     setText('')
     if (later && now) setConfig({ films: [...queue, text.trim()].slice(-50) })
-    else setConfig({ film: text.trim(), play: true })
+    else { setFile(null); setConfig({ film: text.trim(), play: true }) }
   }
   return (
-    <div className="player">
+    <div className={`player ${over ? 'over' : ''}`} onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(e) } }} onDragLeave={left}
+      onDrop={e => { setOver(false); const f = [...e.dataTransfer.files].find(f => !f.type.startsWith('image/')); if (f) { e.preventDefault(); setFile({ src: URL.createObjectURL(f), name: f.name }) } }}>
       <div className="screen">
-        {!now ? <div className="state"><p>Paste a link below to watch it here.</p><p className="dim">YouTube, Twitch, Kick, Vimeo, Niconico, Bilibili and video files. What you click in a Twitch and YouTube block plays here too.</p></div>
+        {file ? <video key={file.src} src={file.src} title={file.name} controls autoPlay playsInline onEnded={() => (queue.length ? next() : undefined)} onError={() => { setFile(null); setError('This browser can’t play that file. MP4 and WebM work best.') }} />
+          : !now ? <div className="state"><p>Paste a link below, or drop a file here.</p><p className="dim">YouTube, Twitch, Kick, Vimeo, Niconico, Bilibili and video files. What you click in a Twitch and YouTube block plays here too.</p></div>
           : now.kind === 'file' ? <video key={now.src} src={now.src} controls autoPlay={!!config.play} playsInline onEnded={() => queue.length && next()} />
           : <Frame key={now.src} v={now} url={url} auto={!!config.play} />}
       </div>
@@ -55,7 +61,7 @@ export function Solo({ config, setConfig }: Part) {
       {error && <p className="error" role="alert">{error}</p>}
       {queue.length > 0 && (
         <ol>{queue.map((q, i) => (
-          <li key={q + i}><button onClick={() => setConfig({ film: q, films: queue.filter((_, j) => j !== i), play: true })}>{parseVideo(q)?.label ?? 'Video'}<small>{q.replace(/^https?:\/\/(www\.)?/, '')}</small></button>
+          <li key={q + i}><button onClick={() => { setFile(null); setConfig({ film: q, films: queue.filter((_, j) => j !== i), play: true }) }}>{parseVideo(q)?.label ?? 'Video'}<small>{q.replace(/^https?:\/\/(www\.)?/, '')}</small></button>
             <IconButton label="Remove from queue" onClick={() => setConfig({ films: queue.filter((_, j) => j !== i) })}><X size={14} /></IconButton></li>
         ))}</ol>
       )}

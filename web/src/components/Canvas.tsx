@@ -1,5 +1,5 @@
 import { useEffect, useRef, type DragEvent, type MouseEvent } from 'react'
-import { AlignVerticalJustifyCenter, LayoutGrid, LayoutTemplate, Maximize, Moon, Plus, Sparkles, Sun, UserRound, type LucideIcon } from 'lucide-react'
+import { AlignVerticalJustifyCenter, Compass as CompassIcon, LayoutGrid, LayoutTemplate, Maximize, Moon, Plus, Sparkles, Sun, UserRound, type LucideIcon } from 'lucide-react'
 import { motion } from 'motion/react'
 import { meta } from '../blocks/meta.ts'
 import { registry } from '../blocks/registry.ts'
@@ -14,6 +14,7 @@ import { wheelZoom } from '../lib/wheelZoom.ts'
 import { toggleTheme, useSession } from '../state/session.ts'
 import { addBlock, camera, fit, fly, isStacked, offered, onCamera, setCamera, snap, tidy, toWorld, useBoard, zoomAt } from '../state/board.ts'
 import { CAPTURE, unpack } from '../state/captures.ts'
+import { setCompass, useCompass } from '../state/compass.ts'
 import { dropFrames, useAwaited } from '../state/frames.ts'
 import { drawGroup } from '../state/groups.ts'
 import { openProfile, useUI } from '../state/ui.ts'
@@ -29,7 +30,7 @@ function menu(e: MouseEvent) {
   const at = toWorld(e.clientX, e.clientY), dark = useSession.getState().theme === 'dark', { clientX: x, clientY: y } = e
   offer(e,
     [{ label: 'Add a block here', icon: Plus, more: offered().filter(t => t !== 'group' || !isStacked()).map(t => ({ label: meta[t].name, icon: registry[t].icon as LucideIcon, run: () => addBlock(t, {}, at) })) }],
-    [{ label: 'Tidy up', icon: LayoutGrid, run: tidy }, { label: 'Show everything', icon: Maximize, run: fit }, { label: guiding() ? 'Turn off snap lines' : 'Turn on snap lines', icon: AlignVerticalJustifyCenter, run: () => setGuiding(!guiding()) }, { label: 'Templates', icon: LayoutTemplate, run: () => useUI.setState({ templates: true }) }],
+    [{ label: 'Tidy up', icon: LayoutGrid, run: tidy }, { label: 'Show everything', icon: Maximize, run: fit }, { label: guiding() ? 'Turn off snap lines' : 'Turn on snap lines', icon: AlignVerticalJustifyCenter, run: () => setGuiding(!guiding()) }, { label: useCompass.getState().on ? 'Hide the compass' : 'Show the compass', icon: CompassIcon, run: () => setCompass(!useCompass.getState().on) }, { label: 'Templates', icon: LayoutTemplate, run: () => useUI.setState({ templates: true }) }],
     [{ label: dark ? 'Use light theme' : 'Use dark theme', icon: dark ? Sun : Moon, run: () => toggleTheme(new DOMRect(x, y)) },
       { label: 'Your profile', icon: UserRound, run: () => openProfile() }, { label: 'What’s new', icon: Sparkles, run: () => useUI.setState({ notes: true }) }])
 }

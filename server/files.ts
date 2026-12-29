@@ -155,7 +155,6 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
 
   r.post('/rooms/:id/sound-files', async (req, res) => {
     const room = jointFor(db, 'room', idOf(req.params.id), req.user.id)
-    if (!room.radio) throw new HttpError(400, 'Only radios take these.')
     res.status(201).json({ id: await save(req, { conversation: null, room: room.id, max: maxUpload(), type: /^audio\//, sound: true, w: 1, h: 1, wrong: 'That isn’t a sound file VoidSync knows. MP3, M4A, FLAC, WAV, OGG and WebM work.' }) })
   })
 
@@ -256,6 +255,8 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     db.prepare("DELETE FROM files WHERE role = 'back' AND created < ? AND NOT EXISTS (SELECT 1 FROM users WHERE instr(look, files.id)) AND NOT EXISTS (SELECT 1 FROM themes WHERE instr(data, files.id))").run(Date.now() - DAY)
     db.prepare("DELETE FROM files WHERE role = 'sticker' AND created < ? AND NOT EXISTS (SELECT 1 FROM stickers WHERE id = files.id AND gone = 0) AND NOT EXISTS (SELECT 1 FROM messages WHERE attachment LIKE '{\"kind\":\"sticker\"%' AND instr(attachment, files.id)) AND NOT EXISTS (SELECT 1 FROM room_notes WHERE attachment LIKE '{\"kind\":\"sticker\"%' AND instr(attachment, files.id))").run(Date.now() - DAY)
     db.prepare("DELETE FROM files WHERE role = 'cover' AND created < ? AND id NOT IN (SELECT cover FROM users WHERE cover IS NOT NULL)").run(Date.now() - DAY)
+    // Films nobody has on their list anymore. An hour, so that emptying a list can be undone. And none stays for longer than a week.
+    db.prepare("DELETE FROM files WHERE role = 'film' AND (created < ? OR created < ? AND NOT EXISTS (SELECT 1 FROM rooms WHERE id = files.room_id AND (instr(coalesce(state, ''), files.id) OR instr(queue, files.id))))").run(Date.now() - 7 * DAY, Date.now() - DAY / 24)
     const keep = new Set((db.prepare('SELECT id FROM files').all() as any[]).map(f => f.id))
     for (const name of await readdir(dir)) {
       if (keep.has(name.slice(0, 32)) || !/^[0-9a-f]{32}(\.\d+(\.part)?)?$/.test(name)) continue
@@ -281,6 +282,13 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   function keepSound(id: string, userId: number, room: number) {
     if (!db.prepare("UPDATE files SET used = 1 WHERE id = ? AND user_id = ? AND room_id = ? AND used = 0 AND type LIKE 'audio/%' RETURNING id").get(id, userId, room)) throw new HttpError(400, 'That upload has expired. Add the file again.')
   }
+  /** A video or song someone put on in a watchroom. It goes once nothing plays it anymore, see `clean`. */
+  function keepFilm(id: string, userId: number, room: number): { url: string } {
+    const f = db.prepare("UPDATE files SET used = 1, role = 'film' WHERE id = ? AND user_id = ? AND room_id = ? AND used = 0 AND (type LIKE 'video/%' OR type LIKE 'audio/%') RETURNING type").get(id, userId, room) as any
+    if (!f) throw new HttpError(400, 'That upload has expired. Add the file again.')
+    return { url: `/api/files/${id}${f.type.startsWith('audio/') ? '#audio' : ''}` }
+  }
+  const isFilm = (url: string, room: number) => !!db.prepare("SELECT 1 FROM files WHERE id = ? AND room_id = ? AND role = 'film'").get(url.slice(11, 43), room)
   /** Deletes what was attached to a message. */
   const release = (a: { src: string; thumb?: string }) => { for (const src of [a.src, a.thumb]) if (src) void drop(src.split('/').at(-1)!).catch(e => console.error('Deleting a file failed:', e)) }
   /** Keeps an upload in its gallery, and tells its type. Works again for a day after the picture was removed, for undoing that. */
@@ -309,5 +317,5 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
     db.prepare('UPDATE files SET used = 1 WHERE id = ?').run(id)
     return id
   }
-  return { router: r, give, save, bring, pathOf, drop, claim, claimForRoom, keepSound, release, keep, letGo, again, collect }
+  return { router: r, give, save, bring, pathOf, drop, claim, claimForRoom, keepSound, keepFilm, isFilm, release, keep, letGo, again, collect }
 }

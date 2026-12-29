@@ -2,7 +2,7 @@
 import { complete } from '../lib/details.ts'
 import { original } from '../lib/remoteImage.ts'
 import { create } from 'zustand'
-import type { Art, Conversation, Friend, Message, Muted, Outgoing, Quote, Reaction, Social, User } from '../../../shared/types.ts'
+import type { Art, Conversation, Friend, Message, Muted, Outgoing, Quote, RoomNote, Reaction, Social, User } from '../../../shared/types.ts'
 import { inWords } from '../../../shared/emotes.ts'
 import { api, errorText, get } from '../lib/api.ts'
 import { loadFeed } from '../lib/feeds.ts'
@@ -172,7 +172,7 @@ export async function react(m: Message, emoji: string) {
 /** You can only write to people who are still your friends. */
 export const writable = (c: Conversation, me: number, friends: Friend[]) => c.type === 'group' || c.members.some(m => m.id !== me && friends.some(f => f.id === m.id))
 /** One line for the chat list. */
-export const gist = (m: Message | Quote) => inWords(splitPosts(m.body).rest) || (m.body && 'Post on X') || ('attachment' in m && m.attachment?.kind === 'stack' && `${m.attachment.items.length} ${m.attachment.items.some(i => i.kind === 'video') ? 'pictures and videos' : 'pictures'}`) || { stack: 'Pictures', image: 'Image', video: 'Video', gif: 'GIF', art: 'Artwork', list: 'Checklist', room: 'Watchroom', album: 'Shared folder', drawing: 'Drawing board', countdown: 'Countdown', game: 'Guess the character', tier: 'Tier list', duel: 'Art duel', desk: 'Shared board', gallery: 'Gallery', poll: 'Poll', sticker: 'Sticker', tour: 'Tour of a shared board' }[('kind' in m ? m.kind : m.attachment?.kind) ?? 'image']
+export const gist = (m: Message | RoomNote | Quote) => inWords(splitPosts(m.body).rest) || (m.body && 'Post on X') || ('attachment' in m && m.attachment?.kind === 'stack' && `${m.attachment.items.length} ${m.attachment.items.some(i => i.kind === 'video') ? 'pictures and videos' : 'pictures'}`) || { stack: 'Pictures', image: 'Image', video: 'Video', gif: 'GIF', art: 'Artwork', list: 'Checklist', room: 'Watchroom', album: 'Shared folder', drawing: 'Drawing board', countdown: 'Countdown', game: 'Guess the character', tier: 'Tier list', duel: 'Art duel', desk: 'Shared board', gallery: 'Gallery', poll: 'Poll', sticker: 'Sticker', tour: 'Tour of a shared board' }[('kind' in m ? m.kind : m.attachment?.kind) ?? 'image']
 export async function openDm(userId: number) {
   const { id } = await api<{ id: number }>('POST', '/conversations', { type: 'dm', userId })
   await loadSocial()

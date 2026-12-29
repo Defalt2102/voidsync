@@ -19,21 +19,22 @@ function change(a: RoomState, b: RoomState) {
   return a.rate !== b.rate ? `set the speed to ${b.rate}×` : `jumped to ${clock(b.pos)}`
 }
 
-export function Stage({ room, show, remote, full, onFull, chat, onChat, onAdd, onNext, onAsk, onTitle }: {
+export function Stage({ room, show, remote, full, onFull, chat, onChat, onAdd, onFiles, onNext, onAsk, onTitle }: {
   room: Room; show: Show | null; remote: RefObject<Remote | null>; full: boolean; onFull: () => void; chat: boolean; onChat: () => void
-  onAdd: (url: string) => void; onNext?: () => void; /** Wants a link. */ onAsk: () => void; onTitle: (t: string) => void
+  onAdd: (url: string) => void; onFiles: (files: File[]) => void; onNext?: () => void; /** Wants a link. */ onAsk: () => void; onTitle: (t: string) => void
 }) {
   const { state } = room, me = useSession(s => s.me!.id), own = usePrefs(s => s.own), [dragging, setDragging] = useState(false)
   const site = show?.kind === 'frame' ? siteOf(show) : null, steered = !!show && (show.kind === 'file' || !!site)
 
   // Frames swallow what's dragged over them, so something lies on top while a link is in the air.
   useEffect(() => {
-    const on = (e: globalThis.DragEvent) => { if (e.dataTransfer?.types.includes('text/uri-list') && !e.dataTransfer.types.includes('Files')) setDragging(true) }
+    // A picture out of a page is both a link and a file, and nothing to watch.
+    const on = (e: globalThis.DragEvent) => { const d = e.dataTransfer; if (d && d.types.includes('text/uri-list') !== d.types.includes('Files') && ![...d.items].some(i => i.type.startsWith('image/'))) setDragging(true) }
     const off = (e: globalThis.DragEvent) => { if (e.type !== 'dragleave' || !e.relatedTarget) setDragging(false) }
     addEventListener('dragenter', on); for (const t of ['dragend', 'drop', 'dragleave'] as const) addEventListener(t, off)
     return () => { removeEventListener('dragenter', on); for (const t of ['dragend', 'drop', 'dragleave'] as const) removeEventListener(t, off) }
   }, [])
-  const drop = (e: DragEvent) => { const url = e.dataTransfer.getData('text/uri-list').split('\n').find(l => l && !l.startsWith('#')); if (url) { e.preventDefault(); onAdd(url) } }
+  const drop = (e: DragEvent) => { if (e.dataTransfer.files.length) { e.preventDefault(); return onFiles([...e.dataTransfer.files]) } const url = e.dataTransfer.getData('text/uri-list').split('\n').find(l => l && !l.startsWith('#')); if (url) { e.preventDefault(); onAdd(url) } }
 
   const [said, setSaid] = useState<{ rev: number; text: string } | null>(null), before = useRef(state)
   useEffect(() => {
@@ -54,7 +55,7 @@ export function Stage({ room, show, remote, full, onFull, chat, onChat, onAdd, o
       <div className="wr-card">
         <div className="picture" onClick={e => { if ((e.target as Element).matches('video, .hum, .shield')) toggle(state, remote.current) }} onDoubleClick={e => { if (document.fullscreenEnabled && (e.target as Element).matches('video, .hum, .shield')) onFull() }}>
           {!state.video ? <div className="idle"><button type="button" className="wr-big" aria-label="Paste a link" onClick={onAsk}><Play size={34} fill="currentColor" /></button>
-            <div><small>Nothing is on</small><b>What are we watching?</b><p>Paste a link above, or drag one in. It starts for everyone here.</p></div></div>
+            <div><small>Nothing is on</small><b>What are we watching?</b><p>Paste a link above, or drop a link or a file here. It starts for everyone here.</p></div></div>
             : !show ? <div className="state"><p className="dim">This link can’t be played here.</p></div>
             : <>
               <Playing key={`${state.video.id}${show.site === 'YouTube' ? own : ''}`} roomId={room.id} video={state.video} show={show} more={room.queue.length > 0} remote={remote} onTitle={onTitle} />

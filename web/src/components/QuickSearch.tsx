@@ -11,7 +11,7 @@ import { useOverlay } from '../lib/overlay.ts'
 import { inApp, setView } from '../state/app.ts'
 import { PHONE } from '../lib/phone.ts'
 import { showProfile } from './FullProfile.tsx'
-import { addBlock, allBoards, boardOf, everything, fit, flyTo, isStacked, offered, showChat, switchBoard, tidy, useBoard } from '../state/board.ts'
+import { addBlock, allBoards, AWAY, boardOf, everything, fit, flyTo, isStacked, offered, showChat, switchBoard, takeBack, tidy, useBoard } from '../state/board.ts'
 import { undo } from '../state/history.ts'
 import { tiers } from '../state/tiers.ts'
 import { countdowns, drawings, games } from '../state/joints.ts'
@@ -45,8 +45,8 @@ type Act = [string, LucideIcon, () => unknown]
 function hits(): Hit[] {
   const { board } = useBoard.getState(), boards = allBoards(), { conversations, friends } = useSocial.getState(), me = useSession.getState().me!, dark = useSession.getState().theme === 'dark'
   const ui = (p: Partial<ReturnType<typeof useUI.getState>>) => () => useUI.setState(p)
-  const goto = (b: Block) => () => { if (!b.config.pin && boardOf(b) !== board) switchBoard(boardOf(b)); setTimeout(() => flyTo(b), 30) }
-  const where = (b: Block) => (boards.length > 1 ? boards.find(x => x.id === boardOf(b))?.name : undefined)
+  const goto = (b: Block) => () => { if (boardOf(b) === AWAY) return takeBack(b.id); if (!b.config.pin && boardOf(b) !== board) switchBoard(boardOf(b)); setTimeout(() => flyTo(b), 30) }
+  const where = (b: Block) => (boardOf(b) === AWAY ? 'put away' : boards.length > 1 ? boards.find(x => x.id === boardOf(b))?.name : undefined)
   return [
     ...Object.values(everything()).sort((a, b) => Number(boardOf(b) === board) - Number(boardOf(a) === board) || b.z - a.z).map((b): Hit => ({ id: b.id, kind: 'Your blocks', label: b.title || meta[b.type].name, also: meta[b.type].name, detail: [detailOf(b, me.id), where(b)].filter(Boolean).join(', '), icon: registry[b.type].icon as LucideIcon, run: goto(b) })),
     ...conversations.map((c): Hit => { const other = c.type === 'dm' && c.members.find(m => m.id !== me.id); return { id: `c${c.id}`, kind: 'Chats', label: titleOf(c, me.id), also: other ? other.username : '', ...(other ? { face: other } : { icon: UsersRound }), run: () => showChat(c.id) } }),

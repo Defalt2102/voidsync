@@ -1,4 +1,4 @@
-import { lazy, Suspense, useId, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { lazy, Suspense, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { X } from 'lucide-react'
 import type { Mode, User } from '../../../shared/types.ts'
@@ -90,17 +90,20 @@ export function ListInput({ label, items, placeholder, hint, clean, suggest, dis
 }
 
 /** Text input with optional live suggestions. onAdd returns true once the entry was taken. */
-export function SuggestInput({ label, placeholder, suggest, onAdd, onType, busy }: {
+export function SuggestInput({ label, placeholder, suggest, onAdd, onType, busy, keep }: {
   label: string; placeholder: string; suggest?: (q: string) => Promise<Suggestion[]>
-  onAdd: (raw: string) => boolean | Promise<boolean>; onType?: () => void; busy?: boolean
+  onAdd: (raw: string, was?: string) => boolean | Promise<boolean>; onType?: () => void; busy?: boolean
+  /** What was entered stays, all of it chosen: typing begins something new, changing it changes what was entered. `onAdd` then hears what it was before. */ keep?: boolean
 }) {
-  const [text, setText] = useState('')
+  const [text, setText] = useState(''), field = useRef<HTMLInputElement>(null), was = useRef('')
   const [hits, setHits] = useState<Suggestion[]>([])
   const [active, setActive] = useState(-1)
   const [latest] = useState({ n: 0, timer: 0 })
 
   const close = () => { latest.n++; clearTimeout(latest.timer); setHits([]); setActive(-1) }
   const type = (v: string) => {
+    // Typed over everything, or emptied: something new.
+    if (v.length < 2) was.current = ''
     setText(v); onType?.(); setActive(-1)
     clearTimeout(latest.timer)
     const mine = ++latest.n
@@ -112,12 +115,15 @@ export function SuggestInput({ label, placeholder, suggest, onAdd, onType, busy 
   const add = async (v: string) => {
     if (!v.trim()) return
     close()
-    if (await onAdd(v)) setText('')
+    if (!await onAdd(v, was.current || undefined)) return
+    if (!keep) return setText('')
+    was.current = v; setText(v)
+    requestAnimationFrame(() => { if (document.activeElement === field.current) field.current?.select() })
   }
   return (
     <div className="suggest" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) close() }}>
       <div className="row">
-        <input value={text} placeholder={placeholder} aria-label={label} autoComplete="off" spellCheck={false}
+        <input ref={field} value={text} placeholder={placeholder} aria-label={label} autoComplete="off" spellCheck={false}
           role={suggest && 'combobox'} aria-expanded={suggest ? hits.length > 0 : undefined}
           onChange={e => type(e.target.value)}
           onKeyDown={e => {
@@ -127,6 +133,7 @@ export function SuggestInput({ label, placeholder, suggest, onAdd, onType, busy 
             else if (e.key === 'Escape' && hits.length) { e.stopPropagation(); close() }
           }} />
         <button type="button" className="btn" disabled={busy || !text.trim()} onClick={() => void add(text)}>Add</button>
+        {keep && text && <button type="button" className="clear" aria-label="Empty the search" onClick={() => { close(); type(''); field.current?.focus() }}><X size={14} /></button>}
       </div>
       {hits.length > 0 && (
         <ul className="hits" role="listbox">

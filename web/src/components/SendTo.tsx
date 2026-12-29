@@ -10,7 +10,7 @@ import { useOverlay } from '../lib/overlay.ts'
 import type { Source } from '../lib/pictures.ts'
 import { asPng, prepare, upload, naming } from '../lib/upload.ts'
 import { addToAlbum, useAlbums } from '../state/albums.ts'
-import { addBlock, allBoards, boardOf, everything, flyTo, switchBoard, toWorld, useBoard } from '../state/board.ts'
+import { addBlock, allBoards, AWAY, boardOf, everything, flyTo, switchBoard, toWorld, useBoard } from '../state/board.ts'
 import { deskId } from '../state/desks.ts'
 import { dropFrames } from '../state/frames.ts'
 import { addPictures, bindGallery } from '../state/galleries.ts'
@@ -51,7 +51,7 @@ function places(where: Where, p: Parcel, words: string, explicit: boolean): Plac
       ...useLibrary.getState().folders.map((f): Place => ({ id: `l${f.id}`, name: f.name, detail: 'In your collection', icon: <Folder size={18} />, send: () => putInFolder(art, f.id, false) })),
       ...Object.values(useAlbums.getState().albums).map((a): Place => ({ id: `a${a.id}`, name: a.name, detail: 'Shared folder', icon: <UsersRound size={18} />, send: () => addToAlbum(a.id, art) })),
     ] : []),
-    ...(sources.length ? Object.values(everything()).filter(b => b.type === 'gallery').map((b): Place => ({ id: b.id, name: b.title || 'Gallery', detail: `Gallery on ${nameOf(boardOf(b))}`, icon: <Images size={18} />,
+    ...(sources.length ? Object.values(everything()).filter(b => b.type === 'gallery' && boardOf(b) !== AWAY).map((b): Place => ({ id: b.id, name: b.title || 'Gallery', detail: `Gallery on ${nameOf(boardOf(b))}`, icon: <Images size={18} />,
       send: async () => addPictures(await bindGallery(b.id, deskId(b.board), Number(b.config.id) || null), sources), open: () => { switchBoard(boardOf(b)); setTimeout(() => flyTo(b), 60) } })) : []),
   ]
   return boards.map((b): Place => ({ id: b.id, name: b.name, detail: deskId(b.id) ? 'Shared board' : undefined, icon: <LayoutDashboard size={18} />, send: async () => {

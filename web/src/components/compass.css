@@ -1,0 +1,12 @@
+/* Between the logo and the buttons at the top right, so only where there's room for it. */
+.compass { position: fixed; z-index: 19; top: 14px; left: 50%; translate: -50% 0; width: min(420px, 100vw - 860px); padding: 5px; border-radius: 16px; background: color-mix(in srgb, var(--surface) 82%, transparent); border: 1px solid var(--line) }
+.compass::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 14px; height: 3px; margin-left: -7px; border-radius: 99px; background: var(--accent) }
+/* The first and last one can get to the middle too. */
+.compass > div { position: relative; display: flex; gap: 2px; padding-inline: calc(50% - 50px); overflow-x: auto; scrollbar-width: none; mask: linear-gradient(90deg, transparent, #000 56px calc(100% - 56px), transparent) }
+.compass > div::-webkit-scrollbar { display: none }
+.compass button { flex: none; display: flex; align-items: center; gap: 6px; max-width: 150px; height: 36px; padding: 0 10px; border-radius: 11px; color: var(--dim); font-size: 13px; transition: color .2s, background .2s }
+.compass button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.compass button svg { flex: none }
+.compass button:is(:hover, :focus-visible) { color: var(--ink); background: var(--raised) }
+.compass button[data-now] { color: var(--accent); font-weight: 600 }
+@media (max-width: 1159px) { .compass { display: none } }

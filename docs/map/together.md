@@ -6,6 +6,8 @@
 | A watchroom's parts: picture and what lies on it / its player / own buttons, keys / light around it / which links / personal choices, kept in the browser / the plain player of “Only you” (`solo` in its config, what it plays is each person's own) | `Stage.tsx` / `Playing.tsx` / `Controls.tsx` / `Glow.tsx` / `links.ts` / `prefs.ts` / `Solo.tsx` |
 | YouTube playlists in a watchroom, taken apart into videos | `web/src/lib/playlist.ts`, `/list` in `server/rooms.ts` |
 | A watchroom's chat, gone after a day (server / client) / its look and own window | `server/roomchat.ts` / `web/src/state/notes.ts` / `web/src/blocks/room/Talk.tsx`, `Composer.tsx` of the chat with `room` |
+| Files dropped into a watchroom: sent like the chat's, then `/films` in `server/rooms.ts` (role `film`, gone a day after nothing plays them, or after a week) / dropping | `keepFilm`, `clean` in `server/files.ts` / `bring` in `room.tsx`, `isOwn` in `room/links.ts` |
+| Order of a playlist or of what's up next, by dragging or from the menu | `web/src/lib/reorder.ts`, `/order` in `server/rooms.ts` |
 | Keeping players in step (`steer` in `rooms.ts` is for our own buttons, `control` for what people do in the player) / steering YouTube, Vimeo, Twitch, files | `web/src/lib/together.ts` / `web/src/lib/players.ts` |
 | Radio (server): a room with `radio: true` and a playlist that stays / votes, blocked songs, stations, rules, a shared board's own radio, own files | `server/rooms.ts` / `server/radio.ts`, `shared/radio.ts` |
 | Radio (client): the block / what you hear, volume, adding, votes / the small player that stays on every board / what makes the sound | `web/src/blocks/radio.tsx`, `radio/Find.tsx` / `web/src/state/radio.ts` / `web/src/components/RadioPlayer.tsx` / `RadioSound.tsx` |

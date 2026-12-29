@@ -3,13 +3,16 @@
  * The parts are in room/. For “Only you” there's a plain player instead, room/Solo.tsx. Steering the players is in lib/together.ts and lib/players.ts.
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { Focus, Link2, ListPlus, MessagesSquare, Minimize2, Play, Settings2, SkipForward, Square, Sun, TvMinimalPlay, UserPlus, UserRound, X } from 'lucide-react'
+import { Focus, FolderUp, GripVertical, Link2, ListPlus, MessagesSquare, Minimize2, Play, Settings2, SkipForward, Square, Sun, TvMinimalPlay, UserPlus, UserRound, X } from 'lucide-react'
 import type { Room, RoomVideo } from '../../../shared/types.ts'
 import { Manage, Name, Share, Start, type Kit } from '../components/Joint.tsx'
 import { Avatar, IconButton, Segmented, Toggle } from '../components/ui.tsx'
 import { errorText, api } from '../lib/api.ts'
 import { copyItem, offer, shareItem, windowItem } from '../lib/menu.ts'
 import { listIn, LONGEST, videosOf } from '../lib/playlist.ts'
+import { useReorder } from '../lib/reorder.ts'
+import { HEAD, sniff, sniffSound } from '../../../shared/media.ts'
+import { naming, prepare, upload } from '../lib/upload.ts'
 import { useSeeing } from '../lib/seeing.ts'
 import { useBoard } from '../state/board.ts'
 import { focusOn, leaveFocus } from '../state/groups.ts'
@@ -21,7 +24,7 @@ import { called } from '../state/social.ts'
 import { toast, useUI } from '../state/ui.ts'
 import type { BlockProps } from './registry.ts'
 import { jump, toggle, whereIs } from './room/Controls.tsx'
-import { parseShow } from './room/links.ts'
+import { isOwn, parseShow } from './room/links.ts'
 import type { Remote } from './room/Playing.tsx'
 import { prefer, usePrefs } from './room/prefs.ts'
 import { Solo, SoloSettings } from './room/Solo.tsx'
@@ -57,13 +60,13 @@ const WIDE = 760, TALL = 640, NARROW = 540
 export function Inside({ room, blockId }: { room: Room; blockId: string }) {
   const { state, queue } = room, focused = useBoard(s => s.focus?.id === blockId), online = useUI(s => s.online), me = useSession(s => s.me)!
   const root = useRef<HTMLDivElement>(null), den = useRef<HTMLDivElement>(null), head = useRef<HTMLElement>(null), link = useRef<HTMLInputElement>(null), remote = useRef<Remote | null>(null)
-  const [share, setShare] = useState(false), [text, setText] = useState(''), [error, setError] = useState(''), [tuning, setTuning] = useState(false), [reading, setReading] = useState(false)
+  const [share, setShare] = useState(false), [text, setText] = useState(''), [error, setError] = useState(''), [tuning, setTuning] = useState(false), [reading, setReading] = useState(false), [sending, setSending] = useState<string | null>(null), pick = useRef<HTMLInputElement>(null), most = useSession(s => s.features.maxUpload)
   const [size, setSize] = useState({ wide: false, tall: false, ample: false }), [full, setFull] = useState(false), [fullChat, setFullChat] = useState(false), [apart, setApart] = useState<Window | null>(null)
   const [heard, setHeard] = useState<{ id: string; title: string } | null>(null)
   const show = state.video && parseShow(state.video.url), prefs = usePrefs(), title = !state.video ? '' : (heard?.id === state.video.id && heard.title) || (state.video.title ?? show?.label ?? 'Video')
   useEffect(() => enterRoom(room.id), [room.id])
   useEffect(() => openNotes(room.id), [room.id])
-  useWatched(state.video?.url, state.video?.title ?? show?.label ?? 'Video', state.playing)
+  useWatched(isOwn(state.video?.url) ? undefined : state.video?.url, state.video?.title ?? show?.label ?? 'Video', state.playing)
   useEffect(() => {
     const ro = new ResizeObserver(([e]) => { const { width: w, height: h } = e.contentRect; setSize({ wide: w >= (h >= TALL ? WIDE : NARROW), tall: h >= TALL, ample: w >= WIDE }) })
     ro.observe(root.current!)
@@ -100,6 +103,25 @@ export function Inside({ room, blockId }: { room: Room; blockId: string }) {
     }
     if (!await roomCall('POST', `${room.id}/videos`, { url, later })) setText(t => t || raw)
   }
+  /** Files from the computer. The first one starts if nothing is on. */
+  async function bring(files: File[]) {
+    if (sending) return
+    setError('')
+    for (const [n, f] of files.entries()) {
+      const name = f.name.replace(/\.\w+$/, '').replace(/_+/g, ' ').trim() || 'Untitled', say = (part: number) => setSending(`Uploading ${files.length > 1 ? `${n + 1} of ${files.length}: ` : ''}“${name}”, ${Math.round(part * 100)} %`)
+      say(0)
+      try {
+        if (f.size > most) throw new Error(`“${name}” is too big. Files can have up to ${Math.floor(most / 1048576)} MB here.`)
+        const head = new Uint8Array(await f.slice(0, HEAD).arrayBuffer()), film = !!sniff(head)?.startsWith('video/')
+        if (!film && !sniffSound(head)) throw new Error(`“${name}” isn’t a video or sound file VoidSync knows.`)
+        const r = film ? await prepare(f) : null
+        if (r) { if (!r.preview) throw new Error(`Browsers can’t play “${name}”. MP4 and WebM work best.`); URL.revokeObjectURL(r.preview) }
+        const { id } = r ? await upload<{ id: string }>('POST', `/rooms/${room.id}/files?w=${r.w}&h=${r.h}${naming(f.name)}`, r.blob, say) : await upload<{ id: string }>('POST', `/rooms/${room.id}/sound-files`, new Blob([f], { type: 'application/octet-stream' }), say)
+        await api('POST', `/rooms/${room.id}/films`, { file: id, title: name.slice(0, 200) })
+      } catch (e) { setError(errorText(e)) }
+    }
+    setSending(null)
+  }
   async function clear() {
     const old = queue.map(({ url, title }) => ({ url, title }))
     if (await roomCall('DELETE', `${room.id}/list`)) toast('The list is empty.', { label: 'Undo', run: () => void roomCall('POST', `${room.id}/list`, { videos: old, later: true }) })
@@ -117,11 +139,12 @@ export function Inside({ room, blockId }: { room: Room; blockId: string }) {
     e.preventDefault(); e.stopPropagation(); run()
   }
   const talk = <Talk room={room} apart={!!apart} onApart={() => (apart ? setApart(null) : popOut())} onClose={() => showChat(false)} />
+  const sort = useReorder(queue.map(v => v.id), ids => void roomCall('PUT', `${room.id}/order`, { ids }), true)
   const steered = !!show && (show.kind === 'file' || /youtube|vimeo/.test(show.src))
 
   return (
     <div ref={root} className={`room joint ${size.wide ? 'wide' : ''} ${size.tall ? '' : 'short'} ${chat ? 'talking' : ''} ${state.video ? '' : 'bare'}`} onContextMenu={e => offer(e, [{ label: focused ? 'Leave focus' : 'Focus on this watchroom', icon: focused ? Minimize2 : Focus, run: focus }, shareItem({ attachment: { room: room.id } }), copyItem('Copy code', room.code)],
-      [queue.length > 0 && { label: 'Skip to next', icon: SkipForward, run: () => next() }, !!state.video && !queue.length && { label: 'Take the video off', icon: Square, run: () => next() }, !!state.video && windowItem(state.video.url)])}>
+      [queue.length > 0 && { label: 'Skip to next', icon: SkipForward, run: () => next() }, !!state.video && !queue.length && { label: 'Take the video off', icon: Square, run: () => next() }, !!state.video && !isOwn(state.video.url) && windowItem(state.video.url)])}>
       <header ref={head}>
         <i className={`pulse ${online ? '' : 'off'}`} title={online ? 'Connected' : 'Reconnecting'} />
         <Name kit={kit} it={room} />
@@ -136,11 +159,13 @@ export function Inside({ room, blockId }: { room: Room; blockId: string }) {
           <form className="link-bar" onSubmit={e => { e.preventDefault(); void add(text, false) }}>
             <label><Link2 size={17} /><input ref={link} value={text} maxLength={1000} onChange={e => { setText(e.target.value); setError('') }} placeholder="Paste a YouTube, Twitch or file link" aria-label="Video link" autoComplete="off" />
               {text && <IconButton label="Clear" onClick={() => { setText(''); setError(''); link.current!.focus() }}><X size={15} /></IconButton>}</label>
+            <button type="button" className="btn later" aria-label="Choose a file" title="Play a file from your device" disabled={!!sending} onClick={() => pick.current!.click()}><FolderUp size={17} /></button>
+            <input ref={pick} type="file" hidden multiple accept="video/*,audio/*,.mkv" onChange={e => { const f = [...e.target.files ?? []]; e.target.value = ''; if (f.length) void bring(f) }} />
             {state.video && <button type="button" className="btn later" aria-label="Play later" title="Play later" disabled={reading} onClick={() => void add(text, true)}><ListPlus size={17} /></button>}
             <button className="btn primary" title="Play now for everyone" disabled={reading}><Play size={15} fill="currentColor" /><span>Play together</span></button>
           </form>
-          {reading ? <p className="reading" role="status">Getting the playlist from YouTube…</p> : error ? <p className="error" role="alert">{error}</p> : <p className="hint"><span>One link, everyone’s screen.</span><span>YouTube, Twitch, Vimeo, SoundCloud, video and audio files</span></p>}
-          <Stage room={room} show={show} remote={remote} full={full} onFull={fullscreen} chat={chat || !!apart} onChat={() => setFullChat(!fullChat)} onAdd={url => void add(url, true)} onNext={queue.length ? () => next() : undefined} onAsk={() => link.current?.focus()}
+          {reading || sending ? <p className="reading" role="status">{sending ?? 'Getting the playlist from YouTube…'}</p> : error ? <p className="error" role="alert">{error}</p> : <p className="hint"><span>One link, everyone’s screen.</span><span>YouTube, Twitch, Vimeo, SoundCloud, or drop a file</span></p>}
+          <Stage room={room} show={show} remote={remote} full={full} onFull={fullscreen} chat={chat || !!apart} onChat={() => setFullChat(!fullChat)} onAdd={url => void add(url, true)} onFiles={f => void bring(f)} onNext={queue.length ? () => next() : undefined} onAsk={() => link.current?.focus()}
             onTitle={t => { if (state.video) { titled(state.video.url, t); setHeard({ id: state.video.id, title: t }) } }} />
           {state.video && <div className="wr-now">
             <div className="what"><small>Now in the room</small><p><b title={title}>{title}</b>{show && <span className="wr-tag">{show.site}</span>}</p></div>
@@ -152,7 +177,7 @@ export function Inside({ room, blockId }: { room: Room; blockId: string }) {
               {show?.site === 'YouTube' && <Toggle label="YouTube’s own buttons" hint="For subtitles and quality" on={prefs.own} onChange={own => prefer({ own })} />}
             </div>}
           </div>}
-          {queue.length > 0 && <div className="up-next"><header><small>Up next{queue.length > 1 && ` · ${queue.length}`}</small>{queue.length > 1 && <button type="button" onClick={() => void clear()}>Clear</button>}</header><ol className="next-up" aria-label="Up next">{queue.map(v => <Next key={v.id} video={v} onPlay={() => next(v.id)} onRemove={() => void roomCall('DELETE', `${room.id}/videos/${v.id}`)} />)}</ol></div>}
+          {queue.length > 0 && <div className="up-next"><header><small>Up next{queue.length > 1 && ` · ${queue.length}`}</small>{queue.length > 1 && <button type="button" onClick={() => void clear()}>Clear</button>}</header><ol className="next-up" aria-label="Up next">{queue.map(v => <Next key={v.id} video={v} sort={queue.length > 1 ? sort : null} onPlay={() => next(v.id)} onRemove={() => void roomCall('DELETE', `${room.id}/videos/${v.id}`)} />)}</ol></div>}
         </div>
         {chat && talk}
       </div>
@@ -161,12 +186,14 @@ export function Inside({ room, blockId }: { room: Room; blockId: string }) {
   )
 }
 
-function Next({ video, onPlay, onRemove }: { video: RoomVideo; onPlay: () => void; onRemove: () => void }) {
+function Next({ video, sort, onPlay, onRemove }: { video: RoomVideo; sort: ReturnType<typeof useReorder> | null; onPlay: () => void; onRemove: () => void }) {
   const v = parseShow(video.url)
   return (
-    <li><button type="button" title={`Play now for everyone: ${video.title ?? video.url}`} onClick={onPlay}>
+    <li {...sort?.row(video.id)} onContextMenu={e => offer(e, [{ label: 'Play now for everyone', icon: Play, run: onPlay }, ...(sort?.items(video.id) ?? [])], [{ label: 'Remove from the list', icon: X, danger: true, run: onRemove }])}>
+      {sort && <span className="row-grip" aria-hidden title="Drag to change the order"><GripVertical size={13} /></span>}
+      <button type="button" title={`Play now for everyone: ${video.title ?? video.url}`} onClick={onPlay}>
       <span className="pic">{v?.cover ? <img src={v.cover} alt="" loading="lazy" draggable={false} /> : <Play size={16} />}</span>
-      <span><b>{video.title ?? v?.label ?? 'Video'}</b><small>{video.url.replace(/^https?:\/\/(www\.)?/, '')}</small></span></button>
+      <span><b>{video.title ?? v?.label ?? 'Video'}</b><small>{isOwn(video.url) ? 'A file' : video.url.replace(/^https?:\/\/(www\.)?/, '')}</small></span></button>
       <IconButton label="Remove from the list" onClick={onRemove}><X size={14} /></IconButton></li>
   )
 }

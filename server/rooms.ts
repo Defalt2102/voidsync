@@ -17,7 +17,7 @@ const MAX_QUEUE = 300, MAX_TRACKS = 300
 const EMPTY = 12_000
 const JAM = 12 * 3600_000
 
-export function rooms(db: DB, hub: Hub, files: { keepSound: (id: string, user: number, room: number) => void; release: (a: { src: string }) => void }, empty = EMPTY) {
+export function rooms(db: DB, hub: Hub, files: { keepSound: (id: string, user: number, room: number) => void; keepFilm: (id: string, user: number, room: number) => { url: string }; isFilm: (url: string, room: number) => boolean; release: (a: { src: string }) => void }, empty = EMPTY) {
   /** Which rooms each connection has open. */
   const open = new Map<WebSocket, { user: number; ids: Set<number>; cast?: { room: number; peer: string } }>()
   const leaving = new Map<number, NodeJS.Timeout>()
@@ -152,8 +152,9 @@ export function rooms(db: DB, hub: Hub, files: { keepSound: (id: string, user: n
   // A whole playlist at once. Played right away, it goes before what's waiting.
   r.post('/rooms/:id/list', (req, res) => {
     const row = jointFor(db, 'room', idOf(req.params.id), req.user.id)
-    const p = parse(z.object({ videos: z.array(z.object({ url: videoUrl, title: songTitle.optional(), find })).min(1).max(MAX_QUEUE), later: z.boolean() }), req.body)
+    const p = parse(z.object({ videos: z.array(z.object({ url: z.union([videoUrl, z.string().regex(/^\/api\/files\/[0-9a-f]{32}(#audio)?$/)]), title: songTitle.optional(), find })).min(1).max(MAX_QUEUE), later: z.boolean() }), req.body)
     limit(String(req.user.id))
+    if (p.videos.some(v => v.url.startsWith('/') && !files.isFilm(v.url, row.id))) throw new HttpError(400, 'That file isn’t here anymore. Add it again.')
     const queue = queueOf(row), all = p.videos.map(({ find, ...v }): RoomVideo => ({ id: newId(), ...v, ...(row.radio && { by: req.user.id, find }) }))
     if (row.radio) {
       const added = all.slice(0, MAX_TRACKS - queue.length)
@@ -272,6 +273,17 @@ export function rooms(db: DB, hub: Hub, files: { keepSound: (id: string, user: n
     const queue = queueOf(row), it = queue.find(v => v.id === req.params.video)
     if (it && it.title !== title) { saveQueue(row.id, queue.map(v => (v === it ? { ...v, title } : v))); changed(row.id) }
     res.status(204).end()
+  })
+  // A file from someone's computer.
+  r.post('/rooms/:id/films', (req, res) => {
+    const row = jointFor(db, 'room', idOf(req.params.id), req.user.id), p = parse(z.object({ file: z.string().regex(/^[0-9a-f]{32}$/), title: songTitle }), req.body), queue = queueOf(row)
+    limit(String(req.user.id))
+    if (row.radio) throw new HttpError(400, 'Only watchrooms take these.')
+    if (queue.length >= MAX_QUEUE) throw new HttpError(400, `The list holds up to ${MAX_QUEUE} videos.`)
+    const video: RoomVideo = { id: newId(), ...files.keepFilm(p.file, req.user.id, row.id), title: p.title }
+    if (stateOf(row).video) saveQueue(row.id, [...queue, video]); else start(row, video, req.user.id)
+    changed(row.id)
+    res.status(201).json({ id: video.id })
   })
   // Another order. Songs someone added or removed in the meantime are fine.
   r.put('/rooms/:id/order', (req, res) => {

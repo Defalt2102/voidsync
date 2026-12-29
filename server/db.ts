@@ -317,6 +317,7 @@ export function openDb(path: string): DB {
     CREATE TABLE IF NOT EXISTS circle_people (circle_id INTEGER NOT NULL REFERENCES circles(id) ON DELETE CASCADE, other INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (circle_id, other)) WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS circles_of ON circles(user_id); CREATE UNIQUE INDEX IF NOT EXISTS desk_of_chat ON desks(chat_id);`)
   add('messages', { attachment: 'TEXT', reply_to: 'INTEGER', mentions: 'TEXT', everyone: 'INTEGER', edited: 'INTEGER', pinned: 'INTEGER', /* Written on Discord, see bridge.ts: by whom, as JSON. */ outside: 'TEXT' })
+  add('room_notes', { reply_to: 'INTEGER' })
   add('saves', { folder: 'INTEGER REFERENCES folders(id) ON DELETE SET NULL' })
   add('folders', { sfw: 'INTEGER NOT NULL DEFAULT 0' })
   add('albums', { sfw: 'INTEGER NOT NULL DEFAULT 0' })
