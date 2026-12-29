@@ -98,7 +98,7 @@ function drawMenu() {
   tray.setContextMenu(Menu.buildFromTemplate([
     ...(phase === 'ready' ? [{ label: `Restart to update to ${version}`, click: () => void putIn() }, { type: 'separator' }] : []),
     { label: 'Open', click: front }, { label: 'Show or hide VoidSync', accelerator: KEY, registerAccelerator: false, click: () => { front(); void toggle() } },
-    turning(),
+    turning(), { label: 'How VoidSync opens', submenu: Object.entries(EFFECTS).map(([kind, label]) => ({ label, type: 'radio', checked: (config().effect ?? 'rift') === kind, click: () => take(kind) })) },
     { label: 'Write a note', click: () => win.openNote(config().notes) },
     { label: 'Change VoidSync’s address', click: win.openSetup }, { type: 'separator' },
     { label: `Version ${app.getVersion()}`, enabled: false },
@@ -222,11 +222,12 @@ function openWindow() {
   for (const v of [discord, edge, drop, button, rift, bar]) w.contentView.addChildView(v)
   for (const v of [edge, drop, rift]) v.setVisible(false)
   button.webContents.on('did-finish-load', tell)
+  rift.webContents.on('did-finish-load', () => rift.webContents.send('effect', config().effect ?? 'rift'))
   bar.webContents.on('did-finish-load', arrange)
   edge.webContents.on('did-finish-load', stir)
-  for (const what of ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) w.on(what, arrange)
+  for (const what of ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) w.on(what, () => { unchoose(); arrange() })
   w.on('close', e => { if (leaving) return; e.preventDefault(); w.hide(); hint() })
-  w.on('closed', () => { w = null; for (const v of [discord, voidsync, button, edge, drop, rift, bar]) if (alive(v)) v.webContents.close() })
+  w.on('closed', () => { w = null; for (const v of [discord, voidsync, button, edge, drop, rift, bar, choice]) if (alive(v)) v.webContents.close() })
   arrange()
   if (config().windows.rift?.max ?? true) w.maximize()
   w.show(); arrange()
@@ -281,11 +282,23 @@ async function press(side) {
   if (turned !== side) rotate(side)
   if (!open) return toggle(true)
 }
+/** The choice of how VoidSync opens, beside the button. It's only there while someone chooses. */
+let choice = null
+function choose() {
+  if (alive(choice)) return unchoose()
+  const v = choice = own('choose'), b = button.getBounds(), { width, height } = w.getContentBounds(), wide = Math.min(668, width - b.width - 12), high = Math.min(Math.round((wide - 60) / 3 * .625 + (still() ? 146 : 122)), height)
+  const y = strip ? b.y + 8 : b.y
+  v.setBounds({ x: b.x + b.width + 4, y: Math.max(0, Math.min(y, height - high)), width: wide, height: high }); w.contentView.addChildView(v)
+  v.webContents.once('did-finish-load', () => { if (!alive(v)) return; v.webContents.send('choose', { effect: config().effect, still: still() }); v.webContents.focus(); v.webContents.on('blur', () => unchoose(v)) })
+}
+function unchoose(v = choice) { if (choice === v) choice = null; if (!alive(v)) return; w?.contentView.removeChildView(v); v.webContents.close() }
+const EFFECTS = { rift: 'Rift', hole: 'Black hole', nova: 'Supernova' }
+function take(effect) { if (!EFFECTS[effect]) return; change({ effect }); if (alive(rift)) rift.webContents.send('effect', effect); drawMenu() }
 const turning = () => ({ label: 'VoidSync on the right side', type: 'checkbox', checked: turned, click: () => rotate() })
 function tell() {
   if (!alive(button)) return
   button.setVisible(strip || !!icon)
-  button.webContents.send('button', { open, waiting, unread, size: strip ? 40 : icon?.size ?? 40, around: icon?.list, ...(strip && { icon: ICON, list: '#1e1f22' }) })
+  button.webContents.send('button', { open, waiting, unread, size: strip ? 40 : icon?.size ?? 40, around: icon?.list, face: ICON, ...(strip && { icon: ICON, list: '#1e1f22' }) })
 }
 
 /* ---------- VoidSync's page, which only stays while it's of use ---------- */
@@ -521,7 +534,7 @@ async function turn(to) {
     const b = button.getBounds(), from = { x: v.x, y: strip ? places.voidsync.y + 34 : b.y + b.height / 2 }
     rift.setVisible(true); trace(to ? 'opens' : 'closes', width, picture.length)
     const ready = says('ready', trial ? 9000 : 900)
-    rift.webContents.send('rift', { box: v, from, picture, width, height, ms: to ? OPENING : CLOSING, backwards: !to })
+    rift.webContents.send('rift', { effect: config().effect ?? 'rift', box: v, from, picture, width, height, ms: to ? OPENING : CLOSING, backwards: !to })
     const how = await ready
     if (how !== 'ready') { console.error('Rift:', how); return set() }
     const done = says('done', (to ? OPENING : CLOSING) * 2 + (trial ? 200_000 : 1500))
@@ -586,6 +599,8 @@ function messages() {
   ipcMain.on('toggle', from(() => button, side => void press(side === true)))
   // The mouse is on its way to the button: the page can begin to load.
   ipcMain.on('near', from(() => button, () => { if (w && config().home && !alive(voidsync) && !floats.all.size) { void makeVoidSync(); letGo(Math.max(REST, 20_000)) } }))
+  ipcMain.on('choose', from(() => button, choose))
+  ipcMain.on('chosen', from(() => choice, kind => { if (kind) take(kind); else { unchoose(); (open && alive(voidsync) ? voidsync : discord).webContents.focus() } }))
   ipcMain.on('rift', from(() => rift, (what, took) => { trace(what); answer?.(what, took) }))
   ipcMain.on('bar', from(() => bar, what => { if (what === 'min') w.minimize(); else if (what === 'max') { if (w.isMaximized()) w.unmaximize(); else w.maximize() } else if (what === 'close') w.close() }))
   ipcMain.on('drop', from(() => drop, what => void hand(what)))

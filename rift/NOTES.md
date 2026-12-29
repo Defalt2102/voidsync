@@ -1,2 +1,3 @@
-- VoidSync Rift for Linux: an AppImage that updates itself, and a .deb for Ubuntu, Debian and Mint
-- Nothing new on Windows
+- Hold the VoidSync button for three seconds: a circle fills up, and you can choose how VoidSync opens
+- Two new ways besides the rift: a black hole that swallows the page, and a supernova that burns it away
+- The choice is also in the menu next to the clock

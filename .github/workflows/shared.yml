@@ -66,10 +66,11 @@ jobs:
           timeout 300 node --test test/rift.test.js; quick=$?
           SCALE=1.25 REST=1 MEMORY=1 node --test test/rest.test.js; rest=$?
           REST=1 node --test test/note.test.js; note=$?
+          REST=1 node --test test/choose.test.js; choose=$?
           REST=1 MEMORY=1 node --test test/float.test.js; float=$?
           # Only for pictures. Without a graphics card it can take too long, which says nothing about the program.
           ${{ contains(github.event.head_commit.message, '[rift]') }} && STOPS=1 node --test test/rift.test.js
-          exit $((parts + real + still + quick + rest + note + float))
+          exit $((parts + real + still + quick + rest + note + choose + float))
         shell: bash --noprofile --norc {0}
       # Printed as text, for looking at a build from afar.
       - name: The next version comes by itself, into the same folder
@@ -126,8 +127,9 @@ jobs:
           HANDS=1 on timeout 300 node --test test/rift.test.js; hands=$?
           SCALE=1.25 REST=1 MEMORY=1 on node --test test/rest.test.js; rest=$?
           REST=1 on node --test test/note.test.js; note=$?
+          HANDS=1 REST=1 on node --test test/choose.test.js; choose=$?
           REST=1 MEMORY=1 on node --test test/float.test.js; float=$?
-          exit $((parts + real + hands + rest + note + float))
+          exit $((parts + real + hands + rest + note + choose + float))
         shell: bash --noprofile --norc {0}
       # Ubuntu doesn't let an AppImage have a sandbox. Then it must say so instead of going without.
       - name: Without a sandbox it refuses

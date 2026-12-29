@@ -4,6 +4,11 @@ contextBridge.exposeInMainWorld('program', {
   /** `side`: as a column on the right. */
   toggle: side => ipcRenderer.send('toggle', side === true),
   near: () => ipcRenderer.send('near'),
+  /** Held long enough: which drawing opens it. */
+  choose: () => ipcRenderer.send('choose'),
+  chosen: kind => ipcRenderer.send('chosen', String(kind)),
+  onChoose: f => ipcRenderer.on('choose', (_e, o) => f(o)),
+  onEffect: f => ipcRenderer.on('effect', (_e, kind) => f(kind)),
   onButton: f => ipcRenderer.on('button', (_e, s) => f(s)),
   rift: (what, took) => ipcRenderer.send('rift', what, took),
   onRift: f => ipcRenderer.on('rift', (_e, o) => f(o)),

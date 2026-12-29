@@ -11,6 +11,20 @@ button[aria-pressed=true] { box-shadow: 0 0 14px 1px #8b5cf6b0 }
 @keyframes wait { from { box-shadow: 0 0 6px 0 #8b5cf660 } to { box-shadow: 0 0 18px 4px #a78bfad0 } }
 /* Beside Discord it stands on top, where a server list begins. */
 body.beside button { top: 34px }
+/* Held: a circle fills up around a smaller icon, and bursts when it's full. */
+svg { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; translate: -50% -50%; rotate: -90deg; overflow: visible; opacity: 0; scale: .8; transition: opacity .2s, scale .25s cubic-bezier(.2, 1.4, .4, 1); pointer-events: none }
+circle { fill: none; stroke: #ffffff1f; stroke-width: 3 }
+circle:last-child { stroke: #b794ff; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; filter: drop-shadow(0 0 2px #a855f7) }
+.holding svg { opacity: 1; scale: 1 }
+body.holding { background: var(--list, var(--around, #1e1f22)) }
+button { transition: box-shadow .2s, scale .25s cubic-bezier(.2, 1.2, .4, 1) }
+.holding button { background: var(--face, var(--icon)); scale: .72; box-shadow: none }
+.holding button::before, .holding b { opacity: 0 }
+.full circle:last-child { stroke: #fff; animation: burst .6s ease-out forwards }
+.full button { animation: pop .5s cubic-bezier(.2, 1.5, .4, 1) }
+@keyframes burst { 40% { stroke-width: 5; filter: drop-shadow(0 0 5px #c084fc) } to { stroke-width: 0; stroke: #c084fc } }
+@keyframes pop { 30% { scale: .84 } }
+body.beside svg { top: 34px }
 button:focus-visible { outline: 2px solid #c4b5fd; outline-offset: 2px }
 i { position: absolute; left: -4px; top: 50%; width: 8px; height: 8px; border-radius: 0 4px 4px 0; background: #fff; translate: 0 -50%; scale: 0; transition: height .18s, scale .18s }
 body.unread i { scale: 1 }
