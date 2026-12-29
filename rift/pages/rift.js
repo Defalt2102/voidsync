@@ -22,11 +22,11 @@ void main() {
   float tip = mix(-.02, 1.08, 1. - pow(1. - clamp(t / .4, 0., 1.), 2.2));
   float reach = max(abs(dot(box.xy - from, vec2(-d.y, d.x))), max(abs(dot(vec2(box.x + box.z, box.y) - from, vec2(-d.y, d.x))), abs(dot(vec2(box.x, box.y + box.w) - from, vec2(-d.y, d.x))))) + 90. * unit;
   float lens = sqrt(clamp((tip - u) * 2.6, 0., 1.)) * smoothstep(-.03, .05, u + .4 * smooth01(.3, .7, t));
-  float slit = 5.5 * unit * smoothstep(0., .1, t) * lens, open = smooth01(.17 + .1 * clamp(u, 0., 1.), .93 + .07 * clamp(u, 0., 1.), t);
+  float slit = 5.5 * unit * smoothstep(0., .1, t) * lens, open = smooth01(.16 + .1 * clamp(u, 0., 1.), 1.03 + .09 * clamp(u, 0., 1.), t);
   // Torn edges ripple while they move, and lie still in the end.
   float torn = (noise(vec2(s / 95. + sign(v) * 13., t * 2.6)) * 34. + noise(vec2(s / 33. - sign(v) * 7., t * 3.4)) * 9.) * unit * sin(3.14159 * clamp(open, 0., 1.));
   float w = slit + open * reach + torn, h = abs(v) - w;
-  float alive = smoothstep(0., .035, t) * (1. - smooth01(.8, 1., t)), here = smoothstep(-.012, .012, tip - u) * smoothstep(-.02, .015, u + smooth01(.25, .5, t));
+  float alive = smoothstep(0., .035, t) * (1. - smooth01(.84, 1., t)), here = smoothstep(-.012, .012, tip - u) * smoothstep(-.02, .015, u + smooth01(.25, .5, t));
   bool inside = p.x >= box.x && p.y >= box.y && p.x < far.x && p.y < far.y;
   float soft = 1.1 * unit, hole = (1. - smoothstep(-soft, soft, h)) * step(.0001, w) * here;
   if (t >= .999) hole = 1.;
@@ -66,7 +66,7 @@ function program() {
   for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v)
   return name => gl.getUniformLocation(p, name)
 }
-const at = gl && program()
+const uniform = gl && program()
 
 /** `box` is where VoidSync goes and `from` the middle of the button, in the page's own units. `picture` has four bytes a pixel, blue first. */
 export function set({ box, from, picture, width, height }) {
@@ -74,21 +74,25 @@ export function set({ box, from, picture, width, height }) {
   canvas.width = Math.round(innerWidth * k); canvas.height = Math.round(innerHeight * k)
   gl.viewport(0, 0, canvas.width, canvas.height)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, picture)
-  gl.uniform2f(at('size'), canvas.width, canvas.height); gl.uniform2f(at('from'), from.x * k, from.y * k); gl.uniform1f(at('unit'), k * Math.min(1.35, Math.max(.8, box.height / 620)))
-  gl.uniform4f(at('box'), ...['x', 'y', 'width', 'height'].map(n => Math.round(box[n] * k)))
+  gl.uniform2f(uniform('size'), canvas.width, canvas.height); gl.uniform2f(uniform('from'), from.x * k, from.y * k); gl.uniform1f(uniform('unit'), k * Math.min(1.35, Math.max(.8, box.height / 620)))
+  gl.uniform4f(uniform('box'), ...['x', 'y', 'width', 'height'].map(n => Math.round(box[n] * k)))
 }
-export function draw(t) { gl.uniform1f(at('t'), t); gl.drawArrays(gl.TRIANGLES, 0, 3) }
+export function draw(t) { gl.uniform1f(uniform('t'), t); gl.drawArrays(gl.TRIANGLES, 0, 3) }
 export const clear = () => { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT) }
+
+// Graphics cards prepare a drawing the first time they do it. That's now, so nobody waits for it later.
+if (gl) { set({ box: { x: 0, y: 0, width: 8, height: 8 }, from: { x: 0, y: 0 }, picture: new Uint8Array(4), width: 1, height: 1 }); draw(.5); clear() }
 
 const frame = () => new Promise(requestAnimationFrame)
 /** Plays it and says how long each picture took. */
 export async function play(ms, backwards) {
   const took = []
+  globalThis.at = 0
   let start = await frame(), last = start
   for (;;) {
     const now = await frame(), x = Math.min(1, (now - start) / ms)
     took.push(now - last); last = now
-    draw(backwards ? 1 - x : x)
+    globalThis.at = x; draw(backwards ? 1 - x : x)
     if (x === 1) return took
   }
 }
@@ -99,7 +103,7 @@ if (globalThis.program) {
       set(o); draw(o.backwards ? 1 : 0)
       // Until it's really on the screen, nothing behind it may change.
       await frame(); await frame(); globalThis.program.rift('ready')
-      const took = await play(o.ms, o.backwards)
+      const took = await play(o.ms, o.backwards); (globalThis.times ??= []).push(took)
       await frame(); globalThis.program.rift('done', took)
     } catch (e) { console.error(e); globalThis.program.rift('failed') }
   })

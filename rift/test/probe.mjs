@@ -18,6 +18,8 @@ await run('page', () => ({ url: location.href, title: document.title, agent: nav
 await run('microphone', async () => { const m = await navigator.mediaDevices.getUserMedia({ audio: true }); return m.getTracks().map(t => [t.kind, t.readyState, t.label]) })
 await run('camera', async () => { const m = await navigator.mediaDevices.getUserMedia({ video: true }); return m.getTracks().map(t => [t.kind, t.readyState, t.label]) })
 await run('screen', async () => { const m = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }); return m.getTracks().map(t => [t.kind, t.readyState, t.label]) })
+sound = 'no-such-thing'
+await run('screen with a made-up sound', async () => { const m = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }); return m.getTracks().map(t => [t.kind, t.readyState, t.label]) })
 sound = 'loopbackWithoutChrome'
 await run('screen without own sound', async () => { const m = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }); await new Promise(r => setTimeout(r, 1000)); return m.getTracks().map(t => [t.kind, t.readyState, t.muted, t.label]) })
 await run('voice', () => ({ peer: typeof RTCPeerConnection, script: typeof RTCRtpScriptTransform, streams: 'createEncodedStreams' in RTCRtpSender.prototype, wasm: typeof WebAssembly, audio: RTCRtpSender.getCapabilities('audio').codecs.map(x => x.mimeType), video: [...new Set(RTCRtpSender.getCapabilities('video').codecs.map(x => x.mimeType))], isolated: crossOriginIsolated }))
@@ -30,5 +32,6 @@ await run('styles', async () => {
   const all = css.match(/[^{}]+\{[^{}]*\}/g) ?? []
   return { size: css.length, js: js.length, rules: all.filter(r => /itemsContainer|guilds_|\.tree_|guild-list|guildbar|guild-bar|\.scroller_ef3116|sidebarList_|\.panels_|\.bar_c38106/.test(r)).map(r => r.replace(/\s+/g, ' ').slice(0, 400)).slice(0, 90) }
 })
+await run('server list', async () => { const found = []; for (const x of [...document.scripts].map(x => x.src).filter(Boolean)) { const t = await fetch(x).then(r => r.text(), () => ''); for (const m of t.matchAll(/guildsnav/g)) found.push(t.slice(Math.max(0, m.index - 500), m.index + 700)) } return found.slice(0, 6) })
 app.exit()
 })

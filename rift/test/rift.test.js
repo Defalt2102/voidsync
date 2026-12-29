@@ -1,0 +1,137 @@
+/** Uses the program with a page that stands in for Discord. `RIFT_EXE` is an installed one, else the files here run. `SHOTS` is a folder for pictures of the screen. */
+import assert from 'node:assert/strict'
+import { execFileSync, spawn } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { pause, start, until } from '../../desktop/test/drive.js'
+
+const here = join(import.meta.dirname, '..'), PORT = 20000 + Math.floor(Math.random() * 9000), HOME = `http://localhost:${PORT}`, shots = process.env.SHOTS, windows = process.platform === 'win32'
+/** The whole screen, as people see it. */
+function shot(name) {
+  if (!shots) return
+  mkdirSync(shots, { recursive: true })
+  const to = join(shots, `${name}.png`)
+  if (windows) execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(here, 'test', 'screen.ps1'), to])
+  else execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'x11grab', '-video_size', '1400x900', '-i', process.env.DISPLAY, '-frames:v', '1', to])
+}
+/** VoidSync's server and "Discord", and the program with someone signed in. */
+export async function setUp({ slowly = 1, port = 30000 + Math.floor(Math.random() * 9000) } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'rift-')), prof = join(dir, 'prof')
+  const site = createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(readFileSync(join(here, 'test', 'discord.html'))) })
+  await new Promise(r => site.listen(0, r))
+  const server = spawn(process.execPath, ['server/index.ts'], { cwd: join(here, '..'), env: { ...process.env, PORT: String(PORT), DATA_DIR: join(dir, 'server'), DEMO: '1' }, stdio: 'ignore' })
+  await until('the server', () => fetch(HOME))
+  mkdirSync(prof); writeFileSync(join(prof, 'voidsync.json'), JSON.stringify({ home: HOME }))
+  const exe = process.env.RIFT_EXE, args = [...(exe ? [] : [here]), `--user-data-dir=${prof}`, `--discord=http://localhost:${site.address().port}`, `--slowly=${slowly}`, '--use-fake-device-for-media-stream', /* No graphics card on build machines. */ '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', ...(windows ? [] : ['--no-sandbox'])]
+  const app = start(exe ?? createRequire(import.meta.url)('electron'), args, port)
+  const discord = await app.page(`localhost:${site.address().port}`), voidsync = await app.page(HOME), button = await app.page('button.html'), rift = await app.page('rift.html'), drop = await app.page('drop.html')
+  return { app, discord, voidsync, button, rift, drop, end: async () => { await app.stop(); server.kill(); site.close() } }
+}
+const pressed = b => b.run(() => document.querySelector('button').getAttribute('aria-pressed') === 'true')
+const seen = p => p.run(() => document.visibilityState === 'visible')
+
+test('Discord and VoidSync in one window', { timeout: 300_000 }, async () => {
+  const slowly = Number(process.env.SLOWLY) || 1, { app, discord, voidsync, button, rift, drop, end } = await setUp({ slowly })
+  try {
+    await button.see('button')
+    // The button found its room in the server list.
+    await until('room for the button', () => button.run(() => !document.body.style.getPropertyValue('--list') && document.body.style.getPropertyValue('--size') === '40px' && innerHeight < 80))
+    await pause(700); shot('1-discord')
+    assert.equal(await seen(voidsync), false)
+    assert.deepEqual(await discord.run(() => window.scripts), [], 'nothing of the program in Discord')
+    const before = await discord.run(() => [innerWidth, innerHeight, location.href].join())
+
+    // A call begins.
+    await discord.run(() => window.call())
+    const packets = () => discord.run(() => window.packets()), some = await until('the call', async () => await packets() > 20 && packets())
+
+    // The rift.
+    await button.click('button')
+    if (slowly > 5) for (const t of [.06, .16, .26, .36, .44, .52, .62, .75, .9]) { await until(`${t}`, () => rift.run(t => globalThis.at >= t, t)); shot(`2-rift-${String(t * 100).padStart(2, 0)}`) }
+    await until('VoidSync', async () => await pressed(button) && seen(voidsync))
+    await voidsync.see('[name=username]')
+    await voidsync.run(() => localStorage.setItem('voidsync-welcome', 'done'))
+    await voidsync.fill('[name=username]', 'smoke'); await voidsync.fill('[name=password]', 'correct horse'); await voidsync.click('.auth-card .primary')
+    await voidsync.see('.empty')
+    await voidsync.api('PATCH', '/board', { upsert: [{ id: 'art', type: 'danbooru', x: 0, y: 0, w: 620, h: 430, z: 1, config: { mode: 'tags', tags: ['virtual_youtuber'], hide: [], size: 's' } }, { id: 'chat', type: 'chat', x: 640, y: 0, w: 380, h: 430, z: 2, config: {} }], remove: [] })
+    await voidsync.run(() => { location.reload() }); await voidsync.see('.block-danbooru [draggable=true]')
+    await pause(2500); shot('3-both')
+    assert.equal(await discord.run(() => [innerWidth, innerHeight, location.href].join()), before, 'Discord is as it was')
+    await voidsync.run(() => navigator.setAppBadge(4))
+    await until('the count', () => button.run(() => document.querySelector('b').textContent === '4' && !document.querySelector('b').hidden))
+    const later = await packets(); assert.ok(later > some, `the call goes on: ${some} ${later}`)
+
+    // Away again, and there and back a few times.
+    await button.click('button')
+    if (slowly > 5) for (const t of [.2, .4, .55, .7, .85]) { await until(`${t}`, () => rift.run(t => globalThis.at >= t && globalThis.at < 1, t)); shot(`4-closing-${Math.round(t * 100)}`) }
+    await until('only Discord', async () => !await pressed(button) && !await seen(voidsync)); await pause(300); shot('5-discord-again')
+    assert.equal(await discord.run(() => [innerWidth, innerHeight, location.href].join()), before)
+    for (const on of [true, false, true]) { await button.click('button'); await until(`${on}`, async () => await pressed(button) === on && await seen(voidsync) === on); await pause(150 * slowly) }
+    const frames = await rift.run(() => window.times ?? null); if (frames) console.log('FRAMES', JSON.stringify(frames.map(f => ({ n: f.length, ms: Math.round(f.reduce((a, b) => a + b, 0)), slowest: Math.round(Math.max(...f)) }))))
+
+    // An artwork is let go of over Discord, the way the page of the drop zone hears of it.
+    await until('both', () => seen(voidsync)); await pause(800)
+    const let_go = (type, what, x, y) => drop.run((type, what, x, y) => { const d = new DataTransfer(); d.setData(type, JSON.stringify(what)); dispatchEvent(new DragEvent('drop', { dataTransfer: d, clientX: x, clientY: y })) }, type, what, x, y)
+    await let_go('application/x-voidsync-art', { title: 'x', full: `${HOME}/api/nothing`, thumb: 'file:///c:/secret.png' }, 500, 100)
+    await pause(500)
+    assert.deepEqual(await discord.run(() => window.got), [], 'what isn’t a picture stays out')
+    await pause(2600)
+    const own = await voidsync.run(async () => {
+      const c = Object.assign(document.createElement('canvas'), { width: 300, height: 200 }), g = c.getContext('2d'); g.fillStyle = '#f0a'; g.fillRect(0, 0, 300, 200); g.fillStyle = '#fff'; g.fillRect(100, 60, 100, 80)
+      const b = await new Promise(d => c.toBlob(d, 'image/png')), r = await fetch('/api/me/backgrounds', { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: b })
+      return r.ok ? `/api/files/${(await r.json()).id}` : `${r.status} ${await r.text()}`
+    })
+    assert.match(own, /^\/api\/files\//)
+    await let_go('application/x-voidsync-picture', { title: 'Stars: over/the sea', src: own }, 500, 100)
+    const [got] = await until('the picture in Discord', async () => { const g = await discord.run(() => window.got); return g.length && g })
+    assert.match(got.name, /^Stars over the sea\.\w+$/); assert.match(got.type, /^image\//); assert.ok(got.trusted && got.size > 100, JSON.stringify(got))
+    await pause(400); shot('6-artwork-in-discord')
+
+    // Links leave for the browser, and neither page can be led elsewhere.
+    const where = await discord.run(() => location.href)
+    if (!windows) { assert.equal(await discord.run(() => window.open('https://example.org/') === null), true); await discord.run(() => { location.href = 'https://example.org/' }); await pause(500); assert.equal(await discord.run(() => location.href), where) }
+
+    // With a real mouse, both ways.
+    if (windows) {
+      const mouse = (hold, ...n) => execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(here, 'test', 'drag.ps1'), ...n.map(v => String(Math.round(v)))], { env: { ...process.env, HOLD: hold && shots ? join(shots, `${hold}.png`) : '' }, stdio: 'inherit' })
+      await discord.run(() => { window.got = []; addEventListener('mousemove', e => { window.off = [e.screenX - e.clientX, e.screenY - e.clientY] }) })
+      const size = await discord.run(() => [innerWidth, innerHeight])
+      mouse('', size[0] / 2, size[1] - 20); mouse('', size[0] / 2 + 9, size[1] - 25)
+      const [ox, oy] = await until('the mouse', () => discord.run(() => window.off)), art = await voidsync.run(src => {
+        // One of the page's artworks, with a picture that's there.
+        const a = Object.assign(document.createElement('div'), { draggable: true, id: 'mine', textContent: 'drag me' })
+        a.style.cssText = 'position:fixed;left:300px;top:120px;width:120px;height:80px;background:#f0a;z-index:99999'
+        a.addEventListener('dragstart', e => { e.dataTransfer.setData('application/x-voidsync-picture', JSON.stringify({ title: 'By hand', src })) })
+        document.getElementById('root').append(a); return true
+      }, own)
+      assert.ok(art)
+      const list = 72
+      mouse('7-dragging-to-discord', ox + list + 360, oy + 160, ox + size[0] * .6, oy + size[1] - 60)
+      const [hand] = await until('the picture by hand', async () => { const g = await discord.run(() => window.got); return g.length && g }, 20_000)
+      assert.match(hand.name, /^By hand/); await pause(400); shot('8-dropped-in-discord')
+      await voidsync.run(() => { document.getElementById('mine').remove() })
+      const pic = await discord.run(() => { const r = document.querySelector('#pic img').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }), had = await voidsync.api('GET', '/board')
+      mouse('9-dragging-to-voidsync', ox + pic[0], oy + pic[1], ox + size[0] - 160, oy + 200)
+      const added = await until('the picture on the board', async () => { const now = await voidsync.api('GET', '/board'); return now.find(b => !had.some(h => h.id === b.id)) }, 20_000)
+      console.log('ADDED', JSON.stringify(added).slice(0, 500)); await pause(1500); shot('10-dropped-in-voidsync')
+      assert.match(JSON.stringify(added), /\/api\/files\//, 'VoidSync has a copy, not an address that runs out')
+    }
+
+    // Calm: no effect.
+    await until('both', () => seen(voidsync)); const n = await rift.run(() => window.times.length)
+    await voidsync.run(() => { document.documentElement.dataset.calm = '' }); await pause(200)
+    for (const on of [false, true]) { await button.click('button'); await until(`${on}`, async () => await pressed(button) === on && await seen(voidsync) === on) }
+    assert.equal(await rift.run(() => window.times.length), n)
+
+    // Discord changed, and the CSS doesn't fit anymore: the button stands beside a Discord that works as always.
+    assert.ok((await packets()) > later)
+    await button.click('button')
+    await discord.run(() => { document.cookie = 'changed=1'; location.reload() })
+    await until('the button beside it', async () => await button.run(() => innerHeight > 300) && (await discord.run(() => innerWidth)) < Number(before.split(',')[0]), 25_000)
+    await pause(500); shot('11-changed'); await button.click('button'); await until('VoidSync', () => seen(voidsync)); await pause(400); shot('12-changed-both')
+  } catch (e) { shot('failed'); console.error(app.said().slice(-4000)); throw e } finally { await end() }
+})

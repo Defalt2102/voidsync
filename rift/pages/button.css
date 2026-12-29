@@ -1,0 +1,17 @@
+/* Behaves like the servers in Discord's list: a mark on the left, a number at the corner. */
+* { box-sizing: border-box; margin: 0 }
+body { height: 100vh; overflow: hidden; user-select: none; background: var(--list, transparent) }
+button { position: absolute; left: 50%; top: 50%; width: var(--size, 40px); height: var(--size, 40px); translate: -50% -50%; border: 0; border-radius: 30%; background: var(--icon, transparent); cursor: pointer; transition: box-shadow .2s }
+button::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #fff; opacity: 0; transition: opacity .15s }
+button:hover::before { opacity: .12 }
+button:active::before { opacity: .04 }
+button[aria-pressed=true] { box-shadow: 0 0 14px 1px #8b5cf6b0 }
+/* Beside Discord it stands on top, where a server list begins. */
+body.beside button { top: 34px }
+button:focus-visible { outline: 2px solid #c4b5fd; outline-offset: 2px }
+i { position: absolute; left: -4px; top: 50%; width: 8px; height: 8px; border-radius: 0 4px 4px 0; background: #fff; translate: 0 -50%; scale: 0; transition: height .18s, scale .18s }
+body.unread i { scale: 1 }
+body:has(button:hover) i { scale: 1; height: 20px }
+body:has(button[aria-pressed=true]) i { scale: 1; height: 40px }
+button b { position: absolute; right: -5px; bottom: -5px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #da373c; color: #fff; font: 700 11px/16px "gg sans", "Segoe UI", system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 3px var(--around, #1e1f22) }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }

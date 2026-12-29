@@ -1,0 +1,27 @@
+/**
+ * What this does to Discord's page: a few lines of CSS that make room for one more icon in the server list, and nothing else.
+ * Nothing runs in the page. Whether the CSS still fits is seen from outside: the icon has a colour of its own, and either it's
+ * on the screen or not. If not, the button stands beside Discord, which then works as if none of this was here.
+ */
+export const COLOUR = [101, 58, 226]
+const PLANET = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" stroke="#fff"><g transform="rotate(-14 20 20)"><path d="M6.5 20.4A13.5 3.6 0 0 1 11.6 17.6M28.4 17.6A13.5 3.6 0 0 1 33.500 20.4" stroke-width="2"/><circle cx="20" cy="20" r="7.600" stroke-width="2.200"/><path d="M6.500 20.400A13.500 3.600 0 0 0 33.500 20.400" stroke-width="2.600" stroke-linecap="round"/></g></svg>')
+export const ICON = `rgb(${COLOUR}) url("data:image/svg+xml,${PLANET}") center / 100% 100% no-repeat`
+const SIZE = 'var(--guildbar-avatar-size, 40px)'
+export const CSS = `
+[data-list-id="guildsnav"] { box-sizing: border-box !important; padding-top: calc(${SIZE} + 12px) !important; position: relative }
+[data-list-id="guildsnav"]::before { content: ''; position: absolute; top: 4px; left: calc(50% - ${SIZE} / 2); width: ${SIZE}; height: ${SIZE}; border-radius: 12px; background: ${ICON}; pointer-events: none }
+`
+/** Where the icon is in a picture of the corner with the server list, in units of the page, or nothing. `shot` is an Electron picture. */
+export function findIcon(pixels, width, height, scale) {
+  let left = width, right = -1, top = height, bottom = -1, n = 0
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const i = (y * width + x) * 4
+    if (Math.abs(pixels[i + 2] - COLOUR[0]) > 4 || Math.abs(pixels[i + 1] - COLOUR[1]) > 4 || Math.abs(pixels[i] - COLOUR[2]) > 4) continue
+    n++; if (x < left) left = x; if (x > right) right = x; if (y < top) top = y; if (y > bottom) bottom = y
+  }
+  const w = (right - left + 1) / scale, h = (bottom - top + 1) / scale
+  // A square of a sensible size that's mostly filled. Behind a window of Discord's it's darker, and doesn't count.
+  if (w < 20 || w > 90 || Math.abs(w - h) > 2 || n < (right - left) * (bottom - top) * .5) return null
+  const around = (Math.round((top + bottom) / 2) * width + Math.max(0, left - Math.round(4 * scale))) * 4
+  return { x: left / scale, y: top / scale, size: w, list: `rgb(${[pixels[around + 2], pixels[around + 1], pixels[around]]})` }
+}

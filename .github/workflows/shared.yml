@@ -1,3 +1,5 @@
+# Builds "VoidSync Rift", installs it on a real Windows and uses it. The installer is only kept with the run: nothing is released.
+# Lives on the branch "shared" only.
 name: VoidSync Rift
 on:
   push:
@@ -6,6 +8,7 @@ permissions:
   contents: read
 concurrency: { group: shared, cancel-in-progress: true }
 jobs:
+  # What Discord's web version can do in Electron, without an account.
   probe:
     runs-on: windows-latest
     timeout-minutes: 10
@@ -16,3 +19,47 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci && node node_modules/electron/install.js && (PROBE=probe.txt timeout 100 node_modules/electron/dist/electron.exe ../rift/test/probe.mjs || true); cat probe.txt
         working-directory: desktop
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    env:
+      SHOTS: ${{ github.workspace }}/shots
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+            rift/package-lock.json
+      - run: npm ci && npx vite build
+      - run: npm ci --ignore-scripts
+        working-directory: desktop
+      - run: npm ci && npm run dist
+        working-directory: rift
+      - uses: actions/upload-artifact@v4
+        with: { name: VoidSync-Rift-Setup, path: rift/out/VoidSync-Rift-Setup-*.exe }
+      - name: Install it and use it
+        working-directory: rift
+        run: |
+          setup=$(ls "$PWD"/out/VoidSync-Rift-Setup-*.exe)
+          powershell -Command "Start-Process -Wait -FilePath '$(cygpath -w "$setup")' -ArgumentList '/S'"
+          sleep 3; taskkill //F //IM "VoidSync Rift.exe" || true
+          exe="$(cygpath -u "$LOCALAPPDATA")/Programs/voidsync-rift/VoidSync Rift.exe"; ls -la "$exe"
+          export RIFT_EXE=$(cygpath -w "$exe")
+          node --test test/parts.test.js
+          node --test test/real.test.js; real=$?
+          SHOTS= node --test test/rift.test.js; quick=$?
+          SLOWLY=14 node --test test/rift.test.js; slow=$?
+          exit $((real + quick + slow))
+        shell: bash --noprofile --norc {0}
+      # Printed as text, for looking at a build from afar.
+      - name: What it looks like
+        if: always() && contains(github.event.head_commit.message, '[look]')
+        run: for f in shots/*.png; do echo "PICTURE $(basename "$f")"; base64 -w 2000 "$f" | sed 's/^/PIC:/'; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures, path: shots, if-no-files-found: ignore }

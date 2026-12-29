@@ -14,7 +14,7 @@ const originOf = url => { try { return new URL(url).origin } catch { return '' }
 export const isHome = url => !!config().home && originOf(url) === config().home
 
 /** Set by main.js, for every new main window. */
-export const on = { opened: () => {}, /** It ended without being asked, as a page can do that to itself. */ gone: () => {} }
+export const on = { opened: () => {}, /** It ended without being asked, as a page can do that to itself. */ gone: () => {}, /** A link from VoidSync to another site. */ link: (url, features) => outside(popup(url, features)) }
 const widgets = new Map()
 let main = null, mini = null, settings = null, leaving = false, dark = '#0c0716'
 export const quitting = () => { leaving = true }
@@ -32,12 +32,12 @@ const base = () => ({
 const withPage = small => ({ ...base().webPreferences, preload: join(here, 'built', 'preload.cjs'), nodeIntegrationInSubFrames: true, additionalArguments: [`--voidsync-home=${config().home}`, `--voidsync-mini=${small ? 'yes' : 'no'}`] })
 
 /** Where a window was, if that place is still on a screen. */
-function place(name, w, h) {
+export function place(name, w, h) {
   const b = config().windows[name]
   const on = b && screen.getAllDisplays().some(({ workArea: a }) => b.x + b.width > a.x + 80 && b.x < a.x + a.width - 80 && b.y >= a.y - 10 && b.y < a.y + a.height - 60)
   return on ? { x: b.x, y: b.y, width: b.width, height: b.height } : { width: w, height: h }
 }
-function remember(name, win) {
+export function remember(name, win) {
   let t
   const keep = () => { clearTimeout(t); t = setTimeout(() => { if (!win.isDestroyed()) change({ windows: { ...config().windows, [name]: { ...win.getNormalBounds(), max: win.isMaximized() } } }) }, 400) }
   for (const e of ['resize', 'move', 'maximize', 'unmaximize']) win.on(e, keep)
@@ -80,7 +80,7 @@ function watch(win) {
     const from = c.getURL(), to = originOf(url)
     if (/^https:\/\/(discord\.com|accounts\.spotify\.com)$/.test(to) || (!isHome(from) && !isOwn(from) && to.startsWith('https:'))) return
     e.preventDefault()
-    if (/^https?:/.test(url)) popup(url)
+    if (/^https?:/.test(url)) on.link(url)
   }
   c.on('will-navigate', e => guard(e, e.url))
   // The page says which colour its bars should have, and so whether it's dark.
@@ -111,6 +111,8 @@ export function openMain({ hidden = false, path = '/' } = {}) {
   load(main, path)
   return main
 }
+/** For a program that shows VoidSync in a part of its own window, see ../../rift: `w` is that window with VoidSync's `webContents`. */
+export function adopt(w) { main = w; watch(w); load(w) }
 /** Windows filled by the page, such as the chat of a watchroom. They go when it does. */
 const filled = new Set()
 export const busy = () => [...filled].some(w => !w.isDestroyed()) || pages().some(w => w.isVisible())
@@ -310,7 +312,7 @@ export function rules(send) {
       // The chat of a watchroom in a window of its own. The page fills it.
       if (url === '' || url === 'about:blank') return { action: 'allow', overrideBrowserWindowOptions: { ...plain, backgroundColor: dark, alwaysOnTop: isOurs(c.id) } }
       if (!/^https?:/.test(url)) { if (/^(mailto|ms-settings):/.test(url)) void shell.openExternal(url); return { action: 'deny' } }
-      if (isOurs(c.id)) { const one = blockIn(url); if (one) openWidget(one, features); else if (isHome(url)) front(); else outside(popup(url, features)); return { action: 'deny' } }
+      if (isOurs(c.id)) { const one = blockIn(url); if (one) openWidget(one, features); else if (isHome(url)) front(); else on.link(url, features); return { action: 'deny' } }
       // Sites that open a window to sign in need to hear back from it.
       return { action: 'allow', overrideBrowserWindowOptions: plain }
     })

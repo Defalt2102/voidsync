@@ -1,0 +1,12 @@
+/** For the program's own pages in the window: the button, the rift, the edge and the place to drop pictures. */
+const { contextBridge, ipcRenderer } = require('electron')
+contextBridge.exposeInMainWorld('program', {
+  toggle: () => ipcRenderer.send('toggle'),
+  onButton: f => ipcRenderer.on('button', (_e, s) => f(s)),
+  rift: (what, took) => ipcRenderer.send('rift', what, took),
+  onRift: f => ipcRenderer.on('rift', (_e, o) => f(o)),
+  onRiftOver: f => ipcRenderer.on('rift-over', () => f()),
+  edge: done => ipcRenderer.send('edge', done),
+  drop: what => ipcRenderer.send('drop', what),
+  onDrop: f => ipcRenderer.on('drop', (_e, s) => f(s)),
+})

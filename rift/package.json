@@ -1,0 +1,28 @@
+{
+  "name": "voidsync-rift",
+  "productName": "VoidSync Rift",
+  "version": "0.1.0",
+  "description": "Discord and VoidSync in one window",
+  "author": "VoidSync",
+  "private": true,
+  "type": "module",
+  "main": "src/main.js",
+  "scripts": {
+    "prepare-app": "node scripts/prepare.js",
+    "start": "npm run prepare-app && electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "npm run prepare-app && electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" },
+  "build": {
+    "appId": "voidsync.rift",
+    "publish": null,
+    "artifactName": "VoidSync-Rift-Setup-${version}.${ext}",
+    "directories": { "output": "out", "buildResources": "built/desktop/art" },
+    "files": ["src/**", "pages/**", "built/**", "package.json"],
+    "electronLanguages": ["en-US", "en-GB", "de"],
+    "win": { "target": ["nsis"], "icon": "built/desktop/art/icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "differentialPackage": false, "include": "installer.nsh" },
+    "electronFuses": { "runAsNode": false, "enableCookieEncryption": true, "enableNodeOptionsEnvironmentVariable": false, "enableNodeCliInspectArguments": false, "enableEmbeddedAsarIntegrityValidation": true, "onlyLoadAppFromAsar": true }
+  }
+}

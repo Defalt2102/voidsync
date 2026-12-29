@@ -1,0 +1,309 @@
+/**
+ * Discord's web version and VoidSync in one window. They're two pages that know nothing of each other: each has its own
+ * sign-ins, and Discord's has no way into this program. Most of what VoidSync needs comes from the Windows program in
+ * `desktop/`, which scripts/prepare.js copies to `built/desktop`.
+ */
+import { app, BaseWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, screen, session, shell, systemPreferences, Tray, WebContentsView } from 'electron'
+import { rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { dress, openSites } from '../built/desktop/src/sites.js'
+import { companion } from '../built/desktop/src/companion.js'
+import { change, config } from '../built/desktop/src/config.js'
+import { findServer } from '../built/desktop/src/find.js'
+import { fetchWith } from '../built/desktop/src/net.js'
+import * as win from '../built/desktop/src/windows.js'
+import { dropOn, fromDiscord, toFile } from './carry.js'
+import { CSS, findIcon, ICON } from './discord.js'
+import { layout, LIST, SPLIT } from './layout.js'
+
+const here = join(import.meta.dirname, '..'), shared = join(here, 'built', 'desktop'), KEY = 'Ctrl+Alt+P'
+app.setName('VoidSync Rift')
+app.setAppUserModelId('voidsync.rift')
+const given = name => app.commandLine.getSwitchValue(name)
+if (given('user-data-dir')) app.setPath('userData', given('user-data-dir'))
+// Sites that see an unknown browser turn it away. This is the Chrome that Electron is made of.
+app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|VoidSync\w*|voidsync[\w-]*|Rift)\/\S+/gi, '')
+if (/^http:\/\/(?!localhost|127\.)/.test(config().home)) app.commandLine.appendSwitch('unsafely-treat-insecure-origin-as-secure', config().home)
+/** Tests put a page of their own here, on this computer only. */
+const trial = /^http:\/\/localhost:\d+$/.test(given('discord')) ? given('discord') : '', DISCORD = trial || 'https://discord.com'
+const SLOW = trial ? Number(given('slowly')) || 1 : 1, OPENING = 560 * SLOW, CLOSING = 380 * SLOW
+
+if (!app.requestSingleInstanceLock()) app.quit()
+else void app.whenReady().then(start)
+app.on('second-instance', () => (config().home ? front() : win.openSetup()))
+app.on('before-quit', () => { leaving = true; win.quitting() })
+app.on('window-all-closed', () => { if (!config().home) app.quit() })
+
+let w = null, discord = null, voidsync = null, button = null, edge = null, drop = null, rift = null, tray = null, helper = null, leaving = false
+let open = false, moving = null, wish = null, strip = true, icon = null, seen = false, since = 0, unread = 0, calm = false, carrying = false
+const alive = v => v && !v.webContents.isDestroyed()
+
+function start() {
+  Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'VoidSync Rift', submenu: [
+    { role: 'zoomIn', accelerator: 'CmdOrCtrl+Plus' }, { role: 'zoomIn', accelerator: 'CmdOrCtrl+=' }, { role: 'zoomOut' }, { role: 'resetZoom' },
+    { label: 'Load again', accelerator: 'F5', click: () => focused()?.reload() }, { label: 'Full screen', accelerator: 'F11', click: () => w?.setFullScreen(!w.isFullScreen()) },
+    { label: 'Show VoidSync', accelerator: KEY, click: () => void toggle() },
+  ] }]))
+  const s = session.defaultSession
+  openSites(s, () => config().home, win.isOurs)
+  permissions(s, url => win.isHome(url), 'loopback')
+  helper = companion({
+    dir: join(shared, 'built'), session: s, fetch: fetchWith(s, dress), find: id => win.homes().find(x => x.webContents.id === id)?.webContents,
+    pages: { list: () => win.homes().filter(x => win.isHome(x.webContents.getURL())).map(x => ({ id: x.webContents.id, url: x.webContents.getURL(), main: x === win.mainWindow() })), send: (id, m) => win.homes().find(x => x.webContents.id === id)?.webContents.send('companion', m), front: () => void show(), go: to => void go(to) },
+    page: async (f, ...a) => voidsync.webContents.executeJavaScript(`(${f})(...${JSON.stringify(a)})`),
+  })
+  win.rules((p, c) => (c === discord?.webContents ? [] : helper.menu(p, c)))
+  // VoidSync opens links in windows of its own. Here they belong in the browser, except for signing in to what blocks show.
+  win.on.link = (url, features) => { if (/^https:\/\/(x\.com\/i\/flow\/|accounts\.pixiv\.net\/|www\.pixiv\.net\/)/.test(url)) win.popup(url, features); else void shell.openExternal(url) }
+  messages()
+  // Pictures of the last time.
+  rmSync(sent, { recursive: true, force: true })
+  helper.start()
+  tray = new Tray(nativeImage.createFromPath(win.art('tray.png')))
+  tray.on('click', front); tray.setToolTip('VoidSync Rift')
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Open', click: front }, { label: 'Show or hide VoidSync', accelerator: KEY, registerAccelerator: false, click: () => { front(); void toggle() } },
+    { label: 'Change VoidSync’s address', click: win.openSetup }, { type: 'separator' }, { label: 'Quit', click: () => app.quit() },
+  ]))
+  globalShortcut.register(KEY, () => { if (!w) return; if (w.isFocused()) void toggle(); else { front(); void show() } })
+  if (config().home) openWindow(); else win.openSetup()
+}
+const focused = () => [voidsync, discord].find(v => alive(v) && v.webContents.isFocused())?.webContents ?? discord?.webContents
+
+/* ---------- What pages may do ---------- */
+
+const wants = new Map()
+async function sources() {
+  const all = await desktopCapturer.getSources({ types: ['window', 'screen'], thumbnailSize: { width: 400, height: 225 }, fetchWindowIcons: true })
+  return all.filter(x => x.id.startsWith('screen:') || (x.name && !x.thumbnail.isEmpty())).map(x => ({ id: x.id, name: x.name, kind: x.id.split(':')[0], picture: x.thumbnail.toDataURL(), icon: x.appIcon && !x.appIcon.isEmpty() ? x.appIcon.resize({ width: 32 }).toDataURL() : '' }))
+}
+/** `ours` says which pages of a session may use the microphone and so on. Everything else, such as players in them, may only fill the screen. */
+function permissions(s, ours, sound) {
+  const OURS = new Set(['notifications', 'media', 'display-capture', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen', 'pointerLock', 'background-sync', 'speaker-selection', 'persistent-storage', 'window-management']), ANY = new Set(['fullscreen', 'clipboard-sanitized-write', 'mediaKeySystem', 'pointerLock', 'storage-access', 'top-level-storage-access'])
+  const may = (what, url) => ANY.has(what) || (OURS.has(what) && ours(url ?? ''))
+  s.setPermissionRequestHandler((_c, what, answer, d) => answer(may(what, d.requestingUrl)))
+  s.setPermissionCheckHandler((_c, what, origin) => may(what, origin))
+  s.setDisplayMediaRequestHandler((req, answer) => void (async () => {
+    if (!req.frame || !ours(req.frame.url)) return answer(null)
+    const c = [voidsync, discord].find(v => alive(v) && v.webContents.mainFrame === req.frame.top)?.webContents
+    // The radio only wants the sound. Of a picture nobody sees, any screen will do.
+    if (c && wants.get(c.id) === 'sound') { const [video] = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }); return answer({ video, audio: sound }) }
+    const it = await win.pickScreen(null, sources, req.audioRequested && process.platform === 'win32')
+    answer(it ? { video: { id: it.id, name: it.name }, ...(it.sound && { audio: sound }) } : null)
+  })().catch(() => { try { answer(null) } catch { /* it was answered */ } }))
+}
+
+/* ---------- The window ---------- */
+
+const originOf = url => URL.parse(url)?.origin ?? ''
+const safe = { sandbox: true, contextIsolation: true, nodeIntegration: false }
+const own = name => {
+  const v = new WebContentsView({ webPreferences: { ...safe, preload: join(here, 'src', 'own.cjs'), backgroundThrottling: false } })
+  v.setBackgroundColor('#00000000'); v.webContents.on('will-navigate', e => e.preventDefault())
+  void v.webContents.loadFile(join(here, 'pages', `${name}.html`))
+  return v
+}
+function openWindow() {
+  if (w) return
+  w = new BaseWindow({ ...win.place('rift', 1440, 900), minWidth: 640, minHeight: 480, title: 'VoidSync Rift', icon: win.art('icon.png'), backgroundColor: '#1e1f22', show: false, autoHideMenuBar: true })
+  w.setMenuBarVisibility(false)
+  win.remember('rift', w)
+  makeDiscord()
+  voidsync = new WebContentsView({ webPreferences: { ...safe, spellcheck: true, autoplayPolicy: 'no-user-gesture-required', v8CacheOptions: 'bypassHeatCheck', nodeIntegrationInSubFrames: true, preload: join(shared, 'built', 'rift.cjs'), additionalArguments: [`--voidsync-home=${config().home}`, '--voidsync-mini=no'] } })
+  voidsync.setBackgroundColor('#0c0716')
+  ;[button, edge, drop, rift] = ['button', 'edge', 'drop', 'rift'].map(own)
+  for (const v of [discord, voidsync, edge, drop, button, rift]) w.contentView.addChildView(v)
+  for (const v of [voidsync, edge, drop, rift]) v.setVisible(false)
+  button.webContents.on('did-finish-load', tell)
+  // The window with VoidSync's page in it, as the shared part knows it.
+  win.adopt(new Proxy(w, {
+    get: (t, k) => { if (k === 'webContents') return voidsync.webContents; if (k === 'loadURL' || k === 'loadFile') return (...a) => voidsync.webContents[k](...a); if (k === 'setBackgroundColor') return c => voidsync.setBackgroundColor(c); if (k === 'isFocused') return () => t.isFocused() && open; const x = t[k]; return typeof x === 'function' ? x.bind(t) : x },
+  }))
+  w.on('resize', arrange)
+  w.on('close', e => { if (leaving) return; e.preventDefault(); w.hide(); hint() })
+  w.on('closed', () => { w = null; for (const v of [discord, voidsync, button, edge, drop, rift]) if (alive(v)) v.webContents.close() })
+  arrange()
+  if (config().windows.rift?.max ?? true) w.maximize()
+  w.show(); arrange()
+  win.openWidgets()
+  clearInterval(openWindow.timer); openWindow.timer = setInterval(() => void lookForIcon(), 400)
+}
+function hint() {
+  if (config().told) return
+  change({ told: true })
+  new Notification({ title: 'VoidSync Rift is still running', body: 'It’s next to the clock, so calls and messages go on. Right-click it there to quit.', silent: true }).show()
+}
+function front() { if (!config().home) return win.openSetup(); if (!w) return openWindow(); if (w.isMinimized()) w.restore(); w.show(); w.focus() }
+const show = async () => { front(); if (!open) await toggle(true) }
+async function go(to) { await show(); voidsync.webContents.send('go', to) }
+
+const list = () => (icon ? Math.round(icon.x * 2 + icon.size) : LIST)
+let places = null
+function arrange() {
+  if (!w) return
+  const { width, height } = w.getContentBounds(), p = places = layout(width, height, { split: config().split ?? SPLIT, strip, list: icon ? list() : places?.list ?? LIST })
+  p.list = icon ? list() : places.list ?? LIST
+  for (const [v, b] of [[discord, p.discord], [voidsync, p.voidsync], [edge, p.edge], [drop, p.drop], [rift, { x: 0, y: 0, width, height }]]) if (alive(v)) v.setBounds(b)
+  const size = strip || !icon ? 40 : icon.size, room = size + 10
+  button.setBounds(strip ? { x: 0, y: 0, width: LIST, height } : { x: 0, y: Math.round((icon?.y ?? 4) - 5), width: list(), height: Math.round(room) })
+}
+function tell() {
+  if (!alive(button)) return
+  button.setVisible(strip || !!icon)
+  button.webContents.send('button', { open, unread, size: strip ? 40 : icon?.size ?? 40, around: icon?.list, ...(strip && { icon: ICON, list: '#1e1f22' }) })
+}
+
+/* ---------- Discord ---------- */
+
+function makeDiscord() {
+  const s = session.fromPartition('persist:discord'), isDiscord = url => originOf(url) === DISCORD
+  // Everything the PC plays except this program, so people in a call don't hear themselves.
+  permissions(s, isDiscord, 'loopbackWithoutChrome')
+  discord = new WebContentsView({ webPreferences: { ...safe, session: s, spellcheck: true, backgroundThrottling: false } })
+  const c = discord.webContents, out = url => { if (/^https?:/.test(url)) void shell.openExternal(url) }
+  c.setWindowOpenHandler(({ url }) => {
+    // A call in a window of its own is a page Discord fills itself.
+    if (url === '' || url === 'about:blank' || (isDiscord(url) && /^\/popout/.test(new URL(url).pathname))) return { action: 'allow', overrideBrowserWindowOptions: { icon: win.art('icon.png'), autoHideMenuBar: true, webPreferences: { ...safe, session: s } } }
+    out(url); return { action: 'deny' }
+  })
+  c.on('will-navigate', e => { if (!isDiscord(e.url)) { e.preventDefault(); out(e.url) } })
+  c.on('dom-ready', () => { if (isDiscord(c.getURL())) void c.insertCSS(CSS) })
+  c.on('did-navigate', () => { seen = false; since = Date.now() })
+  c.on('did-navigate-in-page', (_e, url, main) => { if (main && !inside(url)) { seen = false; since = 0 } })
+  c.on('did-fail-load', (_e, code, _why, _url, main) => { if (main && code !== -3) setTimeout(() => { if (alive(discord)) void c.loadURL(`${DISCORD}/app`).catch(() => {}) }, 4000) })
+  c.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') setTimeout(() => { if (alive(discord)) c.reload() }, 800) })
+  c.on('activate', front)
+  void c.loadURL(`${DISCORD}/app`).catch(() => {})
+}
+const inside = url => /^\/(app|channels)\b/.test(URL.parse(url)?.pathname ?? '')
+/** Looks at the corner of Discord with the server list, whether there's room for the button. */
+let looking = false
+async function lookForIcon() {
+  if (looking || moving || !w?.isVisible() || w.isMinimized() || !alive(discord)) return
+  looking = true
+  try {
+    const shot = await discord.webContents.capturePage({ x: 0, y: 0, width: 120, height: 180 }), { width, height } = shot.getSize(1)
+    const pixels = shot.toBitmap(), scale = Math.sqrt(pixels.length / 4 / width / height), wide = Math.round(width * scale), found = pixels.length ? findIcon(pixels, wide, pixels.length / 4 / wide, wide / 120) : null
+    // Signing in, or Discord changed: the button stands beside it. Behind a window of Discord's it just waits.
+    if (found) seen = true
+    const beside = !found && !seen && (strip || !inside(discord.webContents.getURL()) || Date.now() - since > 12_000)
+    if (moving || (beside === strip && JSON.stringify(found) === JSON.stringify(icon))) return
+    strip = beside; icon = found; arrange(); tell()
+  } catch { /* it's just loading */ } finally { looking = false }
+}
+
+/* ---------- The rift ---------- */
+
+let answer = null
+const says = (what, ms) => new Promise(done => { const t = setTimeout(() => done('late'), ms); answer = (now, took) => { if (now === what || now === 'failed') { clearTimeout(t); if (took) times.push(took); done(now) } } })
+export const times = []
+const still = () => calm || systemPreferences.getAnimationSettings().prefersReducedMotion || !systemPreferences.getAnimationSettings().shouldRenderRichAnimation && !trial
+/** Opens or closes VoidSync. Pressed again on the way, it turns around once it's there. */
+async function toggle(to = !(wish ?? open)) {
+  wish = to
+  if (moving) return moving
+  moving = (async () => { while (w && wish !== open) await turn(wish); wish = null })()
+  try { await moving } finally { moving = null }
+}
+async function turn(to) {
+  const set = () => { open = to; voidsync.setVisible(to); edge.setVisible(to); if (!to) carry(false); (to ? voidsync : discord).webContents.focus(); tell() }
+  if (!w.isVisible() || w.isMinimized() || still()) return set()
+  try {
+    // Discord as it is right now, also where VoidSync covers it.
+    const { voidsync: v, discord: d } = places, shot = await discord.webContents.capturePage({ x: v.x - d.x, y: v.y - d.y, width: v.width, height: v.height }), picture = shot.toBitmap(), k = Math.sqrt(picture.length / 4 / v.width / v.height), width = Math.round(v.width * k)
+    if (!picture.length) return set()
+    const b = button.getBounds(), from = strip ? { x: LIST / 2, y: 34 } : { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+    rift.setVisible(true)
+    const ready = says('ready', 900)
+    rift.webContents.send('rift', { box: v, from, picture, width, height: Math.floor(picture.length / 4 / width), ms: to ? OPENING : CLOSING, backwards: !to })
+    const how = await ready
+    if (how !== 'ready') { console.error('Rift:', how); return set() }
+    const done = says('done', (to ? OPENING : CLOSING) * 2 + 1500)
+    if (to) { voidsync.setVisible(true); open = true; tell() } else { edge.setVisible(false); open = false; tell() }
+    await done
+    set()
+    // The page behind needs a moment until it's gone.
+    if (!to) await new Promise(r => setTimeout(r, 50))
+  } catch (e) { console.error('Rift:', e.message); set() } finally { if (alive(rift)) { rift.setVisible(false); rift.webContents.send('rift-over') } }
+}
+
+/* ---------- Pictures from one to the other ---------- */
+
+const get = (url, o) => fetchWith(session.defaultSession, dress)(url, o)
+const sent = join(app.getPath('temp'), 'voidsync-rift')
+let sending = false
+function carry(on) {
+  carrying = on
+  if (alive(drop) && !sending) { drop.webContents.send('drop', ''); drop.setVisible(on && open) }
+}
+async function hand({ raw, x, y }) {
+  if (sending) return
+  sending = true
+  try {
+    drop.webContents.send('drop', 'Getting the picture…')
+    const file = await toFile(String(raw).slice(0, 200_000), { home: config().home, get, dir: sent })
+    if (!file) { drop.webContents.send('drop', 'This picture couldn’t be loaded.'); return await new Promise(r => setTimeout(r, 2500)) }
+    drop.setVisible(false)
+    const { drop: at, discord: d } = places
+    await dropOn(discord.webContents, file, Math.round(at.x + x - d.x), Math.round(at.y + y - d.y))
+    discord.webContents.focus()
+  } catch (e) { console.error('Drop:', e.message) } finally { sending = false; carry(false) }
+}
+
+/* ---------- What pages say to the program ---------- */
+
+function messages() {
+  const home = f => (e, ...a) => (e.senderFrame && e.senderFrame === e.sender.mainFrame && win.isOurs(e.sender.id) && win.isHome(e.senderFrame.url) ? f(e, ...a) : null)
+  ipcMain.handle('companion', (e, m) => {
+    const f = e.senderFrame
+    if (!f || !win.isOurs(e.sender.id)) return { error: 'This page isn’t connected.' }
+    return helper.ask(m, { frameId: f === e.sender.mainFrame ? 0 : f.frameTreeNodeId, origin: f.origin, tab: { id: e.sender.id, url: e.sender.getURL() } })
+  })
+  ipcMain.handle('sharing', home((e, what) => { wants.set(e.sender.id, what === 'picture' ? 'picture' : 'sound') }))
+  ipcMain.handle('state', home(e => ({ rest: true, audible: e.sender.isCurrentlyAudible(), muted: e.sender.isAudioMuted(), idle: 0 })))
+  ipcMain.handle('picture', () => '')
+  ipcMain.handle('from-discord', home((_e, urls) => fromDiscord([urls].flat().map(String), (u, o) => session.defaultSession.fetch(u, o))))
+  ipcMain.on('front', home(() => void show()))
+  ipcMain.on('badge', home((_e, n, picture) => {
+    unread = Number(n) || 0; tell()
+    w?.setOverlayIcon(unread && String(picture).startsWith('data:image/png') ? nativeImage.createFromDataURL(picture) : null, unread ? `${unread} unread in VoidSync` : '')
+    tray.setImage(nativeImage.createFromPath(win.art(unread ? 'tray-new.png' : 'tray.png')))
+  }))
+  ipcMain.on('toast', home((_e, t) => {
+    if (w?.isFocused() && open) return
+    const n = new Notification({ title: String(t?.title).slice(0, 200), body: String(t?.body ?? '').slice(0, 300), icon: String(t?.icon).startsWith('data:image/') ? nativeImage.createFromDataURL(t.icon) : win.art('icon.png'), silent: true })
+    toasts.add(n); n.on('click', () => { toasts.delete(n); void go(String(t?.to)) }); n.on('close', () => toasts.delete(n)); n.show()
+  }))
+  ipcMain.on('calm', home((_e, on) => { calm = on === true }))
+  ipcMain.on('carry', home((_e, on) => carry(on === true)))
+
+  const from = (v, f) => (e, ...a) => { if (alive(v()) && e.sender === v().webContents) f(...a) }
+  ipcMain.on('toggle', from(() => button, () => void toggle()))
+  ipcMain.on('rift', from(() => rift, (what, took) => answer?.(what, took)))
+  ipcMain.on('drop', from(() => drop, what => void hand(what)))
+  ipcMain.on('edge', from(() => edge, done => {
+    const { y, height } = w.getContentBounds()
+    if (done === 'reset') change({ split: SPLIT }); else change({ split: Math.min(.92, Math.max(.2, (screen.getCursorScreenPoint().y - y) / height)) })
+    arrange()
+  }))
+
+  // The question for the address, and which screen to share.
+  const page = f => (e, ...a) => { if (!e.senderFrame || !win.isOwn(e.senderFrame.url)) throw new Error('No.'); return f(...a) }
+  ipcMain.handle('own:get', page(() => ({ home: config().home })))
+  ipcMain.handle('own:home', page(async text => {
+    const found = await findServer(text, (u, o) => session.defaultSession.fetch(u, o))
+    if (found.error) return found
+    const before = config().home
+    if (before !== found.home) change({ home: found.home })
+    // What VoidSync's page may do is tied to its address when it's made.
+    if (before && before !== found.home) { app.relaunch(); app.quit(); return found }
+    setTimeout(() => { openWindow(); win.closeSetup() }, 400)
+    return found
+  }))
+  ipcMain.handle('own:sources', e => win.picker(e.sender.id)?.list() ?? null)
+  ipcMain.on('own:pick', (e, what) => win.picker(e.sender.id)?.pick(what))
+}
+const toasts = new Set()
+
+process.on('unhandledRejection', e => console.error(e))
+process.on('uncaughtException', e => { console.error(e); if (!app.isReady()) { dialog.showErrorBox('VoidSync Rift', String(e?.stack ?? e)); app.exit(1) } })
