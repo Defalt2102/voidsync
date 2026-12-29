@@ -117,8 +117,9 @@ test('Discord and VoidSync in one window', { timeout: 300_000 }, async () => {
       const pic = await discord.run(() => { const r = document.querySelector('#pic img').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }), had = await voidsync.api('GET', '/board')
       mouse('9-dragging-to-voidsync', ox + pic[0], oy + pic[1], ox + size[0] - 220, oy + 260)
       const added = await until('the picture on the board', async () => { const now = await voidsync.api('GET', '/board'); return now.find(b => !had.some(h => h.id === b.id)) }, 20_000)
-      console.log('ADDED', JSON.stringify(added).slice(0, 500)); await pause(1500); shot('10-dropped-in-voidsync')
-      assert.match(JSON.stringify(added), /\/api\/files\//, 'VoidSync has a copy, not an address that runs out')
+      console.log('ADDED', JSON.stringify(added).slice(0, 500)); 
+      const src = await until('the picture itself', () => voidsync.run(() => [...document.querySelectorAll('.block-frame img')].find(i => i.naturalWidth)?.src))
+      assert.match(src, /\/api\/files\//, 'VoidSync has a copy, not an address that runs out'); await pause(800); shot('10-dropped-in-voidsync')
     }
 
     // The keys do the same as the button, wherever one is.

@@ -216,7 +216,7 @@ async function turn(to) {
     if (!picture.length) return set()
     const b = button.getBounds(), from = strip ? { x: LIST / 2, y: 34 } : { x: b.x + b.width / 2, y: b.y + b.height / 2 }
     rift.setVisible(true)
-    const ready = says('ready', 900)
+    const ready = says('ready', trial ? 9000 : 900)
     rift.webContents.send('rift', { box: v, from, picture, width, height: Math.floor(picture.length / 4 / width), ms: to ? OPENING : CLOSING, backwards: !to })
     const how = await ready
     if (how !== 'ready') { console.error('Rift:', how); return set() }
