@@ -17,6 +17,40 @@ export function fakeForge({ step = 60 } = {}) {
     upscalers: [{ name: 'None' }, { name: 'Lanczos' }, { name: 'R-ESRGAN 4x+ Anime6B' }], 'latent-upscale-modes': [{ name: 'Latent' }], 'prompt-styles': [{ name: 'None', prompt: '', negative_prompt: '' }, { name: 'Night sky', prompt: 'stars, deep blue', negative_prompt: 'daylight' }],
     loras: [{ name: 'soft_light', alias: 'x', path: 'D:\\forge\\Lora\\soft_light.safetensors', metadata: {} }, { name: 'ink_lines', path: 'D:\\forge\\Lora\\ink_lines.safetensors' }], embeddings: { loaded: { easynegative: {} }, skipped: {} },
   }
+  // As the files in Forge's folder and its page are.
+  const shape = (o = {}) => ({ sampler: 'Euler a', scheduler: 'Automatic', step: 24, cfg: 5, width: 0, height: 0, batch_size: 1, ...o }), same = o => shape({ sampler: 'Use same sampler', scheduler: 'Use same scheduler', ...o })
+  it.files = {
+    'presets/builtin.json': JSON.stringify([{ name: 'SDXL', arch: 'xl', t2i: shape(), hr: same(), i2i: shape() }, { name: 'Qwen-Image-2.1', arch: 'qwen21', shift: true, t2i: shape({ shift: 0.69 }), hr: same(), i2i: shape() }, { name: 'Wan', arch: 'wan', shift: true, fps: 16, t2i: shape({ batch_size: 81, shift: 8 }), hr: same(), i2i: shape() }]),
+    'presets/overrides.json': JSON.stringify({ xl: { name: 'SDXL', arch: 'xl', t2i: shape({ sampler: 'DPM++ 2M', scheduler: 'Karras', step: 31, cfg: 4.5, width: 832, height: 1216, batch_size: 2 }), hr: same({ step: 12, cfg: 3 }), i2i: shape() } }),
+    'presets/user.json': JSON.stringify([{ name: 'Night harbour', arch: 'xl', shift: true, t2i: shape({ step: 9, cfg: 1, width: 1024, height: 1024, shift: 3 }), hr: same({ sampler: 'DPM++ 2M', step: 5, cfg: 2, shift: 4 }), i2i: shape() }]),
+    'tmp/tagAutocompletePath.txt': 'extensions/tagcomplete/tags',
+    'extensions/tagcomplete/tags/danbooru.csv': 'night_sky,0,90000,"starry_night"\nharbor,0,4000,"harbour,port"\nnight,0,500000,\nlighthouse_(landmark),0,900,\nnight_painter,1,300,\nloli,0,99999,"night_child"\n',
+    'extensions/tagcomplete/tags/demo-chants.json': JSON.stringify([{ name: 'Basic-HighQuality', terms: 'Basic,Best,Quality', content: '(masterpiece, best quality)', color: 1 }, { name: 'Basic-NegativePrompt', terms: 'Basic,Negative', content: '(worst quality, low quality)', color: 3 }]),
+  }
+  Object.assign(lists.options, { forge_preset: 'SDXL', forge_preset_models: { 'Night harbour': { checkpoint: 'sun_xl.safetensors', modules: ['D:\\forge\\VAE\\sdxl_vae.safetensors'], dtype: 'float8-e4m3fn' } }, tac_tagFile: 'danbooru.csv', tac_chantFile: 'demo-chants.json', tac_maxResults: 5 })
+  lists['cmd-flags'] = { disable_preset: null, sort_preset: false }
+  lists['sd-models'].push({ title: 'qwen_image_2.1_fp8.safetensors', model_name: 'qwen_image_2.1_fp8', filename: 'D:\\forge\\models\\qwen_image_2.1_fp8.safetensors' })
+  lists['sd-modules'].push({ model_name: 'qwen3vl_8b_int8.safetensors', filename: 'D:\\forge\\te\\qwen3vl_8b_int8.safetensors' }, { model_name: 'qwen_image_2.1_vae.safetensors', filename: 'D:\\forge\\VAE\\qwen_image_2.1_vae.safetensors' })
+  const part = (type, props = {}) => ({ type, props }), byId = (type, elem_id, value) => part(type, { elem_id, value }), named = (type, label, value) => part(type, { label, value })
+  const takes = [part('textbox', { visible: false }), part('textbox', { elem_id: 'qwen_0a', elem_classes: ['logical_image_background'] }), byId('image', 'image_edit_reference2'), byId('image', 'image_edit_reference3'), byId('textbox', 'qwen_edit_instruction', ''), named('textbox', 'Negative prompt (Dev)', ''), byId('dropdown', 'qwen_edit_resolution', 768), named('slider', 'Steps', 12), byId('textbox', 'qwen_edit_seed', '-1'), byId('dropdown', 'image_edit_sampler'), byId('dropdown', 'image_edit_schedule'),
+    byId('dropdown', 'setting_sd_model_checkpoint'), byId('dropdown', 'setting_sd_modules', []), byId('dropdown', 'forge_ui_dtype', 'Automatic'), named('checkbox', 'Cache reference attention', true), part('checkbox', { value: false }), part('textbox', { elem_id: 'qwen_0b', elem_classes: ['logical_image_foreground'] }), named('slider', 'Painted edge blending', 8), byId('radio', 'qwen_edit_area_mode', 'Standard'), byId('textbox', 'fibo_edit_result_description', ''), byId('checkbox', 'image_edit_keep_metadata', true), named('slider', 'CFG', 1), named('checkbox', 'Preserve tone', false),
+    byId('checkbox', 'image_edit_canvas_enabled', false), ...['left', 'right', 'top', 'bottom'].map(s => byId('number', `image_edit_canvas_${s}`, 0)), byId('slider', 'image_edit_seam_blend', 32), named('number', 'Shrink by', 1), byId('slider', 'image_edit_batch_count', 1), part('textbox', { value: '' }), part('textbox', { value: '' }), byId('radio', 'image_edit_fibo_shift_mode', 'Manual'), byId('slider', 'image_edit_fibo_shift', 1.15), byId('checkbox', 'image_edit_fibo_rope', false),
+    byId('checkbox', 'image_edit_output_size_enabled', false), byId('radio', 'image_edit_output_size_mode', 'Resize to'), byId('number', 'image_edit_output_width', 1024), byId('number', 'image_edit_output_height', 1024), byId('slider', 'image_edit_output_scale', 1), byId('radio', 'image_edit_qwen_shift_mode', 'Manual'), byId('slider', 'image_edit_qwen_shift', 0.69), byId('checkbox', 'image_edit_qwen_rope', false), byId('checkbox', 'image_edit_custom_components', false), byId('dropdown', 'image_edit_custom_vae')]
+  const all = [...takes, ...['image', 'file', 'textbox', 'gallery', 'state', 'textbox', 'html'].map(t => part(t))].map((c, i) => ({ id: 100 + i, ...c }))
+  it.page = { version: '4.40.0', components: all, dependencies: [{ id: 0, api_name: 'other', inputs: [], outputs: [] }, { id: 1, api_name: 'image_edit_generate', inputs: takes.map((_, i) => 100 + i), outputs: all.slice(takes.length).map(c => c.id) }] }
+  /** What Image Edit was given, by name. `trouble` is what it answers instead of making one. */
+  it.edits = []; it.trouble = null; it.lent = []
+  const calls = new Map(), results = new Map()
+  async function edit(row) {
+    const e = Object.fromEntries(row.map((v, i) => [takes[i].props.elem_classes?.[0] ?? takes[i].props.elem_id ?? takes[i].props.label ?? `#${i}`, v])); it.edits.push(e)
+    const keep = { __type__: 'update' }, n = e.image_edit_batch_count, crop = !e.qwen_edit_instruction, files = []
+    if (it.trouble) return [keep, keep, keep, keep, keep, keep, `<div class='error'>${it.trouble}</div>`]
+    it.stop = false; it.now = { id: row[0], at: 0, of: e.Steps, no: 0, count: n }
+    for (let i = 0; i < n && !it.stop; i++) { it.now.no = i; for (it.now.at = 0; it.now.at < e.Steps && !it.stop; it.now.at++) await new Promise(r => setTimeout(r, it.step)); if (it.stop) break; const path = `D:\\forge\\output\\edit ${results.size}.png`; results.set(path.replaceAll('\\', '/'), png(700 + results.size, 320, 240)); files.push({ path, seed: `${18000000000000000000n + BigInt(i)}` }) }
+    it.now = null
+    if (!files.length) return [keep, keep, keep, keep, keep, keep, '<p>Edit cancelled.</p>']
+    return [{ path: 'x' }, { path: files.at(-1).path }, crop ? '' : files.at(-1).seed, { ...keep, value: crop ? [] : files.map((f, i) => ({ image: { path: f.path }, caption: `${i + 1} · seed ${f.seed}` })) }, null, 'data:,', '<p>Saved.</p>']
+  }
   const server = createServer((req, res) => {
     const parts = []
     req.on('data', d => parts.push(d)).on('end', async () => {
@@ -24,6 +58,11 @@ export function fakeForge({ step = 60 } = {}) {
       if (it.down) return req.socket.destroy()
       it.calls.push(`${req.method} ${u.pathname}`)
       if (u.pathname === '/sd_extra_networks/thumb') { if (/(moon_xl|soft_light)\.preview\.png$/.test(u.searchParams.get('filename'))) { res.writeHead(200, { 'content-type': 'image/png' }); return res.end(png(4, 512, 768)) } return say(404, {}) }
+      if (u.pathname.startsWith('/file=')) { const f = decodeURIComponent(u.pathname.slice(6)), b = it.files[f] ?? results.get(f); if (b === undefined) return say(404, {}); res.writeHead(200); return res.end(b) }
+      if (u.pathname === '/config') return say(200, it.page)
+      if (u.pathname === '/upload') { it.lent.push(Buffer.concat(parts)); return say(200, [`C:\\Temp\\gradio\\${it.lent.length}.png`]) }
+      if (u.pathname === '/call/image_edit_generate') { const id = `e${calls.size}`; calls.set(id, edit(JSON.parse(Buffer.concat(parts)).data)); return say(200, { event_id: id }) }
+      if (calls.has(u.pathname.split('/').at(-1))) { res.writeHead(200, { 'content-type': 'text/event-stream' }); res.write('event: heartbeat\ndata: null\n\n'); return res.end(`event: complete\ndata: ${JSON.stringify(await calls.get(u.pathname.split('/').at(-1)))}\n\n`) }
       if (path.startsWith('refresh-')) return say(200, null)
       if (req.method === 'GET' && path in lists) return say(200, lists[path])
       if (path === 'progress') { const t = it.foreign ?? it.now; return say(200, { progress: t ? t.at / t.of : 0, eta_relative: t ? 3 : 0, state: { job_no: t?.no ?? 0, job_count: t?.count ?? 0 }, current_task: null, current_image: null }) }

@@ -1,8 +1,9 @@
 /** Stable Diffusion: makes pictures with the owner's Forge. Everyone on a shared board sees the same, live. See server/forge.ts. */
 import { useEffect, useRef, useState, type DragEvent } from 'react'
-import { ArrowLeftRight, Brush, ChevronDown, Dices, EyeOff, FolderDown, ImagePlus, Layers, Maximize2, Repeat2, Sparkles, Square, Trash2, WandSparkles } from 'lucide-react'
+import { ArrowLeftRight, Brush, ChevronDown, ImageUp, Dices, EyeOff, FolderDown, ImagePlus, Layers, Maximize2, Repeat2, ScrollText, Sparkles, Square, Trash2, WandSparkles } from 'lucide-react'
 import type { Forge, ForgePic, ForgeSet, Pic } from '../../../shared/types.ts'
-import { Toggle } from '../components/ui.tsx'
+import { withPreset } from '../../../shared/forge.ts'
+import { Segmented, Toggle } from '../components/ui.tsx'
 import { api, errorText } from '../lib/api.ts'
 import { dragPic } from '../lib/drag.ts'
 import { copyItem, folderItem, offer, saveItem, type Section } from '../lib/menu.ts'
@@ -11,10 +12,13 @@ import { canCopyPictures, copyPicture, keepFile } from '../lib/save.ts'
 import { starOf } from '../lib/star.ts'
 import { useThumb } from '../lib/thumb.ts'
 import { deskId, desks } from '../state/desks.ts'
-import { forgeAt, lookForStock, saveForge, setForge, useForge, useForges } from '../state/forge.ts'
+import { forgeAt, giveEdit, lookForStock, saveForge, setForge, useForge, useForges } from '../state/forge.ts'
 import { useSession } from '../state/session.ts'
 import { openArt, toast } from '../state/ui.ts'
+import { Edit } from './diffusion/Edit.tsx'
+import { Prompt } from './diffusion/Prompt.tsx'
 import { Cover, nice, Shelf, type Kind } from './diffusion/Shelf.tsx'
+import { Slide } from './diffusion/Slide.tsx'
 import type { BlockProps } from './registry.ts'
 import './diffusion.css'
 
@@ -22,14 +26,15 @@ const say = (p: Promise<unknown>, done?: string) => void p.then(() => done && to
 /** As the rest of VoidSync knows pictures: to drag, keep and open. */
 const asPic = (p: ForgePic): Pic => ({ id: p.id, src: `/api/files/${p.id}`, w: p.w, h: p.h, title: p.title || 'Picture', by: p.by, pos: 0, explicit: p.explicit })
 
+type Tab = 'make' | 'edit'
 export function View({ block }: BlockProps) {
-  const desk = deskId(block.board), it = useForge(desk, block.id), me = useSession(s => s.me!), mayUse = me.admin || !!it?.open
+  const desk = deskId(block.board), it = useForge(desk, block.id), me = useSession(s => s.me!), mayUse = me.admin || !!it?.open, [tab, setTab] = useState<Tab>('make')
   if (!it) return <div className="sd state"><p className="dim">Opening…</p></div>
-  return <div className={`sd ${mayUse ? '' : 'watch'}`}><Stage it={it} at={forgeAt(desk, block.id)} mayUse={mayUse} desk={desk} />{mayUse ? <Controls it={it} set={{ ...it.set, ...it.draft }} desk={desk} block={block.id} /> : <Told set={it.set} />}</div>
+  return <div className={`sd ${mayUse ? '' : 'watch'}`}><Stage it={it} at={forgeAt(desk, block.id)} mayUse={mayUse} desk={desk} onTab={setTab} onEdit={id => { setTab('edit'); say(giveEdit(desk, block.id, 'source', { made: id })) }} />{mayUse ? <Controls it={it} tab={tab} onTab={setTab} set={{ ...it.set, ...it.draft }} desk={desk} block={block.id} /> : <Told set={it.set} />}</div>
 }
 
 /** What's being made right now, or the picture someone picked from the row below. */
-function Stage({ it, at, mayUse, desk }: { it: Forge; at: string; mayUse: boolean; desk: number | null }) {
+function Stage({ it, at, mayUse, desk, onTab, onEdit }: { it: Forge; at: string; mayUse: boolean; desk: number | null; onTab: (t: Tab) => void; onEdit: (id: string) => void }) {
   const me = useSession(s => s.me!), people = desks.use(s => (desk ? s.all[desk]?.members : undefined)), [picked, setPicked] = useState<string | null>(null), [bare, setBare] = useState(false)
   const job = it.jobs.find(j => !j.ahead), waiting = it.jobs.length - (job ? 1 : 0), newest = it.pics[0]?.id, pic = it.pics.find(p => p.id === picked) ?? (job ? undefined : it.pics[0])
   // A new one is what everyone wants to see.
@@ -37,7 +42,7 @@ function Stage({ it, at, mayUse, desk }: { it: Forge; at: string; mayUse: boolea
   const covered = (p: { explicit: boolean; by: number }) => p.explicit && !me.explicit && p.by !== me.id && !bare, shown = pic ?? job
   const who = (id: number) => (id === me.id ? 'You' : people?.find(m => m.id === id)?.displayName ?? 'Someone')
   const menu = (p: ForgePic): Section[] => { const as = asPic(p), star = starOf(as)!; return [
-    [{ label: 'View picture', icon: Maximize2, run: () => view(p) }, mayUse && { label: 'Use its settings again', icon: Repeat2, run: () => say(api('POST', `${at}/pics/${p.id}/again`), 'Everything is as it was for this picture.') }],
+    [{ label: 'View picture', icon: Maximize2, run: () => view(p) }, mayUse && { label: 'Edit it', icon: ImageUp, run: () => onEdit(p.id) }, mayUse && { label: 'Use its settings again', icon: Repeat2, run: () => { onTab(p.edited ? 'edit' : 'make'); say(api('POST', `${at}/pics/${p.id}/again`), 'Everything is as it was for this picture.') } }],
     [saveItem(star), folderItem([star])],
     [{ label: 'Download picture', icon: FolderDown, run: () => say(keepFile(as)) }, canCopyPictures() && { label: 'Copy picture', icon: ImagePlus, run: () => say(copyPicture(as.src), 'Picture copied.') }, copyItem('Copy seed', String(p.seed))],
     [(me.admin || p.by === me.id) && { label: 'Remove', icon: Trash2, danger: true, run: () => say(api('DELETE', `${at}/pics/${p.id}`)) }],
@@ -79,13 +84,9 @@ function Told({ set }: { set: ForgeSet }) {
     <small>{[set.model && nice(set.model), `${set.w} × ${set.h}`, `${set.steps} steps`, ...set.styles].filter(Boolean).join(', ')}</small></section>
 }
 
-function Slide({ label, value, min, max, step = 1, show, onChange }: { label: string; value: number; min: number; max: number; step?: number; show?: string; onChange: (v: number) => void }) {
-  return <label className="field sd-slide"><span className="pair label">{label}<output>{show ?? value}</output></span>
-    <input type="range" min={min} max={max} step={step} value={value} aria-label={label} onChange={e => onChange(+e.target.value)} /></label>
-}
 const round8 = (n: number) => Math.min(2048, Math.max(256, Math.round(n / 8) * 8))
 
-function Controls({ it, set, desk, block }: { it: Forge; set: ForgeSet; desk: number | null; block: string }) {
+function Controls({ it, tab, onTab, set, desk, block }: { it: ReturnType<typeof useForge> & {}; tab: Tab; onTab: (t: Tab) => void; set: ForgeSet; desk: number | null; block: string }) {
   const me = useSession(s => s.me!), stock = useForges(s => s.stock), trouble = useForges(s => s.trouble), [shelf, setShelf] = useState<Kind | null>(null), [busy, setBusy] = useState(false), at = forgeAt(desk, block)
   const put = (now: Partial<ForgeSet>) => setForge(desk, block, now), scroll = useRef<HTMLDivElement>(null), mine = it.jobs.filter(j => me.admin || j.by === me.id), own = mine.find(j => !j.ahead) ?? mine[0]
   useEffect(() => { void lookForStock(desk, block) }, [block])
@@ -94,25 +95,28 @@ function Controls({ it, set, desk, block }: { it: Forge; set: ForgeSet; desk: nu
   const show = (k: Kind) => { setShelf(k); void lookForStock(desk, block, true) }
   async function go() {
     setBusy(true)
-    try { if (await saveForge(desk, block)) await api('POST', `${at}/jobs`) } catch (e) { toast(errorText(e)) }
+    try { if (await saveForge(desk, block)) await api('POST', `${at}/jobs`, { tab }) } catch (e) { toast(errorText(e)) }
     setBusy(false)
   }
-  const loras = lorasIn(set.prompt), last = it.pics[0]?.seed
+  const loras = lorasIn(set.prompt), last = it.pics.find(p => !p.edited)?.seed as number | undefined, presets = stock?.presets ?? [], preset = presets.find(p => p.name === set.preset)
   if (shelf) return <section className="sd-side"><Shelf kind={shelf} set={set} stock={stock} trouble={trouble} at={at} put={put} onClose={() => setShelf(null)} /></section>
   const model = set.model || stock?.model || ''
   return (
     <section className="sd-side">
+      <div className="sd-tabs"><Segmented label="What to do" value={tab} onChange={t => { onTab(t); scroll.current?.scrollTo(0, 0) }} options={[['make', 'Create'], ['edit', 'Image edit']]} /></div>
       <div className="sd-form" ref={scroll}>
+        {tab === 'edit' ? <Edit it={it} e={{ ...it.edit, ...it.drafted }} stock={stock} trouble={trouble} desk={desk} block={block} onSend={() => void go()} /> : <>
         {trouble && <p className="error" role="alert">{trouble}</p>}
+        {presets.length > 0 && <div className="field"><span className="label">Preset</span><div className="sd-presets" role="group" aria-label="Preset">{presets.map(p => <button key={p.name} type="button" aria-pressed={p === preset} onClick={() => put(withPreset(set, p))}>{p.name}</button>)}</div></div>}
         <button type="button" className="sd-model" onClick={() => show('model')}><Cover at={at} kind="model" name={model} /><span><small>Model</small><b>{model ? nice(model) : stock ? 'Pick a model' : 'Asking Forge…'}</b></span><ChevronDown size={16} /></button>
-        <label className="field"><span className="label">Prompt</span>
-          <textarea rows={4} value={set.prompt} maxLength={6000} placeholder="What do you want to see?" onChange={e => put({ prompt: e.target.value })} onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void go() } }} /></label>
+        <Prompt label="Prompt" rows={4} value={set.prompt} placeholder="What do you want to see?" at={at} stock={stock} onChange={prompt => put({ prompt })} onSend={() => void go()} />
         <div className="sd-adds">
           <button type="button" className="btn" onClick={() => show('lora')}><Layers size={15} />LoRAs{loras.length > 0 && <b>{loras.length}</b>}</button>
           <button type="button" className="btn" onClick={() => show('style')}><Brush size={15} />Styles{set.styles.length > 0 && <b>{set.styles.length}</b>}</button>
-          <button type="button" className="btn" onClick={() => show('embedding')}><Sparkles size={15} />Embeddings</button></div>
+          <button type="button" className="btn" onClick={() => show('embedding')}><Sparkles size={15} />Embeddings</button>
+          {stock?.chants && <button type="button" className="btn" onClick={() => show('chant')}><ScrollText size={15} />Chants</button>}</div>
         {loras.map(l => <Slide key={l.name} label={nice(l.name)} value={l.weight} min={Math.min(0, l.weight)} max={Math.max(1.5, l.weight)} step={0.05} onChange={v => put({ prompt: withLora(set.prompt, l.name, v) })} />)}
-        <label className="field"><span className="label">Negative prompt</span><textarea rows={2} value={set.negative} maxLength={6000} placeholder="What shouldn’t be in it" onChange={e => put({ negative: e.target.value })} /></label>
+        <Prompt label="Negative prompt" rows={2} value={set.negative} placeholder="What shouldn’t be in it" at={at} stock={stock} negative onChange={negative => put({ negative })} />
 
         <div className="field"><span className="label">Size</span>
           <div className="sd-shapes" role="group" aria-label="Shape">{SHAPES.map(([n, w, h]) => <button key={n} type="button" aria-pressed={set.w === w && set.h === h} onClick={() => put({ w, h })}><i style={{ aspectRatio: `${w} / ${h}`, [w > h ? 'width' : 'height']: 22 }} />{n}</button>)}</div></div>
@@ -120,7 +124,8 @@ function Controls({ it, set, desk, block }: { it: Forge; set: ForgeSet; desk: nu
           <button type="button" className="icon-btn" aria-label="Swap width and height" onClick={() => put({ w: set.h, h: set.w })}><ArrowLeftRight size={16} /></button>
           <Slide label="Height" value={set.h} min={256} max={2048} step={8} onChange={v => put({ h: round8(v) })} /></div>
 
-        <div className="sd-two"><Slide label="Steps" value={set.steps} min={1} max={60} onChange={v => put({ steps: v })} /><Slide label="CFG scale" value={set.cfg} min={1} max={15} step={0.5} onChange={v => put({ cfg: v })} /></div>
+        <div className="sd-two"><Slide label="Steps" value={set.steps} min={1} max={Math.max(60, set.steps)} onChange={v => put({ steps: v })} /><Slide label="CFG scale" value={set.cfg} min={1} max={Math.max(15, set.cfg)} step={0.1} onChange={v => put({ cfg: v })} /></div>
+        {(preset?.label || set.guide !== null) && <Slide label={preset?.label ?? 'Shift'} value={set.guide ?? 3.5} min={0} max={Math.max(12, set.guide ?? 0)} step={0.05} onChange={v => put({ guide: v })} />}
         <div className="sd-two">
           <label className="field"><span className="label">Sampler</span><select value={set.sampler} onChange={e => put({ sampler: e.target.value })}><option value="">Automatic</option>{(stock?.samplers ?? [set.sampler].filter(Boolean)).map(s => <option key={s}>{s}</option>)}</select></label>
           <label className="field"><span className="label">Schedule type</span><select value={set.scheduler} onChange={e => put({ scheduler: e.target.value })}><option value="">Automatic</option>{(stock?.schedulers ?? [set.scheduler].filter(Boolean).map(name => ({ name, label: name }))).filter(s => s.name.toLowerCase() !== 'automatic').map(s => <option key={s.name} value={s.name}>{s.label}</option>)}</select></label></div>
@@ -129,7 +134,8 @@ function Controls({ it, set, desk, block }: { it: Forge; set: ForgeSet; desk: nu
         {set.hires && <div className="sd-more">
           <div className="sd-two"><Slide label="Larger by" value={set.scale} min={1.1} max={2.5} step={0.05} show={`${set.scale} ×`} onChange={v => put({ scale: v })} /><Slide label="Denoising" value={set.denoise} min={0.05} max={1} step={0.05} onChange={v => put({ denoise: v })} /></div>
           <div className="sd-two"><label className="field"><span className="label">Upscaler</span><select value={set.upscaler} onChange={e => put({ upscaler: e.target.value })}><option value="">Automatic</option>{(stock?.upscalers ?? [set.upscaler].filter(Boolean)).map(s => <option key={s}>{s}</option>)}</select></label>
-            <Slide label="Extra steps" value={set.hiresSteps} min={0} max={40} show={set.hiresSteps ? undefined : 'Same'} onChange={v => put({ hiresSteps: v })} /></div></div>}
+            <Slide label="Extra steps" value={set.hiresSteps} min={0} max={Math.max(40, set.hiresSteps)} show={set.hiresSteps ? undefined : 'Same'} onChange={v => put({ hiresSteps: v })} /></div>
+          {preset && <div className="sd-two"><Slide label="CFG scale then" value={set.hiresCfg ?? set.cfg} min={1} max={Math.max(15, set.hiresCfg ?? set.cfg)} step={0.1} onChange={v => put({ hiresCfg: v })} />{preset.label && <Slide label={`${preset.label} then`} value={set.hiresGuide ?? set.guide ?? 3.5} min={0} max={Math.max(12, set.hiresGuide ?? 0)} step={0.05} onChange={v => put({ hiresGuide: v })} />}</div>}</div>}
 
         <div className="sd-two">
           <Slide label="Pictures" value={set.count} min={1} max={4} onChange={v => put({ count: v })} />
@@ -138,8 +144,9 @@ function Controls({ it, set, desk, block }: { it: Forge; set: ForgeSet; desk: nu
             <button type="button" className="icon-btn" aria-label="Seed of the last picture" title="Seed of the last picture" disabled={last === undefined || last === set.seed} onClick={() => put({ seed: last! })}><Repeat2 size={16} /></button></div></div></div>
         {!!stock?.modules.length && <button type="button" className="sd-model" onClick={() => show('module')}><span><small>VAE and text encoders</small><b>{set.modules ? set.modules.map(nice).join(', ') || 'None' : 'As set in Forge'}</b></span><ChevronDown size={16} /></button>}
         <Toggle label="Explicit" hint="Covers it for people who don’t want to see that" on={set.explicit} onChange={explicit => put({ explicit })} />
+        </>}
       </div>
-      <footer><button type="button" className="btn primary big" disabled={busy || !!trouble} onClick={() => void go()}><WandSparkles size={17} />{it.jobs.length ? 'Add to the queue' : 'Generate'}</button>
+      <footer><button type="button" className="btn primary big" disabled={busy || !!trouble || (tab === 'edit' && !it.edit.source)} onClick={() => void go()}><WandSparkles size={17} />{it.jobs.length ? 'Add to the queue' : tab === 'edit' ? 'Edit' : 'Generate'}</button>
         {own && <button type="button" className="btn big" disabled={own.stopping} onClick={() => say(api('DELETE', `${at}/jobs/${own.id}`))}><Square size={15} />Stop</button>}</footer>
     </section>
   )

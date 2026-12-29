@@ -76,3 +76,46 @@
 .sd-faces .sd-pick > span:not(.sd-face) { padding: 7px 9px 9px }
 .sd-faces .sd-pick b { font-size: 12.5px; line-height: 1.3 }
 .sd-faces .sd-pick > svg { position: absolute; top: 6px; right: 6px; padding: 2px; border-radius: 50%; background: var(--accent); color: var(--accent-ink) }
+.sd-tabs { flex: none; padding: 11px 14px 0 }
+.sd-presets { display: flex; flex-wrap: wrap; gap: 6px }
+.sd-presets button { padding: 6px 12px; border-radius: 99px; background: var(--raised); color: var(--dim); font-size: 13px; font-weight: 550; transition: color .2s, background .2s }
+.sd-presets button:hover { color: var(--ink) }
+.sd-presets button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink) }
+.sd-prompt { position: relative }
+.sd-hits { position: absolute; z-index: 6; inset: calc(100% + 5px) 0 auto; max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow) }
+.sd-hits button { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 7px 12px; text-align: left; font-size: 13.5px }
+.sd-hits b { font-weight: 550; overflow-wrap: anywhere }
+.sd-hits small { flex: 0 1 auto; color: var(--dim); font-size: 12px; text-align: right }
+.sd-hits li:is(:hover, [aria-selected=true]) { background: var(--raised) }
+.sd-hits .is-1 { color: #e8705f }
+.sd-hits .is-3 { color: #b57bee }
+.sd-hits .is-4 { color: #35b674 }
+.sd-hits .is-5 { color: #d79a2b }
+.sd-hits .is-chant { color: var(--accent) }
+.sd-with { font-size: 13px }
+.sd-drop { position: relative }
+.sd-drop > button:first-of-type { width: 100%; display: grid; justify-items: center; align-content: center; gap: 5px; min-height: 74px; padding: 10px; border: 1.5px dashed var(--line); border-radius: 13px; color: var(--dim); font-size: 13.5px; font-weight: 550; text-align: center }
+.sd-drop.is-source > button:first-of-type { min-height: 150px }
+.sd-drop:is(:hover, .over) > button:first-of-type { border-color: var(--accent); color: var(--ink) }
+.sd-drop.over { border-radius: 13px; background: color-mix(in srgb, var(--accent) 14%, transparent) }
+.sd-drop small { font-weight: 400; font-size: 12.5px }
+.sd-drop .sd-frame { position: relative; display: block; overflow: hidden; width: min(100%, calc(var(--shape) * 230px)); border-radius: 8px; background: repeating-conic-gradient(var(--line) 0 25%, transparent 0 50%) 0 / 16px 16px }
+.sd-drop:not(.is-source) .sd-frame { width: min(100%, calc(var(--shape) * 90px)) }
+.sd-frame img { position: absolute; max-width: none }
+.sd-frame .sd-over { opacity: .55 }
+.sd-drop > .icon-btn { position: absolute; top: 16px; right: 16px; width: 28px; height: 28px; border-radius: 50%; color: #fff; background: #000a }
+.sd-drop + .sd-adds:not(:empty) { margin-top: 8px }
+.sd-extras summary { cursor: pointer; font-weight: 600; font-size: 14px }
+.sd-extras > div { display: grid; gap: 15px; padding-top: 14px }
+.sd-paint { margin: auto; padding: 20px; width: min(94vw, 900px); max-height: 94dvh; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink) }
+.sd-paint[open] { display: grid; gap: 14px }
+.sd-paint::backdrop { background: #0009 }
+.sd-paint h2 { font-size: 18px }
+.sd-easel { position: relative; justify-self: center; width: min(100%, calc(var(--shape) * (94dvh - 230px))); border-radius: 10px; overflow: hidden }
+.sd-easel > * { position: absolute; inset: 0; width: 100%; height: 100% }
+.sd-easel canvas { opacity: .55; cursor: crosshair; touch-action: none }
+.sd-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px }
+.sd-tools .segmented span { display: inline-flex; align-items: center; gap: 6px }
+.sd-tools label { flex: 1 1 140px; display: flex; align-items: center; gap: 10px; font-size: 14px }
+.sd-tools input { flex: 1; min-width: 0; accent-color: var(--accent) }
+.sd-paint footer { display: flex; justify-content: flex-end; gap: 8px }

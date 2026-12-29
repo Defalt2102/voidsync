@@ -87,7 +87,7 @@ export function files(db: DB, dir: string, changed: (me: Me) => void) {
   }
 
   /** Streams the request body to disk, so big videos never sit in memory. With `from`, takes one that came in pieces. */
-  async function save(req: Request, o: { conversation: number | null; gallery?: number; room?: number; role?: 'back' | 'sticker' | 'cover' | 'group'; max: number; type: RegExp; w: number; h: number; wrong: string; sound?: boolean }) {
+  async function save(req: Request, o: { conversation: number | null; gallery?: number; room?: number; role?: 'back' | 'sticker' | 'cover' | 'group' | 'made'; max: number; type: RegExp; w: number; h: number; wrong: string; sound?: boolean }) {
     ;(o.gallery || o.role === 'sticker' ? limitPics : limit)(String(req.user.id))
     const add = (id: string, type: string, size: number) => db.prepare('INSERT INTO files (id, user_id, conversation_id, gallery_id, room_id, role, used, type, size, w, h, created, name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(id, req.user.id, o.conversation, o.gallery ?? null, o.room ?? null, o.role ?? null, o.role ? 1 : 0, type, size, o.w, o.h, Date.now(), typeof req.query.name === 'string' ? called(req.query.name) || null : null)

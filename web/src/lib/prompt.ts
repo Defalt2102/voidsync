@@ -14,6 +14,16 @@ export function toggleWord(prompt: string, word: string): string {
   const parts = prompt.split(',').map(p => p.trim())
   return parts.includes(word) ? tidy(parts.filter(p => p !== word).join(', ')) : `${prompt.trimEnd().replace(/,$/, '')}${prompt.trim() ? ', ' : ''}${word}`
 }
+/** The same for a longer text that may have commas of its own. */
+export const toggleText = (prompt: string, text: string) => (prompt.includes(text) ? tidy(prompt.replace(text, '')) : `${prompt.trimEnd().replace(/,$/, '')}${prompt.trim() ? ', ' : ''}${text}`)
+/** What's being typed at the end of `before`: a tag since the last comma or bracket, or something after `<`. Null while there's nothing to finish. */
+export function typing(before: string): { kind: 'tag' | 'more'; text: string } | null {
+  const open = before.match(/<([^<>,\n]*)$/)
+  if (open) return { kind: 'more', text: open[0] }
+  const text = before.match(/(?:\\[()[\]]|[^,\n|()[\]{}<>:])*$/)![0].trimStart()
+  // After a colon it's a weight.
+  return text.trim().length < 2 || /:[^,\n|()[\]{}<>]*$/.test(before) && /^[\d.]+$/.test(text) ? null : { kind: 'tag', text }
+}
 const tidy = (s: string) => s.replace(/,(\s*,)+/g, ',').replace(/^[\s,]+|[\s,]+$/g, '')
 
 export const SHAPES = [['Portrait', 832, 1216], ['Square', 1024, 1024], ['Landscape', 1216, 832], ['Tall', 768, 1344], ['Wide', 1344, 768]] as const

@@ -277,13 +277,34 @@ export interface ForgeSet {
   prompt: string; negative: string; styles: string[]; model: string; /** VAE and text encoders. Null keeps those chosen in Forge. */ modules: string[] | null
   sampler: string; scheduler: string; steps: number; cfg: number; w: number; h: number; count: number; /** -1 is a new one each time. */ seed: number
   hires: boolean; upscaler: string; scale: number; hiresSteps: number; denoise: number; explicit: boolean
+  /** Of Forge's own presets, the one these came from. */ preset: string
+  /** What newer models go by next to the CFG scale: Shift, or Distilled CFG for Flux. Null leaves it to Forge. */ guide: number | null
+  /** For the second pass. Null is as for the first. */ hiresCfg: number | null; hiresGuide: number | null
 }
-export interface ForgePic { id: string; w: number; h: number; seed: number; by: number; at: number; title: string; explicit: boolean }
+/** One of the presets saved in Forge. A size, steps or CFG of 0 leaves what's there. */
+export interface ForgeShape { sampler: string; scheduler: string; steps: number; cfg: number; w: number; h: number; guide: number | null; count: number }
+export interface ForgePreset { name: string; arch: string; /** Empty if none was picked for it yet. */ model: string; modules: string[]; make: ForgeShape; hires: ForgeShape; /** What `guide` is called. */ label: string | null }
+/** A picture that Image Edit works on. `outside`: it wasn't made here. */
+export interface ForgeSource { id: string; w: number; h: number; outside: boolean; explicit?: boolean }
+/** What the Image Edit tab is set to, see server/forge/edit.ts. Empty, 0 and null leave it to the profile. */
+export interface ForgeEdit {
+  source: ForgeSource | null; second: ForgeSource | null; third: ForgeSource | null; /** What's painted over, as big as the source. */ mask: ForgeSource | null
+  prompt: string; describe: string; negative: string; model: string; encoder: string; vae: string; profile: string; steps: number; cfg: number; sampler: string; scheduler: string; cache: boolean | null
+  resolution: number; count: number; /** Too long for a number. */ seed: string; mode: string; feather: number; keep: boolean; autoShift: boolean; shift: number; rope: boolean
+  canvas: boolean; left: number; right: number; top: number; bottom: number; seam: number; size: 'off' | 'to' | 'by'; outW: number; outH: number; outBy: number
+}
+export interface ForgeProfile { name: string; steps: number; sampler: string; scheduler: string; cache: boolean }
+export interface ForgeEditor { name: string; kind: 'qwen' | 'fibo' | 'dev'; profiles: ForgeProfile[]; encoders: string[]; vaes: string[]; /** The ones it takes by itself. */ encoder: string; vae: string }
+/** A tag or chant that fits what's being typed. `text` is what gets written. */
+export interface ForgeWord { kind: 'tag' | 'chant'; text: string; name: string; detail: string; /** Danbooru's number for artist, character and so on. */ group: number; count: number }
+export interface ForgePic { id: string; w: number; h: number; seed: number | string; by: number; at: number; title: string; explicit: boolean; /** Came out of Image Edit. */ edited?: boolean; /** Goes back to a picture that wasn't made here. */ outside?: boolean }
 /** `ahead`: how many are before it. `part` is null until the first step, `shot` counts the previews. */
 export interface ForgeJob { id: string; by: number; ahead: number; part: number | null; left: number | null; shot: number; w: number; h: number; explicit: boolean; stopping?: boolean }
-export interface Forge { set: ForgeSet; /** Everyone on the shared board may make pictures, not only admins. */ open: boolean; pics: ForgePic[]; jobs: ForgeJob[]; /** What went wrong last. */ error: string | null }
+export interface Forge { set: ForgeSet; edit: ForgeEdit; /** Everyone on the shared board may make pictures, not only admins. */ open: boolean; pics: ForgePic[]; jobs: ForgeJob[]; /** What went wrong last. */ error: string | null }
 /** What Forge has to offer. `cover`: there may be a picture of it. */
-export interface ForgeStock { models: string[]; model: string; modules: string[]; samplers: string[]; schedulers: { name: string; label: string }[]; upscalers: string[]; styles: { name: string; prompt: string; negative: string }[]; loras: string[]; embeddings: string[] }
+export interface ForgeStock { models: string[]; model: string; modules: string[]; samplers: string[]; schedulers: { name: string; label: string }[]; upscalers: string[]; styles: { name: string; prompt: string; negative: string }[]; loras: string[]; embeddings: string[]
+  presets: ForgePreset[]; /** The one that's picked in Forge. */ preset: string; /** With the tag completion's files. */ tags: boolean; chants: boolean
+  /** Models that Image Edit takes. A sentence if it can't be used. */ edit: ForgeEditor[] | string }
 /** Belongs to one block, on someone's own board or on the shared one `desk`. */
 export interface Gallery extends Joint { block: string | null; desk: number | null; pics: Pic[] }
 

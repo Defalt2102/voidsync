@@ -11,7 +11,7 @@ run(async ({ mk, db, shot }) => {
   const d = await desk(a, b, [{ type: 'diffusion', w: 816, h: 740, y: 80 }, { type: 'frame', x: 860, y: 80, w: 336, h: 336 }]), at = `/forge/${d.id}/s0`
   const A = a.locator('.block-diffusion'), B = b.locator('.block-diffusion')
   await A.locator('.sd-model b >> text=moon xl').waitFor(); ok('others only watch', await B.locator('.sd-none').count() === 1 && await B.locator('textarea, footer .btn').count() === 0)
-  await A.locator('textarea').first().fill('a quiet harbour at night'); await B.locator('.sd-told >> text=a quiet harbour').waitFor(); ok('they see the prompt being written', true)
+  await A.locator('textarea').first().fill('a quiet harbour at night'); await B.locator('.sd-told >> text=a quiet harbour').waitFor(); ok('they see the prompt being written', true); await A.locator('textarea').first().press('Escape')
   await A.locator('text=LoRAs').click(); await A.locator('.sd-pick >> text=soft light').click(); await A.locator('.sd-face img').first().waitFor(); await shot(a, 'loras'); await A.locator('text=Done').click()
   ok('LoRA is in the prompt', (await A.locator('textarea').first().inputValue()).endsWith('<lora:soft_light:0.8>')); await A.getByRole('slider', { name: 'soft light' }).fill('1.2'); ok('its slider writes there', (await A.locator('textarea').first().inputValue()).endsWith(':1.2>'))
   await A.locator('.btn >> text=Styles').click(); await A.locator('.sd-pick >> text=Night sky').click(); await A.locator('text=Done').click()
