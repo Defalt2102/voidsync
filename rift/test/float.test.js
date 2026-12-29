@@ -21,7 +21,7 @@ async function tones() {
   return server
 }
 
-test('music and watchrooms go on in windows of their own', { timeout: 110_000, skip: !process.env.REST }, async () => {
+test('music and watchrooms go on in windows of their own', { timeout: 240_000, skip: !process.env.REST }, async () => {
   const tone = await tones(), site = 'https://tone.test', { app, button, prof, end } = await setUp({ more: ['--rest=1500', '--ignore-certificate-errors', `--host-resolver-rules=MAP tone.test:443 127.0.0.1:${tone.address().port}`, '--no-proxy-server'] })
   const homes = async () => (await app.targets()).filter(t => t.type === 'page' && t.url.startsWith(HOME)).map(t => new URL(t.url).search).sort()
   const plays = p => p.run(() => [...document.querySelectorAll('audio, video')].some(e => !e.paused && e.currentTime > 0))

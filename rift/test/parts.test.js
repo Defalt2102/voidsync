@@ -59,7 +59,7 @@ test('a picture of the page is read without slanting it', () => {
   }
 })
 test('on Linux it asks for X11 once, and never runs without the sandbox', () => {
-  const on = (env, ...has) => ({ linux: true, packaged: true, env, has: n => has.includes(n) }), both = { DISPLAY: ':0', WAYLAND_DISPLAY: 'wayland-0' }
+  const on = (env, ...has) => ({ linux: true, packaged: true, env, has: n => has.includes(n), argv: ['rift', ...has.map(n => `--${n}=x`)] }), both = { DISPLAY: ':0', WAYLAND_DISPLAY: 'wayland-0' }
   assert.deepEqual([on(both), on(both, 'ozone-platform'), on({ DISPLAY: ':0' }), on({ WAYLAND_DISPLAY: 'wayland-0' }), { ...on(both), linux: false }].map(needsX11), [true, false, false, false, false])
   assert.deepEqual([on(both), on(both, 'no-sandbox'), { ...on(both, 'no-sandbox'), linux: false }].map(exposed), [false, true, false])
 })

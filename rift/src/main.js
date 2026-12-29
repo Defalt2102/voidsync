@@ -20,7 +20,7 @@ import { dropOn, fromDiscord, toFile } from './carry.js'
 import { BAR_CSS, BUTTONS, CSS, findEnd, findIcon, findMark, findSide, ICON, MARK_CSS, shape, SIDE_CSS } from './discord.js'
 import { FRAME } from './frame.js'
 import { BAR, layout, LIST, SHARE, SIDE, SPLIT } from './layout.js'
-import { exposed, needsX11, replace } from './linux.js'
+import { exposed, needsX11, replace, startAfter } from './linux.js'
 
 const here = join(import.meta.dirname, '..'), shared = join(here, 'built', 'desktop'), KEY = 'Ctrl+Alt+P'
 app.setName('VoidSync Rift')
@@ -44,8 +44,9 @@ const OPENING = 2600, CLOSING = 1300
 
 /** The AppImage this runs from, if it does. */
 const image = process.env.APPIMAGE ?? ''
-const alone = { linux: process.platform === 'linux', packaged: app.isPackaged, env: process.env, has: name => app.commandLine.hasSwitch(name) }
-if (needsX11(alone)) { app.relaunch({ execPath: image || process.execPath, args: ['--ozone-platform=x11', ...process.argv.slice(1)] }); app.exit() }
+const alone = { linux: process.platform === 'linux', packaged: app.isPackaged, env: process.env, argv: process.argv, has: name => app.commandLine.hasSwitch(name) }
+const X11 = ['--ozone-platform=x11']
+if (needsX11(alone)) { const args = [...X11, ...process.argv.slice(1)]; if (image) startAfter(image, args); else app.relaunch({ args }); app.exit() }
 else if (exposed(alone) && !trial) void app.whenReady().then(() => { dialog.showErrorBox('VoidSync Rift can’t start safely', 'This Linux doesn’t let the AppImage shield web pages from your files, and Discord’s page would run without that. Install the .deb of VoidSync Rift instead, which sets it up.'); app.exit(1) })
 else if (!app.requestSingleInstanceLock()) app.quit()
 else void app.whenReady().then(start)
@@ -122,9 +123,9 @@ function watchUpdates() {
     // It goes to the folder it's in now, whichever that is.
     install: file => {
       if (image) return void (async () => {
-        try { replace(file, image) } catch (e) { console.error('Update:', e.message); if (again) app.relaunch({ execPath: image }); return app.exit() }
+        try { replace(file, image) } catch (e) { console.error('Update:', e.message); if (again) startAfter(image, X11); return app.exit() }
         await Promise.all([s, session.fromPartition('persist:discord')].map(x => x.cookies.flushStore().catch(() => {})))
-        if (again) app.relaunch({ execPath: image, args: ['--ozone-platform=x11'] })
+        if (again) startAfter(image, X11)
         app.quit(); setTimeout(() => app.exit(), 5000)
       })()
       const kid = spawn(file, ['/S', '--updated', ...(again ? ['--force-run'] : [])], { detached: true, stdio: 'ignore' })
