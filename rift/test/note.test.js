@@ -18,7 +18,7 @@ test('a note closes without a white screen', { timeout: 120_000, skip: !process.
       const eye = spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(import.meta.dirname, 'flash.ps1'), '4'])
       eye.stdout.on('data', d => { text += d }); const over = new Promise(r => eye.on('close', r))
       await until('the eye', () => text.includes('go'))
-      await note.run(() => { document.querySelector('.capture textarea').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) }).catch(() => {})
+      await note.run(() => { document.querySelector('dialog.capture').dispatchEvent(new Event('cancel', { cancelable: true })) }).catch(() => {})
       await over
       for (const l of text.trim().split(/\r?\n/).slice(1)) all.push(l.split(' ').map(Number))
       console.log('WHITE', all.map(a => `${a[0]}ms:${a[1]}%`).join(' ')); white.push(Math.max(...all.map(a => a[1])))
