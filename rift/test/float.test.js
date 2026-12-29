@@ -9,11 +9,11 @@ import test from 'node:test'
 import { pause, until } from '../../desktop/test/drive.js'
 import { HOME, memory, seen, setUp, shot } from './rift.test.js'
 
-/** A site with a minute of a tone, as watchrooms and radios only take links that start with https. */
+/** A site with ten minutes of a tone, longer than this takes on a slow computer, as watchrooms and radios only take links that start with https. */
 async function tones() {
   const dir = mkdtempSync(join(tmpdir(), 'tone-')), key = join(dir, 'key.pem'), cert = join(dir, 'cert.pem')
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', cert, '-days', '2', '-subj', '/CN=tone.test'], { stdio: 'ignore', env: { ...process.env, MSYS_NO_PATHCONV: '1' } })
-  const n = 8000 * 90, wav = Buffer.alloc(44 + n)
+  const n = 8000 * 600, wav = Buffer.alloc(44 + n)
   wav.write('RIFF'); wav.writeUInt32LE(36 + n, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write('data', 36); wav.writeUInt32LE(n, 40)
   for (let i = 0; i < n; i++) wav[44 + i] = 128 + 60 * Math.sin(i / 4)
   const server = createServer({ key: readFileSync(key), cert: readFileSync(cert) }, (_q, r) => { r.writeHead(200, { 'content-type': 'audio/wav', 'content-length': wav.length, 'access-control-allow-origin': '*' }); r.end(wav) })
