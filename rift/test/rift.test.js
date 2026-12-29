@@ -150,7 +150,8 @@ test('Discord and VoidSync in one window', { timeout: 300_000, skip: !!process.e
 
     // Links leave for the browser, and neither page can be led elsewhere.
     const where = await discord.run(() => location.href)
-    if (!windows) { assert.equal(await discord.run(() => window.open('https://example.org/') === null), true); await discord.run(() => { location.href = 'https://example.org/' }); await pause(500); assert.equal(await discord.run(() => location.href), where) }
+    // A real browser would open right on top of what the mouse needs.
+    if (!hands) { assert.equal(await discord.run(() => window.open('https://example.org/') === null), true); await discord.run(() => { location.href = 'https://example.org/' }); await pause(500); assert.equal(await discord.run(() => location.href), where) }
 
     // With a real mouse, both ways.
     if (hands) {
