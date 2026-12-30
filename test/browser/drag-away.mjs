@@ -15,6 +15,11 @@ run(async ({ mk, shot }) => {
     ok(`${what}: a file is on the drag`, seen?.types.includes('Files') && !seen.given, seen); ok(`${what}: the whole picture`, seen?.wide >= wide && !/\/small\//.test(seen.src), seen)
     await a.keyboard.press('Escape'); await a.mouse.up(); await a.waitForTimeout(200); ok(`${what}: nothing stays when it's given up`, !await over(), await over())
   }
+  // Passing by loads nothing: whole pictures would hold up everything else.
+  await a.mouse.move(5, 5); await a.waitForTimeout(4300); const asked = []; a.on('request', r => { if (/\/files\/[0-9a-f]{32}$/.test(r.url())) asked.push(r.url()) })
+  await a.evaluate(() => { window.big = 0; new MutationObserver(l => { for (const m of l) if (/files\/[0-9a-f]{32}$/.test(m.target.src)) window.big++ }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['src'] }) })
+  const [px, py] = await mid(a.locator(row).first()); await a.mouse.move(px - 20, py); await a.mouse.move(px + 20, py, { steps: 5 }); await a.mouse.move(5, 5); await a.waitForTimeout(700)
+  ok('passing over one loads nothing', !asked.length && !await a.evaluate(() => window.big), asked)
   // The free layout moves pictures with the same drag.
   const place = () => a.locator(free).first().evaluate(e => e.style.transform)
   const before = await place(), [x, y] = await lift(free); await a.mouse.move(x + 60, y + 40, { steps: 6 }); await a.waitForTimeout(80); const during = await place(); await a.mouse.up(); await a.waitForTimeout(500)
