@@ -9,7 +9,6 @@ import { needShows, useShows } from './releases.ts'
 import { setReminders, useCompanion } from './companion.ts'
 import { everything, playVideo, useBoard } from '../state/board.ts'
 import { needBirthdays, useBirthdays } from '../state/birthdays.ts'
-import { deskId } from '../state/desks.ts'
 import { currencyOf, needFinance, show, useFinance } from '../state/finance.ts'
 import { countdowns } from '../state/joints.ts'
 import { useSession } from '../state/session.ts'
@@ -38,11 +37,10 @@ export function askToRemind() {
 }
 const before = (min: number) => (min >= 1440 ? 'Tomorrow at this time' : min >= 60 ? 'In an hour' : min > 0 ? `In ${min} minutes` : 'Now')
 
-/** Whose episodes to wait for: what's being watched, by you or together on a shared board. Of what's planned, only the `first`. */
+/** Whose episodes to wait for: what you're watching. Of what's planned, only the `first`. */
 function awaited(blocks: Block[]) {
   const all = new Map<number, { id: number; title: string; first: boolean }>(), on = blocks.filter(b => b.type === 'watchlist' && b.config.remind)
   if (on.length) for (const i of Object.values(useWatchlist.getState().items)) if (i.state !== 'finished') all.set(i.id, { id: i.id, title: i.title, first: i.state === 'planned' })
-  for (const b of on) if (deskId(b.board)) for (const s of (b.config.shows ?? []) as { id: number; title: string }[]) if (useWatchlist.getState().items[s.id]?.state !== 'finished') all.set(s.id, { ...s, first: false })
   return [...all.values()]
 }
 function collect(blocks: Block[]): Reminder[] {

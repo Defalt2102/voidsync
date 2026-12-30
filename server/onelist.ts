@@ -1,6 +1,7 @@
 /**
  * Up to 1.56 there was a release tracker next to the watchlist, with its own list of shows in the block. Its shows move to the
- * watchlist of whoever had it. On a shared board they stay in the block, as the shows people there watch together.
+ * watchlist of whoever had it. On a shared board nobody knows whose they were: they stay
+ * in the block, where nothing shows them anymore.
  */
 import { allToday, today } from '../shared/today.ts'
 import type { DB } from './db.ts'

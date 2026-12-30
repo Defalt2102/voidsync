@@ -3,6 +3,7 @@
 ## Next
 
 ### Bugfixes
+- The Anime Watchlist only shows your own list, on shared boards too
 - Pictures can be dragged out of the browser, straight into Discord or a folder
 - Pictures load quickly again: moving the mouse over them no longer loads each one in full
 - VoidSync Rift, the Windows program with Discord in it, updates itself from now on
