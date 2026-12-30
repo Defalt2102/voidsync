@@ -550,7 +550,7 @@ async function spread() {
     if (big) { front(); void floatIn() }
   } finally { playing = false }
 }
-/** And back: VoidSync goes into the window with Discord, and the screens are as they were. */
+/** And back: VoidSync closes, and the screens with Discord are as they were. */
 async function compact({ quick = still() } = {}) {
   playing = true
   try {
@@ -558,7 +558,7 @@ async function compact({ quick = still() } = {}) {
     const swap = async () => {
       const b = big; if (!b || !w) return
       await b.free(voidsync); big = null; w.contentView.addChildView(voidsync, 1)
-      shrunk = turned; arrange(); voidsync.setVisible(true); edge.setVisible(true); stir(); tell(); w.showInactive(); b.gone()
+      lay(false); w.showInactive(); b.gone()
     }
     const picture = async () => {
       await new Promise(r => setTimeout(r, 500))
@@ -566,12 +566,19 @@ async function compact({ quick = still() } = {}) {
       return [...parts, ...await Promise.all(views.map(async v => { const b = v.getBounds(), p = await v.webContents.capturePage(); return { at: within({ x: c.x + b.x, y: c.y + b.y, width: b.width, height: b.height }, a), picture: v === discord || v === voidsync ? p.toJPEG(90) : p.toPNG() } }))]
     }
     if (quick) await swap(); else { big.bare(); await play({ ...stage(), swap, picture, back: true }) }
-    desk = null; if (w) { w.show(); w.focus(); voidsync.webContents.focus() }
-  } finally { playing = false }
+    desk = null; if (w) { w.show(); w.focus(); discord.webContents.focus() }
+  } finally { playing = false; if (w && !big && !open && alive(voidsync)) leaves() }
 }
+/** VoidSync beside Discord, or Discord alone. */
+function lay(to) {
+  open = to; stir(); if (shrunk !== (turned && to)) { shrunk = turned && to; arrange() } if (!alive(voidsync)) return tell()
+  voidsync.setVisible(to); edge.setVisible(to); if (!to) carry(false); (to ? voidsync : discord).webContents.focus(); tell(); if (to) void floatIn(); else if (!playing) leaves()
+}
+/** Closed: what plays gets its own small window, the rest is unloaded soon. After Genesis only once that's over, so nothing pops up in the middle of it. */
+function leaves() { letGo(); if (REST < Infinity) void floatOut() }
 async function turn(to) {
   if (to && config().effect === 'genesis') return spread()
-  const set = () => { open = to; stir(); if (shrunk !== (turned && to)) { shrunk = turned && to; arrange() } if (!alive(voidsync)) return tell(); voidsync.setVisible(to); edge.setVisible(to); if (!to) carry(false); (to ? voidsync : discord).webContents.focus(); tell(); if (to) void floatIn(); else { letGo(); if (REST < Infinity) void floatOut() } }
+  const set = () => lay(to)
   if (to && !alive(voidsync)) { waiting = true; tell(); await makeVoidSync() } else if (to) await coming
   waiting = false
   if (!w.isVisible() || w.isMinimized() || still()) return set()

@@ -20,7 +20,7 @@ void app.whenReady().then(async () => {
     return { ready, times: g.times, error: g.gl.getError() }
   })
   say(`COST ${JSON.stringify(made)}`); let bad = !!made.error
-  if (!bad) for (const t of [.05, 2.4, 6.5, 10.4, 13.4, 15.8]) {
+  if (!bad) for (const t of [.05, 2.4, 7, 10.7, 12.6, 15.8, 18.2]) {
     const o = await run(t => { const a = performance.now(); g.draw(t); g.wait(); const first = Math.round(performance.now() - a), b = performance.now(); g.draw(t); g.wait(); return { t, first, again: Math.round(performance.now() - b), error: g.gl.getError(), picture: g.gl.canvas.toDataURL('image/jpeg', .7) } }, t)
     say(`COST ${JSON.stringify({ ...o, picture: undefined })}`); if (o.error) bad = true
     if (process.env.PICTURES) { say(`PICTURE genesis-${t}.jpg`); for (const l of o.picture.split(',')[1].match(/.{1,2000}/g)) say(`PIC:${l}`) }
