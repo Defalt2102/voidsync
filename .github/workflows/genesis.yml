@@ -22,7 +22,6 @@ jobs:
   look:
     runs-on: windows-latest
     timeout-minutes: 10
-    strategy: { fail-fast: false, matrix: { which: [now, before] } }
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
@@ -43,7 +42,6 @@ jobs:
         run: |
           powershell -Command "Add-Type -Namespace U -Name P -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool SystemParametersInfo(uint a, uint b, System.IntPtr c, uint d);'; [U.P]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 3)"
           export SHOTS="$PWD/look" SCREENS='[{"x":0,"y":0,"width":1024,"height":768}]'
-          if [ ${{ matrix.which }} = before ]; then git fetch -q --depth 1 origin fa80423 && git checkout -q FETCH_HEAD -- src/genesis.js pages/back.html pages/back.js pages/everywhere.js; fi
           how=0; node test/genesis-look.mjs || how=$?
           # The pictures, small, for whoever can only read the log.
           powershell -Command 'Add-Type -AssemblyName System.Drawing; Get-ChildItem look/*.png | Where-Object { $_.Name -match "open|closed|late|failed|closes" } | ForEach-Object { $i = [System.Drawing.Image]::FromFile($_.FullName); $b = New-Object System.Drawing.Bitmap $i, ([int]($i.Width * .7)), ([int]($i.Height * .7)); $m = New-Object System.IO.MemoryStream; $b.Save($m, [System.Drawing.Imaging.ImageFormat]::Jpeg); Write-Output "PICTURE $($_.BaseName).jpg"; [Convert]::ToBase64String($m.ToArray()) -split "(.{2000})" | Where-Object { $_ } | ForEach-Object { Write-Output "PIC:$_" } }'
