@@ -51,6 +51,9 @@ test('asks for the server, then is VoidSync with a companion inside', { timeout:
     const has = await page.run(() => ({ node: typeof require, app: navigator.standalone, push: 'PushManager' in window, may: Notification.permission, mp4: MediaSource.isTypeSupported('video/mp4; codecs="avc1.64001f, mp4a.40.2"') }))
     assert.deepEqual(has, { node: 'undefined', app: true, push: false, may: 'granted', mp4: true })
 
+    const { name, version } = await page.run(() => window.voidsyncProgram)
+    assert.equal(name, 'desktop'); assert.match(version, /^\d+\.\d+\.\d+$/)
+
     // Other sites get a window of their own, without a way into the program.
     await page.run(() => { window.open('http://127.0.0.1:3377/logo.svg', '_blank', 'popup,noreferrer,width=500,height=400') })
     const other = await app.page('127.0.0.1:3377/logo.svg')

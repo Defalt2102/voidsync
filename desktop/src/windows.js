@@ -29,7 +29,9 @@ const base = () => ({
   icon: art('icon.png'), backgroundColor: dark, show: false, autoHideMenuBar: false,
   webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true, autoplayPolicy: 'no-user-gesture-required', /* Keeps the page's code ready to run from its first start on, as the page goes and comes back a lot. */ v8CacheOptions: 'bypassHeatCheck' },
 })
-const withPage = small => ({ ...base().webPreferences, preload: join(here, 'built', 'preload.cjs'), nodeIntegrationInSubFrames: true, additionalArguments: [`--voidsync-home=${config().home}`, `--voidsync-mini=${small ? 'yes' : 'no'}`] })
+/** Tells the page which program this is, see page.js. Rift sets `on.program`. */
+export const named = () => `--voidsync-program=${on.program ?? 'desktop'}/${app.getVersion()}`
+const withPage = small => ({ ...base().webPreferences, preload: join(here, 'built', 'preload.cjs'), nodeIntegrationInSubFrames: true, additionalArguments: [`--voidsync-home=${config().home}`, `--voidsync-mini=${small ? 'yes' : 'no'}`, named()] })
 
 /** Where a window was, if that place is still on a screen. */
 function place(name, w, h) {
