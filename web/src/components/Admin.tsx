@@ -146,12 +146,12 @@ function Monitor({ path }: { path: string | null }) {
   async function turn(on: boolean) { setBusy(true); setError(''); try { await setMonitor(on) } catch (e) { setError(errorText(e)) } finally { setBusy(false) } }
   return (
     <section className="admin-part"><h3>VoidMonitor</h3>
-      <p className="dim">Lets your VoidMonitor page in Claude see whether VoidSync and Voidlink are up, and who’s here right now. It can’t change anything.</p>
+      <p className="dim">Lets your VoidMonitor page in Claude see whether VoidSync and Voidlink are up, who’s here right now, and which versions of VoidSync, the companion and the Windows program everyone uses. It can’t change anything.</p>
       {at && <ol>
         <li>In Claude’s settings, add a custom connector with the name <b>VoidMonitor</b>.</li>
         <li>As its address, enter: <button className="link" title="Copy" onClick={() => void copyText(at).then(() => toast('Copied.'), () => toast('Select the address and copy it.'))}>{at}</button></li>
       </ol>}
-      {at && <p className="dim">Whoever has this address can see who’s online, so keep it to yourself.</p>}
+      {at && <p className="dim">Whoever has this address can see everyone’s names and when they were here, so keep it to yourself.</p>}
       <div className="row">{at ? <><button className="btn" disabled={busy} onClick={() => void turn(false)}>Turn off</button><button className="btn" disabled={busy} onClick={() => void turn(true)}>Make a new address</button></> : <button className="btn primary" disabled={busy} onClick={() => void turn(true)}>Turn on</button>}</div>
       {error && <p className="error" role="alert">{error}</p>}
     </section>

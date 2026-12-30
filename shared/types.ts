@@ -41,7 +41,7 @@ export type Share = 'saved' | 'watched' | 'finished'
 export interface Activity { id: number; user: User; kind: Share; at: number; art?: Art; url?: string; title?: string; place?: string }
 export interface AdminUser extends User { created: number; admin: boolean; locked: boolean; /** Hasn't replaced the temporary password yet. */ waiting: boolean }
 /** What was built: `dist/release.json`, from scripts/stamp.ts. `news` has what the latest releases were about, newest first. */
-export interface ReleaseInfo { version: string; build: string; news: { version: string; topics: string[] }[] }
+export interface ReleaseInfo { version: string; build: string; /** The newest companion. */ companion?: string; news: { version: string; topics: string[] }[] }
 /** Who still has a page open from before the last update. `mute`: from before 1.61, which can't show the popup. `asked`: when an admin last asked, or 0. */
 export interface Pages extends Pick<ReleaseInfo, 'version' | 'news'> { people: number; old: number; mute: number; asked: number }
 /** The newest Windows program. `proof` is GitHub's word that it built it. */
@@ -514,10 +514,14 @@ export type ServerEvent =
   | { t: 'gif'; id: string; gif: Gif | null }
   | { t: 'me'; me: Me }
   | { t: 'feed'; feed: string; page: Page<any> }
+/** The versions someone uses. `companion` is null without one. `program` is null in a browser; its own version is null where it's too old to say. */
+export interface About { version: string; companion: string | null; program: { name: 'desktop' | 'rift' | null; version: string | null } | null }
 /** Sent from browser to server. */
 export type ClientEvent =
   /** Which build this page is from. */
   | { t: 'page'; build: string }
+  /** What it runs with, for VoidMonitor: said once a page is here, and again when the companion comes or goes. */
+  | { t: 'about'; about: About }
   /** Whether someone is looking at this tab. */
   | { t: 'here'; on: boolean }
   | { t: 'typing'; conversationId: number }

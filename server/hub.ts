@@ -1,7 +1,7 @@
 /** WebSocket hub: every live update to a browser goes through here. */
 import type { IncomingMessage, Server } from 'node:http'
 import { WebSocketServer, type WebSocket } from 'ws'
-import type { Activity, Attachment, Block, ClientEvent, Linked, Message, Outsider, ServerEvent, Share, Suggestion, User, Watching } from '../shared/types.ts'
+import type { About, Activity, Attachment, Block, ClientEvent, Linked, Message, Outsider, ServerEvent, Share, Suggestion, User, Watching } from '../shared/types.ts'
 import { sessionFrom } from './auth.ts'
 import type { DB } from './db.ts'
 import { ownPage } from './http.ts'
@@ -99,6 +99,9 @@ export class Hub {
   /** Pages came or went. */
   onCount: () => void = () => {}
   private builds = new Map<WebSocket, string>()
+  private abouts = new Map<WebSocket, About>()
+  /** Set by monitor.ts. A page said more about itself, or someone's last page is gone. */
+  onAbout: (userId: number, left: boolean) => void = () => {}
   /** Connections of pages someone is looking at. */
   private looking = new Set<WebSocket>()
   constructor(db: DB, watcher: Watcher) { this.db = db; this.watcher = watcher }
@@ -134,6 +137,9 @@ export class Hub {
 
   /** Since when someone's here, with how many pages, and whether they're looking at one. */
   visit(id: number) { return { since: this.came.get(id) ?? Date.now(), pages: this.sockets.get(id)?.size ?? 0, looking: this.attending(id) } }
+
+  /** What someone's open pages said about themselves. Those from before they did only say their build. */
+  pagesOf(id: number) { return [...this.sockets.get(id)?.keys() ?? []].map(ws => ({ build: this.builds.get(ws) ?? null, about: this.abouts.get(ws) ?? null, looking: this.looking.has(ws) })) }
 
   here() { return [...this.sockets.keys()] }
 
@@ -183,7 +189,8 @@ export class Hub {
       try {
         const m = JSON.parse(String(raw)) as ClientEvent
         if (m.t === 'watch' && Array.isArray(m.feeds)) return this.watcher.set(ws, m.feeds.filter(f => typeof f === 'string').slice(0, 60))
-        if (m.t === 'page' && typeof m.build === 'string') { this.builds.set(ws, m.build.slice(0, 20)); this.onCount(); const tell = (e: ServerEvent) => ws.send(JSON.stringify(e)); this.onHello(tell, id); return this.onPage(tell, m.build) }
+        if (m.t === 'page' && typeof m.build === 'string') { this.builds.set(ws, m.build.slice(0, 20)); this.onCount(); const tell = (e: ServerEvent) => ws.send(JSON.stringify(e)); this.onHello(tell, id); this.onAbout(id, false); return this.onPage(tell, m.build) }
+        if (m.t === 'about') { const about = aboutOf(m.about); if (about) { this.abouts.set(ws, about); this.onAbout(id, false) } return }
         if (m.t === 'here') return void (m.on === true ? this.looking.add(ws) : this.looking.delete(ws))
         if (m.t === 'rooms' && Array.isArray(m.ids)) return this.onRooms(ws, id, m.ids.filter(Number.isInteger).slice(0, 20), m.cast)
         if (m.t === 'seeing' && Array.isArray(m.what)) return this.onSeeing(ws, id, m.what.filter(w => typeof w === 'string').slice(0, 60))
@@ -209,6 +216,7 @@ export class Hub {
       this.watcher.set(ws, [])
       this.looking.delete(ws)
       this.builds.delete(ws)
+      this.abouts.delete(ws)
       this.onCount()
       this.onRooms(ws, id, [])
       group.delete(ws)
@@ -218,11 +226,17 @@ export class Hub {
         this.sockets.delete(id)
         this.came.delete(id)
         this.presence(id, false)
+        this.onAbout(id, true)
       }
     })
   }
 }
 
+/** What a page said about itself, as far as it can be true. */
+function aboutOf(a: any): About | null {
+  const v = (x: unknown) => (typeof x === 'string' && /^\d[\w.+-]{0,19}$/.test(x) ? x : null), version = v(a?.version)
+  return version ? { version, companion: v(a.companion), program: a.program ? { name: a.program.name === 'desktop' || a.program.name === 'rift' ? a.program.name : null, version: v(a.program.version) } : null } : null
+}
 export function friendIds(db: DB, id: number): number[] {
   return (db.prepare(`
     SELECT addressee id FROM friendships WHERE requester = ? AND accepted = 1

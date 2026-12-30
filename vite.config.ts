@@ -11,7 +11,7 @@ const api = `localhost:${process.env.PORT ?? 3000}`
 
 export default defineConfig({
   root: 'web',
-  plugins: [react(), scales(), stamp(pkg.version), squeeze()],
+  plugins: [react(), scales(), stamp(pkg.version, companion.version), squeeze()],
   define: { __VERSION__: JSON.stringify(pkg.version), __COMPANION__: JSON.stringify(companion.version), __SIGNED__: String(existsSync(`signed/companion-${companion.version}.xpi`)) },
   build: { outDir: '../dist', emptyOutDir: true, rolldownOptions: { output: { codeSplitting: { groups: [
     // Libraries hardly ever change, so browsers keep them across updates. Icons would be a file each otherwise.

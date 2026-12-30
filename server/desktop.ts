@@ -107,5 +107,5 @@ export function desktop(db: DB, hub: Hub, /** Where installers are kept. */ dir:
     run(); changed()
     res.status(204).end()
   })
-  return { router: r, check, view: (): DesktopView => ({ on: !!token, version: programs[0].now?.version ?? null, trouble }), stop: () => clearInterval(timer) }
+  return { router: r, check, /** The newest ones, by what they're called. */ newest: () => ({ desktop: programs[0].now?.version ?? null, rift: programs[1].now?.version ?? null }), view: (): DesktopView => ({ on: !!token, version: programs[0].now?.version ?? null, trouble }), stop: () => clearInterval(timer) }
 }
