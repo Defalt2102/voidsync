@@ -5,8 +5,8 @@ Object.defineProperty(navigator, 'standalone', { get: () => true })
 // Notifications travel through the services of browser makers there. Here the program shows them itself, see below.
 delete window.PushManager
 
-// The page doesn't offer the program to those who have it, and tells it which keys write a note.
-window.voidsyncProgram = true
+// The page doesn't offer the program to those who have it, tells the server its version for VoidMonitor, and tells it which keys write a note.
+window.voidsyncProgram = api.program
 window.voidsyncDesk = what => api.know(JSON.parse(JSON.stringify(what)))
 api.onWrite(() => window.dispatchEvent(new CustomEvent('voidsync-write')))
 

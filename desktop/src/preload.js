@@ -19,6 +19,7 @@ const companion = {
 if (top && home && location.origin === home) {
   const api = {
     mini: arg('voidsync-mini') === 'yes',
+    program: (([name, version]) => ({ name, version }))(arg('voidsync-program').split('/')),
     front: () => ipcRenderer.send('front'),
     /** Whether the page is about to take a picture of the screen or only sound. */
     sharing: what => ipcRenderer.invoke('sharing', what),
