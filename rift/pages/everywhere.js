@@ -24,7 +24,7 @@ on('everywhere', async got => {
   const first = o.back ? null : dim()
   try {
     g = genesis(canvas, { level: 4 }); if (!g) { first?.cancel(); return plain() }
-    canvas.addEventListener('webglcontextlost', () => { if (!over) say('failed', 'The graphics card let go of it.') })
+    canvas.addEventListener('webglcontextlost', () => { /* When it was let go on purpose, nothing is wrong. */ if (g && !over) say('failed', 'The graphics card let go of it.') })
     await g.ready(); g.place({ ...o, k: devicePixelRatio })
     g.picture(o.back ? 'now' : 'old', await pictures(o.parts), ...size()); o.parts = null
     if (!g.tune() && !o.forced) { first?.cancel(); g.gone(); g = null; return plain() }
