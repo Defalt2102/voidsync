@@ -8,6 +8,7 @@ import { COLOUR, findEnd, findIcon, findSide, shape } from '../src/discord.js'
 import { layout } from '../src/layout.js'
 import { exposed, needsX11, replace } from '../src/linux.js'
 import { EFFECTS } from '../pages/effects.js'
+import { ways } from '../pages/genesis.js'
 
 test('the bar on top stays free', () => {
   const p = layout(1400, 900, { bar: 40 }); assert.deepEqual([p.voidsync.y, p.voidsync.y + p.voidsync.height, p.discord.y], [40, p.drop.y, 0])
@@ -72,7 +73,17 @@ test('an AppImage is replaced all at once', { skip: process.platform === 'win32'
 })
 test('every way to open has its name, its picture and a place in the menu', () => {
   const css = readFileSync(join(import.meta.dirname, '../pages/choose.css'), 'utf8'), main = readFileSync(join(import.meta.dirname, '../src/main.js'), 'utf8')
-  for (const [kind, { name }] of Object.entries(EFFECTS)) {
+  for (const [kind, { name }] of Object.entries({ ...EFFECTS, genesis: { name: 'Genesis' } })) {
     assert.ok(statSync(join(import.meta.dirname, `../pages/stills/${kind}.webp`)).size > 1000, kind); assert.ok(css.includes(`stills/${kind}.webp`), kind); assert.ok(main.includes(`${kind}: '${name}'`), kind)
   }
+})
+test('Genesis breaks the screen with the window first, then its neighbours, then theirs', () => {
+  const at = (x, y = -1) => [x - 1, y, x + 1, y + 2], far = (rooms, first) => { const { way, longest } = ways(rooms, first); assert.ok(way.every(w => w[2] <= longest)); return way.map(w => Math.round(w[2] * 100) / 100) }
+  assert.deepEqual(far([at(0)]), [0])
+  // One on each side, and one behind the right one.
+  assert.deepEqual(far([at(0), at(-2), at(2), at(4)]), [0, 1, 1, 3])
+  // Around a corner it goes through the screen between them, not straight across where there's none.
+  const [, , corner] = ways([at(0), at(2), at(2, 1)]).way; assert.deepEqual(corner, [1, 1, 2])
+  // The window isn't always on the first, and one that touches no other still gets its turn.
+  assert.deepEqual(ways([at(-2), at(0)], 1).way, [[-1, 0, 1], [0, 0, 0]]); assert.deepEqual(far([at(0), at(5)]), [0, 4])
 })

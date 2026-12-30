@@ -7,7 +7,7 @@ import test from 'node:test'
 import { pause, until } from '../../desktop/test/drive.js'
 import { hands, seen, setUp, shot } from './rift.test.js'
 
-const NAMES = { rift: 'Rift', hole: 'Black hole', nova: 'Supernova', stars: 'Constellation', dawn: 'Sunrise', meteor: 'Meteor shower' }, ORDER = ['hole', 'nova', 'stars', 'dawn', 'meteor', 'rift']
+const NAMES = { rift: 'Rift', hole: 'Black hole', nova: 'Supernova', stars: 'Constellation', dawn: 'Sunrise', meteor: 'Meteor shower', genesis: 'Genesis' }, ORDER = ['hole', 'nova', 'stars', 'dawn', 'meteor', 'rift']
 /** Where each is worth a picture. Windows without a graphics card needs long for each. */
 const AT = process.platform === 'win32' ? { hole: [.5], nova: [.56], stars: [.54], dawn: [.48], meteor: [.6] } : { hole: [.5, .78], nova: [.3, .56], stars: [.16, .4, .54, .66], dawn: [.26, .36, .48, .66], meteor: [.16, .4, .6, .7] }
 const windows = process.platform === 'win32', xdo = (...a) => execFileSync('xdotool', a.map(String))

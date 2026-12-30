@@ -19,6 +19,7 @@ import * as win from '../built/desktop/src/windows.js'
 import { dropOn, fromDiscord, toFile } from './carry.js'
 import { BAR_CSS, BUTTONS, CSS, findEnd, findIcon, findMark, findSide, ICON, MARK_CSS, shape, SIDE_CSS } from './discord.js'
 import { FRAME } from './frame.js'
+import { around, changed, play, screens, vast, within } from './genesis.js'
 import { BAR, layout, LIST, SHARE, SIDE, SPLIT } from './layout.js'
 import { exposed, needsX11, replace, startAfter } from './linux.js'
 
@@ -41,6 +42,8 @@ app.commandLine.appendSwitch('disk-cache-size', String(256 * 1048576))
 /** For how long VoidSync's page stays loaded once it's closed. Tests keep it, unless they say otherwise. */
 const REST = trial ? Number(given('rest')) || Infinity : 10_000
 const OPENING = 2600, CLOSING = 1300
+/** Tests make several screens out of one. */
+const FAKE = trial && given('screens') ? JSON.parse(given('screens')) : null
 
 /** The AppImage this runs from, if it does. */
 const image = process.env.APPIMAGE ?? ''
@@ -51,11 +54,13 @@ else if (exposed(alone) && !trial) void app.whenReady().then(() => { dialog.show
 else if (!app.requestSingleInstanceLock()) app.quit()
 else void app.whenReady().then(start)
 app.on('second-instance', (_e, argv) => (!config().home ? win.openSetup() : argv.includes('--note') ? note() : trial && argv.includes('--turn') ? rotate() : front()))
-app.on('before-quit', () => { leaving = true; win.quitting(); updates?.stop() })
+app.on('before-quit', () => { leaving = true; big?.gone(); big = null; win.quitting(); updates?.stop() })
 app.on('window-all-closed', () => { if (!config().home) app.quit() })
 
 let w = null, discord = null, voidsync = null, button = null, edge = null, drop = null, rift = null, bar = null, tray = null, helper = null, leaving = false
 let open = false, moving = null, wish = null, strip = true, icon = null, seen = false, since = 0, unread = 0, calm = config().notes.calm, split = config().split ?? SPLIT, turned = !!config().turned, share = config().share ?? SHARE, side = 0
+/** VoidSync over all screens, after Genesis. `playing` while that's on its way, `desk` what the screens looked like before. */
+let big = null, playing = false, desk = null
 /** Discord's own bar on top, once there's room in it for the window's buttons. `mark` is taken away again when it was seen. */
 let top = null, mark = '', marked = false
 const alive = v => !!v?.webContents && !v.webContents.isDestroyed()
@@ -90,6 +95,8 @@ function start() {
   tray.on('click', front); tray.setToolTip('VoidSync Rift')
   drawMenu()
   shortcuts()
+  // With a screen more or less, VoidSync can't stay as wide as it was.
+  for (const what of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(what, (...a) => { if (big && !playing && !FAKE && changed(...a)) { playing = true; moving = compact({ quick: true }).finally(() => { moving = null }) } })
   watchUpdates()
   if (config().home) void begin(); else win.openSetup()
 }
@@ -166,7 +173,7 @@ const focused = () => [voidsync, discord].find(v => alive(v) && v.webContents.is
 /** Those of the program, and of the Note Delivery blocks. They work whatever is in front. */
 function shortcuts(fromPage = false) {
   globalShortcut.unregisterAll()
-  globalShortcut.register(KEY, () => { if (!w) return; if (w.isFocused()) void toggle(); else { front(); void show() } })
+  globalShortcut.register(KEY, () => { if (!w || playing) return; if ((big?.window ?? w).isFocused()) void toggle(); else { front(); void show() } })
   for (const key of config().notes.keys) {
     let ok = false
     try { ok = globalShortcut.register(key, note) } catch { /* not a key Windows knows */ }
@@ -175,7 +182,7 @@ function shortcuts(fromPage = false) {
 }
 /** While someone is in VoidSync, the page does it itself, so the note can fly into its block. */
 function note() {
-  if (open && !moving && w?.isFocused() && alive(voidsync) && voidsync.webContents.isFocused()) voidsync.webContents.send('write')
+  if (open && !moving && (big?.window ?? w)?.isFocused() && alive(voidsync) && voidsync.webContents.isFocused()) voidsync.webContents.send('write')
   else if (config().home) win.openNote(config().notes)
 }
 
@@ -222,12 +229,12 @@ function openWindow() {
   for (const v of [discord, edge, drop, button, rift, bar]) w.contentView.addChildView(v)
   for (const v of [edge, drop, rift]) v.setVisible(false)
   button.webContents.on('did-finish-load', tell)
-  rift.webContents.on('did-finish-load', () => rift.webContents.send('effect', config().effect ?? 'rift'))
+  rift.webContents.on('did-finish-load', () => rift.webContents.send('effect', small()))
   bar.webContents.on('did-finish-load', arrange)
   edge.webContents.on('did-finish-load', stir)
   for (const what of ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) w.on(what, () => { unchoose(); arrange() })
   w.on('close', e => { if (leaving) return; e.preventDefault(); w.hide(); hint() })
-  w.on('closed', () => { w = null; for (const v of [discord, voidsync, button, edge, drop, rift, bar, choice]) if (alive(v)) v.webContents.close() })
+  w.on('closed', () => { big?.gone(); w = big = null; for (const v of [discord, voidsync, button, edge, drop, rift, bar, choice]) if (alive(v)) v.webContents.close() })
   arrange()
   if (config().windows.rift?.max ?? true) w.maximize()
   w.show(); arrange()
@@ -246,7 +253,7 @@ function hint() {
   change({ told: true })
   new Notification({ title: 'VoidSync Rift is still running', body: alone.linux ? 'Calls and messages go on. Start it again to open it, or press Ctrl+Q in it to quit.' : 'It’s next to the clock, so calls and messages go on. Right-click it there to quit.', silent: true }).show()
 }
-function front() { if (!config().home) return win.openSetup(); if (!w) return openWindow(); if (w.isMinimized()) w.restore(); w.show(); w.focus() }
+function front() { if (!config().home) return win.openSetup(); if (!w) return openWindow(); if (big) { big.window.show(); big.window.focus(); return voidsync.webContents.focus() } if (w.isMinimized()) w.restore(); w.show(); w.focus() }
 const show = async () => { front(); if (!open) await toggle(true) }
 async function go(to) {
   if (alive(voidsync)) { await show(); return voidsync.webContents.send('go', to) }
@@ -261,7 +268,7 @@ function arrange() {
   if (!w) return
   const { width, height } = w.getContentBounds(), p = places = layout(width, height, { split, turned, share, open: shrunk, strip, side, ...barOf(), list: icon ? list() : places?.list ?? LIST })
   p.list = icon ? list() : places.list ?? LIST
-  for (const [v, b] of [[discord, p.discord], [voidsync, p.voidsync], [edge, p.edge], [drop, p.drop], [rift, { x: 0, y: 0, width, height }]]) if (alive(v)) v.setBounds(b)
+  for (const [v, b] of [[discord, p.discord], [big ? null : voidsync, p.voidsync], [edge, p.edge], [drop, p.drop], [rift, { x: 0, y: 0, width, height }]]) if (alive(v)) v.setBounds(b)
   const b = barOf(), full = w.isFullScreen()
   bar.setVisible(!full)
   // Beside a narrower Discord, the bar above VoidSync is this one's.
@@ -274,7 +281,7 @@ function arrange() {
 /** Whether Discord is narrower now, to make room for VoidSync on the right. */
 let shrunk = false
 /** From the upper part to a column on the right and back. */
-function rotate(to = !turned) { turned = to; change({ turned }); shrunk = turned && open; if (w) { arrange(); stir() } drawMenu() }
+function rotate(to = !turned) { turned = to; change({ turned }); shrunk = turned && open && !big; if (w) { arrange(); stir() } drawMenu() }
 /** The button: opens it that way, turns it if it's open the other way, or closes it. */
 async function press(side) {
   if (moving) await moving
@@ -286,14 +293,16 @@ async function press(side) {
 let choice = null
 function choose() {
   if (alive(choice)) return unchoose()
-  const v = choice = own('choose'), b = button.getBounds(), { width, height } = w.getContentBounds(), wide = Math.min(668, width - b.width - 12), rows = Math.ceil(Object.keys(EFFECTS).length / 3), high = Math.min(Math.round(rows * ((wide - 60) / 3 * .625 + 59) + (still() ? 87 : 63)), height)
+  const v = choice = own('choose'), b = button.getBounds(), { width, height } = w.getContentBounds(), wide = Math.min(668, width - b.width - 12), rows = Math.ceil((Object.keys(EFFECTS).length - 1) / 3), high = Math.min(Math.round(rows * ((wide - 60) / 3 * .625 + 59) + (wide - 40) * .3 + 59 + (still() ? 87 : 63)), height)
   const y = strip ? b.y + 8 : b.y
   v.setBounds({ x: b.x + b.width + 4, y: Math.max(0, Math.min(y, height - high)), width: wide, height: high }); w.contentView.addChildView(v)
   v.webContents.once('did-finish-load', () => { if (!alive(v)) return; v.webContents.send('choose', { effect: config().effect, still: still() }); v.webContents.focus(); v.webContents.on('blur', () => unchoose(v)) })
 }
 function unchoose(v = choice) { if (choice === v) choice = null; if (!alive(v)) return; w?.contentView.removeChildView(v); v.webContents.close() }
-const EFFECTS = { rift: 'Rift', hole: 'Black hole', nova: 'Supernova', stars: 'Constellation', dawn: 'Sunrise', meteor: 'Meteor shower' }
-function take(effect) { if (!EFFECTS[effect]) return; change({ effect }); if (alive(rift)) rift.webContents.send('effect', effect); drawMenu() }
+const EFFECTS = { rift: 'Rift', hole: 'Black hole', nova: 'Supernova', stars: 'Constellation', dawn: 'Sunrise', meteor: 'Meteor shower', genesis: 'Genesis' }
+function take(effect) { if (!EFFECTS[effect]) return; change({ effect }); if (alive(rift)) rift.webContents.send('effect', small()); drawMenu() }
+/** What plays in the window. Genesis needs all screens, so closing VoidSync in the window afterwards is up to the hole. */
+const small = () => { const { effect } = config(); return effect === 'genesis' ? 'hole' : EFFECTS[effect] ? effect : 'rift' }
 const turning = () => ({ label: 'VoidSync on the right side', type: 'checkbox', checked: turned, click: () => rotate() })
 function tell() {
   if (!alive(button)) return
@@ -322,9 +331,9 @@ function makeVoidSync(path = '/') {
       if (k === 'isDestroyed') return () => t.isDestroyed() || c.isDestroyed()
       if (k === 'loadURL' || k === 'loadFile') return (...a) => c[k](...a)
       if (k === 'setBackgroundColor') return x => v.setBackgroundColor(x)
-      if (k === 'isFocused') return () => t.isFocused() && open
-      const x = t[k]
-      return typeof x === 'function' ? x.bind(t) : x
+      if (k === 'isFocused') return () => (big?.window ?? t).isFocused() && open
+      const at = big && /^(is(Focused|Visible|Minimized)|get(Content)?Bounds|show|focus|restore)$/.test(k) ? big.window : t, x = at[k]
+      return typeof x === 'function' ? x.bind(at) : x
     },
   }), path)
   return coming
@@ -511,14 +520,57 @@ const says = (what, ms) => new Promise(done => { const t = setTimeout(() => done
 export const times = []
 const still = () => calm || systemPreferences.getAnimationSettings().prefersReducedMotion || !systemPreferences.getAnimationSettings().shouldRenderRichAnimation && !trial
 /** Opens or closes VoidSync. Pressed again on the way, it turns around once it's there. */
-async function toggle(to = !(wish ?? open)) {
+async function toggle(to = big ? false : !(wish ?? open)) {
+  // On its way over all screens it isn't turned around. Escape or a click ends it.
+  if (playing) return moving
+  if (big) { if (to) return front(); if (moving) return moving; moving = compact(); try { return await moving } finally { moving = null } }
   wish = to
   if (moving) return moving
   moving = (async () => { while (w && wish !== open) await turn(wish); wish = null })()
   try { await moving } finally { moving = null }
 }
 let waiting = false
+const stage = () => ({ w, fake: FAKE, here, trace, pace: trial ? Number(given('pace')) || 1 : 1 })
+/** Genesis: everything on all screens goes, and VoidSync takes their place. */
+async function spread() {
+  playing = true
+  try {
+    if (!alive(voidsync)) void makeVoidSync()
+    const began = Date.now(), swap = async () => {
+      await coming
+      const all = screens(w, FAKE)
+      if (shrunk) { shrunk = false; arrange() }
+      w.contentView.removeChildView(voidsync); edge.setVisible(false)
+      big = vast({ all, here, icon: win.art('icon.png'), leave: () => { if (!leaving) void toggle(false) } })
+      await big.hold(voidsync); open = true; stir(); tell()
+    }
+    // Its blocks get as long to load as the hole needs.
+    const picture = async () => { await new Promise(r => setTimeout(r, Math.max(1200, (trial ? 0 : 9000) - (Date.now() - began)))); return [{ at: [0, 0, 1, 1], picture: (await voidsync.webContents.capturePage()).toJPEG(90) }] }
+    if (still()) await swap(); else desk = await play({ ...stage(), swap, picture })
+    if (big) { front(); void floatIn() }
+  } finally { playing = false }
+}
+/** And back: VoidSync goes into the window with Discord, and the screens are as they were. */
+async function compact({ quick = still() } = {}) {
+  playing = true
+  try {
+    const all = screens(w, FAKE), a = around(all.map(d => d.bounds)), parts = desk ?? []
+    const swap = async () => {
+      const b = big; if (!b || !w) return
+      await b.free(voidsync); big = null; w.contentView.addChildView(voidsync, 1)
+      shrunk = turned; arrange(); voidsync.setVisible(true); edge.setVisible(true); stir(); tell(); w.showInactive(); b.gone()
+    }
+    const picture = async () => {
+      await new Promise(r => setTimeout(r, 500))
+      const c = w.getContentBounds(), views = [discord, voidsync, edge, button, bar].filter(v => alive(v) && v.getVisible())
+      return [...parts, ...await Promise.all(views.map(async v => { const b = v.getBounds(), p = await v.webContents.capturePage(); return { at: within({ x: c.x + b.x, y: c.y + b.y, width: b.width, height: b.height }, a), picture: v === discord || v === voidsync ? p.toJPEG(90) : p.toPNG() } }))]
+    }
+    if (quick) await swap(); else { big.bare(); await play({ ...stage(), swap, picture, back: true }) }
+    desk = null; if (w) { w.show(); w.focus(); voidsync.webContents.focus() }
+  } finally { playing = false }
+}
 async function turn(to) {
+  if (to && config().effect === 'genesis') return spread()
   const set = () => { open = to; stir(); if (shrunk !== (turned && to)) { shrunk = turned && to; arrange() } if (!alive(voidsync)) return tell(); voidsync.setVisible(to); edge.setVisible(to); if (!to) carry(false); (to ? voidsync : discord).webContents.focus(); tell(); if (to) void floatIn(); else { letGo(); if (REST < Infinity) void floatOut() } }
   if (to && !alive(voidsync)) { waiting = true; tell(); await makeVoidSync() } else if (to) await coming
   waiting = false
@@ -534,7 +586,7 @@ async function turn(to) {
     const b = button.getBounds(), from = { x: v.x, y: strip ? places.voidsync.y + 34 : b.y + b.height / 2 }
     rift.setVisible(true); trace(to ? 'opens' : 'closes', width, picture.length)
     const ready = says('ready', trial ? 9000 : 900)
-    rift.webContents.send('rift', { effect: config().effect ?? 'rift', box: v, from, picture, width, height, ms: to ? OPENING : CLOSING, backwards: !to })
+    rift.webContents.send('rift', { effect: small(), box: v, from, picture, width, height, ms: to ? OPENING : CLOSING, backwards: !to })
     const how = await ready
     if (how !== 'ready') { console.error('Rift:', how); return set() }
     const done = says('done', (to ? OPENING : CLOSING) * 2 + (trial ? 200_000 : 1500))
@@ -585,7 +637,7 @@ function messages() {
   ipcMain.on('front', home(() => void show()))
   ipcMain.on('update', home(() => void updates?.check()))
   ipcMain.on('badge', home((_e, n, picture) => badge(n, picture)))
-  ipcMain.on('toast', home((_e, t) => { if (!w?.isFocused() || !open) toast(t) }))
+  ipcMain.on('toast', home((_e, t) => { if (!(big?.window ?? w)?.isFocused() || !open) toast(t) }))
   ipcMain.on('know', home((_e, k) => {
     const keys = (Array.isArray(k?.notes) ? k.notes : []).filter(x => typeof x === 'string' && x.length < 60).slice(0, 5), notes = { keys, hue: /^[\d.]{1,8}$/.test(k?.hue) ? k.hue : '', calm: k?.calm === true }, old = config().notes
     if (JSON.stringify(old) === JSON.stringify(notes)) return

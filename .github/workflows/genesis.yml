@@ -1,0 +1,31 @@
+# Builds an installer of VoidSync Rift with Genesis to try out. Nothing is tested or released here: the installer is under "Artifacts" of the run.
+# Lives on the branch "test-genesis" only.
+name: Genesis, to try out
+on:
+  push:
+    branches: [test-genesis]
+permissions:
+  contents: read
+concurrency: { group: genesis, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+            rift/package-lock.json
+      - run: npm ci && npx vite build
+      - run: npm ci --ignore-scripts
+        working-directory: desktop
+      - run: npm ci && npm run dist
+        working-directory: rift
+      - uses: actions/upload-artifact@v4
+        with: { name: VoidSync-Rift-Genesis, path: rift/out/VoidSync-Rift-Setup-*.exe }
