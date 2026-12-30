@@ -1,4 +1,4 @@
-# Builds an installer of VoidSync Rift with Genesis to try out. Nothing is tested or released here: the installer is under "Artifacts" of the run.
+# Builds an installer of VoidSync Rift with Genesis to try out. Only its drawing is checked, the way Windows does it, and nothing is released: the installer is under "Artifacts" of the run.
 # Lives on the branch "test-genesis" only.
 name: Genesis, to try out
 on:
@@ -8,6 +8,16 @@ permissions:
   contents: read
 concurrency: { group: genesis, cancel-in-progress: true }
 jobs:
+  drawing:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && node node_modules/electron/install.js && (ANGLE=d3d11-warp PICTURES=1 PROBE=cost.txt timeout 200 node_modules/electron/dist/electron.exe ../rift/test/genesis-cost.mjs > /dev/null; echo "left with $?" >> cost.txt); cat cost.txt; grep -q "left with 0" cost.txt
+        working-directory: desktop
   build:
     runs-on: windows-latest
     timeout-minutes: 20

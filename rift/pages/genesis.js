@@ -377,7 +377,7 @@ void main() {
   else { r = min(-log(max(h.y, 1e-4)) * .3, 1.35); side = m.z * 2. * PI; up = gauss2 * .016; c = mix(vec3(1., .78, .56), vec3(.8, .86, 1.), g.x); }
   goal = area.xy + g.zw * (area.zw - area.xy); stays = !shown(goal) || m.w * 7. - floor(m.w * 7.) < .16; arrives = lands(goal) + .12 * j.w;
   float z, z0; vec2 b = star(a, z), b0 = star(max(a - shutter, 0.), z0);
-  float power = .12 + .55 * h.z * h.z + 7. * pow(j.w, 40.), young = exp(-a * 1.25); c = mix(c, heat(1.7 - a * .55 + .5 * j.x), smoothstep(2.6, .2, a)); c *= power * (.34 + .5 * young) * (1. - .75 * exp(-pow((a - 1.1) / .9, 2.))) * smoothstep(0., .05, a) * 1.6 / max(many, .2);
+  float power = .12 + .55 * h.z * h.z + 7. * pow(j.w, 40.), young = exp(-a * 1.25); c = mix(c, heat(1.7 - a * .55 + .5 * j.x), smoothstep(2.6, .2, a)); c *= power * (.34 + .5 * young) * (1. - .82 * exp(-pow((a - .95) / .85, 2.))) * smoothstep(0., .05, a) * 1.6 / max(many, .2);
   float w = (.4 + .4 * h.z + 1. * pow(j.w, 40.)) * dpr;
   if (stays) c *= 1. - ramp(LAND - .3, LAND + 1.8, t);
   else {
@@ -497,8 +497,11 @@ export function genesis(canvas, { level = 1, keep = false } = {}) {
   }
   const it = {
     gl, get level() { return level }, set level(n) { n = between(n, 0, LEVELS.length - 1); if (n !== level) { level = n; if (all) sizes() } },
+    /** How long each part took to prepare, for the tests. */
+    times: {},
     async ready() {
-      while (beside && !gl.isContextLost() && Object.values(made).some(m => !gl.getProgramParameter(m.p, beside.COMPLETION_STATUS_KHR))) await new Promise(r => setTimeout(r, 12))
+      const from = performance.now(), left = () => Object.entries(made).filter(([n, m]) => !(n in it.times) && (gl.getProgramParameter(m.p, beside.COMPLETION_STATUS_KHR) ? (it.times[n] = Math.round(performance.now() - from), false) : true))
+      while (beside && !gl.isContextLost() && left().length) await new Promise(r => setTimeout(r, 12))
       for (const [n, m] of Object.entries(made)) if (!gl.getProgramParameter(m.p, gl.LINK_STATUS)) throw new Error(`${n}: ${m.parts.map(s => gl.getShaderInfoLog(s)).join(' ')} ${gl.getProgramInfoLog(m.p)}`)
       if (!grain) { cloud(); old = blank(); now = blank() }
     },

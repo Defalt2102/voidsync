@@ -4,13 +4,13 @@ import { genesis, TIMES, ways } from './genesis.js'
 const { say, on } = globalThis.everywhere, shade = document.querySelector('div'), hint = document.querySelector('p'), canvas = document.querySelector('canvas'), { dark: DARK, end: END } = TIMES
 /** Closing it is the same backwards, and faster. */
 const BACK = 1.9
-let g = null, o = null, from = 0, next = null, told = false, over = false, came = performance.now()
+let g = null, o = null, from = 0, prepared = false, next = null, told = false, over = false, came = performance.now()
 const pictures = parts => Promise.all(parts.map(async p => ({ at: p.at, source: await createImageBitmap(new Blob([p.picture]), { imageOrientation: 'flipY', premultiplyAlpha: 'premultiply' }) })))
 const size = () => [o.all.width * devicePixelRatio, o.all.height * devicePixelRatio]
 /** Without a graphics card that can do it, it's only dark for a moment. */
 function plain() {
-  shade.style.transition = 'opacity .45s'; shade.style.opacity = 1; say('ready')
-  setTimeout(() => say('dark'), 480); on('next', () => setTimeout(() => { shade.style.opacity = 0; setTimeout(say, 480, 'done') }, 250)); on('go', () => {})
+  shade.style.transition = 'opacity .45s'; shade.style.opacity = 1; say('ready', 'plain')
+  setTimeout(() => say('dark'), 480); on('next', () => setTimeout(() => { shade.style.opacity = 0; setTimeout(say, 480, 'done') }, 250))
 }
 /** Until the drawings are ready, it already gets dark, from the window outwards. */
 function dim() {
@@ -29,9 +29,11 @@ on('everywhere', async got => {
     g.picture(o.back ? 'now' : 'old', await pictures(o.parts), ...size()); o.parts = null
     if (!g.tune() && !o.forced) { first?.cancel(); g.gone(); g = null; return plain() }
     say('ready', `level ${g.level}, ${Math.round(g.cost * 10) / 10} ms`)
-    on('go', at => { from = at; first?.finish(); requestAnimationFrame(frame) })
+    prepared = () => { first?.finish(); requestAnimationFrame(frame) }; if (from) prepared()
   } catch (e) { say('failed', String(e.stack ?? e).slice(0, 2000)) }
 })
+// Some screens may be ready before others. All count from the same moment.
+on('go', at => { from = at; if (prepared) prepared() })
 on('next', async parts => { try { next = await pictures(parts) } catch (e) { console.error(e) } })
 on('leave', () => { over = true; document.body.classList.add('gone') })
 

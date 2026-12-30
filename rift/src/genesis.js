@@ -55,28 +55,28 @@ export async function play({ w, fake, here, back, swap, picture, trace, pace }) 
     o.setAlwaysOnTop(true, 'screen-saver'); o.setBounds(d.bounds); o.webContents.on('will-navigate', e => e.preventDefault()); return o
   })
   const there = () => over.filter(o => !o.isDestroyed()), send = (...m) => { for (const o of there()) o.webContents.send(...m) }
-  let end, finished = false, skip = false, swapped = null; const ended = new Promise(r => { end = r }), said = { ready: new Set(), dark: new Set(), done: new Set() }, waits = []
+  let end, finished = false, simple = false, skip = false, swapped = null; const ended = new Promise(r => { end = r }), said = { ready: new Set(), dark: new Set(), done: new Set() }, waits = []
   const all1 = (what, ms) => new Promise(r => { const look = () => { if (there().every(o => said[what].has(o.webContents.id))) r(true) }; waits.push(look); look(); setTimeout(r, ms, false) })
   const stop = why => { if (!skip && !finished) { skip = true; trace('genesis stops', why); end(why) } }
   /** Whatever happens, what's under it ends up as it should be, once. */
   const change = () => (swapped ??= (async () => { try { await swap() } catch (e) { console.error('Genesis:', e.message) } })())
   for (const o of over) {
-    o.webContents.ipc.on('everywhere', (_e, what, more) => { if (what === 'skip') stop('skipped'); else if (what === 'failed') { console.error('Genesis:', more); stop('failed') } else { trace('genesis', what, more ?? ''); said[what]?.add(o.webContents.id); for (const look of waits) look() } })
+    o.webContents.ipc.on('everywhere', (_e, what, more) => { if (what === 'skip') stop('skipped'); else if (what === 'failed') { console.error('Genesis:', more); stop('failed') } else { trace('genesis', what, more ?? ''); if (more === 'plain') simple = true; said[what]?.add(o.webContents.id); for (const look of waits) look() } })
     o.webContents.on('render-process-gone', () => stop('gone')); o.on('closed', () => stop('closed'))
   }
   const other = (...a) => { if (changed(...a)) stop('screens') }; for (const what of ['display-added', 'display-removed', 'display-metrics-changed']) if (!fake) screen.on(what, other)
   // Nothing may ever lie over all screens for good.
-  const guard = setTimeout(stop, fake ? 400_000 : 45_000, 'too long')
+  const guard = setTimeout(stop, fake ? 400_000 : 60_000, 'too long')
   try {
     await soon(Promise.all(over.map(o => o.loadFile(join(here, 'pages', 'everywhere.html')))), 5000)
     for (const [i, o] of over.entries()) if (!o.isDestroyed()) { o.webContents.send('everywhere', { view: all[i].bounds, window, screens: all.map(d => d.bounds), back, parts: now, plain: !now.length, main: i === 0, pace, forced: !!fake }); if (i) o.showInactive() }
     if (!over[0].isDestroyed()) { over[0].show(); over[0].focus() }
     // It's already getting dark while the drawings are prepared.
-    await Promise.race([all1('ready', fake ? 60_000 : 9000), ended])
+    await Promise.race([all1('ready', fake ? 60_000 : 20_000), ended])
     if (!skip) {
       send('go', Date.now() + 60)
       await Promise.race([all1('dark', fake ? 200_000 : 15_000), ended])
-      if (!skip) { await Promise.race([change(), ended]); const parts = skip ? null : await Promise.race([picture().catch(() => null), ended]); if (!skip) send('next', parts ?? []) }
+      if (!skip) { await Promise.race([change(), ended]); const parts = skip || simple ? null : await Promise.race([picture().catch(() => null), ended]); if (!skip) send('next', parts ?? []) }
       await Promise.race([all1('done', fake ? 380_000 : 36_000), ended])
     }
   } catch (e) { console.error('Genesis:', e.message) } finally {
