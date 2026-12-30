@@ -169,7 +169,7 @@ test('Discord and VoidSync in one window', { timeout: 300_000, skip: !!process.e
       const list = 340
       await mouse('7-dragging-to-discord', ox + list + 360, oy + 160, ox + size[0] * .6, oy + size[1] - 60)
       const [hand] = await until('the picture by hand', async () => { const g = await discord.run(() => window.got); return g.length && g }, 20_000)
-      assert.match(hand.name, /^By hand/); await pause(400); shot('8-dropped-in-discord')
+      assert.match(hand.name, /^By hand/); assert.ok(hand.y < size[1] - 200, `not on the box for messages: ${hand.y} of ${size[1]}`); await pause(400); shot('8-dropped-in-discord')
       await voidsync.run(() => { document.getElementById('mine').remove() })
       // Room on the board for it.
       await voidsync.api('PATCH', '/board', { upsert: [{ id: 'chat', type: 'chat', x: 2400, y: 84, w: 360, h: 380, z: 2, config: {} }, { id: 'notes', type: 'delivery', x: 2000, y: 84, w: 300, h: 380, z: 3, config: { key: 'Ctrl+Alt+J' } }], remove: [] })

@@ -1,3 +1,11 @@
+/**
+ * Where in Discord's page a picture is let go of, for a place in the zone for it. Down where the box for messages is, Discord doesn't take it, and that box grows with what's in it.
+ * So it's never lower than the upper part of the zone, even if VoidSync lies over that: Discord's page goes on behind it.
+ */
+export function landing({ drop, discord }, x, y) {
+  const lowest = Math.min(drop.y + drop.height * .3, discord.y + discord.height - 240)
+  return { x: Math.round(drop.x + x - discord.x), y: Math.max(1, Math.round(Math.min(drop.y + y, lowest) - discord.y)) }
+}
 /** Where everything goes in the window. VoidSync lies on the upper part, and Discord stays around it like an L: the servers and the column with friends or channels on the left, the end of the chat below. */
 export const LIST = 72, SIDE = 300, SPLIT = .58, BAR = 32, SHARE = .4
 /** Narrower than this, VoidSync takes the column's room too. */

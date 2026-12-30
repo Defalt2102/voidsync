@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { addresses, fromDiscord } from '../src/carry.js'
 import { COLOUR, findEnd, findIcon, findSide, shape } from '../src/discord.js'
-import { layout } from '../src/layout.js'
+import { landing, layout } from '../src/layout.js'
 import { exposed, needsX11, replace } from '../src/linux.js'
 import { EFFECTS } from '../pages/effects.js'
 import { ways } from '../pages/genesis.js'
@@ -13,6 +13,17 @@ import { ways } from '../pages/genesis.js'
 test('the bar on top stays free', () => {
   const p = layout(1400, 900, { bar: 40 }); assert.deepEqual([p.voidsync.y, p.voidsync.y + p.voidsync.height, p.discord.y], [40, p.drop.y, 0])
   assert.equal(layout(1400, 900, { bar: 32, above: true }).discord.y, 32)
+})
+test('a picture for Discord lands above the box for messages, wherever in the zone it’s let go of', () => {
+  for (const [w, h] of [[640, 480], [1400, 900], [3840, 2160]]) for (const split of [.2, .58, .92]) for (const turned of [false, true]) {
+    const p = layout(w, h, { split, bar: 32, turned, open: true })
+    for (const k of [0, .2, .5, .8, 1]) {
+      const at = landing(p, 100, p.drop.height * k)
+      assert.equal(at.x, p.drop.x + 100 - p.discord.x); assert.ok(at.y > 0 && at.y <= h - 240 && at.y <= p.drop.y + p.drop.height * .3 + 1, `${w} ${h} ${split} ${k}: ${at.y}`)
+    }
+  }
+  // Further up, it's where the mouse was.
+  const p = layout(1400, 900, { bar: 32 }); assert.deepEqual(landing(p, 100, 50), { x: p.drop.x + 100, y: p.drop.y + 50 })
 })
 test('the two fit together without a gap', () => {
   for (const strip of [true, false]) for (const [w, h] of [[640, 480], [1400, 900], [3840, 2160]]) for (const split of [.2, .58, .92]) {

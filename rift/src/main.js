@@ -20,7 +20,7 @@ import { dropOn, fromDiscord, toFile } from './carry.js'
 import { BAR_CSS, BUTTONS, CSS, findEnd, findIcon, findMark, findSide, ICON, MARK_CSS, shape, SIDE_CSS } from './discord.js'
 import { FRAME } from './frame.js'
 import { around, changed, play, screens, vast, within } from './genesis.js'
-import { BAR, layout, LIST, SHARE, SIDE, SPLIT } from './layout.js'
+import { BAR, landing, layout, LIST, SHARE, SIDE, SPLIT } from './layout.js'
 import { exposed, needsX11, replace, startAfter } from './linux.js'
 
 const here = join(import.meta.dirname, '..'), shared = join(here, 'built', 'desktop'), KEY = 'Ctrl+Alt+P'
@@ -623,8 +623,8 @@ async function hand({ raw, x, y }) {
     const file = await toFile(String(raw).slice(0, 200_000), { home: config().home, get, dir: sent })
     if (!file) { drop.webContents.send('drop', 'This picture couldn’t be loaded.'); return await new Promise(r => setTimeout(r, 2500)) }
     drop.setVisible(false)
-    const { drop: at, discord: d } = places
-    await dropOn(discord.webContents, file, Math.round(at.x + x - d.x), Math.round(at.y + y - d.y))
+    const at = landing(places, x, y)
+    await dropOn(discord.webContents, file, at.x, at.y)
     discord.webContents.focus()
   } catch (e) { console.error('Drop:', e.message) } finally { sending = false; carry(false) }
 }

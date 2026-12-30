@@ -75,7 +75,7 @@ jobs:
           REST=1 node --test test/note.test.js; note=$?
           REST=1 node --test test/choose.test.js; choose=$?
           REST=1 MEMORY=1 node --test test/float.test.js; float=$?
-          TAG=genesis- SCREENS='[{"x":0,"y":0,"width":1024,"height":768}]' node test/genesis-look.mjs; genesis=$?
+          TAG=genesis- SCREENS='[{"x":640,"y":0,"width":800,"height":600},{"x":0,"y":100,"width":640,"height":480}]' node test/genesis-look.mjs; genesis=$?
           # Only for pictures. Without a graphics card it can take too long, which says nothing about the program.
           ${{ contains(github.event.head_commit.message, '[rift]') }} && STOPS=1 node --test test/rift.test.js
           exit $((parts + real + still + quick + rest + note + choose + float + genesis))

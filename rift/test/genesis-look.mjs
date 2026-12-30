@@ -12,6 +12,12 @@ try {
   const back = await app.page('back.html'); log('back', JSON.stringify(await back.run(() => ({ w: innerWidth, h: innerHeight, hash: location.hash, ground: getComputedStyle(document.body).backgroundColor }))))
   const page = await app.page('localhost:' + (await app.targets()).map(t => t.url).find(u => /^http:\/\/localhost:2\d+\/$/.test(u)).match(/:(\d+)\/$/)[1])
   if (!await seen(page)) bad.push('VoidSync isn’t there after opening')
+  // What's opened large is on the main screen, all of it.
+  if (process.env.SCREENS) {
+    const all = JSON.parse(process.env.SCREENS), x = Math.min(...all.map(r => r.x)), y = Math.min(...all.map(r => r.y)), [m] = all
+    const got = await page.run(() => ['lightbox', 'viewer'].map(c => { const d = Object.assign(document.createElement('dialog'), { className: c }); document.body.append(d); d.showModal(); const r = d.getBoundingClientRect(); d.remove(); return [r.x, r.y, r.width, r.height].map(Math.round).join() }))
+    log('large', got.join(' and ')); if (got.some(r => r !== [m.x - x, m.y - y, m.width, m.height].join())) bad.push(`Not on the main screen: ${got}`)
+  }
   done = await over('3-closes', 1800); await back.click('button'); await done(); await pause(1200); shot(`${tag}4-closed`)
   if (await button.run(() => document.querySelector('button').getAttribute('aria-pressed') === 'true')) bad.push('The button still says it’s open')
   if (await seen(page).catch(() => false)) bad.push('VoidSync still shows')

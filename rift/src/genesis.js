@@ -18,15 +18,26 @@ export function corners(screens, main) {
   return { topLeft: at(a.x + 40), topRight: at(a.x + a.width - 40), bottomLeft: at(a.x + 40, true), bottomRight: at(a.x + a.width - 40, true), middle: Math.round(main.x + main.width / 2 - a.x), left: Math.round(main.x - a.x), right: Math.round(a.x + a.width - main.x - main.width), top: Math.round(main.y - a.y), bottom: Math.round(a.y + a.height - main.y - main.height) }
 }
 /** The styles that move them. Nothing where all of it is on screens and there's a middle to be in. */
-export function moved(c, width) {
+export function moved(c, width, height) {
   const css = [], move = (what, side, n) => { if (n) css.push(`${what} { margin-${side}: ${n}px !important }`) }
   move('.brand', 'top', c.topLeft); move('.bar.top', 'top', c.topRight); move('.bottom-left', 'bottom', c.bottomLeft); move('.bar.zoom, .tuner, .live-pip', 'bottom', c.bottomRight)
   if (Math.abs(c.middle - width / 2) > 8 || c.top || c.bottom) css.push(`.dock, .toasts, .strips { left: ${c.middle}px !important }`)
   move('.toasts, .strips', 'top', c.top); move('.dock', 'bottom', c.bottom)
   if (c.topRight || c.bottomRight) css.push(`.side { margin-top: ${c.topRight}px !important; margin-bottom: ${c.bottomRight}px !important }`)
-  // What asks for something stands on the main screen, not across two.
-  if (c.left || c.right) css.push(`dialog:modal:not(.quick) { left: ${c.left}px !important; right: ${c.right}px !important }\n.quick { padding-left: ${c.left + 16}px !important; padding-right: ${c.right + 16}px !important }`)
-  if (c.top || c.bottom) css.push(`dialog:modal:not(.quick) { top: ${c.top}px !important; bottom: ${c.bottom}px !important }`)
+  if (c.left || c.right || c.top || c.bottom) {
+    // What asks for something stands on the main screen, not across two. While something's pinned, these only float.
+    css.push(`dialog:is(:modal, :popover-open):not(.quick) { inset: ${c.top}px ${c.right}px ${c.bottom}px ${c.left}px !important }`)
+    css.push(`.quick { padding-left: ${c.left + 16}px !important; padding-right: ${c.right + 16}px !important; padding-top: calc(${c.top}px + 12vh) !important }`)
+    // These fill the page and have their middle in the middle of it.
+    css.push(`dialog.capture:modal, .app-settings, .choose-look .closer { inset: 0 !important; box-sizing: border-box; padding: ${c.top + 22}px ${c.right + 22}px ${c.bottom + 22}px ${c.left + 22}px !important }`)
+    // What's opened large is as large as the main screen, buttons and all. The others only get dark.
+    const w = width - c.left - c.right, h = height - c.top - c.bottom, far = width + height
+    css.push(`dialog:is(.lightbox, .viewer):is(:modal, :popover-open) { inset: ${c.top}px auto auto ${c.left}px !important; width: ${w}px !important; height: ${h}px !important; max-width: none !important; max-height: none !important }`)
+    css.push(`.lightbox { box-shadow: 0 0 0 ${far}px color-mix(in srgb, var(--void) 93%, transparent) !important }\n.viewer { box-shadow: 0 0 0 ${far}px color-mix(in srgb, var(--void) 88%, transparent) !important }`)
+    const most = (n, k, of) => `min(${n}px, ${Math.round(of * k)}px) !important`
+    css.push(`.viewer .whole { max-width: ${Math.round(w * .94)}px !important; max-height: ${Math.round(h * .92)}px !important }\n.viewer .video-frame { width: ${most(1200, .94, w)}; max-height: ${Math.round(h * .88)}px !important }`)
+    css.push(`.viewer .tweet-frame { width: ${most(560, .94, w)}; height: ${most(820, .9, h)} }\n.viewer .reader { width: ${most(760, 1, w)}; height: ${h}px !important }`)
+  }
   return css.join('\n')
 }
 
@@ -106,7 +117,12 @@ export function vast({ all, here, icon, leave }) {
   // It covers what's behind it: on some computers, a see-through page here is white. Its corners are cut off by the program, and it hangs from the edge, unless there's another screen above it.
   const hangs = main.y === a.y ? 14 : 0; back.setBackgroundColor('#120b22'); back.setBorderRadius(14); void back.webContents.loadFile(join(here, 'pages', 'back.html'), { hash: hangs ? 'hangs' : '' }); back.webContents.on('will-navigate', e => e.preventDefault())
   back.webContents.ipc.on('everywhere', (_e, what) => { if (what === 'back') leave() })
-  const place = page => { const { width, height } = v.getContentBounds(), kx = width / a.width, ky = height / a.height; page?.setBounds({ x: 0, y: 0, width, height }); back.setBounds({ x: Math.round((main.x - a.x + main.width / 2) * kx - 88), y: Math.round((main.y - a.y) * ky) - hangs, width: 176, height: 30 + hangs }) }
+  /** Where the screens are in the window, the main one first. With different scaling, only their real pixels fit together. */
+  const inside = () => {
+    const real = all.map(d => (process.platform === 'win32' ? screen.dipToScreenRect(null, d.bounds) : d.bounds)), r = around(real), { width, height } = v.getContentBounds(), kx = width / r.width, ky = height / r.height
+    return { width, height, at: real.map(b => ({ x: (b.x - r.x) * kx, y: (b.y - r.y) * ky, width: b.width * kx, height: b.height * ky })) }
+  }
+  const place = page => { const { width, height, at: [m] } = inside(); page?.setBounds({ x: 0, y: 0, width, height }); back.setBounds({ x: Math.round(m.x + m.width / 2 - 88), y: Math.round(m.y) - hangs, width: 176, height: 30 + hangs }) }
   // Over the taskbar while someone's in it, and out of the way of what they open from it.
   v.on('focus', () => { if (!v.isDestroyed()) v.setAlwaysOnTop(true, 'pop-up-menu') }); v.on('blur', () => { if (!v.isDestroyed()) v.setAlwaysOnTop(false) })
   v.on('close', e => { e.preventDefault(); leave() })
@@ -115,7 +131,7 @@ export function vast({ all, here, icon, leave }) {
     async hold(page) {
       fit(); v.contentView.addChildView(page); v.contentView.addChildView(back); v.showInactive(); fit(); place(page); page.setVisible(true)
       // A page that loads again forgets them.
-      const css = moved(corners(all.map(d => d.bounds), main), a.width); this.put = async () => { this.css = css ? await page.webContents.insertCSS(css).catch(() => '') : '' }
+      this.put = async () => { const { width, height, at } = inside(), k = 1 / page.webContents.getZoomFactor(), its = at.map(b => ({ x: b.x * k, y: b.y * k, width: b.width * k, height: b.height * k })), css = moved(corners(its, its[0]), width * k, height * k); this.css = css ? await page.webContents.insertCSS(css).catch(() => '') : '' }
       page.webContents.on('dom-ready', this.put); await this.put()
     },
     async free(page) { page.webContents.off('dom-ready', this.put); if (this.css) await page.webContents.removeInsertedCSS(this.css).catch(() => {}); if (!v.isDestroyed()) v.contentView.removeChildView(page) },
