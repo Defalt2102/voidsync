@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Copy, Download, KeyRound, Lock, LockOpen } from 'lucide-react'
 import type { AdminUser, DesktopView, IssuesView, PitchView, SuggestionState } from '../../../shared/types.ts'
 import { api, errorText, get } from '../lib/api.ts'
-import { askToReload, askToTry, checkIssues, dropIssues, loadAdmin, loadDiscord, loadPages, useDiscord, lock, maintain, makeIssues, resetPassword, sendOlder, setDiscordFriends, setGithub, setSpotify, setYoutube, useAdmin, usePages } from '../state/admin.ts'
+import { askToReload, askToTry, checkIssues, dropIssues, loadAdmin, loadDiscord, loadPages, useDiscord, lock, maintain, makeIssues, resetPassword, sendOlder, setDiscordFriends, setGithub, setMonitor, setSpotify, setYoutube, useAdmin, usePages } from '../state/admin.ts'
 import { useMalNews, usePitch } from '../state/pitch.ts'
 import { useRenew } from '../state/renew.ts'
 import { spotifyRedirect } from '../state/spotify.ts'
@@ -140,6 +140,23 @@ function WindowsProgram({ d }: { d: DesktopView }) {
     </section>
   )
 }
+/** Where the VoidMonitor page in Claude asks, see server/monitor.ts. */
+function Monitor({ path }: { path: string | null }) {
+  const [error, setError] = useState(''), [busy, setBusy] = useState(false), at = path && location.origin + path
+  async function turn(on: boolean) { setBusy(true); setError(''); try { await setMonitor(on) } catch (e) { setError(errorText(e)) } finally { setBusy(false) } }
+  return (
+    <section className="admin-part"><h3>VoidMonitor</h3>
+      <p className="dim">Lets your VoidMonitor page in Claude see whether VoidSync and Voidlink are up, and who’s here right now. It can’t change anything.</p>
+      {at && <ol>
+        <li>In Claude’s settings, add a custom connector with the name <b>VoidMonitor</b>.</li>
+        <li>As its address, enter: <button className="link" title="Copy" onClick={() => void copyText(at).then(() => toast('Copied.'), () => toast('Select the address and copy it.'))}>{at}</button></li>
+      </ol>}
+      {at && <p className="dim">Whoever has this address can see who’s online, so keep it to yourself.</p>}
+      <div className="row">{at ? <><button className="btn" disabled={busy} onClick={() => void turn(false)}>Turn off</button><button className="btn" disabled={busy} onClick={() => void turn(true)}>Make a new address</button></> : <button className="btn primary" disabled={busy} onClick={() => void turn(true)}>Turn on</button>}</div>
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
+  )
+}
 /** The companion finds songs without a key. This is for everyone who doesn't have it. */
 function SongSearch({ on }: { on: boolean }) {
   const [key, setKey] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false)
@@ -265,6 +282,7 @@ export function Admin() {
       {view.discordFriends !== null && <DiscordFriends on={view.discordFriends} />}
       <DiscordBot />
       <WindowsProgram d={view.desktop} />
+      <Monitor path={view.monitor} />
       <SongSearch on={view.youtube} />
       <SpotifyApp client={view.spotify} />
       <MalApp />

@@ -38,5 +38,5 @@ export function release(db: DB, hub: Hub, /** Written by the build, see scripts/
     hub.onCount()
     res.status(204).end()
   })
-  return { router: r, stop: () => clearTimeout(timer) }
+  return { router: r, version: () => now()?.version ?? null, stop: () => clearTimeout(timer) }
 }
