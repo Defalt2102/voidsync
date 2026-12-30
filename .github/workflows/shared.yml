@@ -14,7 +14,7 @@ jobs:
   # What Discord's web version can do in Electron, without an account.
   probe:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
@@ -26,6 +26,8 @@ jobs:
       - run: |
           for how in d3d11-warp swiftshader; do ANGLE=$how PICTURES=${{ contains(github.event.head_commit.message, '[look]') && '1' || '' }} PROBE=cost-$how.txt timeout 150 node_modules/electron/dist/electron.exe ../rift/test/cost.mjs > /dev/null; echo "left with $?" >> cost-$how.txt; cat cost-$how.txt; done
           grep -q "left with 0" cost-d3d11-warp.txt
+        working-directory: desktop
+      - run: (ANGLE=d3d11-warp PROBE=genesis.txt timeout 200 node_modules/electron/dist/electron.exe ../rift/test/genesis-cost.mjs > /dev/null; echo "left with $?" >> genesis.txt); cat genesis.txt; grep -q "left with 0" genesis.txt
         working-directory: desktop
   build:
     runs-on: windows-latest
@@ -73,9 +75,10 @@ jobs:
           REST=1 node --test test/note.test.js; note=$?
           REST=1 node --test test/choose.test.js; choose=$?
           REST=1 MEMORY=1 node --test test/float.test.js; float=$?
+          TAG=genesis- SCREENS='[{"x":0,"y":0,"width":1024,"height":768}]' node test/genesis-look.mjs; genesis=$?
           # Only for pictures. Without a graphics card it can take too long, which says nothing about the program.
           ${{ contains(github.event.head_commit.message, '[rift]') }} && STOPS=1 node --test test/rift.test.js
-          exit $((parts + real + still + quick + rest + note + choose + float))
+          exit $((parts + real + still + quick + rest + note + choose + float + genesis))
         shell: bash --noprofile --norc {0}
       # Printed as text, for looking at a build from afar.
       - name: The next version comes by itself, into the same folder
