@@ -25,8 +25,8 @@ on('everywhere', async got => {
   try {
     g = genesis(canvas, { level: 4 }); if (!g) { first?.cancel(); return plain() }
     canvas.addEventListener('webglcontextlost', () => { /* When it was let go on purpose, nothing is wrong. */ if (g && !over) say('failed', 'The graphics card let go of it.') })
-    await g.ready(); g.place({ ...o, k: devicePixelRatio })
-    g.picture(o.back ? 'now' : 'old', await pictures(o.parts), ...size()); o.parts = null
+    say('at', 'made'); await g.ready(); say('at', 'compiled'); g.place({ ...o, k: devicePixelRatio })
+    g.picture(o.back ? 'now' : 'old', await pictures(o.parts), ...size()); o.parts = null; say('at', 'pictures')
     if (!g.tune() && !o.forced) { first?.cancel(); g.gone(); g = null; return plain() }
     say('ready', `level ${g.level}, ${Math.round(g.cost * 10) / 10} ms`)
     prepared = () => { first?.finish(); requestAnimationFrame(frame) }; if (from) prepared()
@@ -63,3 +63,5 @@ addEventListener('pointerdown', () => { if (performance.now() - came > 1500) say
 let quiet = 0
 addEventListener('pointermove', e => { if (!e.movementX && !e.movementY || performance.now() - came < 1500 || !o?.main) return; hint.classList.add('on'); clearTimeout(quiet); quiet = setTimeout(() => hint.classList.remove('on'), 1600) })
 addEventListener('contextmenu', e => e.preventDefault())
+// Everything above listens now.
+say('here')
