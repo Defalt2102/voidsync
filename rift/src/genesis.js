@@ -100,9 +100,10 @@ export function vast({ all, here, icon, leave }) {
   }
   // It shares a process with the pages in the window. With the see-through windows, these would turn white.
   const back = new WebContentsView({ webPreferences: { ...safe, preload: join(here, 'src', 'everywhere.cjs') } }), main = all[0].bounds
-  back.setBackgroundColor('#00000000'); void back.webContents.loadFile(join(here, 'pages', 'back.html')); back.webContents.on('will-navigate', e => e.preventDefault())
+  // It covers what's behind it: on some computers, a see-through page here is white. Its corners are cut off by the program, and it hangs from the edge, unless there's another screen above it.
+  const hangs = main.y === a.y ? 14 : 0; back.setBackgroundColor('#120b22'); back.setBorderRadius(14); void back.webContents.loadFile(join(here, 'pages', 'back.html'), { hash: hangs ? 'hangs' : '' }); back.webContents.on('will-navigate', e => e.preventDefault())
   back.webContents.ipc.on('everywhere', (_e, what) => { if (what === 'back') leave() })
-  const place = page => { const { width, height } = v.getContentBounds(), kx = width / a.width, ky = height / a.height; page?.setBounds({ x: 0, y: 0, width, height }); back.setBounds({ x: Math.round((main.x - a.x + main.width / 2) * kx - 110), y: Math.round((main.y - a.y) * ky), width: 220, height: 44 }) }
+  const place = page => { const { width, height } = v.getContentBounds(), kx = width / a.width, ky = height / a.height; page?.setBounds({ x: 0, y: 0, width, height }); back.setBounds({ x: Math.round((main.x - a.x + main.width / 2) * kx - 88), y: Math.round((main.y - a.y) * ky) - hangs, width: 176, height: 30 + hangs }) }
   // Over the taskbar while someone's in it, and out of the way of what they open from it.
   v.on('focus', () => { if (!v.isDestroyed()) v.setAlwaysOnTop(true, 'pop-up-menu') }); v.on('blur', () => { if (!v.isDestroyed()) v.setAlwaysOnTop(false) })
   v.on('close', e => { e.preventDefault(); leave() })

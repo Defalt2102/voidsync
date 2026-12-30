@@ -4,7 +4,7 @@
  *   -1.9 to 0     everything gets dark, from the window outwards
  *   0             one flash
  *   .1 to 1.6     a black hole opens in the middle of the window. Its light is bent the way it really is: every ray is followed around it
- *   .4 to 6       the screen with the window cracks, then the ones beside it, then the ones behind those (`ways`). The pieces fall in: they tumble, crumble, get drawn out and burn up in the disk
+ *   .4 to 6       the screen with the window cracks, then the ones beside it, then the ones behind those (`ways`). The pieces tumble in and crumble into sand in the page's colours, which is drawn out into streams and burns up in the disk
  *   6 to 7.4      nothing but deep space, and the hole, turning, while the camera drifts closer
  *   7.4 to 9.9    it shrinks, turns faster and gets hotter, and pulls the stars with it
  *   9.9 to 10.4   dark
@@ -50,6 +50,10 @@ const SHAPED = Math.round(since(TIMES.land - TIMES.burst) * 100) / 100
 /* ---------- What all of them know ---------- */
 
 const VERSION = '#version 300 es\nprecision highp float; precision highp int; precision highp sampler3D; precision highp sampler2D;\n'
+  // On a graphics card, the power of anything below 0 and the direction of nothing are no numbers, and the glow makes a black square as big as a hand of a single such dot. So here they are 0.
+  + 'float sq(float x) { return x * x; }\nvec3 unit(vec3 v) { return v * inversesqrt(max(dot(v, v), 1e-30)); }\nvec2 unit(vec2 v) { return v * inversesqrt(max(dot(v, v), 1e-30)); }\n#define pow(a, b) pow(max(a, 0.), b)\n#define normalize(v) unit(v)\n'
+  // And whatever else goes wrong stays where it is.
+  + 'float sound(float x) { return (floatBitsToUint(x) & 0x7f800000u) == 0x7f800000u ? 0. : x; }\nvec4 sound(vec4 c) { return vec4(sound(c.r), sound(c.g), sound(c.b), sound(c.a)); }\n'
 const COMMON = `${VERSION}
 uniform float t;
 uniform vec4 view;      // what this screen shows: left, bottom, width, height. The window's middle is 0, half its height 1
@@ -92,7 +96,7 @@ float along(vec2 c) {
   return min(d / longest, 1.);
 }
 // When it tears here, and when the stars that make the new page arrive.
-float tears(vec2 c) { return TEAR + 2.7 * pow(along(c), .78) + .45 * soft(c * 2.3 + 40.); }
+float tears(vec2 c) { return TEAR + 2.4 * pow(along(c), .78) + .45 * soft(c * 2.3 + 40.); }
 // The galaxy's arms wind up while it grows. Then all of it turns slowly the same way, its arms trailing behind.
 float twist(float a) { return .12 + .88 * ramp(0., 3.3, a); }
 float turned(float a, float r) { return -.3 * a - .3 * (1. - exp(-a * .8)) * (1.2 - r); }
@@ -133,9 +137,9 @@ float jit;
 vec4 clouds(vec3 p) { return textureLod(grain, p, 0.); }
 // Deep space: nearly nothing, a few veils of dust very far away.
 vec3 space(vec3 d) {
-  vec3 q = d; vec4 a = clouds(q * .34 + .17), b = clouds(q * .8 + a.rgb * .16); float band = exp(-pow((d.y * .9 + d.x * .38 + (a.g - .5) * .5) / .3, 2.));
+  vec3 q = d; vec4 a = clouds(q * .34 + .17), b = clouds(q * .8 + a.rgb * .16); float band = exp(-sq((d.y * .9 + d.x * .38 + (a.g - .5) * .5) / .3));
   float veil = pow(max(a.r * .62 + b.r * .5 - .42, 0.), 1.6);
-  vec3 c = vec3(.0012, .0016, .0042) + mix(vec3(.05, .018, .11), vec3(.012, .05, .12), smoothstep(.35, .65, b.g)) * veil * (.18 + .95 * band) + vec3(.12, .05, .07) * pow(max(b.b - .45, 0.), 2.) * band * .5;
+  vec3 c = vec3(.0012, .0016, .0042) + mix(vec3(.05, .018, .11), vec3(.012, .05, .12), smoothstep(.35, .65, b.g)) * veil * (.18 + .95 * band) + vec3(.12, .05, .07) * sq(max(b.b - .45, 0.)) * band * .5;
   return c * (1. - .75 * smoothstep(.5, .72, b.g) * band);
 }
 // The disk around the hole, where a ray crosses it. It's a thin layer with depth: three looks into it, each a little deeper.
@@ -194,9 +198,9 @@ vec4 blast(vec2 p, float a) {
     vec3 u = (ro + rd * (s0 + ds * float(i))) / R; float r = length(u); if (r > 1.) continue; vec3 way = u / max(r, .001);
     // The way out decides most of it, so everything is drawn along the rays it flies on.
     vec4 ray = clouds(way * .62 + .2), tip = clouds(way * 1.7 + .6), big = clouds(u * .3 + .31), n = clouds(u * .62 + (big.rgb - .5) * .34 + way * a * .015), fine = clouds(u * 1.7 + (n.rgb - .5) * .3);
-    float reach = .5 + .36 * smoothstep(.3, .72, ray.r) + .26 * pow(smoothstep(.45, .8, tip.b), 2.), k = r / reach; if (k > 1.1) continue;
-    float skin = smoothstep(.45, .86, k) * smoothstep(1.08, .94, k), inner = smoothstep(.1, .5, k) * smoothstep(.95, .6, k), front = exp(-pow((k - .97) / .035, 2.));
-    float t1 = pow(clamp(1. - abs(n.r - .5) * 9., 0., 1.), 2.), t2 = pow(clamp(1. - abs(fine.g - .5) * 8., 0., 1.), 2.), t3 = pow(clamp(1. - abs(big.g - .5 + (fine.r - .5) * .16) * 14., 0., 1.), 2.);
+    float reach = .5 + .36 * smoothstep(.3, .72, ray.r) + .26 * sq(smoothstep(.45, .8, tip.b)), k = r / reach; if (k > 1.1) continue;
+    float skin = smoothstep(.45, .86, k) * smoothstep(1.08, .94, k), inner = smoothstep(.1, .5, k) * smoothstep(.95, .6, k), front = exp(-sq((k - .97) / .035));
+    float t1 = sq(clamp(1. - abs(n.r - .5) * 9., 0., 1.)), t2 = sq(clamp(1. - abs(fine.g - .5) * 8., 0., 1.)), t3 = sq(clamp(1. - abs(big.g - .5 + (fine.r - .5) * .16) * 14., 0., 1.));
     float threads = skin * (t1 * (.4 + fine.r) + t2 * smoothstep(.42, .7, n.b) * .9 + t3 * 1.1) + inner * (t3 * .4 + t1 * t2 * 1.5), body = skin * (.1 + .5 * smoothstep(.4, .75, n.r * .5 + fine.r * .5)) + front * .5 * smoothstep(.35, .7, fine.r), dust = skin * smoothstep(.48, .72, big.r) * smoothstep(.42, .66, fine.b);
     // The heart lights it from within: white there, then gold, and red where it's cooling down.
     float lit = exp(-k * (2. + 1.6 * exp(-a * 2.5))) * 5.2 + .13, warm = clamp(1.5 - k * 1.2 - a * .3 + (n.b - .45) * 1.1, .1, 1.7);
@@ -217,7 +221,7 @@ vec4 galaxy(vec2 p, float a) {
     float ang = atan(q.z, q.x) - turned(a, r); vec2 lab = vec2(cos(ang), sin(ang)) * r; vec3 at = vec3(lab.x, q.y * .8, lab.y);
     vec4 big = clouds(at * .3 + .2), n = clouds(at * .85 + (big.rgb - .5) * .22), fine = clouds(at * 2.3 + (n.rgb - .5) * .2);
     float ph = ang - twist(a) * 3.3 * log(r + .035) + (big.r - .5) * 1.25 + (n.g - .5) * .5, two = .5 + .5 * cos(2. * ph), lane = .5 + .5 * cos(2. * ph + 1.05), four = .5 + .5 * cos(4. * ph + 1.6);
-    float up = exp(-pow(q.y / (.028 + .035 * exp(-r * 6.)), 2.)), far = exp(-r * 2.5) * smoothstep(1.2, .7, r), arms = pow(two, 2.4) + .3 * pow(four, 3.);
+    float up = exp(-sq(q.y / (.028 + .035 * exp(-r * 6.)))), far = exp(-r * 2.5) * smoothstep(1.2, .7, r), arms = pow(two, 2.4) + .3 * pow(four, 3.);
     float gas = (.12 + arms * 1.5) * (.25 + 1.5 * pow(n.b, 1.4)) * (.5 + fine.r), knots = smoothstep(.5, .78, fine.b * .55 + n.b * .55) * pow(two, 3.) * smoothstep(.1, .3, r);
     vec3 c = mix(vec3(.2, .3, 1.), vec3(.5, .24, 1.), smoothstep(.3, .7, big.g)); c = mix(vec3(1., .62, .3), c, smoothstep(.06, .42, r));
     float dust = (pow(lane, 5.) * 2. + .35) * smoothstep(.42, .7, n.g * .5 + fine.g * .55) * smoothstep(.05, .2, r) * (1. - smoothstep(.75, 1.1, r));
@@ -238,7 +242,7 @@ void main() {
     vec4 g = galaxy(p / wide, a); sum = sum * g.a + g.rgb; through *= g.a;
     vec4 b = blast(p / max(wide.y, min(wide.x, 1.6)), a); sum = sum * b.a + b.rgb; through *= b.a;
   }
-  o = vec4(sum + through * space(bent) * dark, through);
+  o = sound(vec4(sum + through * space(bent) * dark, through));
 }`
 
 /* ---------- The window, in pieces ---------- */
@@ -261,19 +265,33 @@ vec2 seen(vec3 w, out float behind) {
   if (behind > 0. && hole.x > 0.) { float b = length(p) / D, e = 2. * hole.x * behind / (FAR * (D + w.z + back)); p *= .5 * (b + sqrt(b * b + 4. * e)) / max(b, .0001); }
   return p;
 }
+// Currents: what's close together flows together.
+vec3 stream(vec3 p) { vec3 n = textureLod(grain, p * .3 + vec3(.1, .2, t * .018), 0.).rgb - .5; return n + (textureLod(grain, p * .9 + n * .4, 0.).gbr - .5) * .45; }
 vec4 clip(vec2 p, float z) { return vec4(((p + shake) - view.xy) / view.zw * 2. - 1., clamp((z + D) / 9., .001, .999) * 2. - 1., 1.); }
 `
 const PLATES = `const float S = .23;
 vec2 plateAt(vec2 q) { return (q + .5 + (rnd(q, 3u).xy - .5) * .95) * S; }
+// How long one falls, and where a point of it is on the way, seen from the hole. It tumbles as a whole.
+float lasts(vec4 ph) { return 1.9 + .95 * ph.y; }
+vec3 axis(vec4 ph) { return normalize(ph.xyz - .5 + .013); }
+float roll(vec4 ph, float s) { return (2.2 + 5. * ph.w) * pow(s, 1.35); }
+vec3 ride(vec2 c, vec3 p0, vec4 ph, float s, float rolled, float turns, out vec3 way) {
+  way = fall(p0 - HOLE, s, turns); return way + spun(sheet(c) - p0, axis(ph), roll(ph, rolled)) * mix(1., clamp(length(way) * .75, .05, 1.), smoothstep(.35, .95, s));
+}
+// How far it falls until a point of it turns to dust: first where it faces the hole, along a ragged line.
+float crumbles(vec2 c, vec2 plate, vec4 ph) {
+  float n = textureLod(grain, vec3(c * 1.7, .3), 0.).r * .6 + textureLod(grain, vec3(c * 5.6, .6), 0.).g * .4, away = dot(c - plate, plate) / max(length(plate), .05) / S;
+  return .015 + .1 * ph.y + .27 * clamp((n - .5) * 1.5 + .5 + away * .6, 0., 1.);
+}
 `
 const SHARDS = {
   v: `${COMMON}${FALL}${PLATES}
 uniform ivec2 tiles;
-out vec2 uv; out vec3 wp; out vec2 at; out vec4 state; flat out vec2 which; // behind the hole, how far it fell, since when, light on it
+out vec2 uv; out vec3 wp; out vec2 at; out vec3 state; flat out vec2 which; flat out vec3 face; // behind the hole, how far it fell, since when
 void main() {
   int k = gl_VertexID, tile = gl_InstanceID / 3, rank = gl_InstanceID % 3; vec2 cell = vec2(tile % tiles.x, tile / tiles.x), corner = vec2(k == 1 || k == 3 || k == 5 ? 1. : 0., k == 2 || k == 4 || k == 5 ? 1. : 0.), n = vec2(tiles);
   if (k == 3) corner = vec2(0., 1.); if (k == 4) corner = vec2(1., 0.);
-  vec2 wide1 = area.zw - area.xy, g = (cell + corner) / n, c = area.xy + g * wide1, mid = area.xy + (cell + .5) / n * wide1; uv = g;
+  vec2 wide1 = area.zw - area.xy, g = (cell + corner) / n, c = area.xy + g * wide1, mid = area.xy + (cell + .5) / n * wide1; uv = g; wp = face = vec3(0.); at = vec2(0.); state = vec3(0.);
   // It breaks into plates first. A tile on a border is there once for each plate, and the picture is cut along the border.
   vec2 near[3]; float far[3]; for (int i = 0; i < 3; i++) { near[i] = vec2(0.); far[i] = 9.; }
   vec2 pg = floor(mid / S); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
@@ -281,37 +299,31 @@ void main() {
     if (d < far[0]) { far[2] = far[1]; near[2] = near[1]; far[1] = far[0]; near[1] = near[0]; far[0] = d; near[0] = q; } else if (d < far[1]) { far[2] = far[1]; near[2] = near[1]; far[1] = d; near[1] = q; } else if (d < far[2]) { far[2] = d; near[2] = q; }
   }
   which = near[rank]; vec2 plate = plateAt(which); vec4 ph = rnd(which, 5u); if (far[rank] - far[0] > length(wide1 / n) * 1.1) { gl_Position = vec4(2., 2., 2., 1.); return; }
-  float after = t - tears(plate) - ph.x * .3, s = clamp(after / (1.7 + .95 * ph.y), 0., 1.);
-  vec4 h = rnd(uint(tile), 11u, 7u); float crumbles = smoothstep(.2 + .2 * h.w, .8, s);
-  vec3 p0 = sheet(plate), from = p0 - HOLE; float turns = 4.6 + 4.2 * ph.z;
-  vec3 way = fall(from, s, turns), ahead = fall(from, min(s + .012, 1.), turns); vec3 T = normalize(ahead - way + vec3(1e-5)); float r = length(way);
-  // The plate tumbles as a whole, then what it's made of comes apart, and all is drawn out along its way.
-  vec3 ax = normalize(ph.xyz - .5 + .01), ax2 = normalize(h.xyz - .5 + .01), mt = sheet(mid), qt = mt - p0, qc = sheet(c) - mt; float roll = (2.2 + 5. * ph.w) * pow(s, 1.35);
-  qt = spun(qt, ax, roll) * (1. + .9 * crumbles) + (h.xyz - .5) * .34 * crumbles * crumbles; qc = spun(spun(qc, ax, roll), ax2, 9. * crumbles * h.w) * (1. - .3 * crumbles);
-  float tight = mix(1., clamp(r * .75, .05, 1.), smoothstep(.35, .95, s)), drawn = 1. + 11. * pow(smoothstep(.42, 1., s), 1.7); vec3 q = (qt + qc) * tight; float l = dot(q, T); q += T * l * (drawn - 1.);
+  float after = t - tears(plate) - ph.x * .3, s = clamp(after / lasts(ph), 0., 1.);
+  vec3 way, q = ride(c, sheet(plate), ph, s, s, 4.6 + 4.2 * ph.z, way); face = spun(vec3(0., 0., -1.), axis(ph), roll(ph, s));
   // Before it lets go, it trembles.
   float strain = smoothstep(-.5, 0., after) * step(after, 0.); q.xy += (rnd(which, uint(t * 60.)).xy - .5) * .006 * strain;
-  vec3 w = HOLE + way + q; float behind; vec2 p = seen(w, behind); at = p; wp = w - HOLE;
-  state = vec4(behind, s, after, .35 + .65 * h.y);
-  gl_Position = s >= 1. || w.z < -D - back + .15 ? vec4(2., 2., 2., 1.) : clip(p, w.z);
+  vec3 w = HOLE + q; float behind; vec2 p = seen(w, behind); at = p; wp = q; state = vec3(behind, s, after);
+  gl_Position = s >= .4 || w.z < -D - back + .15 ? vec4(2., 2., 2., 1.) : clip(p, w.z);
 }`,
-  f: `${COMMON}${PLATES}
-in vec2 uv; in vec3 wp; in vec2 at; in vec4 state; flat in vec2 which; out vec4 o; uniform sampler2D old;
+  f: `${COMMON}${FALL}${PLATES}
+in vec2 uv; in vec3 wp; in vec2 at; in vec3 state; flat in vec2 which; flat in vec3 face; out vec4 o; uniform sampler2D old;
 void main() {
   vec2 here = area.xy + uv * (area.zw - area.xy); if (!shown(here)) discard; vec2 own = plateAt(which), pg = floor(here / S); float mine = distance(here, own), border = 9.;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 q = pg + vec2(x, y); if (q == which) continue; vec2 s = plateAt(q); border = min(border, dot((s + own) * .5 - here, normalize(s - own))); }
   if (border < 0.) discard;
+  float s = state.y, eaten = s > 0. ? s - crumbles(here, own, rnd(which, 5u)) : -1.; if (eaten > 0.) discard;
   float shadow = 2.58 * hole.x * D / FAR; if (state.x > 0. && length(at) < shadow) discard;
-  vec3 n = normalize(cross(dFdx(wp), dFdy(wp))); if (n.z > 0.) n = -n;
-  float r = length(wp), s = state.y; vec3 base = pow(texture(old, vec2(uv.x, uv.y)).rgb, vec3(2.2)), l = -wp / r;
-  // Barely lit at first, then by the disk it falls into, until it burns itself.
+  vec3 n = face.z > 0. ? -face : face; float r = length(wp); vec3 base = pow(textureLod(old, uv, 0.).rgb, vec3(2.2)), l = -wp / max(r, .001);
+  // Barely lit at first, then by the disk it falls into.
   float lamp = hole.z * smoothstep(0., .4, t) * .5 / (.3 + r * r), facing = .35 + .65 * abs(dot(n, l)), gleam = pow(max(dot(reflect(vec3(0., 0., 1.), n), l), 0.), 18.);
   vec3 c = base * (.05 + .3 * exp(-t * 5.)) + (base * .8 + .01) * vec3(1., .74, .5) * lamp * facing + vec3(1., .72, .45) * gleam * lamp * .16 * smoothstep(0., .06, s);
-  float burns = smoothstep(.5, .97, s + (state.w - .6) * .2); c = mix(c, (base * .7 + .3) * heat(.25 + burns * 1.05) * (.6 + 2.4 * burns), burns);
   // Light comes through the cracks before it breaks, and its edges cool down on the way.
-  float opens = smoothstep(-.75, .05, state.z), cools = exp(-max(state.z, 0.) * 1.5), hot = opens * cools; float vein = smoothstep(.25, .6, textureLod(grain, vec3(here * 1.7, .3), 0.).r + opens * .5);
+  float opens = smoothstep(-.75, .05, state.z), cools = exp(-max(state.z, 0.) * 1.5), hot = opens * cools; float vein = smoothstep(.25, .7, textureLod(grain, vec3(here * 1.7, .3), 0.).r + opens * .4) * (.25 + 1.7 * sq(textureLod(grain, vec3(here * 3.1, .7), 0.).b * 1.3));
   c += (heat(.9) * exp(-border / .0022) * 3.2 + heat(.5) * exp(-border / .011) * .42 + heat(.25) * exp(-border / .05) * .05) * hot * vein;
-  o = vec4(c, 1.);
+  // Where it turns to dust, it glows like burning paper.
+  if (s > 0.) c = c * (1. - .75 * exp(eaten / .03)) + (heat(1.05) * exp(eaten / .005) * 2.4 + heat(.5) * exp(eaten / .022) * .55) * smoothstep(0., .05, s);
+  o = sound(vec4(c, 1.));
 }`,
 }
 
@@ -319,16 +331,16 @@ void main() {
 
 const SPECK = `
 uniform sampler2D old, now; uniform float shutter, dpr, many;
-out vec2 q; out vec2 len; out vec4 tint; out float kind; // 0 a point, 1 a bright star with spikes, 2 one so near that the lens can't hold it sharp
+out vec2 q; out vec2 len; out vec4 tint; out float kind; // 0 a point, 1 a bright star with spikes, 2 one so near that the lens can't hold it sharp, 3 a grain that also hides what's behind it
 // A point that moved is a line, as on a film.
 void speck(vec2 a, vec2 b, float w, float z) {
   // Finer than a dot isn't possible, so it gets fainter instead.
-  float fine = min(1., w / .6); w = max(w, .6); tint.rgb *= fine * fine;
+  float fine = min(1., w / .6); w = max(w, .6); tint.rgb *= fine * fine; bool grainy = kind > 2.5; if (grainy) tint.a *= fine * fine;
   float one = view.w / px.y; vec2 d = b - a; float l = length(d); if (l > 1.2) { a = b - d / l * 1.2; l = 1.2; } vec2 x = l > one * .2 ? (b - a) / max(l, 1e-6) : vec2(1., 0.), y = vec2(-x.y, x.x);
   int k = gl_VertexID; float u = k == 1 || k == 3 ? 1. : 0., v = k >= 2 ? 1. : -1., r = w * one * 3.;
   vec2 p = u > .5 ? b + x * r + y * v * r : a - x * r + y * v * r; q = vec2(u > .5 ? l + r : -r, v * r) / (w * one); len = vec2(l / (w * one), w);
-  tint.rgb /= 1. + l / (w * one) * .42;
-  gl_Position = tint.a <= 0. || dot(tint.rgb, vec3(1.)) < .0004 ? vec4(2., 2., 2., 1.) : clip(p, z);
+  float thin = 1. + l / (w * one) * (grainy ? .16 : .42); tint.rgb /= thin; if (grainy) tint.a /= thin;
+  gl_Position = tint.a <= 0. || !grainy && dot(tint.rgb, vec3(1.)) < .0004 ? vec4(2., 2., 2., 1.) : clip(p, z);
 }
 // Out of focus: the same light on a disc of that size. 
 void blur(float size, inout float w) { if (size > w * 1.4) { tint.rgb *= pow(w / size, 1.55); w = size / 2.6; kind = 2.; } }
@@ -338,24 +350,17 @@ in vec2 q; in vec2 len; in vec4 tint; in float kind; out vec4 o; uniform sampler
 void main() {
   // Its trail gets thinner and fainter towards the end, like a comet's.
   float x = max(max(-q.x, q.x - len.x), 0.), long1 = min(1., len.x * .16), head = clamp((q.x + .5) / (len.x + .5), 0., 1.), d2 = x * x + q.y * q.y * mix(1., 1. / (.12 + .88 * head), long1), i = exp(-d2 * 1.15) * mix(1., head * head * 1.5, long1);
+  if (kind > 2.5) { o = sound(vec4(tint.rgb * i, min(i * tint.a, 1.))); return; }
   if (kind > 1.5) { float d = sqrt(d2), soft1 = max(.12, 1.2 / len.y); i = smoothstep(2.6, 2.6 - soft1, d) * (.62 + .5 * smoothstep(1.2, 2.45, d)); }
   else if (kind > .5) { vec2 s = abs(vec2(q.x - len.x * .5, q.y)); i = exp(-dot(s, s) * 26.) * 1.6 + (exp(-s.y * s.y * 160. - s.x * 1.9) + exp(-s.x * s.x * 160. - s.y * 1.9)) * .42 + exp(-dot(s, s) * 3.) * .05; i *= smoothstep(3., 1.8, max(s.x, s.y)); }
   i *= mix(1., texture(scene, gl_FragCoord.xy / px).a, veiled);
-  o = vec4(tint.rgb * i * tint.a, 0.);
+  o = sound(vec4(tint.rgb * i * tint.a, 0.));
 }`
 const DUST = `${COMMON}${FALL}${SPECK}
-vec3 stream(vec3 p) { vec3 n = textureLod(grain, p * .3 + vec3(.1, .2, t * .018), 0.).rgb - .5; return n + (textureLod(grain, p * .9 + n * .4, 0.).gbr - .5) * .45; }
 void main() {
   uint id = uint(gl_InstanceID); vec4 h = rnd(id, 1u, 21u), j = rnd(id, 2u, 22u); kind = 0.; tint = vec4(0.); vec3 a, b; float z = 0., w = .34 + .34 * j.w;
   vec2 c = area.xy + h.xy * (area.zw - area.xy);
-  if (h.w < .62) {
-    // Off the window's pieces, in streams that draw them along.
-    float s = shown(c) ? (t - tears(c) - .15 - h.z * .9) / (1.6 + 1.5 * j.x) : 0., ds = shutter / 2.; vec3 from = sheet(c) - HOLE; float turns = 4.5 + 5.5 * j.y;
-    if (s > 0. && s < 1.) {
-      vec3 off = (stream(from + vec3(0., 0., h.z)) * 1.5 + (vec3(j.z, j.w, fract(j.x * 17.)) - .5) * .28) * s * (1.15 - s); b = fall(from, s, turns) + off; a = fall(from, max(s - ds, 0.), turns) + off;
-      vec3 own = pow(textureLod(old, h.xy, 3.).rgb, vec3(2.2)); float burns = smoothstep(.25, .9, s); tint = vec4(mix(own * .7 + vec3(.07, .035, .018), heat(.3 + .8 * burns) * 1.1, .25 + .75 * burns) * (1. - smoothstep(.96, 1., s)) * smoothstep(0., .06, s) * (.4 + 2.2 * j.z * j.z) * 1.5, 1.);
-    }
-  } else if (h.w < .8) {
+  if (h.w < .5) {
     // Sparks, thrown at us where it tears.
     float s = shown(c) ? t - tears(c) + .1 - j.x * .35 : 0., life = .5 + 1.1 * j.y * j.y; if (s > 0. && s < life) {
       vec3 v = vec3((vec2(h.z, j.z) - .5) * vec2(1.5, 1.1), -.35 - 1.5 * j.w * j.w) * .9; float s0 = max(s - shutter, 0.);
@@ -373,6 +378,32 @@ void main() {
   if (bb > 0. && length(pb) < shadow || ba * bb < 0. && length(pa - pb) > .1) tint.a = 0.;
   speck(pa, pb, w * (kind > 1.5 ? 1. : dpr), HOLE.z + b.z);
 }`
+/** What the window's pieces turn into: sand in the colours of the page. */
+const GRAINS = `${COMMON}${FALL}${PLATES}${SPECK}
+vec2 c, plate; vec3 p0; vec4 ph, h, j; float s0, turns, ends;
+// With its plate until that crumbles there, then on its own: some hurry, some stay behind, so each plate is drawn out into a long stream.
+vec3 drift(float after, out float s, out float k) {
+  float whole = lasts(ph), rest = (1. - s0) * whole, since0 = after - s0 * whole, much = clamp(min(rest * (.75 + 1.15 * h.z), ends) / rest - 1., -.7, .95); s = after / whole; k = 0.;
+  if (since0 > 0.) { k = min(since0 / (rest * (1. + much)), 1.); s = s0 + (1. - s0) * (k + much * k * (1. - k)); }
+  vec3 way, at = ride(c, p0, ph, s, s0 + .06 * (1. - exp(-max(s - s0, 0.) / .06)), turns + k * k * (h.w - .5) * 1.8, way);
+  return at + (stream(way * .55 + ph.xyz * .3 + h.xyz * .07) * 2.9 + (j.xyz - .5) * .16) * k * (1.35 - k) * min(1., length(way) * 1.1);
+}
+void main() {
+  uint id = uint(gl_InstanceID); h = rnd(id, 13u, 61u); j = rnd(id, 14u, 62u); vec2 size = area.zw - area.xy; c = area.xy + h.xy * size; kind = 3.; tint = vec4(0.); q = len = vec2(0.); gl_Position = vec4(2., 2., 2., 1.); if (!shown(c)) return;
+  vec2 pg = floor(c / S), own = pg; float best = 9.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = pg + vec2(x, y); float d = distance(plateAt(g), c); if (d < best) { best = d; own = g; } }
+  plate = plateAt(own); ph = rnd(own, 5u); float began = tears(plate) + ph.x * .3, after = t - began, s, k, s1, k1; if (after <= 0.) return;
+  p0 = sheet(plate); turns = 4.6 + 4.2 * ph.z; s0 = crumbles(c, plate, ph); ends = ${num(TIMES.quiet + .55)} - began - s0 * lasts(ph); vec3 b = drift(after, s, k); if (k <= 0. || k >= 1.) return; vec3 a = drift(max(after - shutter * mix(.4, 1.3, smoothstep(0., .3, k)), 0.), s1, k1);
+  float ba, bb; vec2 pa = seen(HOLE + a, ba), pb = seen(HOLE + b, bb); float shadow = 2.6 * hole.x * D / FAR, near = b.z + FAR; if (near < .2 || bb > 0. && length(pb) < shadow || ba * bb < 0. && length(pa - pb) > .1) return;
+  { vec2 d = pa - pb; pa = pb + d * min(1., .055 / max(length(d), 1e-6)); }
+  // At first in the colour of the page, lit by the disk, a few still glowing. Then they burn up in it.
+  vec3 page = pow(textureLod(old, h.xy, 1.).rgb, vec3(2.2)); float r = length(b), lamp = hole.z * .5 / (.3 + r * r), burns = smoothstep(.5, .97, s + (h.w - .6) * .25), one = view.w / px.y;
+  vec3 sand = page * (1. + 1.5 * lamp) + vec3(1., .5, .22) * (.02 + .05 * lamp) * (.15 + j.w) + heat(.72) * exp(-k * 22.) * (.12 + 1.3 * j.w * j.w * j.w);
+  bool ember = j.w > .74; if (ember) sand += heat(.36 + .5 * h.w) * (.75 + .45 * sin(t * (6. + 16. * h.z) + h.x * 80.)) * (.8 + 9. * pow((j.w - .74) / .26, 6.)) * (1. - .4 * k);
+  tint.rgb = mix(sand, (page * .7 + .3) * heat(.3 + burns * 1.05) * (.5 + 2.3 * burns), burns) * (1. - smoothstep(.95, 1., s)); tint.a = (ember ? .3 : .95) * (1. - burns) + .01;
+  // As big as the gap to the next one at first, so the page is whole until it's blown away.
+  float w = mix(.54 * sqrt(size.x * size.y / (many * 240000.)) / one, (.62 + .5 * h.w * h.w) * dpr, smoothstep(0., .2, k)) * clamp(D / near, .5, 1.8);
+  speck(pa, pb, w, HOLE.z + b.z);
+}`
 const FARSTARS = `${COMMON}${FALL}${SPECK}
 uniform float dark;
 // Where the hole shows a star: beside it, or again within its ring.
@@ -381,7 +412,7 @@ void main() {
   uint id = uint(gl_InstanceID); vec4 h = rnd(id / 2u, 3u, 31u), j = rnd(id / 2u, 4u, 32u); bool again = (id & 1u) == 1u; kind = 0.;
   float x0 = view.x - .35, x1 = view.z + .7, y0 = view.y - .35, y1 = view.w + .7; vec2 p = vec2(x0, y0) + mod(h.xy * vec2(x1, y1) - pan * D * (.7 + .6 * j.y), vec2(x1, y1));
   vec2 at = bends(p, pull.x, again), was = bends(p, pull.y, again); float e = sqrt(2. * hole.x / FAR) * D, b = length(p);
-  float mag = again ? clamp(pow(e / max(b, .01), 2.), 0., 1.) : 1.; if (again && (hole.x < .01 || length(at) < 2.62 * hole.x * D / FAR)) mag = 0.;
+  float mag = again ? clamp(sq(e / max(b, .01)), 0., 1.) : 1.; if (again && (hole.x < .01 || length(at) < 2.62 * hole.x * D / FAR)) mag = 0.;
   float big = pow(h.z, 11.); vec3 c = mix(mix(vec3(1., .62, .36), vec3(1., .95, .9), smoothstep(0., .4, j.x)), vec3(.56, .72, 1.), smoothstep(.5, 1., j.x));
   tint = vec4(c * (.07 + .3 * pow(h.w, 3.) + 3. * big) * dark * mag * (.8 + .2 * sin(t * (2. + 6. * j.z) + h.x * 70.)), 1.); speck(was, at, (.4 + .7 * big) * dpr, 5.);
 }`
@@ -430,7 +461,7 @@ void main() {
   float blink1 = shutter * (.3 + .5 * pow(j.w, 30.)) * (1. - .62 * ramp(.3, 1.2, a) * (1. - ramp(3.4, 4.6, a))), z, z0; vec2 b = star(a, t, z), b0 = star(max(a - blink1 * lift1, 0.), t - blink1, z0);
   // Most are fine dust, few are bright.
   float power = .16 + .6 * h.z * h.z * h.z + 11. * pow(j.w, 60.), young = exp(-a * 1.25), blink = .72 + .28 * sin(t * (2.5 + 9. * j.y) + h.z * 90.);
-  c = mix(c, heat(1.7 - a * .55 + .5 * j.x), smoothstep(2.6, .2, a)); c *= power * blink * (.42 + .55 * young) * (1. - .8 * exp(-pow((a - .7) / .75, 2.))) * smoothstep(0., .05, a) * 2.1 / max(many, .2);
+  c = mix(c, heat(1.7 - a * .55 + .5 * j.x), smoothstep(2.6, .2, a)); c *= power * blink * (.42 + .55 * young) * (1. - .8 * exp(-sq((a - .7) / .75))) * smoothstep(0., .05, a) * 2.1 / max(many, .2);
   float w = (.28 + .22 * h.z + .6 * pow(j.w, 46.)) * dpr, e = stays ? 0. : ramp(arrives - 1.9, arrives, t); c *= smoothstep(.25, .8, z) * (1. - e) + e; if (h.y > .86) c *= ringed ? 1.6 * (1. - ramp(.8, 1.85, a)) : ramp(1.95, 3., a);
   if (stays) c *= 1. - ramp(LAND + .4, LAND + 2.4, t);
   else {
@@ -491,7 +522,7 @@ void main() {
     // And one flat ring, where the disk was.
     vec3 up = vec3(tilt[0].y, tilt[1].y, tilt[2].y), eye = vec3(0., 0., -D - back) - HOLE, ray = normalize(vec3(p / max(wide.y, min(wide.x, 1.6)), D)); float far = -dot(eye, up) / dot(ray, up);
     if (far > 0.) {
-      vec3 q = eye + ray * far; float R = length(q), e = R - 5.2 * (1. - exp(-a * 1.25)) - .5 * a, w = .03 + .07 * a; vec4 m = textureLod(grain, q / max(R, .01) * 1.9 + vec3(0., R * .05, 0.), 0.), m2 = textureLod(grain, q / max(R, .01) * 5. + vec3(0., R * .12, 0.), 0.); float combed = pow(max(m.r * .55 + m2.g * .6 - .2, 0.), 2.) * 5.;
+      vec3 q = eye + ray * far; float R = length(q), e = R - 5.2 * (1. - exp(-a * 1.25)) - .5 * a, w = .03 + .07 * a; vec4 m = textureLod(grain, q / max(R, .01) * 1.9 + vec3(0., R * .05, 0.), 0.), m2 = textureLod(grain, q / max(R, .01) * 5. + vec3(0., R * .12, 0.), 0.); float combed = sq(max(m.r * .55 + m2.g * .6 - .2, 0.)) * 5.;
       // What's behind the cloud is hidden by it.
       c += mix(vec3(1., .62, .34), vec3(.42, .58, 1.), smoothstep(-.7, .05, e)) * (exp(-max(-e, 0.) / w) * smoothstep(w * .5, 0., e) * (.25 + 1.4 * combed) + exp(-max(-e, 0.) * 1.5) * step(e, 0.) * .32 * combed) * (1. - ramp(.4, 1.45, a)) * min(1., far * .4) * 1.5 * (far > FAR ? texture(scene, uv).a : 1.);
     }
@@ -503,19 +534,19 @@ void main() {
   // How much of what's really there is covered.
   float cover = 1.;
   if (t < 0.) { cover = ease((1. + t / ${num(TIMES.dark)}) * 1.45 - .45 * along(p)) * .93; c = vec3(0.); }
-  else if (t > LAND - .1) { float here = t - lands(p) - .02, k = ease(here / .45); cover = 1. - k; c = c * cover + vec3(.4, .4, .95) * exp(-pow((here - .08) / .12, 2.)) * .13; }
+  else if (t > LAND - .1) { float here = t - lands(p) - .02, k = ease(here / .45); cover = 1. - k; c = c * cover + vec3(.4, .4, .95) * exp(-sq((here - .08) / .12)) * .13; }
   o = vec4(clamp(c, 0., 1.), 1.); o.a = max(cover, max(o.r, max(o.g, o.b)));
 }`
 
 /* ---------- The machine ---------- */
 
-/** From the best to the plainest: how fine the scene is, how fine the rest, how carefully light is followed, how many stars, how much dust, how many stars far away, how much dust on the lens, how many pieces, and pixels at most. */
+/** From the best to the plainest: how fine the scene is, how fine the rest, how carefully light is followed, how many stars, how much dust, into how many grains the pieces fall apart, how many stars far away, how much dust on the lens, how many pieces, and pixels at most. */
 const LEVELS = [
-  { scene: 1, full: 1, steps: 140, stars: 460_000, dust: 90_000, far: 11_000, motes: 1300, tiles: 18_000, most: 6e6 },
-  { scene: .7, full: 1, steps: 120, stars: 330_000, dust: 64_000, far: 8000, motes: 900, tiles: 14_000, most: 4e6 },
-  { scene: .5, full: 1, steps: 100, stars: 200_000, dust: 42_000, far: 6000, motes: 600, tiles: 10_000, most: 2.6e6 },
-  { scene: .4, full: .8, steps: 80, stars: 95_000, dust: 20_000, far: 3500, motes: 320, tiles: 7000, most: 1.6e6 },
-  { scene: .34, full: .6, steps: 64, stars: 42_000, dust: 9000, far: 2000, motes: 140, tiles: 5000, most: 8e5 },
+  { scene: 1, full: 1, steps: 140, stars: 460_000, dust: 52_000, grains: 560_000, far: 11_000, motes: 1300, tiles: 9000, most: 6e6 },
+  { scene: .7, full: 1, steps: 120, stars: 330_000, dust: 38_000, grains: 400_000, far: 8000, motes: 900, tiles: 8000, most: 4e6 },
+  { scene: .5, full: 1, steps: 100, stars: 200_000, dust: 25_000, grains: 260_000, far: 6000, motes: 600, tiles: 7000, most: 2.6e6 },
+  { scene: .4, full: .8, steps: 80, stars: 95_000, dust: 12_000, grains: 120_000, far: 3500, motes: 320, tiles: 5500, most: 1.6e6 },
+  { scene: .34, full: .6, steps: 64, stars: 42_000, dust: 5500, grains: 48_000, far: 2000, motes: 140, tiles: 4000, most: 8e5 },
 ]
 /** Turned around x, then around z, as rows. */
 const turn = (rx, rz) => { const a = Math.cos(rx), b = Math.sin(rx), c = Math.cos(rz), s = Math.sin(rz); return [c, a * -s, b * -s, s, a * c, b * c, 0, -b, a] }
@@ -553,7 +584,7 @@ export function genesis(canvas, { level = 1, keep = false } = {}) {
   if (!gl || !gl.getExtension('EXT_color_buffer_float')) return null
   const beside = gl.getExtension('KHR_parallel_shader_compile'), made = {}
   const make = (name, v, f) => { const p = gl.createProgram(), parts = [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].map(([type, text]) => { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); return s }); gl.linkProgram(p); const at = {}; made[name] = { p, parts, at: n => (at[n] ??= gl.getUniformLocation(p, n)) } }
-  for (const [n, v, f] of [['grain', SCREEN, GRAIN], ['lay', LAY.v, LAY.f], ['scene', SCREEN, SCENE], ['shards', SHARDS.v, SHARDS.f], ['far', FARSTARS, LIGHT], ['dust', DUST, LIGHT], ['motes', MOTES, LIGHT], ['stars', STARS, LIGHT], ['rays', SCREEN, RAYS], ['copy', SCREEN, COPY], ['down', SCREEN, DOWN], ['up', SCREEN, UP], ['film', SCREEN, FILM]]) make(n, v, f)
+  for (const [n, v, f] of [['grain', SCREEN, GRAIN], ['lay', LAY.v, LAY.f], ['scene', SCREEN, SCENE], ['shards', SHARDS.v, SHARDS.f], ['far', FARSTARS, LIGHT], ['grains', GRAINS, LIGHT], ['dust', DUST, LIGHT], ['motes', MOTES, LIGHT], ['stars', STARS, LIGHT], ['rays', SCREEN, RAYS], ['copy', SCREEN, COPY], ['down', SCREEN, DOWN], ['up', SCREEN, UP], ['film', SCREEN, FILM]]) make(n, v, f)
   gl.bindVertexArray(gl.createVertexArray())
   const texture = (w, h, format, { mips = false, near = false } = {}) => {
     const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.texStorage2D(gl.TEXTURE_2D, mips ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1, format, w, h)
@@ -630,6 +661,7 @@ export function genesis(canvas, { level = 1, keep = false } = {}) {
         lights('far', L.far * 2, 1)
         const pieces = (o, view) => { common('shards', m, t, o.w, o.h, view); put(2, old.x); i1('old', 2); const [x0, y0, x1, y1] = where.area, y = Math.max(8, Math.round(Math.sqrt(L.tiles * (y1 - y0) / (x1 - x0)))), x = Math.round(L.tiles / y); gl.uniform2i(on.at('tiles'), x, y); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, x * y * 3) }
         if (t < TIMES.quiet + .6) { gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); pieces(full); gl.enable(gl.BLEND); gl.depthMask(false) }
+        if (t < TIMES.quiet + .6) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); lights('grains', L.grains, 0); gl.blendFunc(gl.ONE, gl.ONE) }
         if (t < TIMES.gone) lights('dust', L.dust, 0)
         gl.depthMask(true); gl.disable(gl.DEPTH_TEST); if (a > 0) lights('stars', L.stars, .8); if (t < TIMES.land + 2.8) lights('motes', L.motes, 0)
         gl.disable(gl.BLEND); let from = full
