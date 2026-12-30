@@ -43,5 +43,7 @@ let asked = false
 export async function loadDiscord() { asked = true; useDiscord.setState({ view: await get<DiscordView>('/admin/discord') }) }
 onLive(e => { if (asked && e.t === 'admin') loadDiscord().catch(() => {}) })
 onReconnect(() => { if (asked) loadDiscord().catch(() => {}) })
+/** On again makes a new address. */
+export const setMonitor = (on: boolean) => api('PUT', '/admin/monitor', { on })
 export const setYoutube = (key: string | null) => api('PUT', '/admin/youtube', { key })
 export const maintain = (on: boolean, message?: string) => api('PUT', '/admin/maintenance', { on, message })

@@ -56,6 +56,7 @@ import { themes } from './themes.ts'
 import { tiers } from './tiers.ts'
 import { tours } from './tours.ts'
 import { mal } from './mal.ts'
+import { monitor } from './monitor.ts'
 import { watchlist } from './watchlist.ts'
 import { samples } from './demo.ts'
 import { relay } from './relay.ts'
@@ -70,7 +71,7 @@ import { desktop } from './desktop.ts'
 import { Watcher } from '../sources/watcher.ts'
 import type { Me } from '../shared/types.ts'
 
-export function createApp(o: { dbPath: string; demo?: boolean; /** Stands in for Stable Diffusion. */ forge?: string; trustProxy?: boolean; serverFeeds?: boolean; discordGateway?: string; discordApi?: string; /** Tests bring a bot, and answer for Discord's files. */ discordToken?: string; discordFiles?: typeof fetch; githubApi?: string; /** Tests answer for Google, Apple and Outlook. */ calendarFetch?: typeof fetch; /** For MyAnimeList. */ malFetch?: typeof fetch; /** And for radio stations. */ stations?: Outside; /** How long a song has to play before arrows write it down, see wires.ts. */ listened?: number; youtubeApi?: string; pushService?: RegExp; /** What the build left behind, see release.ts. */ release?: string }) {
+export function createApp(o: { dbPath: string; demo?: boolean; /** Stands in for Stable Diffusion. */ forge?: string; trustProxy?: boolean; serverFeeds?: boolean; discordGateway?: string; discordApi?: string; /** Tests bring a bot, and answer for Discord's files. */ discordToken?: string; discordFiles?: typeof fetch; githubApi?: string; /** Tests answer for Google, Apple and Outlook. */ calendarFetch?: typeof fetch; /** For MyAnimeList. */ malFetch?: typeof fetch; /** Stands in for Voidlink, see monitor.ts. */ voidlink?: string; /** And for radio stations. */ stations?: Outside; /** How long a song has to play before arrows write it down, see wires.ts. */ listened?: number; youtubeApi?: string; pushService?: RegExp; /** What the build left behind, see release.ts. */ release?: string }) {
   const db = openDb(o.dbPath)
   // Browsers load feeds themselves, unless this server was told to.
   const feeds = o.demo ? createFeeds(samples) : o.serverFeeds ? createFeeds() : null
@@ -134,20 +135,24 @@ export function createApp(o: { dbPath: string; demo?: boolean; /** Stands in for
   const pushes = push(db, { service: o.pushService }), bell = notices(db, hub, pushes)
   const guides = tours(db, hub)
   const fresh = release(db, hub, o.release ?? join(import.meta.dirname, '../dist/release.json'))
+  const watch = monitor(db, hub, { version: fresh.version, closed: boss.closed, changed: boss.changed, voidlink: o.voidlink })
+  boss.hooks.monitor = watch.path
   const api = express.Router()
   const linking = discord(db, hub, changed, boss.discordFriends), inside = discordRoom(db, hub, line, { enter, store: linking.store, closed: boss.closed, joined: boss.changed })
   const painter = forge(db, hub, uploads, o.forge ?? (o.demo ? '' : FORGE), join(data, 'covers'))
   const visitors = guests(db, hub, uploads.give)
   const carriers = couriers(db, hub, uploads.router)
   // Before the guard: what has a key of its own comes from an extension, not from a page.
-  api.use(answers, express.json({ limit: '300kb' }), carriers.door, csrfGuard, boss.gate, router, inside.door, visitors.open)
+  api.use(answers, express.json({ limit: '300kb' }), carriers.door, watch.door, csrfGuard, boss.gate, router, inside.door, visitors.open)
   seeing(db, hub)
-  api.use(requireUser, boss.router, anime.router, visitors.router, program.router, tracker.router, fresh.router, pitch(db, hub, anime.on), bots.router, bridges.router, pushes.router, bell.router, board(db, hub, uploads), uploads.router, painter.router, social(db, hub, uploads, boss.discordFriends), gifs(db, hub), captures(db, hub), carriers.router, finance(db, hub), calendars(o.calendarFetch), outside(), lists(db, hub), rooms(db, hub, uploads), stations(db, !!o.stations || (!o.demo && process.env.RELAY !== '0'), o.stations), finder.router, roomChat(db, hub, uploads), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), themes(db, hub), stickers(db, hub, uploads), guides.router, streams(db, hub), tiers(db, hub), watchlist(db, hub), suggestions(db, hub, join(data, 'suggestions.jsonl'), tracker), activity(db, hub), circles(db, hub, entriesOf(db)), profiles(db, hub, entriesOf(db), changed), people(db, hub), emoji.router, linking.router, inside.router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify, () => !!boss.youtube(), boss.discordFriends, menu.app, anime.on), ...(relaying(feeds) ? [relay()] : []))
+  api.use(requireUser, boss.router, anime.router, visitors.router, program.router, tracker.router, watch.router, fresh.router, pitch(db, hub, anime.on), bots.router, bridges.router, pushes.router, bell.router, board(db, hub, uploads), uploads.router, painter.router, social(db, hub, uploads, boss.discordFriends), gifs(db, hub), captures(db, hub), carriers.router, finance(db, hub), calendars(o.calendarFetch), outside(), lists(db, hub), rooms(db, hub, uploads), stations(db, !!o.stations || (!o.demo && process.env.RELAY !== '0'), o.stations), finder.router, roomChat(db, hub, uploads), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), themes(db, hub), stickers(db, hub, uploads), guides.router, streams(db, hub), tiers(db, hub), watchlist(db, hub), suggestions(db, hub, join(data, 'suggestions.jsonl'), tracker), activity(db, hub), circles(db, hub, entriesOf(db)), profiles(db, hub, entriesOf(db), changed), people(db, hub), emoji.router, linking.router, inside.router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify, () => !!boss.youtube(), boss.discordFriends, menu.app, anime.on), ...(relaying(feeds) ? [relay()] : []))
   // For what happens for everyone at once, such as slideshows on shared boards.
   api.get('/clock', (_req, res) => { res.json({ now: Date.now() }) })
   api.use(() => { throw new HttpError(404, 'There’s nothing at this address.') })
   app.use('/api', api)
 
+  // Claude looks here for a sign-in before it asks monitor.ts, which has none. The page itself would confuse it.
+  app.get(/^\/\.well-known\/(oauth|openid)/, (_req, res) => { res.status(404).end() })
   const dist = join(import.meta.dirname, '../dist')
   if (existsSync(dist)) {
     app.use('/assets', ...assets(join(dist, 'assets')))
@@ -168,6 +173,6 @@ export function createApp(o: { dbPath: string; demo?: boolean; /** Stands in for
   // Browsers and proxies keep connections for about a minute. Opening one anew takes longer than most answers.
   server.keepAliveTimeout = 75_000
   hub.attach(server)
-  server.on('close', () => { line.stop(); bots.stop(); boss.stop(); bell.stop(); painter.stop(); fresh.stop(); guides.stop(); program.stop(); tracker.stop() })
+  server.on('close', () => { line.stop(); bots.stop(); boss.stop(); bell.stop(); painter.stop(); fresh.stop(); guides.stop(); program.stop(); tracker.stop(); watch.stop() })
   return { server, db, bell, program }
 }

@@ -13,6 +13,8 @@ import type { Watcher } from '../sources/watcher.ts'
 /** Live connections, grouped by user. */
 export class Hub {
   private sockets = new Map<number, Map<WebSocket, string>>()
+  /** When those who are here came. */
+  private came = new Map<number, number>()
   private db: DB
   private watcher: Watcher
   /** Set by rooms.ts. Hears which watchrooms a connection has open. */
@@ -130,6 +132,9 @@ export class Hub {
     for (const group of this.sockets.values()) for (const [ws, h] of group) if (h === hash) ws.close(4001, 'signed out')
   }
 
+  /** Since when someone's here, with how many pages, and whether they're looking at one. */
+  visit(id: number) { return { since: this.came.get(id) ?? Date.now(), pages: this.sockets.get(id)?.size ?? 0, looking: this.attending(id) } }
+
   here() { return [...this.sockets.keys()] }
 
   /** After closing: whoever isn't welcome any more. */
@@ -166,6 +171,7 @@ export class Hub {
     let group = this.sockets.get(id)
     if (!group) {
       this.sockets.set(id, (group = new Map()))
+      this.came.set(id, Date.now())
       this.presence(id, true)
     }
     group.set(ws, hash)
@@ -210,6 +216,7 @@ export class Hub {
       this.onLeft(ws)
       if (!group.size && this.sockets.get(id) === group) {
         this.sockets.delete(id)
+        this.came.delete(id)
         this.presence(id, false)
       }
     })
