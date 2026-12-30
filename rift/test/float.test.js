@@ -30,6 +30,8 @@ test('music and watchrooms go on in windows of their own', { timeout: 240_000, s
     let page = await app.page(HOME); await until('VoidSync', () => seen(page)); await page.see('[name=username]')
     await page.run(() => localStorage.setItem('voidsync-welcome', 'done'))
     await page.fill('[name=username]', 'listener'); await page.fill('[name=password]', 'correct horse'); await page.click('.auth-card .primary'); await page.see('.empty')
+    const version = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf8')).version
+    assert.deepEqual(await page.run(() => window.voidsyncProgram), { name: 'rift', version })
     const room = await page.api('POST', '/rooms', { name: 'Cinema' }), radio = await page.api('POST', '/rooms', { name: 'Late mix', radio: true })
     await page.api('POST', `/rooms/${room.id}/videos`, { url: `${site}/tone.mp3`, later: false }); await page.api('POST', `/rooms/${radio.id}/videos`, { url: `${site}/tone2.mp3`, later: false, title: 'A long tone' })
     await page.api('PATCH', '/board', { upsert: [{ id: 'cinema', type: 'room', x: 24, y: 84, w: 420, h: 420, z: 1, config: { room: room.id } }, { id: 'tuner', type: 'radio', x: 470, y: 84, w: 360, h: 420, z: 2, config: { room: radio.id } }, { id: 'memo', type: 'note', x: 850, y: 84, w: 200, h: 200, z: 3, config: {} }], remove: [] })

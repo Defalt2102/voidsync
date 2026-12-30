@@ -81,6 +81,7 @@ function start() {
   win.on.link = (url, features) => { if (/^https:\/\/(x\.com\/i\/flow\/|accounts\.pixiv\.net\/|www\.pixiv\.net\/)/.test(url)) win.popup(url, features); else void shell.openExternal(url) }
   // A page that shares its process with solid ones is solid too, see `process-per-site`. With a session of its own, the note has a process of its own and stays see-through.
   win.on.note = { partition: 'note' }
+  win.on.program = 'rift'
   win.on.frame = { ...FRAME, page: { preload: join(shared, 'built', 'rift.cjs') } }
   messages()
   // Pictures of the last time.
@@ -308,7 +309,7 @@ let coming = null, ear = null, letting = 0
 function makeVoidSync(path = '/') {
   clearTimeout(letting)
   if (alive(voidsync)) return coming
-  const v = voidsync = new WebContentsView({ webPreferences: { ...safe, spellcheck: true, autoplayPolicy: 'no-user-gesture-required', v8CacheOptions: 'bypassHeatCheck', nodeIntegrationInSubFrames: true, preload: join(shared, 'built', 'rift.cjs'), additionalArguments: [`--voidsync-home=${config().home}`, '--voidsync-mini=no'] } }), c = v.webContents
+  const v = voidsync = new WebContentsView({ webPreferences: { ...safe, spellcheck: true, autoplayPolicy: 'no-user-gesture-required', v8CacheOptions: 'bypassHeatCheck', nodeIntegrationInSubFrames: true, preload: join(shared, 'built', 'rift.cjs'), additionalArguments: [`--voidsync-home=${config().home}`, '--voidsync-mini=no', win.named()] } }), c = v.webContents
   if (floats.radio) floats.told.set(c, floats.radio)
   v.setBackgroundColor('#0c0716'); v.setVisible(false)
   w.contentView.addChildView(v, 1)
