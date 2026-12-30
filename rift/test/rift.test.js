@@ -51,13 +51,13 @@ export async function memory(when, pid) {
   console.log('MEMORY', when, all.reduce((n, a) => n + a[1], 0), 'in', all.length, all.map(a => a.join(' ')).join(', '))
 }
 /** VoidSync's server and "Discord", and the program with someone signed in. */
-export async function setUp({ more = [], port = 30000 + Math.floor(Math.random() * 9000) } = {}) {
+export async function setUp({ more = [], config = {}, port = 30000 + Math.floor(Math.random() * 9000) } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'rift-')), prof = join(dir, 'prof')
   const site = createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(readFileSync(join(here, 'test', 'discord.html'))) })
   await new Promise(r => site.listen(0, r))
   const server = spawn(process.execPath, ['server/index.ts'], { cwd: join(here, '..'), env: { ...process.env, PORT: String(PORT), DATA_DIR: join(dir, 'server'), DEMO: '1' }, stdio: 'ignore' })
   await until('the server', () => fetch(HOME))
-  mkdirSync(prof); writeFileSync(join(prof, 'voidsync.json'), JSON.stringify({ home: HOME }))
+  mkdirSync(prof); writeFileSync(join(prof, 'voidsync.json'), JSON.stringify({ home: HOME, ...config }))
   const exe = process.env.RIFT_EXE, args = [...(exe ? [] : [here]), `--user-data-dir=${prof}`, `--discord=http://localhost:${site.address().port}`, ...more, '--use-fake-device-for-media-stream', /* No graphics card on build machines. */ '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', ...(process.env.SCALE ? [`--force-device-scale-factor=${process.env.SCALE}`] : []), ...(windows || exe ? [] : ['--no-sandbox'])]
   const app = start(exe ?? createRequire(import.meta.url)('electron'), args, port)
   const discord = await app.page(`localhost:${site.address().port}`), voidsync = more.length ? null : await app.page(HOME), button = await app.page('button.html'), rift = await app.page('rift.html'), drop = await app.page('drop.html')
