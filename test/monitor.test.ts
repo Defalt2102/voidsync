@@ -53,7 +53,20 @@ test('tells VoidMonitor how things are, and nobody else', async () => {
     s = await status(path)
     assert.deepEqual([s.voidsync.online.length, s.voidsync.online[0].username, s.voidsync.online[0].pages], [1, 'boss', 1])
     assert.ok(Math.abs(Date.now() - s.voidsync.online[0].since) < 5000)
-    ws.close()
+    // What a page says about itself, for as long as it's here and afterwards.
+    const me = async () => (await status(path)).voidsync.users[0]
+    assert.deepEqual((await me()).pages, [{ known: false, version: null, companion: null, program: null, looking: false }])
+    const tell = async (about: unknown) => { ws.send(JSON.stringify({ t: 'about', about })); await new Promise(r => setTimeout(r, 60)) }
+    await tell({ version: '1.95.0', companion: null, program: { name: 'rift', version: '0.6.0' } })
+    await tell({ version: '1.95.0', companion: '1.12.0', program: { name: 'desktop', version: '1.6.0' } })
+    const said2 = { known: true, version: '1.95.0', companion: '1.12.0', program: { name: 'desktop', version: '1.6.0' } }
+    assert.deepEqual((await me()).pages, [{ ...said2, looking: false }])
+    await tell({ version: '<b>', companion: 5 }); await tell(null)
+    assert.deepEqual((await me()).pages, [{ ...said2, looking: false }])
+    ws.close(); await new Promise(r => setTimeout(r, 100))
+    const gone = await me()
+    assert.deepEqual([gone.username, gone.online, gone.since, gone.pages], ['boss', false, null, [said2]])
+    assert.ok(Math.abs(Date.now() - gone.seen) < 5000)
 
     // Still answers while VoidSync is closed, and says so.
     await call('PUT', '/admin/maintenance', { on: true, message: 'Back soon' })
@@ -67,13 +80,14 @@ test('tells VoidMonitor how things are, and nobody else', async () => {
     assert.equal((await ask(next, 'ping')).status, 200)
     await call('PUT', '/admin/monitor', { on: false })
     assert.equal((await ask(next, 'ping')).status, 404)
+    assert.equal((db.prepare('SELECT count(*) n FROM last_pages').get() as any).n, 0)
   } finally { server.close(); server.closeAllConnections(); other.close() }
 })
 
 test('says when Voidlink is down', async () => {
   const db = openDb(join(mkdtempSync(join(tmpdir(), 'voidsync-')), 'voidsync.db'))
   db.prepare("INSERT INTO settings VALUES ('monitor', ?)").run('k'.repeat(43))
-  const m = monitor(db, { here: () => [] } as any, { version: () => '1.0.0', closed: () => null, changed: () => {}, voidlink: 'http://localhost:1' })
+  const m = monitor(db, { here: () => [] } as any, { release: () => null, programs: () => ({ desktop: null, rift: null }), closed: () => null, changed: () => {}, voidlink: 'http://localhost:1' })
   const app = express().use(express.json(), m.door), s = app.listen(0)
   await new Promise(r => s.once('listening', r))
   try {

@@ -1,5 +1,6 @@
 /** The one WebSocket. Reconnects by itself and re-announces what this tab watches. */
-import type { ClientEvent, Page, ServerEvent } from '../../../shared/types.ts'
+import { useCompanion } from './companion.ts'
+import type { About, ClientEvent, Page, ServerEvent } from '../../../shared/types.ts'
 
 type Handler = (e: ServerEvent) => void
 const handlers = new Set<Handler>()
@@ -24,6 +25,14 @@ let here = false
 /** Tells whether someone is looking at this tab. While they aren't, the server sends notifications. */
 export function announceHere(on: boolean) { if (on !== here) { here = on; send({ t: 'here', on }) } }
 
+declare global { interface Window { /** The Windows program or Rift. Older ones only say that they're there. */ voidsyncProgram?: true | { name: 'desktop' | 'rift'; version: string } } }
+/** Tells what this page runs with, which admins see in VoidMonitor. */
+function announceAbout() {
+  const p = window.voidsyncProgram, about: About = { version: __VERSION__, companion: useCompanion.getState().version, program: !p ? null : p === true ? { name: null, version: null } : { name: p.name, version: p.version } }
+  send({ t: 'about', about })
+}
+useCompanion.subscribe((s, p) => { if (s.version !== p.version) announceAbout() })
+
 let seeing: string[] = []
 /** Tells what shared things are in view. */
 export function announceSeeing(what: string[]) { seeing = what; send({ t: 'seeing', what }) }
@@ -41,6 +50,7 @@ function open() {
     onStatus(true)
     watchChanged()
     send({ t: 'page', build: __BUILD__ })
+    announceAbout()
     if (here) send({ t: 'here', on: true })
     if (rooms.length) announceRooms(rooms, casting)
     if (seeing.length) announceSeeing(seeing)

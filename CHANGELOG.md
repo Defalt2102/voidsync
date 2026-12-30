@@ -6,7 +6,7 @@
 - Pictures can be dragged out of the browser, straight into Discord or a folder
 - VoidSync Rift, the Windows program with Discord in it, updates itself from now on
 - VoidSync Rift for Linux updates itself too, as an AppImage
-- Admins can let a VoidMonitor page in Claude see whether VoidSync is up and who’s here
+- Admins can let a VoidMonitor page in Claude see whether VoidSync is up, who’s here and which versions they use
 
 ## 1.94.0 (December 29, 2026)
 <!-- tags: Compass, Groups to go, Files to watch, Room replies -->

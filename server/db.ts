@@ -340,6 +340,8 @@ export function openDb(path: string): DB {
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS conversations_code ON conversations(code)')
   // Friends on Discord who are both here, see discord.ts. Nobody else from those lists is kept.
   db.exec('CREATE TABLE IF NOT EXISTS discord_pals (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, other INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (user_id, other))')
+  // What people were last here with, only while VoidMonitor is on, see monitor.ts.
+  db.exec('CREATE TABLE IF NOT EXISTS last_pages (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, seen INTEGER NOT NULL, pages TEXT NOT NULL)')
   // The watchroom of a channel on Discord, see discordroom.ts.
   db.exec('CREATE TABLE IF NOT EXISTS discord_rooms (channel TEXT PRIMARY KEY, room_id INTEGER NOT NULL UNIQUE REFERENCES rooms(id) ON DELETE CASCADE)')
   // Finding words in chats: capitals and accents don't matter, and emotes count as their names.

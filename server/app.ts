@@ -135,7 +135,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; /** Stands in for
   const pushes = push(db, { service: o.pushService }), bell = notices(db, hub, pushes)
   const guides = tours(db, hub)
   const fresh = release(db, hub, o.release ?? join(import.meta.dirname, '../dist/release.json'))
-  const watch = monitor(db, hub, { version: fresh.version, closed: boss.closed, changed: boss.changed, voidlink: o.voidlink })
+  const watch = monitor(db, hub, { release: fresh.info, programs: program.newest, closed: boss.closed, changed: boss.changed, voidlink: o.voidlink })
   boss.hooks.monitor = watch.path
   const api = express.Router()
   const linking = discord(db, hub, changed, boss.discordFriends), inside = discordRoom(db, hub, line, { enter, store: linking.store, closed: boss.closed, joined: boss.changed })
