@@ -192,7 +192,7 @@ jobs:
           # Servers don't let programs use microphones, people's computers do.
           foreach ($k in 'HKLM:', 'HKCU:') { foreach ($n in '', '\NonPackaged') { $p = "$k\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone$n"; New-Item $p -Force | Out-Null; Set-ItemProperty $p Value Allow } }
           Start-Service audiosrv; Start-Sleep 3; Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
-      - run: OUT=loop.txt timeout 110 node_modules/electron/dist/electron.exe test/loop.mjs > /dev/null 2>&1; cat loop.txt
+      - run: for off in '' 1; do OFF=$off OUT=loop.txt timeout 100 node_modules/electron/dist/electron.exe test/loop.mjs > /dev/null 2>&1; done; cat loop.txt
         working-directory: rift
       - run: REST=1 REAL=1 node --test --test-name-pattern="real second device" test/share.test.js
         working-directory: rift

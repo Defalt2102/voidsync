@@ -12,6 +12,8 @@ b.write('RIFF', 0); b.writeUInt32LE(36 + rate * 4, 4); b.write('WAVEfmt ', 8); b
 for (let i = 0; i < rate; i++) { const v = Math.round(9000 * Math.sin(2 * Math.PI * 880 * i / rate)); b.writeInt16LE(v, 44 + i * 4); b.writeInt16LE(v, 46 + i * 4) }
 writeFileSync(file, b)
 const game = spawn('powershell', ['-NoProfile', '-Command', `(New-Object Media.SoundPlayer '${file}').PlayLooping(); Start-Sleep 100`], { stdio: 'ignore' })
+if (process.env.OFF) app.commandLine.appendSwitch('disable-features', 'RestrictOwnAudioAddChromiumBack')
+const pauseThen = async (ms, f) => { await new Promise(r => setTimeout(r, ms)); return f() }
 void app.whenReady().then(async () => {
   const site = createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end('<p>x') }); await new Promise(r => site.listen(0, '127.0.0.1', r)); const at = `http://localhost:${site.address().port}`
   const page = async (name, o = {}, id = 'loopbackWithoutChrome') => {
@@ -29,6 +31,14 @@ void app.whenReady().then(async () => {
     return { game: how(880), call: how(440), label: t.label, id: set.deviceId, own: set.restrictOwnAudio } } catch (e) { return e.name + ' ' + e.message } })()`, true)
   const call = await page('call'); await call.webContents.executeJavaScript(`(() => { const x = new AudioContext(), o = x.createOscillator(), g = x.createGain(); g.gain.value = .25; o.frequency.value = 440; o.connect(g).connect(x.destination); o.start() })()`, true)
   await new Promise(r => setTimeout(r, 6000))
+  if (process.env.OFF) {
+    say('without adding pages back: the page of the call', await take(call)); const h = await page('hidden', { show: false }); h.webContents.setAudioMuted(true); say('hidden', await take(h)); say('hidden, plays', await take(h, { play: true }))
+    const l = await page('plain', { show: false }, 'loopback'); say('loopback', await take(l)); say('loopback, own sound restricted', await take(l, { more: { restrictOwnAudio: true } }))
+    // One page’s sound, which goes on playing here.
+    session.fromPartition('hidden').setDisplayMediaRequestHandler((_r, answer) => void desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }).then(([video]) => answer({ video, audio: call.webContents.mainFrame, enableLocalEcho: true })))
+    const both = await Promise.all([take(h), pauseThen(700, () => take(l))]); say('one page, still played here', both[0]); say('meanwhile on the speakers', both[1]); say('captured', call.webContents.isBeingCaptured())
+    game.kill(); return app.exit()
+  }
   say('the page of the call itself', await take(call)); say('again', await take(call))
   const shown = await page('shown'); say('another page', await take(shown)); say('another page that plays it', await take(shown, { play: true })); shown.destroy()
   const hidden = await page('hidden', { show: false }); say('hidden', await take(hidden)); say('hidden, own sound restricted', await take(hidden, { more: { restrictOwnAudio: true } })); say('hidden, small picture', await take(hidden, { video: '{ width: 160, height: 90, frameRate: 1 }' })); hidden.webContents.setAudioMuted(true); say('hidden, muted', await take(hidden)); say('hidden, muted, plays', await take(hidden, { play: true })); hidden.destroy()
