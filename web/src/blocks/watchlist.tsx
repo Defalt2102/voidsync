@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Bookmark, Check, CheckCheck, Clapperboard, ExternalLink, Images, Plus, Search, Trash2, Undo2 } from 'lucide-react'
 import type { Friend, Watched, WatchState } from '../../../shared/types.ts'
-import { Avatar, IconButton, Segmented, spring, Toggle } from '../components/ui.tsx'
+import { IconButton, Segmented, spring, Toggle } from '../components/ui.tsx'
 import { behind, goesOn, sections } from '../lib/airing.ts'
 import { openWindow } from '../lib/inside.ts'
 import { copyItem, offer, openMenu, type Item } from '../lib/menu.ts'
@@ -82,15 +82,34 @@ function Row({ i, art, with: others }: { i: Watched; art?: (show: { title: strin
           : <button type="button" title="Set the episode" onClick={() => setTyping(true)}>{fresh ? (total ? `${total} episodes` : 'Not started') : `Episode ${i.episode}${total ? ` of ${total}` : ''}`}</button>}
           {i.state === 'watching' && left > 0 && <em title={out ?? undefined}>{left === 1 ? '1 to watch' : `${left} to watch`}</em>}</small>
         {date && <small className="when" title={date}>{date}</small>}
-        {(i.state !== 'planned' || others.length > 0) && <div className={`watch-bar ${others.length ? 'friends' : ''}`} role="img" aria-label={`You: ${i.episode}${others.map(o => `, ${called(o.u)}: ${o.episode}`).join('')}`}>
-          {aired > 0 && i.state !== 'finished' && <i className="aired" style={{ width: at(aired) }} />}<i className="mine" style={{ width: at(i.episode) }} />
-          {others.map(o => <span key={o.u.id} style={{ left: at(o.episode) }} title={`${called(o.u)}: ${o.state === 'finished' ? 'finished' : o.state === 'planned' && !o.episode ? 'planned' : `episode ${o.episode}`}`}><Avatar user={o.u} size={20} /></span>)}</div>}
+        {(i.state !== 'planned' || others.length > 0) && (() => {
+          const bar = <div className="watch-bar" role="img" aria-label={`You: ${i.episode}`}>{aired > 0 && i.state !== 'finished' && <i className="aired" style={{ width: at(aired) }} />}<i className="mine" style={{ width: at(i.episode) }} /></div>
+          return others.length ? <Friends others={others} end={end} mine={i.episode}>{bar}</Friends> : bar
+        })()}
       </div>
       {i.state === 'watching' && <IconButton label="Take off the list" className="drop" onClick={() => dropWatched(i)}><Trash2 size={16} /></IconButton>}
       {i.state === 'watching' && left > 1 && <IconButton label={`I’m caught up, episode ${aired}`} className="caught" onClick={() => seen(aired)}><CheckCheck size={17} /></IconButton>}
       {i.state !== 'finished' && (over ? <IconButton label="Mark as finished" className="plus" onClick={() => setWatched(show, { state: 'finished' })}><Check size={16} /></IconButton>
         : <IconButton label={fresh ? 'Start watching' : `I’ve seen episode ${i.episode + 1}`} className="plus" onClick={() => (fresh ? setWatched(show, { state: 'watching' }) : seen(i.episode + 1))}>{fresh ? <Clapperboard size={16} /> : '+1'}</IconButton>)}
     </motion.article>
+  )
+}
+/** A dot for each friend above the bar, in a column for their episode. Long shows have several episodes to a column. */
+function Friends({ others, end, mine, children }: { others: { u: Friend; episode: number; state: WatchState }[]; end: number; mine: number; children: React.ReactNode }) {
+  const cols = Math.max(1, Math.min(end, end > 24 ? 12 : end)), col = (episode: number) => Math.min(cols, Math.round((episode / end) * cols))
+  const spots = Array.from({ length: cols + 1 }, (_, k) => others.filter(o => col(o.episode) === k))
+  const said = (o: (typeof others)[number]) => `${called(o.u)}: ${o.state === 'finished' ? 'finished' : o.state === 'planned' && !o.episode ? 'planned' : `episode ${o.episode}`}`
+  // Every number fits under a season of up to 13, beyond that only the start, middle and end.
+  const numbered = (k: number) => end <= 13 || k === 0 || k === cols || k === Math.round(cols / 2)
+  return (
+    <div className="watch-friends" style={{ '--cols': cols + 1 } as React.CSSProperties}>
+      <div className="watch-cols">{spots.map((l, k) => l.length
+        ? <button key={k} type="button" title={l.map(said).join('\n')} aria-label={l.map(said).join(', ')} onClick={e => openMenu(e.currentTarget, l.map(o => ({ label: said(o) })))}>
+          <span>{l.slice(0, l.length > 12 ? 10 : 12).map(o => <i key={o.u.id} style={{ '--h': o.u.hue } as React.CSSProperties} />)}</span>{l.length > 12 && <small>+{l.length - 10}</small>}</button>
+        : <span key={k} />)}</div>
+      {children}
+      <div className="watch-cols numbers" aria-hidden>{spots.map((_, k) => <span key={k} className={k === col(mine) ? 'mine' : ''}>{numbered(k) && Math.round((k * end) / cols)}</span>)}</div>
+    </div>
   )
 }
 export function Settings({ config, setConfig }: BlockProps) {
@@ -100,6 +119,6 @@ export function Settings({ config, setConfig }: BlockProps) {
     <Toggle label="Remind me when an episode airs" hint={`For what you’re watching and the first episode of what you planned. ${config.remind ? reminded : 'Without this, new episodes of what you’re watching only appear under the bell.'}`} on={!!config.remind} onChange={on => { if (on) askToRemind(); setConfig({ remind: on }) }} />
     <Toggle label="Show friends how far I am" hint="Only the episode number, and only for shows they have on their list too." on={me.progress} onChange={progress => void updateMe({ progress })} />
     <p className="dim">Under “Season”, click a show and it’s under “Watching”. The bookmark puts it under “Planned”.</p>
-    <p className="dim">Friends’ pictures on the bar show how far they are. The lighter part is what has aired so far. Dates come from AniList and are for the first broadcast in Japan. Streaming sites may take a little longer.</p>
+    <p className="dim">Each dot above the bar is a friend, at the episode they’re on. Click a dot for names. The lighter part is what has aired so far. Dates come from AniList and are for the first broadcast in Japan. Streaming sites may take a little longer.</p>
   </>
 }

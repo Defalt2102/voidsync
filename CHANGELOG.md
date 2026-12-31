@@ -7,6 +7,9 @@
 - Watching, Planned and Finished each have a small search of their own
 - A trashcan on each show under Watching takes it off your list, with Undo
 
+### Bugfixes
+- On the Anime Watchlist each friend is now a dot above the bar, so friends on the same episode no longer hide each other
+
 ## 1.96.0 (December 31, 2026)
 <!-- tags: /watch on Discord, Live watchroom card, Titles for everyone -->
 
