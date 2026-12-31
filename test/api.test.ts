@@ -1469,7 +1469,8 @@ test('user streams: those who watch see each other, and nobody else learns who d
   const say = () => la.say({ t: 'stream', peer: 'peer-one-2', live: { to: { kind: 'everyone' }, height: 1080, fps: 30, sound: true, mic: false, cam: 'small', title: '' } }), sig = (l: any, from: string, data: object) => l.say({ t: 'stream-signal', to: a.id, peer: 'peer-one-2', from, data })
   const now = (l: any) => l.events.filter((e: any) => e.t === 'stream-on').at(-1).live, who = (l: any) => now(l).who?.map((u: any) => u.id)
   say(); await settle(); assert.deepEqual([now(lb).cam, now(lb).viewers, who(lb), who(la)], ['small', 0, undefined, []])
-  sig(lb, 'viewer-b2', { join: true }); sig(lc, 'viewer-c2', { join: true }); await settle()
+  // One after the other: at the same time, either may arrive first.
+  sig(lb, 'viewer-b2', { join: true }); await settle(); sig(lc, 'viewer-c2', { join: true }); await settle()
   assert.deepEqual([who(la), who(lb), who(lc), who(lx), now(lx).viewers], [[b.id, c.id], [b.id, c.id], [b.id, c.id], undefined, 2])
   assert.equal((await x.call('GET', '/streams')).body.find((l: any) => l.peer === 'peer-one-2').who, undefined)
   // They can look at each other's card, also as strangers, but nobody else's.
