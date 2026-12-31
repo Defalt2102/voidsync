@@ -1,5 +1,10 @@
 /* Plays what's streamed on Discord: a webcam as the picture, and a sound device, with the PC's sound if that's wanted too. Nobody sees or hears this page itself. */
-const find = async (kind, name) => (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === kind && d.label === name && !['default', 'communications'].includes(d.deviceId))?.deviceId
+/** The device with that name. Without one nothing may be opened: asking for an unknown one gives the usual microphone, which nobody meant to share. */
+const find = async (kind, name) => {
+  const all = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === kind), it = all.find(d => d.label === name && !['default', 'communications'].includes(d.deviceId))
+  if (!it?.deviceId) throw new Error(`${name} isn’t among ${JSON.stringify(all.map(d => d.label))}`)
+  return it.deviceId
+}
 const plain = { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
 window.play = async ({ cam, device, too }) => {
   const said = { cam: false, device: false, too: false }
