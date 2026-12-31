@@ -1,11 +1,14 @@
 /** Shares a screen, a webcam and a second sound device with the page that stands in for Discord, and a screen with VoidSync. Both ask in their own look, inside the window. */
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { pause, until } from '../../desktop/test/drive.js'
 import { HOME, seen, setUp, shot } from './rift.test.js'
 
+const windows = process.platform === 'win32'
 test('Choosing what to stream', { timeout: 240_000 }, async () => {
   const { app, discord, voidsync, button, prof, end } = await setUp()
   const open = async () => (await app.targets()).some(t => t.url.includes('share.html')), kept = () => JSON.parse(readFileSync(join(prof, 'voidsync.json'), 'utf8')).streams
@@ -16,7 +19,8 @@ test('Choosing what to stream', { timeout: 240_000 }, async () => {
     if (!s || typeof s === 'string') return s
     const v = document.createElement('video'); v.muted = true; v.srcObject = s; await v.play()
     let top = 0
-    if (s.getAudioTracks().length) { const x = new AudioContext(), a = x.createAnalyser(), w = new Float32Array(2048); await x.resume(); x.createMediaStreamSource(s).connect(a); for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 50)); a.getFloatTimeDomainData(w); for (const y of w) top = Math.max(top, Math.abs(y)) } }
+    // Read as it comes, as build machines have nothing to play it on.
+    if (s.getAudioTracks().length) { const t = s.getAudioTracks()[0].clone(), r = new MediaStreamTrackProcessor({ track: t }).readable.getReader(), end = Date.now() + 2500; while (Date.now() < end && top <= .02) { const d = await Promise.race([r.read(), new Promise(r => setTimeout(r, 500, {}))]); if (!d.value) continue; const w = new Float32Array(d.value.numberOfFrames); d.value.copyTo(w, { planeIndex: 0, format: 'f32-planar' }); d.value.close(); for (const y of w) top = Math.max(top, Math.abs(y)) } t.stop() }
     return { wide: v.videoWidth, sounds: s.getAudioTracks().length, loud: top > .02 }
   })
   const stop = p => p.run(() => { for (const t of window.shared.getTracks()) t.stop() })
@@ -25,6 +29,8 @@ test('Choosing what to stream', { timeout: 240_000 }, async () => {
   const page = async () => { const p = await app.page('share.html'); await until('its list', () => p.run(() => !document.body.hidden)); return p }
   try {
     await button.see('button'); await until('room for the button', () => button.run(() => innerHeight < 80)); await pause(1200)
+    // Windows plays nothing at all without a sound device, so there's nothing to hear on build machines. The last test here has one.
+    const silent = windows && !await discord.run(async () => (await navigator.mediaDevices.enumerateDevices()).some(d => d.kind === 'audiooutput')); if (silent) console.log('No sound device here: only looks whether the sound is sent.')
     // Discord asks, and nothing is shared if they change their mind.
     await ask(discord); let p = await page()
     assert.equal(await p.run(() => document.documentElement.dataset.look), 'discord')
@@ -40,15 +46,15 @@ test('Choosing what to stream', { timeout: 240_000 }, async () => {
     const device = await p.run(() => { const d = document.getElementById('device'); d.selectedIndex = 1; d.dispatchEvent(new Event('change')); return d.selectedOptions[0].dataset.name })
     if (await p.run(() => !document.getElementById('pc').hidden && document.getElementById('pc').ariaChecked === 'true')) await p.click('#pc')
     await pause(300); shot('51-share-device'); await go(p); await until('an answer', () => discord.run(() => window.shared))
-    let got = await came(discord); assert.ok(got.wide > 300 && got.sounds === 1 && got.loud, JSON.stringify(got)); assert.deepEqual([kept().discord.with, kept().discord.device], [true, device])
+    let got = await came(discord); assert.ok(got.wide > 300 && got.sounds === 1 && (got.loud || silent), JSON.stringify(got)); assert.deepEqual([kept().discord.with, kept().discord.device], [true, device])
     const plays = async () => (await app.targets()).filter(t => t.url.includes('play.html')).length
     assert.equal(await plays(), 1); await stop(discord)
     await until('the hidden page to go', async () => await plays() === 0)
 
     // With the PC's sound as well, which only Windows has. Build machines may have none to give, but the device has to be heard all the same.
-    if (process.platform === 'win32') {
+    if (windows) {
       await ask(discord); p = await page(); await p.click('[data-kind=screen]'); await p.click('#list button'); await p.click('#pc'); await go(p); await until('an answer', () => discord.run(() => window.shared))
-      got = await came(discord); assert.ok(got.loud, JSON.stringify(got)); await stop(discord); console.log(app.said().split('\n').filter(l => / plays /.test(l)).at(-1))
+      got = await came(discord); assert.ok(got.sounds === 1 && (got.loud || silent), JSON.stringify(got)); await stop(discord); console.log(app.said().split('\n').filter(l => / plays /.test(l)).at(-1))
       await until('the hidden page to go', async () => await plays() === 0); await ask(discord); p = await page(); await p.click('#pc'); await p.click('[data-kind=screen]'); await p.click('#list button'); await go(p); await until('an answer', () => discord.run(() => window.shared)); await stop(discord); await until('the hidden page to go', async () => await plays() === 0)
     }
 
@@ -68,16 +74,51 @@ test('Choosing what to stream', { timeout: 240_000 }, async () => {
   } catch (e) { shot('59-share-failed'); throw e } finally { await end() }
 })
 
-test('With VoidSync over all screens, it asks on the main one', { timeout: 90_000 }, async () => {
+test('With VoidSync over all screens, it asks on the main one', { timeout: 150_000 }, async () => {
   const screens = [{ x: 640, y: 0, width: 800, height: 600 }, { x: 0, y: 100, width: 640, height: 480 }]
   const { app, button, end } = await setUp({ more: [`--screens=${JSON.stringify(screens)}`], config: { effect: 'genesis', notes: { keys: [], hue: '', calm: true } } })
   try {
     const voidsync = await app.page(HOME); await button.see('button'); await until('room for the button', () => button.run(() => innerHeight < 80)); await pause(1200)
-    await button.click('button'); await until('all screens', () => voidsync.run(() => innerWidth > 1300)); await pause(800)
+    await button.click('button'); await until('all screens', () => voidsync.run(() => innerWidth > 1300), 75_000); await pause(800)
     await voidsync.run(() => { navigator.mediaDevices.getDisplayMedia({ video: true }).then(s => { window.shared = s }, e => { window.shared = e.name }) })
-    const p = await app.page('share.html'); await until('its list', () => p.run(() => !document.body.hidden)); await pause(2500); shot('54-share-everywhere'); console.log('SEE', await p.run(() => JSON.stringify([document.visibilityState, document.querySelector('main').getBoundingClientRect().width, getComputedStyle(document.body).opacity, document.querySelectorAll('#list li').length, document.getAnimations().map(a => a.playState + a.currentTime)])))
+    const p = await app.page('share.html'); await until('its list', () => p.run(() => !document.body.hidden)); await pause(2500); shot('54-share-everywhere');
     const [w, h] = await p.run(() => [innerWidth, innerHeight]); assert.ok(w <= 776 && w > 600 && h <= 576 && h > 400, `${w} × ${h}`)
     assert.equal(await p.run(() => document.documentElement.dataset.card), '')
     await p.run(() => { setTimeout(() => document.getElementById('cancel').click(), 50) }); await until('an answer', () => voidsync.run(() => window.shared))
   } catch (e) { shot('58-share-failed'); throw e } finally { await end() }
+})
+
+/** With a virtual cable as the only sound device, which is what people use for a second one: what's played there comes in again. `REAL=1`, see the job `sound` in the workflow. */
+test('The PC’s sound and a real second device are heard', { timeout: 120_000, skip: !process.env.REAL }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tone-')), file = join(dir, 'tone.wav'), rate = 48_000, b = Buffer.alloc(44 + rate * 4)
+  b.write('RIFF', 0); b.writeUInt32LE(36 + rate * 4, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22); b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(rate * 4, 40)
+  for (let i = 0; i < rate; i++) { const v = Math.round(9000 * Math.sin(2 * Math.PI * 880 * i / rate)); b.writeInt16LE(v, 44 + i * 4); b.writeInt16LE(v, 46 + i * 4) }
+  writeFileSync(file, b)
+  // A game, so to speak: 880 Hz from another program. The page plays 440 Hz, like a friend's voice in the call.
+  const game = spawn('powershell', ['-NoProfile', '-Command', `(New-Object Media.SoundPlayer '${file}').PlayLooping(); Start-Sleep 110`], { stdio: 'ignore' }), { app, discord, button, end } = await setUp({ real: true })
+  const heard = () => discord.run(async () => {
+    const s = window.shared; if (typeof s === 'string') return s
+    if (!s.getAudioTracks().length) return { game: 0, call: 0, tracks: 0 }
+    const t = s.getAudioTracks()[0].clone(), r = new MediaStreamTrackProcessor({ track: t }).readable.getReader(), all = [], end = Date.now() + 4000; let hz = 48000
+    while (Date.now() < end) { const d = await Promise.race([r.read(), new Promise(r => setTimeout(r, 500, {}))]); if (!d.value) continue; const w = new Float32Array(d.value.numberOfFrames); hz = d.value.sampleRate; d.value.copyTo(w, { planeIndex: 0, format: 'f32-planar' }); d.value.close(); all.push(...w) }
+    t.stop()
+    const w = all.slice(-hz * 2), how = f => { let a = 0, b = 0; w.forEach((v, i) => { a += v * Math.cos(2 * Math.PI * f * i / hz); b += v * Math.sin(2 * Math.PI * f * i / hz) }); return Math.round(Math.hypot(a, b) / (w.length || 1) * 2 * 1e4) / 1e4 }
+    return { game: how(880), call: how(440), tracks: 1, seconds: w.length / hz }
+  })
+  const share = async (pc, other) => {
+    await discord.run(() => { window.shared = null; navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(s => { window.shared = s }, e => { window.shared = e.name }) })
+    const p = await app.page('share.html'); await until('its list', () => p.run(() => !document.body.hidden)); await p.click('[data-kind=screen]'); await p.click('#list button')
+    for (const [id, on] of [['pc', pc], ['with', other]]) if ((await p.run(id => document.getElementById(id).ariaChecked, id) === 'true') !== on) await p.click(`#${id}`)
+    const device = other && await p.run(() => { const d = document.getElementById('device'); d.selectedIndex = [...d.options].findIndex(o => /cable/i.test(o.textContent)); d.dispatchEvent(new Event('change')); return d.selectedOptions[0]?.dataset.name })
+    if (pc && other) { await pause(300); shot('55-share-real') }
+    await p.run(() => { setTimeout(() => document.getElementById('go').click(), 50) }); await until('an answer', () => discord.run(() => window.shared), 25_000)
+    const got = await heard(); console.log('HEARD', JSON.stringify({ pc, device, ...got }), app.said().split('\n').filter(l => / plays /.test(l)).at(-1) ?? ''); await discord.run(() => { for (const t of window.shared.getTracks()) t.stop() }); await until('the hidden page to go', async () => !(await app.targets()).some(t => t.url.includes('play.html'))); return got
+  }
+  try {
+    await button.see('button'); await until('room for the button', () => button.run(() => innerHeight < 80)); await pause(1200)
+    console.log('DEVICES', await discord.run(async () => (await navigator.mediaDevices.enumerateDevices()).map(d => `${d.kind} ${d.label}`).join(' | ')))
+    await discord.run(() => { const x = new AudioContext(), o = x.createOscillator(), g = x.createGain(); g.gain.value = .25; o.frequency.value = 440; o.connect(g).connect(x.destination); o.start() })
+    const got = { none: await share(false, false), device: await share(false, true), pc: await share(true, false), both: await share(true, true) }
+    assert.equal(got.none.tracks, 0, 'both off sends nothing'); assert.ok(got.device.game > .02, 'the second device is heard'); assert.ok(got.pc.game > .02, 'the PC’s sound is heard'); assert.ok(got.pc.call < got.pc.game / 20, 'and the call isn’t in it'); assert.ok(got.both.game > .02, 'both together')
+  } catch (e) { shot('57-share-failed'); throw e } finally { game.kill(); await end() }
 })

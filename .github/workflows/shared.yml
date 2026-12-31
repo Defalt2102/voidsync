@@ -159,8 +159,41 @@ jobs:
       - name: What it looks like
         if: always() && contains(github.event.head_commit.message, '[look]')
         run: for f in shots/*.png; do echo "PICTURE $(basename "$f")"; base64 -w 2000 "$f" | sed 's/^/PIC:/'; done
+  # Whether a stream really has the PC's sound and that of a second device in it, on a Windows with a virtual cable. Only with [sound] in the message, as that driver comes from elsewhere. Nothing of this job is released.
+  sound:
+    if: contains(github.event.head_commit.message, '[sound]')
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions: { contents: read }
+    defaults: { run: { shell: bash } }
+    env:
+      SHOTS: ${{ github.workspace }}/shots
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npx vite build
+      - run: npm ci --ignore-scripts
+        working-directory: desktop
+      - run: npm ci && node node_modules/electron/install.js && npm run prepare-app
+        working-directory: rift
+      - name: A virtual cable
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack43.zip -OutFile cable.zip
+          Expand-Archive cable.zip cable; Get-ChildItem cable | Select-Object -ExpandProperty Name
+          # Windows would ask whether to trust who made it.
+          foreach ($f in Get-ChildItem cable/*.cat) { $c = (Get-AuthenticodeSignature $f).SignerCertificate; if ($c) { $c.Subject; $s = New-Object System.Security.Cryptography.X509Certificates.X509Store 'TrustedPublisher', 'LocalMachine'; $s.Open('ReadWrite'); $s.Add($c); $s.Close() } }
+          Start-Process -Wait cable/VBCABLE_Setup_x64.exe -ArgumentList '-i', '-h'
+          Start-Service audiosrv; Start-Sleep 3; Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
+      - run: REST=1 REAL=1 node --test --test-name-pattern="real second device" test/share.test.js
+        working-directory: rift
+      - if: always()
+        run: for f in shots/*.png; do echo "PICTURE $(basename "$f")"; base64 -w 2000 "$f" | sed 's/^/PIC:/'; done
   publish:
-    needs: [build, linux]
+    needs: [build, linux, sound]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.linux.result == 'success' && needs.sound.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

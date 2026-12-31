@@ -55,6 +55,8 @@ export function sharing({ here, kept, keep, sound, warn, trace }) {
     media('play').setDisplayMediaRequestHandler((_r, answer) => void desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }).then(([video]) => answer({ video, audio: sound }), () => answer(null)))
     const p = new BrowserWindow({ show: false, frame: false, useContentSize: true, enableLargerThanScreen: true, width: cam ? 1280 : 320, height: cam ? 720 : 180, backgroundColor: '#000000', webPreferences: { ...safe, partition: 'play', backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' } }), c = p.webContents
     c.on('will-navigate', e => e.preventDefault()); c.setWindowOpenHandler(() => ({ action: 'deny' }))
+    // Only the stream hears it. Without this it would come out of the speakers here once nobody takes it anymore.
+    c.setAudioMuted(true)
     await p.loadFile(join(here, 'pages', 'play.html'))
     // As if clicked, which the PC's sound needs.
     const said = await Promise.race([c.executeJavaScript(`play(${JSON.stringify({ cam, device, too })})`, true), new Promise(r => setTimeout(r, 12_000, { why: 'late' }))])
