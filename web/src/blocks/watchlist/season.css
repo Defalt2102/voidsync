@@ -1,6 +1,7 @@
 .season { height: 100%; display: flex; flex-direction: column; container-type: inline-size }
 .season > header { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 12px 8px; border-bottom: 1px solid var(--line) }
 .season .which { font: 400 17px/1.2 var(--display); padding: 6px; min-width: 124px }
+.season header :is(button, select):disabled { opacity: .4 }
 .season-find { position: relative; flex: 1 1 130px; min-width: 0 }
 .season-find svg { position: absolute; left: 11px; top: 0; bottom: 0; margin: auto; color: var(--dim) }
 .season .season-find input { width: 100%; padding-left: 31px }

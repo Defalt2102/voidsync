@@ -61,13 +61,22 @@ export const SEASONS = ['WINTER', 'SPRING', 'SUMMER', 'FALL'] as const
 export interface Season { name: (typeof SEASONS)[number]; year: number }
 export const seasonAt = (t = Date.now(), off = 0): Season => { const d = new Date(t), n = d.getFullYear() * 4 + Math.floor(d.getMonth() / 3) + off; return { name: SEASONS[((n % 4) + 4) % 4], year: Math.floor(n / 4) } }
 const seasons = new Map<string, { at: number; list: Airing[] }>()
+const MORE = `${ABOUT} format genres averageScore popularity season seasonYear studios(isMain:true){nodes{name}}`
+const toAiring = (m: any, going: boolean): Airing => ({ ...toShow(m), format: m.format ?? '', genres: (m.genres ?? []).slice(0, 3).map(String), studio: String(m.studios?.nodes?.[0]?.name ?? ''), score: m.averageScore ?? 0, fans: m.popularity ?? 0, going })
+/** Made-up shows with all a season's card says. */
+const airing = (): Airing[] => samples().map((x, i) => ({ ...x, format: i === 3 ? 'MOVIE' : 'TV', genres: [['Adventure', 'Sci-Fi'], ['Mystery'], ['Slice of Life'], ['Drama', 'Music'], ['Fantasy']][i], studio: ['Studio Halfmoon', 'Lantern Works', 'Pier Nine', 'Papercut', 'Mossgarden'][i], score: 88 - i * 5, fans: 90_000 - i * 14_000, going: i === 2 }))
+/** By title, out of all anime there is, whatever the season. Best match first. */
+export async function findAiring(q: string): Promise<Airing[]> {
+  if (useSession.getState().features.demo) return airing().filter(s => s.title.toLowerCase().includes(q.toLowerCase())).map(s => ({ ...s, going: false }))
+  return (await ask(`query($q:String){Page(perPage:50){media(type:ANIME,isAdult:false,search:$q,sort:SEARCH_MATCH){${MORE}}}}`, { q })).Page.media.map((m: any) => toAiring(m, false))
+}
 /** Everything of a season, most watched first, in up to six steps. For the current one also what still runs from before. */
 export async function seasonShows(s: Season, onMore: (list: Airing[], done: boolean) => void, on: () => boolean) {
   const key = `${s.name} ${s.year}`, known = seasons.get(key), now = seasonAt(), current = now.name === s.name && now.year === s.year
   if (known && Date.now() - known.at < EVERY) return onMore(known.list, true)
-  if (useSession.getState().features.demo) return onMore(samples().map((x, i) => ({ ...x, format: i === 3 ? 'MOVIE' : 'TV', genres: [['Adventure', 'Sci-Fi'], ['Mystery'], ['Slice of Life'], ['Drama', 'Music'], ['Fantasy']][i], studio: ['Studio Halfmoon', 'Lantern Works', 'Pier Nine', 'Papercut', 'Mossgarden'][i], score: 88 - i * 5, fans: 90_000 - i * 14_000, going: i === 2 })), true)
-  const MORE = `${ABOUT} format genres averageScore popularity season seasonYear studios(isMain:true){nodes{name}}`, all = new Map<number, Airing>()
-  const take = (media: any[], going: boolean) => { for (const m of media) if (!all.has(m.id)) all.set(m.id, { ...toShow(m), format: m.format ?? '', genres: (m.genres ?? []).slice(0, 3).map(String), studio: String(m.studios?.nodes?.[0]?.name ?? ''), score: m.averageScore ?? 0, fans: m.popularity ?? 0, going }) }
+  if (useSession.getState().features.demo) return onMore(airing(), true)
+  const all = new Map<number, Airing>()
+  const take = (media: any[], going: boolean) => { for (const m of media) if (!all.has(m.id)) all.set(m.id, toAiring(m, going)) }
   for (let page = 1; page <= 6 && on(); page++) {
     const d = await ask(`query($p:Int,$s:MediaSeason,$y:Int){Page(page:$p,perPage:50){pageInfo{hasNextPage}media(type:ANIME,isAdult:false,season:$s,seasonYear:$y,sort:POPULARITY_DESC){${MORE}}}${page === 1 && current ? `old:Page(perPage:50){media(type:ANIME,isAdult:false,status:RELEASING,sort:POPULARITY_DESC){${MORE}}}` : ''}}`, { p: page, s: s.name, y: s.year })
     take(d.Page.media, false)
