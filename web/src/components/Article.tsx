@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react'
 import { errorText } from '../lib/api.ts'
-import { clean, readArticle, type Article as Read } from '../lib/article.ts'
+import { readArticle, type Article as Read } from '../lib/article.ts'
 import { useCompanion } from '../lib/companion.ts'
 import { openWindow } from '../lib/inside.ts'
 import { useUI, type View } from '../state/ui.ts'
 
 export default function Article({ view }: { view: Extract<View, { kind: 'article' }> }) {
-  const [got, set] = useState<{ article?: Read; error?: string }>(() => (view.html ? { article: { title: view.title ?? '', byline: '', site: view.source ?? '', html: clean(view.html, view.url) } } : {}))
+  const [got, set] = useState<{ article?: Read; error?: string }>({})
   const connected = useCompanion(s => !!s.version)
   useEffect(() => {
-    if (view.html) return
     if (!connected) return set({ error: 'Reading articles here takes the VoidSync companion. You can set it up under Useful Settings, in your settings.' })
     let here = true
     set({})
@@ -23,8 +22,8 @@ export default function Article({ view }: { view: Extract<View, { kind: 'article
   const a = got.article
   return (
     <article className="scroll reader">
-      <small className="dim">{a?.site || view.source}{a?.byline && `, ${a.byline}`}</small>
-      <h1>{view.title || a?.title}</h1>
+      <small className="dim">{a?.site}{a?.byline && `, ${a.byline}`}</small>
+      <h1>{a?.title}</h1>
       {a ? <div className="prose" dangerouslySetInnerHTML={{ __html: a.html }}
         // A broken picture is taken out.
         onErrorCapture={e => { if ((e.target as Element).tagName === 'IMG') (e.target as Element).remove() }} />

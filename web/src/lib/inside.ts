@@ -11,7 +11,7 @@ export function openWindow(url: string) {
 
 /** Sites that only work as their own page. */
 const APPS = /(^|\.)(x|twitter|pixiv|pinterest|discord|reddit|youtube|twitch|gelbooru|danbooru\.donmai)\.(com|net|us)$/
-export function openInside(address: string, about: { title?: string; source?: string } = {}) {
+export function openInside(address: string) {
   const u = new URL(address, location.href)
   if (!/^https?:$/.test(u.protocol)) return
   const video = parseVideo(u.href, true)
@@ -20,7 +20,7 @@ export function openInside(address: string, about: { title?: string; source?: st
   if (tweet) return show({ kind: 'tweet', id: tweet, url: u.href })
   if (u.origin === location.origin || /\.(jpe?g|png|gif|webp|avif)$/i.test(u.pathname)) return show({ kind: 'image', src: u.href, url: u.href, title: '' })
   if (APPS.test(u.hostname) || u.protocol !== 'https:' || !useCompanion.getState().version) return openWindow(u.href)
-  show({ kind: 'article', url: u.href, ...about })
+  show({ kind: 'article', url: u.href })
 }
 
 /** Every link meant for a new tab comes through here. Ctrl, Shift and middle clicks still do what they always do. */

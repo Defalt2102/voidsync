@@ -1,5 +1,5 @@
 /** Generated sample data for DEMO=1. All names are invented. */
-import type { Art, FeedKind, NewsItem, Page, Source, Stream, Traits, Tweet, TweetPage } from '../shared/types.ts'
+import type { Art, FeedKind, Page, Source, Stream, Traits, Tweet, TweetPage } from '../shared/types.ts'
 
 function rng(seed: string) {
   let h = 2166136261
@@ -74,12 +74,6 @@ export function tweets(watch: string[]): TweetPage {
   }
 }
 
-export function news(): Page<NewsItem> {
-  const titles = ['Sample headline: virtual idol group announces a planetarium concert', 'Sample headline: new talents debut this weekend', 'Sample headline: fan art contest opens for summer entries', 'Sample headline: 3D showcase draws a record crowd', 'Sample headline: indie VTuber releases first original song', 'Sample headline: collab café returns to Akihabara', 'Sample headline: motion capture kit gets cheaper', 'Sample headline: charity relay stream passes its goal']
-  return { demo: true, next: null, items: titles.map((title, i) => ({ id: `n${i}`, title, url: 'https://example.com/', image: `/api/demo/art/${i + 40}-600x400.svg`,
-    html: `<img src="/api/demo/art/${i + 40}-600x400.svg" alt=""><p>This is a sample article. In real use, the text and pictures of the story you clicked appear here, without the menus, ads and pop-ups around them.</p><p>Links inside an article open here too.</p>`, source: pick(rng(title), ['Sample Daily', 'Orbit Press', 'r/sample']), createdAt: ago(i * 140 + 12) })) }
-}
-
 export function streams(q: { everyone: boolean; channels: string[]; week?: boolean }): Page<Stream> {
   const names = ['Nova Kisaragi', 'Hoshino Rill', 'Umbra Vael', 'Pip Comet', 'Aoi Tessera', 'Lumi Crater']
   const titles = ['Morning coffee and chatting', 'Unarchived karaoke', 'Finishing the ice temple tonight', 'Drawing your OCs', 'Endurance: no sleep until final boss', 'Members’ movie night']
@@ -106,7 +100,7 @@ export const samples: Record<FeedKind, (q: any) => Page<unknown>> = {
   pinterest: q => ({ ...art('pinterest', q.q.join(), 1), next: null }),
   gelbooru: q => art('gelbooru', q.q.join(), q.page),
   danbooru: q => q.random ? { items: art('danbooru', q.q.join() + q.random, 1).items, next: null, demo: true } : art('danbooru', q.q.join(), q.page), pixiv: q => art('pixiv', q.mode + q.ranking + q.q.join(), q.page),
-  twitter: q => tweets(q.q), news: () => news(), streams: q => streams(q),
+  twitter: q => tweets(q.q), streams: q => streams(q),
 }
 
 /** Made up, but the same for the same name. */

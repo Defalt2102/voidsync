@@ -12,11 +12,11 @@ import { useSession } from './session.ts'
 const at = (type: BlockType, x: number, y: number, w: number, h: number, config: Record<string, unknown> = {}): Block =>
   ({ id: `${type}-${x}-${y}`, type, x: x * GRID, y: y * GRID, w: w * GRID, h: h * GRID, z: 1, config: { ...structuredClone(meta[type].config), ...config } })
 export const READY: (Pick<Template, 'name' | 'blocks'> & { about: string })[] = [
-  { name: 'A bit of everything', about: 'Art, streams, news and chat', blocks: [at('danbooru', 0, 0, 23, 32), at('streams', 24, 0, 18, 18), at('news', 24, 19, 18, 13), at('pixiv', 43, 0, 19, 20), at('chat', 43, 21, 19, 11)] },
+  { name: 'A bit of everything', about: 'Art, streams and chat', blocks: [at('danbooru', 0, 0, 23, 32), at('streams', 24, 0, 18, 32), at('pixiv', 43, 0, 19, 20), at('chat', 43, 21, 19, 11)] },
   { name: 'Art wall', about: 'New art, your collection, a surprise', blocks: [at('danbooru', 0, 0, 24, 34), at('pixiv', 25, 0, 24, 34), at('pick', 50, 0, 18, 20), at('saved', 50, 21, 18, 13)] },
-  { name: 'Stream day', about: 'Who’s live, what’s next, a big player', blocks: [at('room', 0, 0, 36, 24, { solo: true }), at('streams', 37, 0, 18, 24), at('streams', 56, 0, 17, 24, { mode: 'following', first: 'planned' }), at('twitter', 0, 25, 18, 22), at('news', 19, 25, 17, 22), at('chat', 37, 25, 36, 22)] },
+  { name: 'Stream day', about: 'Who’s live, what’s next, a big player', blocks: [at('room', 0, 0, 36, 24, { solo: true }), at('streams', 37, 0, 18, 24), at('streams', 56, 0, 17, 24, { mode: 'following', first: 'planned' }), at('twitter', 0, 25, 36, 22), at('chat', 37, 25, 36, 22)] },
   { name: 'Hangout', about: 'Watch, listen, draw and talk with friends', blocks: [at('room', 0, 0, 34, 24), at('chat', 35, 0, 20, 24), at('radio', 0, 25, 18, 22), at('draw', 19, 25, 36, 22)] },
-  { name: 'Anime tracker', about: 'New episodes, what’s airing, headlines', blocks: [at('watchlist', 0, 0, 18, 26), at('watchlist', 19, 0, 24, 26, { first: 'season' }), at('news', 44, 0, 18, 26, { topics: ['Anime'], subs: ['anime'] })] },
+  { name: 'Anime tracker', about: 'New episodes and what’s airing', blocks: [at('watchlist', 0, 0, 18, 26), at('watchlist', 19, 0, 24, 26, { first: 'season' })] },
 ]
 
 export const useTemplates = create<{ mine: Template[]; loaded: boolean }>(() => ({ mine: [], loaded: false }))

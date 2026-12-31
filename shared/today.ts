@@ -1,9 +1,9 @@
 /**
- * Blocks as they are today. In 1.85 some became part of others, and a few left. The server turns old ones into today's when it starts (server/onelist.ts)
+ * Blocks as they are today. In 1.85 some became part of others, and a few left, later the News block too. The server turns old ones into today's when it starts (server/onelist.ts)
  * and whenever a page that's still open from before sends one (`block` in server/board.ts).
  */
 /** `first` is the tab a block opens on until someone picks one. Unlike `tab` it's the same for everyone on a shared board, and stays in templates. */
-const GONE = ['deskchat', 'github', 'duel', 'clock', 'patchnotes']
+const GONE = ['deskchat', 'github', 'duel', 'clock', 'patchnotes', 'news']
 type Old = { type: string; w: number; h: number; config: Record<string, any> }
 const as = (b: Old, type: string, w: number, h: number, config = b.config) => ({ ...b, type, w: Math.max(w, b.w), h: Math.max(h, b.h), config })
 

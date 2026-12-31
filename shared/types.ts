@@ -90,11 +90,6 @@ export interface Tweet {
   id: string; handle: string; name: string; avatar?: string; text: string
   createdAt: string; media: string[]; url: string; likes?: number; reposts?: number
 }
-export interface NewsItem { id: string; title: string; url: string; source: string; createdAt: string
-  image?: string
-  /** The full text, where the feed already has it. */
-  html?: string
-}
 export interface Stream {
   id: string; url: string; title: string; channel: string; channelId: string; avatar?: string; thumb: string
   /** `channel` is one that isn't live, or a link someone added. */
@@ -111,7 +106,7 @@ export interface Folders { folders: Folder[]; /** Folder ids by artwork key. */ 
 export interface Follow { source: FollowSource; value: string; label: string }
 
 export type BlockType =
-  | 'danbooru' | 'gelbooru' | 'pixiv' | 'pinterest' | 'twitter' | 'news' | 'streams' | 'chat' | 'saved' | 'note' | 'checklist' | 'room'
+  | 'danbooru' | 'gelbooru' | 'pixiv' | 'pinterest' | 'twitter' | 'streams' | 'chat' | 'saved' | 'note' | 'checklist' | 'room'
   | 'activity' | 'draw' | 'radio' | 'countdown' | 'pick' | 'guess' | 'gallery' | 'frame'
   | 'character' | 'tiers' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'suggest' | 'delivery' | 'finance' | 'gacha' | 'steam' | 'free' | 'cal'
   /** Only for admins, and never on a shared board. */
@@ -352,7 +347,7 @@ export interface Template { id: number; name: string; code: string; blocks: Bloc
 /** What someone carries across a shared board right now. */
 export interface Held { id: string; x: number; y: number; w: number; h: number; /** Over the void. */ over?: boolean }
 export interface BoardPatch { upsert: Block[]; remove: string[] }
-export type FeedKind = 'danbooru' | 'gelbooru' | 'pixiv' | 'pinterest' | 'twitter' | 'news' | 'streams'
+export type FeedKind = 'danbooru' | 'gelbooru' | 'pixiv' | 'pinterest' | 'twitter' | 'streams'
 
 /** Pushed from server to browser. */
 /** What a Discord Bot Connection block does. Its token never leaves the server. `every` is in minutes. */

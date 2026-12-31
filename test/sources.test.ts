@@ -4,7 +4,6 @@ import { danbooruImage, pixivImage } from '../server/image.ts'
 import * as danbooru from '../sources/danbooru.ts'
 import { createFeeds } from '../sources/index.ts'
 import { keys } from '../sources/keys.ts'
-import { parseNews } from '../sources/news.ts'
 import { parseHolodex, parseKick, parseTwitch, parseYoutube, parseYoutubeLive, streams } from '../sources/streams.ts'
 import { parseTweets } from '../sources/twitter.ts'
 import * as pixiv from '../sources/pixiv.ts'
@@ -157,13 +156,6 @@ test('pixiv rankings mix in R-18 works, and work without them', async () => {
   assert.match(without.notice!, /R-18/)
 })
 
-test('news reads RSS and Atom, and drops unsafe links', () => {
-  const rss = parseNews(`<rss><channel><item><title>Big &amp; bold - Paper</title><link>https://n.example/1</link><guid>1</guid><pubDate>Mon, 05 Jan 2026 10:00:00 GMT</pubDate><source url="https://p">Paper</source></item><item><title>x</title><link>javascript:alert(1)</link></item></channel></rss>`, 'Google News')
-  assert.deepEqual(rss, [{ id: '1', title: 'Big & bold', url: 'https://n.example/1', source: 'Paper', createdAt: '2026-01-05T10:00:00.000Z' }])
-  const atom = parseNews(`<feed><entry><id>t3_1</id><title>Post</title><link href="https://www.reddit.com/r/x/1"/><published>2026-01-05T10:00:00+00:00</published></entry></feed>`, 'r/x')
-  assert.equal(atom[0].url, 'https://www.reddit.com/r/x/1')
-})
-
 test('youtube, holodex and X answers are understood', () => {
   const yt = parseYoutube(`<feed><entry><yt:videoId>abc</yt:videoId><yt:channelId>UC1</yt:channelId><title>Hi</title><author><name>Chan</name></author><published>2026-01-05T10:00:00+00:00</published></entry></feed>`)
   assert.deepEqual([yt[0].id, yt[0].channel, yt[0].status], ['abc', 'Chan', 'video'])
@@ -186,12 +178,6 @@ test('danbooru images are only fetched from its image host', async () => {
   assert.equal((await danbooruImage('https://cdn.donmai.us/720x720/a.webp')).type, 'image/webp')
   for (const u of ['http://cdn.donmai.us/a', 'https://cdn.donmai.us.evil.com/a', 'http://127.0.0.1/']) await assert.rejects(danbooruImage(u))
   assert.equal(f.mock.callCount(), 1)
-})
-
-test('news: reddit posts bring their text and picture', () => {
-  const [r] = parseNews(`<feed><entry><id>1</id><title>T</title><link href="https://www.reddit.com/r/a/1"/><content type="html">&lt;p&gt;Hi &lt;img src="https://preview.redd.it/a.jpg?x=1&amp;amp;y=2"&gt;&lt;/p&gt;</content></entry></feed>`, 'r/a')
-  assert.match(r.html!, /^<p>Hi/)
-  assert.equal(r.image, 'https://preview.redd.it/a.jpg?x=1&y=2')
 })
 
 const UC = 'UC1DCedRgGHBdm81E1llLhOQ'

@@ -24,7 +24,7 @@ npm start        # http://localhost:3000
 
 - **A blank, dotted canvas** to fill with blocks. Double-click where you want a block, or drag one out of the menu. Move blocks by their header, resize them at the edges, pan and zoom anywhere. Scroll to zoom, drag the background to move around. *Tidy up* packs everything neatly.
 - **The void.** Blocks come out of the black hole at the bottom. Drop one back in to remove it.
-- **Over thirty blocks:** Danbooru, Gelbooru, Pixiv, Pinterest, X / Twitter, Twitch and YouTube, news, watchroom, radio, chat, friend activity, collection, gallery, frame, random pick, slideshow, moodboard palette, drawing board, guess the character, tier list, anime watchlist, birthdays, checklist, calendar, finance planner, countdown, note, note delivery, Steam, free games, gacha dailies and suggestions. Admins also get a Discord bot connection, which posts a folder of their collection to a channel. Add any of them more than once, each with its own settings, name and colour.
+- **Over thirty blocks:** Danbooru, Gelbooru, Pixiv, Pinterest, X / Twitter, Twitch and YouTube, watchroom, radio, chat, friend activity, collection, gallery, frame, random pick, slideshow, moodboard palette, drawing board, guess the character, tier list, anime watchlist, birthdays, checklist, calendar, finance planner, countdown, note, note delivery, Steam, free games, gacha dailies and suggestions. Admins also get a Discord bot connection, which posts a folder of their collection to a channel. Add any of them more than once, each with its own settings, name and colour.
 - **Or Application mode:** groups, blocks and messages in a sidebar, one of them open, like the chat apps you know. The icon at the bottom right switches, at any time. Each group has its own shared blocks beside its chat. Hold one block on another for three seconds to group them.
 - **Profiles** with a banner and widgets: favourite artworks, shows, games, songs.
 - **Groups:** mats that carry several blocks at once. Focus on one, and its blocks fill the screen.
@@ -80,7 +80,6 @@ The companion only answers pages you connect this way. With your sign-ins it rea
 | Pixiv | Rankings, tags, artists | Sign in on pixiv.net in the same browser |
 | X / Twitter | X's embedded timelines, one account at a time, often limited | Sign in on x.com: the real X, with your timeline, accounts and hashtags |
 | Streams | YouTube, Twitch and Kick channels: live streams and new videos | Holodex key (free): every VTuber who's live |
-| News | Google News and Reddit | |
 
 **How X works:** blocks show X's own pages. X doesn't allow that by default, so the companion lifts the block for connected VoidSync pages, and copies your X cookies into a compartment of the same browser that only counts for X inside VoidSync. The page and the server never see them, and signing out on x.com clears them. When X renews its security token inside a block, the companion keeps the new one in your browser, as X's own page would. X may object to being shown inside other apps, so use it at your own risk.
 

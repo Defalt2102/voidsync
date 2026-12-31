@@ -6,7 +6,7 @@ import type { Art } from '../../../shared/types.ts'
 
 /** What the overlay shows. `url` is where it lives outside. */
 export type View = { url: string; /** What it was opened from, to go through. */ among?: View[] } & (
-  | { kind: 'article'; title?: string; source?: string; html?: string }
+  | { kind: 'article' }
   | { kind: 'video'; video: Playable }
   | { kind: 'tweet'; id: string }
   | { kind: 'image'; src: string; title: string; /** Its artwork's address, if it's a copy of one. */ full?: string })

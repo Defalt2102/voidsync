@@ -8,7 +8,6 @@ import { parse } from '../shared/error.ts'
 import { PLACE } from '../shared/pinterest.ts'
 import * as danbooru from './danbooru.ts'
 import * as gelbooru from './gelbooru.ts'
-import { news } from './news.ts'
 import { pins } from './pinterest.ts'
 import * as pixiv from './pixiv.ts'
 import { streams } from './streams.ts'
@@ -71,11 +70,6 @@ const registry: Record<FeedKind, Def<any>> = {
     every: 120_000,
     query: z.object({ q: csv(/^(\w{1,15}|#[\p{L}\p{N}_]{1,60})$/u, 25, 'isn’t an account name or hashtag.') }),
     load: async q => (q.q.length ? tweets(q.q) : { ...empty, mode: 'feed' }),
-  }),
-  news: define({
-    every: 120_000,
-    query: z.object({ topics: csv(/^[^,]{2,60}$/, 8, 'is too short or too long.'), subs: csv(/^\w{2,30}$/, 8, 'isn’t a subreddit name.') }),
-    load: q => news(q.topics, q.subs),
   }),
   streams: define({
     every: 30_000,
