@@ -6,6 +6,8 @@ A live dashboard: Node server without a build step in `server/`, React in `web/s
 
 ## Finding things
 
+A new session: `docs/handoff.md` has what was last done and what is open.
+
 `docs/map/` says for every feature which files it lives in. Don't read it whole: `grep -ih "radio" docs/map/*.md` gives the rows that matter. Read only the files for the part you're changing.
 
 | Area | Map |
