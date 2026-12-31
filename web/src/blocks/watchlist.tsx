@@ -86,6 +86,7 @@ function Row({ i, art, with: others }: { i: Watched; art?: (show: { title: strin
           {aired > 0 && i.state !== 'finished' && <i className="aired" style={{ width: at(aired) }} />}<i className="mine" style={{ width: at(i.episode) }} />
           {others.map(o => <span key={o.u.id} style={{ left: at(o.episode) }} title={`${called(o.u)}: ${o.state === 'finished' ? 'finished' : o.state === 'planned' && !o.episode ? 'planned' : `episode ${o.episode}`}`}><Avatar user={o.u} size={20} /></span>)}</div>}
       </div>
+      {i.state === 'watching' && <IconButton label="Take off the list" className="drop" onClick={() => dropWatched(i)}><Trash2 size={16} /></IconButton>}
       {i.state === 'watching' && left > 1 && <IconButton label={`I’m caught up, episode ${aired}`} className="caught" onClick={() => seen(aired)}><CheckCheck size={17} /></IconButton>}
       {i.state !== 'finished' && (over ? <IconButton label="Mark as finished" className="plus" onClick={() => setWatched(show, { state: 'finished' })}><Check size={16} /></IconButton>
         : <IconButton label={fresh ? 'Start watching' : `I’ve seen episode ${i.episode + 1}`} className="plus" onClick={() => (fresh ? setWatched(show, { state: 'watching' }) : seen(i.episode + 1))}>{fresh ? <Clapperboard size={16} /> : '+1'}</IconButton>)}

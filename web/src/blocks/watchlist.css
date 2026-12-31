@@ -36,6 +36,8 @@ article:hover > .watch-info .watch-bar { background: var(--line) }
 .watch-bar .mine { background: var(--accent) }
 .watch-bar > span { position: absolute; display: grid; top: -7px; margin-left: -10px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); transition: left .7s var(--spring) }
 .watch-bar > span:hover { z-index: 1 }
+.watchlist .drop { flex: none; color: var(--dim) }
+.watchlist .drop:hover { color: var(--ink) }
 .watchlist .plus { flex: none; font-size: 14px; font-weight: 650; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent) }
 .watchlist .plus:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink) }
 .watchlist .plus:active { scale: .88 }

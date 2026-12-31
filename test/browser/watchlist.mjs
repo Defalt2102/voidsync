@@ -14,6 +14,7 @@ run(async ({ mk, shot }) => {
   const own = a.getByLabel('Search watching')
   await own.fill('zzz'); await a.waitForSelector('.block-watchlist >> text=Nothing here goes by that name.'); await a.waitForSelector('.block-watchlist article', { state: 'detached' })
   await own.fill('quiet'); await a.waitForSelector('.block-watchlist article'); ok('each page has a search of its own', (await rows(a)).join() === 'Quiet Star' && await b.getByLabel('Search planned').inputValue() === ''); await shot(a, 'find'); await own.fill('')
+  await a.click('.block-watchlist article [aria-label="Take off the list"]'); await a.waitForSelector('.block-watchlist article', { state: 'detached' }); await a.click('text=Undo'); await a.waitForSelector('.block-watchlist >> text=Episode 4 of 12'); ok('the bin takes a show off, and Undo brings it back', (await rows(a)).join() === 'Quiet Star')
   await a.click('.block-watchlist article .cover'); await a.waitForSelector('.menu >> text=Take off the list'); ok('its menu is about your own list', await a.locator('.menu >> text=/everyone|my own/i').count() === 0)
 
   const c = await mk('lena'), d = await mk('jonas'); await pal(c, d)
