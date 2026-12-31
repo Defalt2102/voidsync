@@ -6,7 +6,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Bookmark, Check, CheckCheck, Clapperboard, ExternalLink, Images, Plus, Search, Trash2, Undo2 } from 'lucide-react'
 import type { Friend, Watched, WatchState } from '../../../shared/types.ts'
-import { IconButton, Segmented, spring, Toggle } from '../components/ui.tsx'
+import { Avatar, IconButton, Segmented, spring, Toggle } from '../components/ui.tsx'
+import { hinting } from '../components/Hint.tsx'
 import { behind, goesOn, sections } from '../lib/airing.ts'
 import { openWindow } from '../lib/inside.ts'
 import { copyItem, offer, openMenu, type Item } from '../lib/menu.ts'
@@ -82,10 +83,8 @@ function Row({ i, art, with: others }: { i: Watched; art?: (show: { title: strin
           : <button type="button" title="Set the episode" onClick={() => setTyping(true)}>{fresh ? (total ? `${total} episodes` : 'Not started') : `Episode ${i.episode}${total ? ` of ${total}` : ''}`}</button>}
           {i.state === 'watching' && left > 0 && <em title={out ?? undefined}>{left === 1 ? '1 to watch' : `${left} to watch`}</em>}</small>
         {date && <small className="when" title={date}>{date}</small>}
-        {(i.state !== 'planned' || others.length > 0) && (() => {
-          const bar = <div className="watch-bar" role="img" aria-label={`You: ${i.episode}`}>{aired > 0 && i.state !== 'finished' && <i className="aired" style={{ width: at(aired) }} />}<i className="mine" style={{ width: at(i.episode) }} /></div>
-          return others.length ? <Friends others={others} end={end} mine={i.episode}>{bar}</Friends> : bar
-        })()}
+        {(i.state !== 'planned' || others.length > 0) && <Track others={others} end={end} mine={i.episode}>
+          <div className="watch-bar" role="img" aria-label={`You: ${i.episode}`}>{aired > 0 && i.state !== 'finished' && <i className="aired" style={{ width: at(aired) }} />}<i className="mine" style={{ width: at(i.episode) }} /></div></Track>}
       </div>
       {i.state === 'watching' && <IconButton label="Take off the list" className="drop" onClick={() => dropWatched(i)}><Trash2 size={16} /></IconButton>}
       {i.state === 'watching' && left > 1 && <IconButton label={`I’m caught up, episode ${aired}`} className="caught" onClick={() => seen(aired)}><CheckCheck size={17} /></IconButton>}
@@ -94,17 +93,25 @@ function Row({ i, art, with: others }: { i: Watched; art?: (show: { title: strin
     </motion.article>
   )
 }
-/** A dot for each friend above the bar, in a column for their episode. Long shows have several episodes to a column. */
-function Friends({ others, end, mine, children }: { others: { u: Friend; episode: number; state: WatchState }[]; end: number; mine: number; children: React.ReactNode }) {
+/** The bar with its episode numbers, and a dot for each friend above it, in a column for their episode. Long shows have several episodes to a column. */
+function Track({ others, end, mine, children }: { others: { u: Friend; episode: number; state: WatchState }[]; end: number; mine: number; children: React.ReactNode }) {
   const cols = Math.max(1, Math.min(end, end > 24 ? 12 : end)), col = (episode: number) => Math.min(cols, Math.round((episode / end) * cols))
   const spots = Array.from({ length: cols + 1 }, (_, k) => others.filter(o => col(o.episode) === k))
-  const said = (o: (typeof others)[number]) => `${called(o.u)}: ${o.state === 'finished' ? 'finished' : o.state === 'planned' && !o.episode ? 'planned' : `episode ${o.episode}`}`
+  const where = (o: (typeof others)[number]) => o.state === 'finished' ? 'Finished' : o.state === 'planned' && !o.episode ? 'Planned' : `Episode ${o.episode}`
+  const said = (o: (typeof others)[number]) => `${called(o.u)}: ${where(o).toLowerCase()}`
+  // The card over a column: where they are, then who. A shared column of a long show says the range and each one’s episode.
+  const card = (l: typeof others) => {
+    const one = l.every(o => where(o) === where(l[0])), at = l.map(o => o.episode), from = Math.min(...at), to = Math.max(...at)
+    return <div className="watch-who"><b>{one ? where(l[0]) : from === to ? `Episode ${from}` : `Episodes ${from} to ${to}`}<small>{l.length === 1 ? '1 friend' : `${l.length} friends`}</small></b>
+      {[...l].sort((a, b) => b.episode - a.episode).slice(0, 8).map(o => <p key={o.u.id}><Avatar user={o.u} size={20} /><span>{called(o.u)}</span>{!one && <small>{where(o)}</small>}</p>)}
+      {l.length > 8 && <small>{l.length - 8} more, click to see all</small>}</div>
+  }
   // Every number fits under a season of up to 13, beyond that only the start, middle and end.
   const numbered = (k: number) => end <= 13 || k === 0 || k === cols || k === Math.round(cols / 2)
   return (
-    <div className="watch-friends" style={{ '--cols': cols + 1 } as React.CSSProperties}>
+    <div className="watch-track" style={{ '--cols': cols + 1 } as React.CSSProperties}>
       <div className="watch-cols">{spots.map((l, k) => l.length
-        ? <button key={k} type="button" title={l.map(said).join('\n')} aria-label={l.map(said).join(', ')} onClick={e => openMenu(e.currentTarget, l.map(o => ({ label: said(o) })))}>
+        ? <button key={k} type="button" {...hinting(() => card(l))} aria-label={l.map(said).join(', ')} onClick={e => openMenu(e.currentTarget, l.map(o => ({ label: said(o) })))}>
           <span>{l.slice(0, l.length > 12 ? 10 : 12).map(o => <i key={o.u.id} style={{ '--h': o.u.hue } as React.CSSProperties} />)}</span>{l.length > 12 && <small>+{l.length - 10}</small>}</button>
         : <span key={k} />)}</div>
       {children}

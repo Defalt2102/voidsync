@@ -1,5 +1,11 @@
 # Patch notes
 
+## Next
+
+### Bugfixes
+- Pointing at a friend’s dot on the Anime Watchlist shows a card with who is there
+- Every bar on the Anime Watchlist has the same look, with episode numbers underneath
+
 ## 1.97.0 (December 31, 2026)
 <!-- tags: Pinterest, Search any anime, X sign-in fixed -->
 
