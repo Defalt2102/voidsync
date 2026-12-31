@@ -80,7 +80,7 @@ The companion only answers pages you connect this way. With your sign-ins it rea
 | Pixiv | Rankings, tags, artists | Sign in on pixiv.net in the same browser |
 | X / Twitter | X's embedded timelines, one account at a time, often limited | Sign in on x.com: the real X, with your timeline, accounts and hashtags |
 | Streams | YouTube, Twitch and Kick channels: live streams and new videos | Holodex key (free): every VTuber who's live |
-| News | Google News and Reddit | |
+| News | Google News, which also has the posts of many subreddits | |
 
 **How X works:** blocks show X's own pages. X doesn't allow that by default, so the companion lifts the block for connected VoidSync pages, and copies your X cookies into a compartment of the same browser that only counts for X inside VoidSync. The page and the server never see them, and signing out on x.com clears them. When X renews its security token inside a block, the companion keeps the new one in your browser, as X's own page would. X may object to being shown inside other apps, so use it at your own risk.
 

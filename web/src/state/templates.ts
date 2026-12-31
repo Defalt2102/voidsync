@@ -16,7 +16,7 @@ export const READY: (Pick<Template, 'name' | 'blocks'> & { about: string })[] = 
   { name: 'Art wall', about: 'New art, your collection, a surprise', blocks: [at('danbooru', 0, 0, 24, 34), at('pixiv', 25, 0, 24, 34), at('pick', 50, 0, 18, 20), at('saved', 50, 21, 18, 13)] },
   { name: 'Stream day', about: 'Who’s live, what’s next, a big player', blocks: [at('room', 0, 0, 36, 24, { solo: true }), at('streams', 37, 0, 18, 24), at('streams', 56, 0, 17, 24, { mode: 'following', first: 'planned' }), at('twitter', 0, 25, 18, 22), at('news', 19, 25, 17, 22), at('chat', 37, 25, 36, 22)] },
   { name: 'Hangout', about: 'Watch, listen, draw and talk with friends', blocks: [at('room', 0, 0, 34, 24), at('chat', 35, 0, 20, 24), at('radio', 0, 25, 18, 22), at('draw', 19, 25, 36, 22)] },
-  { name: 'Anime tracker', about: 'New episodes, what’s airing, headlines', blocks: [at('watchlist', 0, 0, 18, 26), at('watchlist', 19, 0, 24, 26, { first: 'season' }), at('news', 44, 0, 18, 26, { topics: ['Anime'], subs: ['anime'] })] },
+  { name: 'Anime tracker', about: 'New episodes, what’s airing, headlines', blocks: [at('watchlist', 0, 0, 18, 26), at('watchlist', 19, 0, 24, 26, { first: 'season' }), at('news', 44, 0, 18, 26, { topics: ['Anime'], subs: ['manga'] })] },
 ]
 
 export const useTemplates = create<{ mine: Template[]; loaded: boolean }>(() => ({ mine: [], loaded: false }))
