@@ -6,6 +6,8 @@
 - **News** is no longer a block, and leaves the boards it was on
 
 ### Bugfixes
+- User Streams: the webcam no longer stays black when another program such as OBS has it open. VoidSync takes the first one with a picture, OBS Virtual Camera included, and the arrow beside the camera button shows all of them and which one is on
+- Switching from the webcam in the corner to the webcam as the picture keeps it sharp
 - Pointing at a friend’s dot on the Anime Watchlist shows a card with who is there
 - Every bar on the Anime Watchlist has the same look, with episode numbers underneath
 
