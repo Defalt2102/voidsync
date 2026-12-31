@@ -189,7 +189,11 @@ jobs:
           # Windows would ask whether to trust who made it.
           foreach ($f in Get-ChildItem cable/*.cat) { $c = (Get-AuthenticodeSignature $f).SignerCertificate; if ($c) { $c.Subject; $s = New-Object System.Security.Cryptography.X509Certificates.X509Store 'TrustedPublisher', 'LocalMachine'; $s.Open('ReadWrite'); $s.Add($c); $s.Close() } }
           Start-Process -Wait cable/VBCABLE_Setup_x64.exe -ArgumentList '-i', '-h'
+          # Servers don't let programs use microphones, people's computers do.
+          foreach ($k in 'HKLM:', 'HKCU:') { foreach ($n in '', '\NonPackaged') { $p = "$k\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone$n"; New-Item $p -Force | Out-Null; Set-ItemProperty $p Value Allow } }
           Start-Service audiosrv; Start-Sleep 3; Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
+      - run: OUT=loop.txt timeout 110 node_modules/electron/dist/electron.exe test/loop.mjs > /dev/null 2>&1; cat loop.txt
+        working-directory: rift
       - run: REST=1 REAL=1 node --test --test-name-pattern="real second device" test/share.test.js
         working-directory: rift
       - if: always()

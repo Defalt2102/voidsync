@@ -3,7 +3,7 @@
  * there's no browser around it that would. Discord also gets what its own program has: a webcam as the picture, and another sound device beside the voice. Both are
  * played by a hidden page of the program, which is then what's shared (pages/play.html). Discord's page learns nothing of any of this.
  */
-import { BrowserWindow, desktopCapturer, session, WebContentsView } from 'electron'
+import { BrowserWindow, desktopCapturer, session, systemPreferences, WebContentsView } from 'electron'
 import { join } from 'node:path'
 
 const LARGE = { width: 720, height: 640 }
@@ -72,8 +72,10 @@ export function sharing({ here, kept, keep, sound, warn, trace }) {
     const picture = it.id && { id: it.id, name: it.name }
     // The PC's sound alone needs no detour.
     const p = it.cam || it.device ? await player({ cam: it.cam, device: it.device, sound: it.sound && !!it.device }).catch(e => { console.error('Share:', e.message); return null }) : null
-    if (it.device && !p?.said.device) warn(`${it.device} couldn’t be opened, so nobody hears it. Another program may be using it.`)
-    if (it.cam && !p?.said.cam) { warn(`${it.cam} couldn’t be opened. Another program may be using it.`); p?.close(); return null }
+    // Windows itself can keep programs from microphones and webcams.
+    const why = (what, name) => (process.platform === 'win32' && systemPreferences.getMediaAccessStatus(what) === 'denied' ? `Windows doesn’t let apps use your ${name}. You can allow it in its privacy settings.` : 'Another program may be using it, or it was unplugged.')
+    if (it.device && !p?.said.device) warn(`${it.device} couldn’t be opened, so nobody hears it. ${why('microphone', 'microphones')}`)
+    if (it.cam && !p?.said.cam) { warn(`${it.cam} couldn’t be opened. ${why('camera', 'webcam')}`); p?.close(); return null }
     const from = it.device && p ? p.frame : it.sound ? sound : null
     return { video: picture || p.frame, ...(from && { audio: from }) }
   }
