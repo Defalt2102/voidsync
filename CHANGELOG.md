@@ -8,6 +8,7 @@
 - A trashcan on each show under Watching takes it off your list, with Undo
 
 ### Bugfixes
+- X in a block notices your sign-in again, in browsers with the companion as well as in the programs. Since 1.93.13 it kept asking for the companion instead
 - On the Anime Watchlist each friend is now a dot above the bar, so friends on the same episode no longer hide each other
 
 ## 1.96.0 (December 31, 2026)
