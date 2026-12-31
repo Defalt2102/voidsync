@@ -18,8 +18,8 @@ run(async ({ mk, shot }) => {
   await a.click('.block-watchlist article .cover'); await a.waitForSelector('.menu >> text=Take off the list'); ok('its menu is about your own list', await a.locator('.menu >> text=/everyone|my own/i').count() === 0)
 
   const c = await mk('lena'), d = await mk('jonas'); await pal(c, d)
-  await api(c, 'PUT', '/watchlist/101', show('Quiet Star', 'watching', 3)); await api(d, 'PUT', '/watchlist/101', show('Quiet Star', 'watching', 7)); await board(c, [{ type: 'watchlist' }]); await c.waitForSelector('.watch-friends button')
-  ok('a friend is a dot that names them', await c.locator('.watch-friends button').getAttribute('aria-label') === 'jonas: episode 7' && await c.locator('.watch-friends button i').count() === 1)
+  await api(c, 'PUT', '/watchlist/101', show('Quiet Star', 'watching', 3)); await api(d, 'PUT', '/watchlist/101', show('Quiet Star', 'watching', 7)); await board(c, [{ type: 'watchlist' }]); await c.waitForSelector('.watch-track button')
+  ok('a friend is a dot that names them', await c.locator('.watch-track button').getAttribute('aria-label') === 'jonas: episode 7' && await c.locator('.watch-track button i').count() === 1)
 
   await c.click('.block-watchlist >> text=Season'); const find = c.locator('.season input'), season = c.locator('.season'); await season.locator('article:not(.ghost)').first().waitFor()
   await season.locator('[aria-label="Show"]').selectOption('films'); await find.fill('paper'); await season.locator('text=Paper Satellites').waitFor()

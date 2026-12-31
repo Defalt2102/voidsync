@@ -20,5 +20,5 @@ export function Mal() {
 export function MalBusy() {
   const { step, part } = useMal()
   return step === 'signing' ? <><small role="status">Sign in in the small window, and allow VoidSync to read your list.</small><button type="button" className="btn" onClick={cancelMal}>Cancel</button></>
-    : <><small role="status">Looking up your shows. Long lists can take a few minutes. Leave this page open.</small><progress value={part} aria-label="Importing" /></>
+    : <><small role="status">Looking up your shows. Long lists can take a few minutes. Leave this page open.</small><progress className="mal-bar" value={part} aria-label="Importing" /></>
 }

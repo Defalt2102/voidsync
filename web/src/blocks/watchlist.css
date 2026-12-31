@@ -33,14 +33,19 @@ article:hover > .watch-info .watch-bar { background: var(--line) }
 .watch-bar > i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; transition: width .7s var(--spring) }
 .watch-bar .aired { background: color-mix(in srgb, var(--accent) 34%, transparent) }
 .watch-bar .mine { background: var(--accent) }
-.watch-friends { margin: 3px 6px 0 0 }
-.watch-friends > .watch-bar { margin: 1px calc(50% / var(--cols)) }
+.watch-track { margin: 3px 6px 0 0 }
+.watch-track > .watch-bar { margin: 1px calc(50% / var(--cols)) }
 .watch-cols { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)) }
 .watch-cols button { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; min-height: 14px; padding: 2px 0; border-radius: 7px }
 .watch-cols button:hover { background: var(--line) }
 .watch-cols button > span { display: flex; flex-wrap: wrap-reverse; justify-content: center; gap: 2px 1px; max-width: 15px }
 .watch-cols i { width: 7px; height: 7px; border-radius: 50%; background: oklch(.62 .17 var(--h)) }
 .watch-cols small { font-size: 10px; line-height: 11px; color: var(--dim) }
+/* Importing from MyAnimeList, in the same look (also in its popup). */
+.mal-bar { appearance: none; width: 100%; height: 6px; border: 0; border-radius: 9px; overflow: hidden; background: var(--raised) }
+.mal-bar::-webkit-progress-bar { background: var(--raised) }
+.mal-bar::-webkit-progress-value { background: var(--accent); border-radius: 9px; transition: width .7s var(--spring) }
+.mal-bar::-moz-progress-bar { background: var(--accent); border-radius: 9px }
 /* The card over a friend’s dot (Hint.tsx). */
 .watch-who { display: grid; gap: 6px; min-width: 150px }
 .watch-who > b { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; white-space: nowrap; font: 400 14px/1.2 var(--display); color: var(--accent) }
