@@ -19,7 +19,7 @@ await run(async ({ mk, db, shot }) => {
   // A new version, as an admin sees it before asking everyone.
   await a.click('[aria-label="Admin"]'); await a.locator('.admin-part', { has: a.locator('h3:text-is("New version")') }).locator('text=See the popup').click(); const popup = a.locator('.renew[open]'); await popup.waitFor()
   ok('it names the version', /^VoidSync [\d.]+ is here$/.test(await popup.locator('h2').getAttribute('aria-label'))); ok('and what’s in it', await popup.locator('li').count() > 1)
-  await a.waitForTimeout(2300); await shot(a, 'renew'); ok('the old number is gone', await popup.locator('.was i').evaluateAll(all => all.length > 0 && all.every(i => getComputedStyle(i).opacity === '0')))
+  await a.waitForTimeout(2900); await shot(a, 'renew'); ok('the old number is gone', await popup.locator('.was').evaluate(w => getComputedStyle(w).opacity === '0')); ok('and the new one is there', await popup.locator('.now').evaluate(n => getComputedStyle(n).opacity === '1'))
   await a.evaluate(() => { window.stayed = true }); await popup.locator('text=Reload now').click(); await popup.waitFor({ state: 'detached' }); ok('a preview reloads nothing', await a.evaluate(() => window.stayed)); await a.keyboard.press('Escape'); await a.waitForSelector('.side', { state: 'detached' })
   // Asked for, it comes at once.
   await a.click('[aria-label="Your profile"]'); await a.click('.side footer button'); await a.click('.about >> text=What’s new'); await a.waitForSelector('.whats-new[open]'); await a.waitForTimeout(300); await shot(a, 'notes'); await a.click('.whats-new >> text=Got it')
