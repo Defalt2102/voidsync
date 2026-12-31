@@ -2,6 +2,9 @@
 
 ## Next
 
+### Canvas
+- **Eight new board templates**: together they use every block, from art and streams to games, anime, drawing and planning your day
+
 ### Gone
 - **News** is no longer a block, and leaves the boards it was on
 
