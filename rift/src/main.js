@@ -38,7 +38,8 @@ if (/^http:\/\/(?!localhost|127\.)/.test(config().home)) app.commandLine.appendS
 const trial = /^http:\/\/localhost:\d+$/.test(given('discord')) ? given('discord') : '', DISCORD = trial || 'https://discord.com'
 // The button, the edge and so on share one process instead of taking 20 to 60 MB each, and none is kept ready for a page that may never come.
 app.commandLine.appendSwitch('process-per-site')
-app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess')
+// The second one: "the PC's sound" is that of other programs. Else a call in Discord would be in a stream, and friends would hear themselves. src/share.js adds what VoidSync plays.
+app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess,RestrictOwnAudioAddChromiumBack')
 app.commandLine.appendSwitch('disk-cache-size', String(256 * 1048576))
 /** For how long VoidSync's page stays loaded once it's closed. Tests keep it, unless they say otherwise. */
 const REST = trial ? Number(given('rest')) || Infinity : 10_000
@@ -194,7 +195,7 @@ const wants = new Map(), sources = async () => (await desktopCapturer.getSources
   .filter(x => x.id.startsWith('screen:') || (x.name && !x.thumbnail.isEmpty())).map(x => ({ id: x.id, name: x.name, kind: x.id.split(':')[0], picture: x.thumbnail.toDataURL(), icon: x.appIcon && !x.appIcon.isEmpty() ? x.appIcon.resize({ width: 32 }).toDataURL() : '' }))
 /** The one who asks what to stream, as Discord or as VoidSync. Only Windows can give the PC's sound. */
 const asks = {}
-const asking = (look, sound) => (asks[look] ??= sharing({ here, trace, warn: body => toast({ title: 'Streaming', body }), sound: process.platform === 'win32' ? sound : '', kept: () => config().streams?.[look], keep: x => change({ streams: { ...config().streams, [look]: x } }) }))
+const asking = (look, sound) => (asks[look] ??= sharing({ here, trace, own: () => win.homes().map(x => x.webContents).filter(c => !c.isDestroyed() && win.isHome(c.getURL())), warn: body => toast({ title: 'Streaming', body }), sound: process.platform === 'win32' ? sound : '', kept: () => config().streams?.[look], keep: x => change({ streams: { ...config().streams, [look]: x } }) }))
 function askWhat(look, sound, heard) {
   if (look === 'voidsync' && big) return asking(look, sound).answer({ window: big.window, area: big.main, card: true, look, heard, hue: config().notes.hue })
   const area = () => { const { width, height } = w.getContentBounds(), y = w.isFullScreen() ? 0 : barOf().bar; return { x: 0, y, width, height: Math.max(1, height - y) } }
