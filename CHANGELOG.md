@@ -5,12 +5,12 @@
 ### Canvas
 - **Eight new board templates**: together they use every block, from art and streams to games, anime, drawing and planning your day
 
+### Gone
+- **News** is no longer a block, and leaves the boards it was on
+
 ### Bugfixes
 - Pointing at a friend’s dot on the Anime Watchlist shows a card with who is there
 - Every bar on the Anime Watchlist has the same look, with episode numbers underneath
-
-### Gone
-- **News** is no longer a block, and leaves the boards it was on
 
 ## 1.97.0 (December 31, 2026)
 <!-- tags: Pinterest, Search any anime, X sign-in fixed -->
