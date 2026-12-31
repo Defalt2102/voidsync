@@ -41,6 +41,12 @@ article:hover > .watch-info .watch-bar { background: var(--line) }
 .watch-cols button > span { display: flex; flex-wrap: wrap-reverse; justify-content: center; gap: 2px 1px; max-width: 15px }
 .watch-cols i { width: 7px; height: 7px; border-radius: 50%; background: oklch(.62 .17 var(--h)) }
 .watch-cols small { font-size: 10px; line-height: 11px; color: var(--dim) }
+/* The card over a friend’s dot (Hint.tsx). */
+.watch-who { display: grid; gap: 6px; min-width: 150px }
+.watch-who > b { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; white-space: nowrap; font: 400 14px/1.2 var(--display); color: var(--accent) }
+.watch-who small { color: var(--dim); font: 400 12px/1.3 'Onest Variable', sans-serif; font-variant-numeric: tabular-nums }
+.watch-who p { display: flex; align-items: center; gap: 8px; margin: 0 }
+.watch-who p > span:not(.avatar) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .watch-cols.numbers { font-size: 11px; line-height: 14px; text-align: center; color: var(--dim); font-variant-numeric: tabular-nums }
 .watch-cols.numbers > span { display: flex; justify-content: center; white-space: nowrap }
 .watch-cols.numbers > .mine { color: var(--accent); font-weight: 700 }

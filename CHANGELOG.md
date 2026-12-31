@@ -8,6 +8,7 @@
 - A trashcan on each show under Watching takes it off your list, with Undo
 
 ### Bugfixes
+- Pointing at a friend’s dot on the Anime Watchlist shows a card with who is there
 - On the Anime Watchlist each friend is now a dot above the bar, so friends on the same episode no longer hide each other
 
 ## 1.96.0 (December 31, 2026)
