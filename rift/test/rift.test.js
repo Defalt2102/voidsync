@@ -51,17 +51,17 @@ export async function memory(when, pid) {
   console.log('MEMORY', when, all.reduce((n, a) => n + a[1], 0), 'in', all.length, all.map(a => a.join(' ')).join(', '))
 }
 /** VoidSync's server and "Discord", and the program with someone signed in. */
-export async function setUp({ more = [], /** The sound devices and webcams that are really there. */ real = false, config = {}, port = 30000 + Math.floor(Math.random() * 9000) } = {}) {
+export async function setUp({ more = [], /** The sound devices and webcams that are really there. */ real = false, config = {}, demo = true, port = 30000 + Math.floor(Math.random() * 9000) } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'rift-')), prof = join(dir, 'prof')
   const site = createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(readFileSync(join(here, 'test', 'discord.html'))) })
   await new Promise(r => site.listen(0, r))
-  const server = spawn(process.execPath, ['server/index.ts'], { /* `SERVER`: another folder with VoidSync. */ cwd: process.env.SERVER ?? join(here, '..'), env: { ...process.env, PORT: String(PORT), DATA_DIR: join(dir, 'server'), DEMO: '1' }, stdio: 'ignore' })
+  const server = spawn(process.execPath, ['server/index.ts'], { /* `SERVER`: another folder with VoidSync. */ cwd: process.env.SERVER ?? join(here, '..'), env: { ...process.env, PORT: String(PORT), DATA_DIR: join(dir, 'server'), DEMO: demo ? '1' : '' }, stdio: 'ignore' })
   await until('the server', () => fetch(HOME))
   mkdirSync(prof); writeFileSync(join(prof, 'voidsync.json'), JSON.stringify({ home: HOME, ...config }))
   const exe = process.env.RIFT_EXE, args = [...(exe ? [] : [here]), `--user-data-dir=${prof}`, `--discord=http://localhost:${site.address().port}`, ...more, ...(real ? [] : ['--use-fake-device-for-media-stream']), /* No graphics card on build machines. */ '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', ...(process.env.SCALE ? [`--force-device-scale-factor=${process.env.SCALE}`] : []), ...(windows || exe ? [] : ['--no-sandbox'])]
-  const app = start(exe ?? createRequire(import.meta.url)('electron'), args, port)
+  let app = start(exe ?? createRequire(import.meta.url)('electron'), args, port)
   const discord = await app.page(`localhost:${site.address().port}`), voidsync = more.length ? null : await app.page(HOME), button = await app.page('button.html'), rift = await app.page('rift.html'), drop = await app.page('drop.html')
-  return { app, prof, again: more => spawn(exe ?? createRequire(import.meta.url)('electron'), [...args, ...more], { stdio: 'ignore' }), discord, voidsync, button, rift, drop, end: async () => { await app.stop(); server.kill(); site.close() } }
+  return { app, prof, again: more => spawn(exe ?? createRequire(import.meta.url)('electron'), [...args, ...more], { stdio: 'ignore' }), discord, voidsync, button, rift, drop, /** Quits it and starts it again, with what it has saved. */ restart: async () => { await app.stop(); app = start(exe ?? createRequire(import.meta.url)('electron'), args, port); return { app, button: await app.page('button.html') } }, end: async () => { await app.stop(); server.kill(); site.close() } }
 }
 const pressed = b => b.run(() => document.querySelector('button').getAttribute('aria-pressed') === 'true')
 export const seen = p => p.run(() => document.visibilityState === 'visible')

@@ -142,7 +142,8 @@ jobs:
           HANDS=1 REST=1 on node --test test/choose.test.js; choose=$?
           REST=1 on node --test test/share.test.js; share=$?
           REST=1 MEMORY=1 on node --test test/float.test.js; float=$?
-          exit $((parts + real + hands + rest + note + choose + share + float))
+          REST=1 on node --test --test-name-pattern="sign-in to X" test/x.test.js; x=$?
+          exit $((parts + real + hands + rest + note + choose + share + float + x))
         shell: bash --noprofile --norc {0}
       # Ubuntu doesn't let an AppImage have a sandbox. Then it must say so instead of going without.
       - name: Without a sandbox it refuses

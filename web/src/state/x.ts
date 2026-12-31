@@ -22,5 +22,7 @@ async function check() {
 }
 useCompanion.subscribe((s, p) => { if (s.version !== p.version || s.x !== p.x) void check() })
 useSession.subscribe((s, p) => { if (s.me?.id !== p.me?.id || s.theme !== p.theme) void check() })
+// This loads with the first block that needs it, usually after the companion said hello and the person was known.
+void check()
 
 export const signInToX = () => openWindow('https://x.com/i/flow/login')
