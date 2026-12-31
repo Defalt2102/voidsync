@@ -9,7 +9,7 @@ import { useSession } from './session.ts'
 import { useStreams, watch, type Seeing } from './streams.ts'
 
 /** `volume` goes to 2, twice as loud as it's sent. */
-export interface Tuned { live: Live; stream: MediaStream | null; now: Seeing | 'ended'; volume: number; quiet: boolean }
+export interface Tuned { live: Live; stream: MediaStream | null; /** Their webcam. It only has a picture while `live.cam` says so. */ face: MediaStream | null; now: Seeing | 'ended'; volume: number; quiet: boolean }
 /** `big` is the one shown large. `views` counts the blocks in sight. */
 export const useTuned = create<{ all: Record<string, Tuned>; big: string | null; views: number }>(() => ({ all: {}, big: null, views: 0 }))
 
@@ -43,7 +43,7 @@ function start(live: Live) {
     set(peer, { stream: s }); sound(peer)
     // Without a click before, browsers only allow it silent.
     el.play().catch(e => { if (e?.name === 'NotAllowedError') { set(peer, { quiet: true }); sound(peer); void el.play().catch(() => {}) } })
-  }, now => { if (now === 'on' && useTuned.getState().all[peer]?.now !== 'on') blip('join'); set(peer, { now }) })
+  }, now => { if (now === 'on' && useTuned.getState().all[peer]?.now !== 'on') blip('join'); set(peer, { now }) }, face => set(peer, { face }))
 }
 function stop(peer: string) {
   const e = ears.get(peer)
@@ -57,14 +57,14 @@ function stop(peer: string) {
 export function tuneIn(live: Live) {
   const { all } = useTuned.getState()
   if (all[live.peer] && all[live.peer].now !== 'ended') return useTuned.setState({ big: live.peer })
-  useTuned.setState({ big: live.peer, all: { ...all, [live.peer]: { live, stream: null, now: 'connecting', volume: volumes()[live.user.id] ?? 1, quiet: false } } })
+  useTuned.setState({ big: live.peer, all: { ...all, [live.peer]: { live, stream: null, face: null, now: 'connecting', volume: volumes()[live.user.id] ?? 1, quiet: false } } })
   start(live)
 }
 export function tuneOut(peer: string) {
   stop(peer)
   useTuned.setState(s => { const { [peer]: _, ...all } = s.all; return { all, big: s.big === peer ? null : s.big } })
 }
-export function tryAgain(peer: string) { const t = useTuned.getState().all[peer]; if (t) { set(peer, { now: 'connecting', stream: null }); start(t.live) } }
+export function tryAgain(peer: string) { const t = useTuned.getState().all[peer]; if (t) { set(peer, { now: 'connecting', stream: null, face: null }); start(t.live) } }
 export function setLoud(peer: string, volume: number) {
   const t = useTuned.getState().all[peer]
   if (!t) return
@@ -83,7 +83,7 @@ useStreams.subscribe((s, p) => {
   if (s.lives !== p.lives && s.loaded) for (const [peer, t] of Object.entries(useTuned.getState().all)) {
     const l = s.lives.find(l => l.peer === peer)
     if (l) { if (l !== t.live) set(peer, { live: l }); if (t.now === 'ended') tryAgain(peer) }
-    else if (t.now !== 'ended') { stop(peer); set(peer, { now: 'ended', stream: null }); blip('stop') }
+    else if (t.now !== 'ended') { stop(peer); set(peer, { now: 'ended', stream: null, face: null }); blip('stop') }
     // They started a new one.
     else if (s.lives.some(l => l.user.id === t.live.user.id)) tuneOut(peer)
   }

@@ -50,6 +50,8 @@ export class Hub {
   onStreamSignal: (ws: WebSocket, userId: number, m: unknown) => void = () => {}
   onLeft: (ws: WebSocket) => void = () => {}
   circlesChanged: () => void = () => {}
+  /** Whether two people are in the same stream right now, as its streamer or watching. */
+  together: (a: number, b: number) => boolean = () => false
   /** Set by wires.ts. Arrows between blocks that do something hear of these: a message, a song in a radio (`jam` for one from a Jam), a suggestion that's planned, someone going live. */
   sent: (conversation: { id: number; desk_id: number | null }, message: Message) => void = () => {}
   played: (room: number, jam?: { title: string; url: string }) => void = () => {}

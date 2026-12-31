@@ -375,7 +375,7 @@ export interface Tour { desk: number; by: number; followers: number[]; view: Vie
 /** Who may see someone's stream. */
 export type Audience = { kind: 'everyone' } | { kind: 'friends' } | { kind: 'people'; people: number[] } | { kind: 'board'; desk: number }
 /** Someone streaming their screen. `peer` stands for the browser it comes from, `desk` for the shared board it's for, if any. */
-export interface Live { peer: string; desk?: number; user: User; title: string; height: number; fps: number; sound: boolean; mic: boolean; since: number; viewers: number; /** Only for the streamer, and on shared boards. */ who?: User[]; /** A small picture of what's on, now and then. */ preview: string | null }
+export interface Live { peer: string; desk?: number; user: User; title: string; height: number; fps: number; sound: boolean; mic: boolean; /** Their webcam: in a corner of the picture, or the picture itself. */ cam?: 'small' | 'large'; since: number; viewers: number; /** Who's watching. Only for the streamer, those who watch too, and on shared boards. */ who?: User[]; /** A small picture of what's on, now and then. */ preview: string | null }
 
 export type NoticeKind = 'live' | 'ping' | 'request' | 'friend' | 'group' | 'invite' | 'remind'
 /** A line under the bell. What it says: shared/notices.ts. */
@@ -536,7 +536,7 @@ export type ClientEvent =
   | { t: 'gallery-shift'; gallery: number; places: Record<string, Place> }
   | { t: 'view'; desk: number; view: View }
   /** Goes live, changes what's said about it, or, without `live`, stops. */
-  | { t: 'stream'; peer: string; live: (Pick<Live, 'height' | 'fps' | 'sound' | 'mic' | 'title'> & { to: Audience }) | null }
+  | { t: 'stream'; peer: string; live: (Pick<Live, 'height' | 'fps' | 'sound' | 'mic' | 'cam' | 'title'> & { to: Audience }) | null }
   | { t: 'stream-signal'; to: number; peer: string; from: string; data: unknown }
   | { t: 'cursor'; desk: number; x: number; y: number; hold: Held | null }
 /** For admins: when they last showed people Application mode (0: not lately), how many use it, and who has yet to see the popup. */

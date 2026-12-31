@@ -11,6 +11,8 @@ export function Screen({ stream, onSize, at }: { stream: MediaStream | null; onS
   const size = onSize && ((e: { currentTarget: HTMLVideoElement }) => onSize(e.currentTarget.videoHeight))
   return <video ref={el} muted autoPlay playsInline onResize={size} onLoadedMetadata={size} />
 }
+/** A webcam in the corner of a stream. */
+export const Face = ({ stream, mirror }: { stream: MediaStream | null; mirror?: boolean }) => <div className={`live-face ${mirror ? 'mirror' : ''}`}><Screen stream={stream} /></div>
 /** What's said instead of a picture. */
 export function Said({ t }: { t: Tuned }) {
   const { peer, user } = t.live, again = <button type="button" className="btn" onClick={() => tryAgain(peer)}>Try again</button>
