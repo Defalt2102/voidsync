@@ -63,9 +63,16 @@ test('tells VoidMonitor how things are, and nobody else', async () => {
     assert.deepEqual((await me()).pages, [{ ...said2, looking: false }])
     await tell({ version: '<b>', companion: 5 }); await tell(null)
     assert.deepEqual((await me()).pages, [{ ...said2, looking: false }])
+    // When they last had it in front. Being here isn't enough.
+    assert.deepEqual([(await me()).active, (await me()).looking], [null, false])
+    const front = async (on: boolean) => { ws.send(JSON.stringify({ t: 'here', on })); await new Promise(r => setTimeout(r, 60)) }
+    await front(true); assert.equal((await me()).looking, true)
+    await front(false); const { active } = await me()
+    assert.ok(Math.abs(Date.now() - active) < 5000)
+    await new Promise(r => setTimeout(r, 60)); assert.equal((await me()).active, active)
     ws.close(); await new Promise(r => setTimeout(r, 100))
     const gone = await me()
-    assert.deepEqual([gone.username, gone.online, gone.since, gone.pages], ['boss', false, null, [said2]])
+    assert.deepEqual([gone.username, gone.online, gone.since, gone.active, gone.pages], ['boss', false, null, active, [said2]])
     assert.ok(Math.abs(Date.now() - gone.seen) < 5000)
 
     // Still answers while VoidSync is closed, and says so.
@@ -82,6 +89,27 @@ test('tells VoidMonitor how things are, and nobody else', async () => {
     assert.equal((await ask(next, 'ping')).status, 404)
     assert.equal((db.prepare('SELECT count(*) n FROM last_pages').get() as any).n, 0)
   } finally { server.close(); server.closeAllConnections(); other.close() }
+})
+
+test('keeps what it knows when the server restarts', async () => {
+  const db = openDb(join(mkdtempSync(join(tmpdir(), 'voidsync-')), 'voidsync.db')), now = Date.now(), hour = 3_600_000
+  const known = [{ known: true, version: '1.94.0', companion: '1.12.0', program: null }]
+  db.prepare("INSERT INTO settings VALUES ('monitor', ?)").run('k'.repeat(43))
+  for (const [id, name] of [[1, 'back'], [2, 'later']] as const) db.prepare('INSERT INTO users (id, username, display_name, hue, pass, created) VALUES (?, ?, ?, 0, ?, ?)').run(id, name, name, '', now)
+  db.prepare('INSERT INTO last_pages (user_id, seen, pages, came, active) VALUES (1, ?1, ?2, ?3, ?4), (2, ?3, ?2, ?3, ?4)').run(now - 60_000, JSON.stringify(known), now - hour, now - hour / 2)
+  db.prepare('INSERT INTO monitor_past VALUES (?, 2, 1, 80), (?, 9, 9, 9)').run(now - 60_000, now - 25 * hour)
+  const mute = { build: 'old', about: null, looking: false }
+  const m = monitor(db, { here: () => [1, 2], online: () => true, attending: () => false, visit: () => ({ since: now, pages: 1, looking: false }), pagesOf: () => [mute] } as any, { release: () => null, programs: () => ({ desktop: null, rift: null }), closed: () => null, changed: () => {}, voidlink: 'http://localhost:1' })
+  const app = express().use(express.json(), m.door), s = app.listen(0)
+  await new Promise(r => s.once('listening', r))
+  try {
+    const r = await fetch(`http://localhost:${(s.address() as AddressInfo).port}${m.path()!.slice(4)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'status' } }) })
+    const v = JSON.parse((await r.json() as any).result.content[0].text), [back, later] = v.voidsync.users
+    assert.deepEqual([back.since, back.active, back.kept, back.pages], [now - hour, now - hour / 2, true, known])
+    // Away for an hour is a new visit.
+    assert.equal(later.since, now)
+    assert.deepEqual(v.history, [[now - 60_000, 2, 1, 80]])
+  } finally { m.stop(); s.close() }
 })
 
 test('says when Voidlink is down', async () => {

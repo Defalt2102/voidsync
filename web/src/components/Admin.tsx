@@ -146,7 +146,7 @@ function Monitor({ path }: { path: string | null }) {
   async function turn(on: boolean) { setBusy(true); setError(''); try { await setMonitor(on) } catch (e) { setError(errorText(e)) } finally { setBusy(false) } }
   return (
     <section className="admin-part"><h3>VoidMonitor</h3>
-      <p className="dim">Lets your VoidMonitor page in Claude see whether VoidSync and Voidlink are up, who’s here right now, and which versions of VoidSync, the companion and the Windows program everyone uses. It can’t change anything.</p>
+      <p className="dim">Lets your VoidMonitor page in Claude see whether VoidSync and Voidlink are up, who’s here right now, when everyone last used it, and which versions of VoidSync, the companion and the Windows program everyone uses. It can’t change anything.</p>
       {at && <ol>
         <li>In Claude’s settings, add a custom connector with the name <b>VoidMonitor</b>.</li>
         <li>As its address, enter: <button className="link" title="Copy" onClick={() => void copyText(at).then(() => toast('Copied.'), () => toast('Select the address and copy it.'))}>{at}</button></li>

@@ -342,6 +342,9 @@ export function openDb(path: string): DB {
   db.exec('CREATE TABLE IF NOT EXISTS discord_pals (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, other INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (user_id, other))')
   // What people were last here with, only while VoidMonitor is on, see monitor.ts.
   db.exec('CREATE TABLE IF NOT EXISTS last_pages (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, seen INTEGER NOT NULL, pages TEXT NOT NULL)')
+  add('last_pages', { /* When their visit began, and when they last had VoidSync in front and used it. */ came: 'INTEGER', active: 'INTEGER' })
+  // Its last 24 hours, one line a minute.
+  db.exec('CREATE TABLE IF NOT EXISTS monitor_past (at INTEGER PRIMARY KEY, sync INTEGER NOT NULL, link INTEGER, ms INTEGER)')
   // The watchroom of a channel on Discord, see discordroom.ts.
   db.exec('CREATE TABLE IF NOT EXISTS discord_rooms (channel TEXT PRIMARY KEY, room_id INTEGER NOT NULL UNIQUE REFERENCES rooms(id) ON DELETE CASCADE)')
   // Finding words in chats: capitals and accents don't matter, and emotes count as their names.
