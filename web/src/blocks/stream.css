@@ -73,8 +73,9 @@
 .live-share .icon-btn + .icon-btn { width: 24px }
 /* Its ring grows with what's heard. */
 .live-switch { --loud: 0; transition: box-shadow .12s linear }
-.live-switch.sends { box-shadow: 0 0 0 calc(1px + var(--loud) * 2.5px) color-mix(in srgb, #3fd07f calc(35% + var(--loud) * 65%), transparent) }
-.live-switch.sends .icon-btn:first-child { color: #3fd07f }
+.live-switch.sends { box-shadow: 0 0 0 calc(1px + var(--loud) * 2.5px) color-mix(in srgb, var(--sends, #3fd07f) calc(35% + var(--loud) * 65%), transparent) }
+.live-switch.sends .icon-btn:first-child { color: var(--sends, #3fd07f) }
+[data-theme=light] .live-switch { --sends: #13804a }
 .live-switch:not(.sends):not(.off) .icon-btn:first-child { color: var(--dim) }
 .live-switch.off .icon-btn:first-child { color: #ff6b7d }
 .live-device { width: 100% }
