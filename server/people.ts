@@ -17,7 +17,9 @@ export function knownTo(db: DB, me: number, id: number) {
 }
 
 export function people(db: DB, hub: Hub) {
-  const r = Router(), known = (me: number, id: number) => knownTo(db, me, id)
+  const r = Router()
+  /** Those who watch a stream together see each other's names, so they can also look at a card, or block. */
+  const known = (me: number, id: number) => (hub.together(me, id) && findUser(db, id)) || knownTo(db, me, id)
   r.get('/users/:id/card', (req, res) => {
     const u = known(req.user.id, idOf(req.params.id))
     res.json({ ...toUser(u), bio: u.bio, pronouns: u.pronouns, since: u.created, birthday: watcherIds(db, req.user.id).includes(u.id) || u.id === req.user.id ? u.birthday : null } satisfies Card)

@@ -44,9 +44,9 @@ const freePort = () => new Promise(done => { const s = createServer().listen(0, 
 
 /**
  * `mk(name, blocks?, context?)` signs somebody up and gives their page (`uid`, `user`), `db()` is the server's database,
- * `shot(page, name)` keeps a picture with --shots. Errors in any page fail the check. `env` goes to the server.
+ * `shot(page, name)` keeps a picture with --shots. Errors in any page fail the check. `env` goes to the server, `args` to the browser.
  */
-export async function run(job, env = { DEMO: '1' }) {
+export async function run(job, env = { DEMO: '1' }, args = []) {
   const { chromium } = createRequire(import.meta.url)('playwright'), dir = mkdtempSync(join(tmpdir(), `voidsync-${NAME}-`)), port = await freePort(), B = `http://localhost:${port}`, log = join(dir, 'server.log'), out = openSync(log, 'w'), pages = [], errors = []
   const server = spawn('node', ['server/index.ts'], { cwd: ROOT, env: { ...process.env, PORT: port, DATA_DIR: join(dir, 'data'), ...env }, stdio: ['ignore', out, out] })
   let browser, base
@@ -59,7 +59,7 @@ export async function run(job, env = { DEMO: '1' }) {
   setTimeout(() => void end(new Error(`took longer than ${LIMIT / 1000} s`)), LIMIT)
   try {
     for (let i = 0; ; i++) { try { await fetch(B); break } catch (e) { if (i > 80) throw e; await new Promise(r => setTimeout(r, 100)) } }
-    browser = await chromium.launch()
+    browser = await chromium.launch({ args })
     const mk = async (user, blocks = [], o = {}) => {
       const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...o }), p = await c.newPage(); p.setDefaultTimeout(8000); p.user = user; pages.push(p); p.on('pageerror', e => errors.push(`${user}: ${e.message}`))
       await c.addInitScript(() => { try { localStorage.setItem('voidsync-guide-later', '9999999999999'); localStorage.setItem('voidsync-welcome', 'done') } catch { /* A frame without storage. */ } })

@@ -51,7 +51,7 @@ function Profile({ user, at }: { user: User; at: Spot }) {
       <p className="now"><i className={here ? u.mode : 'off'} />{u.status || (here ? modes[u.mode] : 'Offline')}</p>
       {gone && <p className="error">{gone}</p>}
       {card?.bio && <p className="bio">{card.bio}</p>}
-      {live && <div className="row watch"><ScreenShare size={17} /><span>{live.title || 'Streaming their screen'}</span><button type="button" className="btn primary" onClick={() => { close(); go(`streams:${id}`) }}>Watch</button></div>}
+      {live && <div className="row watch"><ScreenShare size={17} /><span>{live.title || `Streaming their ${live.cam === 'large' ? 'webcam' : 'screen'}`}</span><button type="button" className="btn primary" onClick={() => { close(); go(`streams:${id}`) }}>Watch</button></div>}
       {room && <div className="row watch">{room.radio ? <RadioTower size={17} /> : <TvMinimalPlay size={17} />}<span>{room.radio ? 'Listening to' : 'In'} {room.name}</span><button type="button" className="btn primary" onClick={() => { close(); attempt(joinFriend(id)) }}>Join</button></div>}
       {groups.length > 0 && <><span className="label">Groups you share</span><div className="to-chats">{groups.map(g => <button key={g.id} type="button" className="btn" onClick={() => { close(); showChat(g.id) }}><UsersRound size={14} />{g.name}</button>)}</div></>}
       {card && <small className="dim">Here since {new Date(card.since).toLocaleDateString('en', { month: 'long', year: 'numeric' })}</small>}

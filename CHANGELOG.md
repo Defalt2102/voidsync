@@ -1,6 +1,13 @@
 # Patch notes
 
-## Next
+## 1.95.0 (December 31, 2026)
+<!-- tags: Sharper streams, Webcam streams, Second sound device, Who’s watching -->
+
+### User Streams
+- **Sharper and lighter**: 1080p stays 1080p, the graphics card does the work where it can, and more viewers hardly cost your computer more
+- **Stream your webcam**, as the whole picture or in the corner of your screen
+- **A second sound device** goes out beside your microphone, such as a mixer or a virtual cable. Each has its own switch
+- **See who’s watching** with you
 
 ### Bugfixes
 - The Anime Watchlist only shows your own list, on shared boards too

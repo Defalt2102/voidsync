@@ -1464,6 +1464,21 @@ test('tours: a card in the chat, followers see what the guide sees, nobody else 
   la.ws.close(); lb.ws.close()
 })
 
+test('user streams: those who watch see each other, and nobody else learns who does', async () => {
+  const [a, b, c, x] = await Promise.all(['wata', 'watb', 'watc', 'watx'].map(n => signUp(n))), [la, lb, lc, lx] = await Promise.all([a, b, c, x].map(listen)), settle = () => new Promise(r => setTimeout(r, 80))
+  const say = () => la.say({ t: 'stream', peer: 'peer-one-2', live: { to: { kind: 'everyone' }, height: 1080, fps: 30, sound: true, mic: false, cam: 'small', title: '' } }), sig = (l: any, from: string, data: object) => l.say({ t: 'stream-signal', to: a.id, peer: 'peer-one-2', from, data })
+  const now = (l: any) => l.events.filter((e: any) => e.t === 'stream-on').at(-1).live, who = (l: any) => now(l).who?.map((u: any) => u.id)
+  say(); await settle(); assert.deepEqual([now(lb).cam, now(lb).viewers, who(lb), who(la)], ['small', 0, undefined, []])
+  sig(lb, 'viewer-b2', { join: true }); sig(lc, 'viewer-c2', { join: true }); await settle()
+  assert.deepEqual([who(la), who(lb), who(lc), who(lx), now(lx).viewers], [[b.id, c.id], [b.id, c.id], [b.id, c.id], undefined, 2])
+  assert.equal((await x.call('GET', '/streams')).body.find((l: any) => l.peer === 'peer-one-2').who, undefined)
+  // They can look at each other's card, also as strangers, but nobody else's.
+  assert.deepEqual([(await b.call('GET', `/users/${c.id}/card`)).status, (await b.call('GET', `/users/${x.id}/card`)).status], [200, 404])
+  await b.call('PUT', `/users/${c.id}/block`); say(); await settle(); assert.deepEqual([who(la), who(lb), who(lc), now(lb).viewers], [[b.id, c.id], [b.id], [c.id], 2])
+  sig(lc, 'viewer-c2', { end: true }); await settle(); assert.deepEqual([who(la), who(lb), who(lc), now(lc).viewers], [[b.id], [b.id], undefined, 1])
+  la.say({ t: 'stream', peer: 'peer-one-2', live: null })
+})
+
 test('user streams: each has its own audience, and strangers hear nothing', async () => {
   const [a, b, c, x] = await Promise.all(['stra', 'strb', 'strc', 'strx'].map(n => signUp(n)))
   for (const p of [b, x]) { await a.call('POST', '/friends', { username: p === b ? 'strb' : 'strx' }); await p.call('POST', `/friends/${a.id}/accept`) }
@@ -1484,8 +1499,9 @@ test('user streams: each has its own audience, and strangers hear nothing', asyn
   const join = await la.next(e => e.t === 'stream-signal'); assert.deepEqual([join.by, join.from], [b.id, 'viewer-bb'])
   la.say(sig(b.id, 'viewer-bb', 'peer-one-1', { sdp: 1 })); assert.deepEqual((await lb.next(e => e.t === 'stream-signal')).data, { sdp: 1 })
   await settle()
-  // The streamer learns who watches, the others how many.
-  assert.deepEqual(last(la, 'stream-on').live.who.map((u: any) => u.id), [b.id]); assert.deepEqual([last(lb, 'stream-on').live.viewers, last(lb, 'stream-on').live.who], [1, undefined])
+  // The streamer learns who watches, and so do those who watch.
+  const who = (l: any) => last(l, 'stream-on').live.who?.map((u: any) => u.id)
+  assert.deepEqual([who(la), who(lb), last(lb, 'stream-on').live.viewers], [[b.id], [b.id], 1])
   assert.equal([...lc.events, ...lx.events].some(e => String(e.t).startsWith('stream')), false)
   // Everyone, but nobody who's blocked, and only friends get a notification.
   la.say(live({ kind: 'everyone' })); await lc.next(e => e.t === 'stream-on')

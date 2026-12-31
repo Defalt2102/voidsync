@@ -14,7 +14,7 @@ const KBPS = 160
 export const canCast = () => 'CaptureController' in window && !!navigator.mediaDevices?.getDisplayMedia && 'RTCPeerConnection' in window
 export const useCast = create<{ mine: { room: number; peer: string } | null }>(() => ({ mine: null }))
 
-export type Signal = { join?: true; sdp?: RTCSessionDescriptionInit; ice?: RTCIceCandidateInit | null; end?: true }
+export type Signal = { join?: true; /** This page can show a webcam beside the picture. */ both?: true; sdp?: RTCSessionDescriptionInit; ice?: RTCIceCandidateInit | null; end?: true }
 const id = () => crypto.randomUUID()
 /** Music in stereo. Browsers send speech in mono unless asked. */
 export const stereo = (d: RTCSessionDescriptionInit): RTCSessionDescriptionInit => { const n = d.sdp?.match(/a=rtpmap:(\d+) opus\//i)?.[1]; return n ? { type: d.type, sdp: d.sdp!.replace(new RegExp(`(a=fmtp:${n} [^\\r\\n]*)`), `$1;stereo=1;sprop-stereo=1;maxaveragebitrate=${KBPS * 1000}`) } : d }
@@ -81,18 +81,18 @@ onLive(e => {
 
 export type Hearing = 'connecting' | 'on' | 'failed'
 /** The side that listens or watches. Asks to join, answers what's offered, and tries again when the connection breaks. */
-export function receive(send: (s: Signal) => void, got: (s: MediaStream) => void, told: (h: Hearing) => void) {
+export function receive(send: (s: Signal) => void, got: (s: MediaStream, e: RTCTrackEvent) => void, told: (h: Hearing) => void, hello: Signal = { join: true }) {
   let l: ReturnType<typeof line> | null = null, over = false, tries = 0, timer = 0
   function join() {
     l?.pc.close()
     const now = (l = line(send))
-    now.pc.ontrack = e => got(e.streams[0] ?? new MediaStream([e.track]))
+    now.pc.ontrack = e => got(e.streams[0] ?? new MediaStream([e.track]), e)
     now.pc.onconnectionstatechange = () => {
       if (over || l !== now) return
       if (now.pc.connectionState === 'connected') { clearTimeout(timer); tries = 0; told('on') }
       if (now.pc.connectionState === 'failed') again()
     }
-    told('connecting'); send({ join: true })
+    told('connecting'); send(hello)
     clearTimeout(timer); timer = window.setTimeout(again, 12_000)
   }
   const again = () => { if (over) return; if (++tries > 2) { clearTimeout(timer); return told('failed') } join() }
