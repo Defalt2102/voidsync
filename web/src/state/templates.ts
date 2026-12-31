@@ -1,23 +1,13 @@
-/** Board templates: some to start with, your own, and those of others by their code. */
+/** Board templates: your own, and those of others by their code. The ready ones are in lib/ready.ts. */
 import { create } from 'zustand'
 import { bare } from '../../../shared/own.ts'
-import type { Block, BlockType, Template } from '../../../shared/types.ts'
+import type { Template } from '../../../shared/types.ts'
 import { api, get } from '../lib/api.ts'
 import { retied } from '../lib/arrows.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
 import { meta } from '../blocks/meta.ts'
-import { addBoard, fit, GRID, insert, isStacked, newId, renameBoard, useBoard } from './board.ts'
+import { addBoard, fit, insert, isStacked, newId, renameBoard, useBoard } from './board.ts'
 import { useSession } from './session.ts'
-
-const at = (type: BlockType, x: number, y: number, w: number, h: number, config: Record<string, unknown> = {}): Block =>
-  ({ id: `${type}-${x}-${y}`, type, x: x * GRID, y: y * GRID, w: w * GRID, h: h * GRID, z: 1, config: { ...structuredClone(meta[type].config), ...config } })
-export const READY: (Pick<Template, 'name' | 'blocks'> & { about: string })[] = [
-  { name: 'A bit of everything', about: 'Art, streams and chat', blocks: [at('danbooru', 0, 0, 23, 32), at('streams', 24, 0, 18, 32), at('pixiv', 43, 0, 19, 20), at('chat', 43, 21, 19, 11)] },
-  { name: 'Art wall', about: 'New art, your collection, a surprise', blocks: [at('danbooru', 0, 0, 24, 34), at('pixiv', 25, 0, 24, 34), at('pick', 50, 0, 18, 20), at('saved', 50, 21, 18, 13)] },
-  { name: 'Stream day', about: 'Who’s live, what’s next, a big player', blocks: [at('room', 0, 0, 36, 24, { solo: true }), at('streams', 37, 0, 18, 24), at('streams', 56, 0, 17, 24, { mode: 'following', first: 'planned' }), at('twitter', 0, 25, 36, 22), at('chat', 37, 25, 36, 22)] },
-  { name: 'Hangout', about: 'Watch, listen, draw and talk with friends', blocks: [at('room', 0, 0, 34, 24), at('chat', 35, 0, 20, 24), at('radio', 0, 25, 18, 22), at('draw', 19, 25, 36, 22)] },
-  { name: 'Anime tracker', about: 'New episodes and what’s airing', blocks: [at('watchlist', 0, 0, 18, 26), at('watchlist', 19, 0, 24, 26, { first: 'season' })] },
-]
 
 export const useTemplates = create<{ mine: Template[]; loaded: boolean }>(() => ({ mine: [], loaded: false }))
 export const loadTemplates = async () => { useTemplates.setState({ mine: await get<Template[]>('/templates'), loaded: true }) }
