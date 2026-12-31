@@ -1,0 +1,52 @@
+/* What to stream. Over Discord it takes after Discord, with the shade its page has right now, and over VoidSync after VoidSync. */
+:root { --accent: #5865f2; --lit: #7983f5; --on: #23a55a; --ink: #f2f3f5; --dim: #b5bac1; --tone: #1e1f22; --card: color-mix(in srgb, var(--tone) 91%, #fff); --low: color-mix(in srgb, var(--tone) 97%, #fff); --line: #ffffff14; --hover: #ffffff14; --round: 8px; --font: "gg sans", "Segoe UI Variable Text", "Segoe UI", "Noto Sans", system-ui, sans-serif; color-scheme: dark }
+:root[data-light] { --ink: #060607; --dim: #4e5058; --card: #fff; --low: #f2f3f5; --line: #0000001a; --hover: #0000000f; --accent: #5865f2; --lit: #4752c4; color-scheme: light }
+:root[data-look=voidsync] { --hue: 292; --accent: oklch(.72 .16 var(--hue)); --lit: oklch(.85 .1 var(--hue)); --on: var(--accent); --ink: #efe9fb; --dim: #a99cc9; --card: #120b22; --low: #0c0716; --line: #ffffff17; --hover: #ffffff12; --round: 12px }
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+html, body { height: 100% }
+body { display: grid; place-items: center; overflow: hidden; background: #000000b3; color: var(--ink); font: 15px/1.4 var(--font); user-select: none; scrollbar-width: thin; animation: dim .18s ease-out }
+main { width: min(720px, 100vw - 32px); height: min(640px, 100vh - 32px); display: flex; flex-direction: column; border-radius: calc(var(--round) * 1.5); background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 24px 60px #000a; overflow: hidden; animation: come .22s cubic-bezier(.2, .9, .3, 1) }
+[data-look=voidsync] main { background: radial-gradient(120% 90% at 0 0, oklch(.27 .09 var(--hue)), transparent 60%), var(--card) }
+[data-card], [data-card] body { background: var(--card) } [data-card] main { width: 100vw; height: 100vh; border-radius: 0; box-shadow: inset 0 0 0 1px var(--line) }
+@keyframes dim { from { opacity: 0 } } @keyframes come { from { transform: scale(.94) } }
+header { display: flex; align-items: center; padding: 18px 16px 12px 20px }
+h1 { flex: 1; font-size: 20px; font-weight: 700 }
+button, select { font: inherit; color: inherit }
+button { border: 0; background: none; cursor: pointer }
+:focus-visible { outline: 2px solid var(--lit); outline-offset: 2px }
+#x { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--round); color: var(--dim) }
+#x:hover { background: var(--hover); color: var(--ink) }
+[role=tablist] { display: flex; gap: 4px; margin: 0 20px 14px; padding: 4px; border-radius: var(--round); background: var(--low) }
+[role=tab] { flex: 1; min-height: 34px; border-radius: calc(var(--round) - 3px); font-weight: 500; color: var(--dim) }
+[role=tab]:hover { color: var(--ink) }
+[role=tab][aria-selected=true] { background: color-mix(in srgb, var(--ink) 14%, transparent); color: var(--ink) }
+[data-look=voidsync] [role=tab][aria-selected=true] { background: var(--accent); color: #160b2c; font-weight: 650 }
+#list { flex: 1; min-height: 0; overflow-y: auto; list-style: none; padding: 2px 20px 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; align-content: start }
+#list button { width: 100%; padding: 0; text-align: left; border-radius: var(--round) }
+.shot { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--round); overflow: hidden; background: #000; box-shadow: 0 0 0 1px var(--line); transition: box-shadow .12s }
+.shot :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
+.shot::after { content: attr(data-why); position: absolute; inset: auto 0 8px; text-align: center; font-size: 13px; color: #fff }
+#list button:hover .shot { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent) }
+#list button[aria-pressed=true] .shot { box-shadow: 0 0 0 3px var(--accent) }
+#list button:focus-visible { outline: 0 } #list button:focus-visible .shot { box-shadow: 0 0 0 3px var(--lit) }
+#list span { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 8px; font-size: 14px; min-width: 0 }
+#list span b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#list span img { width: 16px; height: 16px; flex: none }
+#none { flex: 1; padding: 70px 40px; text-align: center; color: var(--dim) }
+footer { padding: 14px 20px 18px; background: var(--low); display: flex; align-items: end; gap: 18px }
+#sounds { flex: 1; min-width: 0; display: grid; gap: 10px }
+.switch { display: flex; align-items: center; gap: 12px; padding: 0; text-align: left; line-height: 1.3; border-radius: 6px; width: fit-content }
+.switch small { display: block; font-size: 12.5px; color: var(--dim) }
+.switch i { flex: none; width: 40px; height: 24px; border-radius: 14px; background: color-mix(in srgb, var(--dim) 55%, transparent); position: relative; transition: background .15s }
+.switch i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: translate .15s }
+.switch[aria-checked=true] i { background: var(--on) } .switch[aria-checked=true] i::after { translate: 16px }
+select { width: min(330px, 100%); margin-left: 52px; min-height: 36px; padding: 0 10px; border-radius: var(--round); border: 1px solid var(--line); background: var(--card) }
+.go { display: flex; gap: 8px }
+.go button { min-height: 38px; min-width: 88px; padding: 0 16px; border-radius: var(--round); font-weight: 500; background: var(--hover) }
+.go button:hover { background: color-mix(in srgb, var(--ink) 16%, transparent) }
+.go .main { background: var(--accent); color: #fff } .go .main:hover { background: color-mix(in srgb, var(--accent) 86%, #000) }
+[data-look=voidsync] .go .main { color: #160b2c; font-weight: 650 }
+.go .main:disabled { opacity: .5; cursor: not-allowed }
+@media (max-width: 560px) { footer { flex-direction: column; align-items: stretch } .go { justify-content: end } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important } }

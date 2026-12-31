@@ -22,6 +22,7 @@ import { FRAME } from './frame.js'
 import { around, changed, play, screens, vast, within } from './genesis.js'
 import { BAR, landing, layout, LIST, SHARE, SIDE, SPLIT } from './layout.js'
 import { exposed, needsX11, replace, startAfter } from './linux.js'
+import { sharing } from './share.js'
 
 const here = join(import.meta.dirname, '..'), shared = join(here, 'built', 'desktop'), KEY = 'Ctrl+Alt+P'
 app.setName('VoidSync Rift')
@@ -75,7 +76,7 @@ function start() {
   ] }]))
   const s = session.defaultSession
   openSites(s, () => config().home, win.isOurs)
-  permissions(s, url => win.isHome(url), 'loopback')
+  permissions(s, url => win.isHome(url), 'loopback', 'voidsync')
   helper = companion({
     dir: join(shared, 'built'), session: s, fetch: fetchWith(s, dress), find: id => win.homes().find(x => x.webContents.id === id)?.webContents,
     pages: { list: () => win.homes().filter(x => win.isHome(x.webContents.getURL())).map(x => ({ id: x.webContents.id, url: x.webContents.getURL(), main: x === win.mainWindow() })), send: (id, m) => win.homes().find(x => x.webContents.id === id)?.webContents.send('companion', m), front: () => void show(), go: to => void go(to) },
@@ -189,13 +190,18 @@ function note() {
 
 /* ---------- What pages may do ---------- */
 
-const wants = new Map()
-async function sources() {
-  const all = await desktopCapturer.getSources({ types: ['window', 'screen'], thumbnailSize: { width: 400, height: 225 }, fetchWindowIcons: true })
-  return all.filter(x => x.id.startsWith('screen:') || (x.name && !x.thumbnail.isEmpty())).map(x => ({ id: x.id, name: x.name, kind: x.id.split(':')[0], picture: x.thumbnail.toDataURL(), icon: x.appIcon && !x.appIcon.isEmpty() ? x.appIcon.resize({ width: 32 }).toDataURL() : '' }))
+const wants = new Map(), sources = async () => (await desktopCapturer.getSources({ types: ['window', 'screen'], thumbnailSize: { width: 400, height: 225 }, fetchWindowIcons: true }))
+  .filter(x => x.id.startsWith('screen:') || (x.name && !x.thumbnail.isEmpty())).map(x => ({ id: x.id, name: x.name, kind: x.id.split(':')[0], picture: x.thumbnail.toDataURL(), icon: x.appIcon && !x.appIcon.isEmpty() ? x.appIcon.resize({ width: 32 }).toDataURL() : '' }))
+/** The one who asks what to stream, as Discord or as VoidSync. Only Windows can give the PC's sound. */
+const asks = {}
+const asking = (look, sound) => (asks[look] ??= sharing({ here, trace, warn: body => toast({ title: 'Streaming', body }), sound: process.platform === 'win32' ? sound : '', kept: () => config().streams?.[look], keep: x => change({ streams: { ...config().streams, [look]: x } }) }))
+function askWhat(look, sound, heard) {
+  if (look === 'voidsync' && big) return asking(look, sound).answer({ window: big.window, area: big.main, card: true, look, heard, hue: config().notes.hue })
+  const area = () => { const { width, height } = w.getContentBounds(), y = w.isFullScreen() ? 0 : barOf().bar; return { x: 0, y, width, height: Math.max(1, height - y) } }
+  return asking(look, sound).answer({ window: w, area, look, heard, hue: config().notes.hue, tone: icon?.list, light: !!top?.light })
 }
 /** `ours` says which pages of a session may use the microphone and so on. Everything else, such as players in them, may only fill the screen. */
-function permissions(s, ours, sound) {
+function permissions(s, ours, sound, look) {
   const OURS = new Set(['notifications', 'media', 'display-capture', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen', 'pointerLock', 'background-sync', 'speaker-selection', 'persistent-storage', 'window-management']), ANY = new Set(['fullscreen', 'clipboard-sanitized-write', 'mediaKeySystem', 'pointerLock', 'storage-access', 'top-level-storage-access'])
   const may = (what, url) => ANY.has(what) || (OURS.has(what) && ours(url ?? ''))
   s.setPermissionRequestHandler((_c, what, answer, d) => answer(may(what, d.requestingUrl)))
@@ -205,9 +211,11 @@ function permissions(s, ours, sound) {
     const c = [voidsync, discord].find(v => alive(v) && v.webContents.mainFrame === req.frame.top)?.webContents
     // The radio only wants the sound. Of a picture nobody sees, any screen will do.
     if (c && wants.get(c.id) === 'sound') { const [video] = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }); return answer({ video, audio: sound }) }
+    if (w && (c || look === 'discord')) { const it = await askWhat(look, sound, req.audioRequested); (c && !c.isDestroyed() ? c : null)?.focus(); return answer(it) }
+    // A block in a window of its own has no room for it.
     const it = await win.pickScreen(null, sources, req.audioRequested && process.platform === 'win32')
     answer(it ? { video: { id: it.id, name: it.name }, ...(it.sound && { audio: sound }) } : null)
-  })().catch(() => { try { answer(null) } catch { /* it was answered */ } }))
+  })().catch(e => { trace('share', e?.message); try { answer(null) } catch { /* it was answered */ } }))
 }
 
 /* ---------- The window ---------- */
@@ -450,7 +458,7 @@ function badge(n, picture) {
 function makeDiscord() {
   const s = session.fromPartition('persist:discord'), isDiscord = url => originOf(url) === DISCORD
   // Everything the PC plays except this program, so people in a call don't hear themselves.
-  permissions(s, isDiscord, 'loopbackWithoutChrome')
+  permissions(s, isDiscord, 'loopbackWithoutChrome', 'discord')
   discord = new WebContentsView({ webPreferences: { ...safe, session: s, spellcheck: true } })
   // Until the page has drawn something. It would be white.
   discord.setBackgroundColor('#1e1f22')

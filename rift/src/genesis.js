@@ -127,7 +127,7 @@ export function vast({ all, here, icon, leave }) {
   v.on('focus', () => { if (!v.isDestroyed()) v.setAlwaysOnTop(true, 'pop-up-menu') }); v.on('blur', () => { if (!v.isDestroyed()) v.setAlwaysOnTop(false) })
   v.on('close', e => { e.preventDefault(); leave() })
   return {
-    window: v, bounds: a,
+    window: v, bounds: a, main: () => { const [m] = inside().at; return { x: Math.round(m.x), y: Math.round(m.y), width: Math.round(m.width), height: Math.round(m.height) } },
     async hold(page) {
       fit(); v.contentView.addChildView(page); v.contentView.addChildView(back); v.showInactive(); fit(); place(page); page.setVisible(true)
       // A page that loads again forgets them.
