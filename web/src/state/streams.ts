@@ -134,7 +134,9 @@ export function stopStream() {
 export async function switchSource(what: What = 'screen') {
   const m = useStreams.getState().mine
   if (!m) return
-  const stream = await choose(m, what)
+  // The corner goes first. While it has the same webcam open, the browser would only give its small size.
+  if (what === 'cam' && m.face) await setCam(false)
+  const stream = await choose(m, what).catch(e => { if (m.face) void setCam(true); throw e })
   if (!stream) return
   const now = useStreams.getState().mine
   if (now?.peer !== m.peer) return drop(stream)
@@ -142,8 +144,6 @@ export async function switchSource(what: What = 'screen') {
   await studio?.cast.show(stream.getVideoTracks()[0])
   drop(now.stream)
   change({ stream, what, heard: stream.getAudioTracks().length > 0 })
-  // It's the picture itself now.
-  if (what === 'cam') await setCam(false)
   announce(); setTimeout(shoot, 800)
 }
 export async function setQuality(p: Partial<Pick<Quality, 'height' | 'fps' | 'sharp'>>) {
