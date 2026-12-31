@@ -14,7 +14,6 @@ run(async ({ mk, shot }) => {
   await a.click('.block-watchlist article .cover'); await a.waitForSelector('.menu >> text=Take off the list'); ok('its menu is about your own list', await a.locator('.menu >> text=/everyone|my own/i').count() === 0)
 
   const c = await mk('lena'), d = await mk('jonas'); await pal(c, d)
-  await api(c, 'PUT', '/watchlist/101', show('Quiet Star', 'watching', 3)); await api(d, 'PUT', '/watchlist/101', show('Quiet Star', 'watching', 7)); await board(c, [{ type: 'watchlist' }]); await c.waitForSelector('.watch-bar .avatar')
-  const off = await c.evaluate(() => { const mid = e => { const r = e.getBoundingClientRect(); return r.y + r.height / 2 }, bar = document.querySelector('.watch-bar'); return mid(bar.querySelector('.avatar')) - mid(bar) })
-  ok('a friend’s picture lies in the middle of the bar', Math.abs(off) < 0.6, off)
+  await api(c, 'PUT', '/watchlist/101', show('Quiet Star', 'watching', 3)); await api(d, 'PUT', '/watchlist/101', show('Quiet Star', 'watching', 7)); await board(c, [{ type: 'watchlist' }]); await c.waitForSelector('.watch-friends button')
+  ok('a friend is a dot that names them', await c.locator('.watch-friends button').getAttribute('aria-label') === 'jonas: episode 7' && await c.locator('.watch-friends button i').count() === 1)
 })

@@ -1,5 +1,10 @@
 # Patch notes
 
+## Next
+
+### Bugfixes
+- On the Anime Watchlist each friend is now a dot above the bar, so friends on the same episode no longer hide each other
+
 ## 1.96.0 (December 31, 2026)
 <!-- tags: /watch on Discord, Live watchroom card, Titles for everyone -->
 
