@@ -6,6 +6,10 @@
 .watch-page > :last-child { flex: 1; min-height: 0; height: auto }
 .watchlist { height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 8px }
 .watchlist > .segmented { flex: none }
+.watch-find { flex: none; position: relative }
+.watch-find svg { position: absolute; left: 10px; top: 0; bottom: 0; margin: auto; color: var(--dim); pointer-events: none }
+.watchlist .watch-find input { width: 100%; min-height: 0; height: 30px; padding: 0 10px 0 31px; font-size: 13px; background: transparent; border-color: transparent }
+.watchlist .watch-find input:is(:hover, :focus) { background: var(--raised) }
 :is(.watchlist, .watch-page) > .segmented small { margin-left: 6px; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums }
 :is(.watchlist, .watch-page) > .segmented [aria-checked=true] small { color: inherit; opacity: .8 }
 .watchlist > .scroll { flex: 1; min-height: 0; height: auto; overflow-x: hidden }

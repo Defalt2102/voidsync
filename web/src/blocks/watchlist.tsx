@@ -4,7 +4,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Bookmark, Check, CheckCheck, Clapperboard, ExternalLink, Images, Plus, Trash2, Undo2 } from 'lucide-react'
+import { Bookmark, Check, CheckCheck, Clapperboard, ExternalLink, Images, Plus, Search, Trash2, Undo2 } from 'lucide-react'
 import type { Friend, Watched, WatchState } from '../../../shared/types.ts'
 import { Avatar, IconButton, Segmented, spring, Toggle } from '../components/ui.tsx'
 import { behind, goesOn, sections } from '../lib/airing.ts'
@@ -34,7 +34,11 @@ export function View({ block, config, setConfig }: BlockProps) {
   const list = all.filter(i => i.state === tab)
   const ids = tab === 'finished' || tab === 'season' ? '' : [...list].sort((a, b) => b.at - a.at).slice(0, 200).map(i => i.id).sort((a, b) => a - b).join()
   useEffect(() => watchShows(ids ? ids.split(',').map(Number) : []), [ids])
-  const parts = useMemo(() => sections(tab === 'season' ? 'watching' : tab, list, shows), [tab, items, shows])
+  // Looks through the open page only, and starts empty on the next one.
+  const [q, setQ] = useState(''), word = q.trim().toLowerCase()
+  useEffect(() => setQ(''), [tab])
+  const found = word ? list.filter(i => [i.title, ...(shows[i.id]?.names ?? [])].some(n => n.toLowerCase().includes(word))) : list
+  const parts = useMemo(() => sections(tab === 'season' ? 'watching' : tab, found, shows), [tab, items, shows, word])
   if (!loaded) return null
   const count = (n: number) => <small>{n || ''}</small>
   const tabs = <Segmented<Tab> label={`List ${config.tab ?? ''}`} value={tab} onChange={tab => { setAdding(false); setConfig({ tab }) }} options={[...TABS.map(([s, l]) => [s, <>{l}{count(all.filter(i => i.state === s).length)}</>] as [Tab, React.ReactNode]), ['season', 'Season']]} />
@@ -45,11 +49,13 @@ export function View({ block, config, setConfig }: BlockProps) {
   return (
     <div className="watchlist">
       {tabs}
+      {list.length > 0 && <span className="watch-find"><Search size={14} /><input value={q} placeholder="Search" aria-label={`Search ${tab}`} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Escape' && q) { e.stopPropagation(); setQ('') } }} /></span>}
       <div className="scroll">
         {error && tab !== 'finished' && list.length > 0 && <p className="error" role="status">{error}</p>}
         {parts.map(({ name, list }) => <section key={name}>{name && <h3>{name}</h3>}
           <AnimatePresence initial={false} mode="popLayout">{list.map(i => <Row key={i.id} i={i} art={wired ? show => void showGoesOn(block.id, show) : undefined} with={friends.filter(f => f.show === i.id).flatMap(f => { const u = people.find(p => p.id === f.user); return u ? [{ u, episode: f.episode, state: f.state }] : [] })} />)}</AnimatePresence></section>)}
         {!list.length && <p className="dim none">{{ watching: 'You’re not watching anything right now.', planned: 'Nothing planned. Add shows for later.', finished: 'What you finish shows up here.' }[tab as Exclude<Tab, 'season'>]}</p>}
+        {list.length > 0 && !found.length && <p className="dim none">Nothing here goes by that name.</p>}
       </div>
       <button type="button" className="btn ghost more" onClick={() => setAdding(true)}><Plus size={16} />Add a show</button>
     </div>
