@@ -32,5 +32,13 @@ test('VoidSync’s page only stays while it’s of use', { timeout: 150_000, ski
     // And back, as if it had never been away.
     const began = Date.now(); await button.click('button'); page = await app.page(HOME)
     await until('VoidSync', () => seen(page)); await page.see('.block-danbooru [draggable=true]'); console.log('BACK', Date.now() - began, 'ms')
+
+    // The card of “/watch” in Discord leads to a watchroom. That opens here, not in the browser.
+    await button.click('button'); await until('Discord', async () => !await there(), 30_000)
+    const room = await post('/rooms', { name: 'Movies' }, r.headers.getSetCookie().map(c => c.split(';')[0]).join('; ')).then(r => r.json())
+    await discord.run(to => { window.open(to, '_blank', 'noopener') }, `${HOME}/?go=room:${room.code}`)
+    page = await app.page(HOME); await until('VoidSync', () => seen(page)); await page.see('.board, .canvas, .empty, .block')
+    // The server in this folder may be older than such links.
+    if (process.env.SERVER) { await page.see('.block-room .link-bar'); assert.equal(await page.run(() => document.querySelector('.block-room .name').value), 'Movies') }
   } catch (e) { console.error(app.said().slice(-3000)); throw e } finally { await end() }
 })

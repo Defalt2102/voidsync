@@ -55,7 +55,7 @@ export async function setUp({ more = [], /** The sound devices and webcams that 
   const dir = mkdtempSync(join(tmpdir(), 'rift-')), prof = join(dir, 'prof')
   const site = createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(readFileSync(join(here, 'test', 'discord.html'))) })
   await new Promise(r => site.listen(0, r))
-  const server = spawn(process.execPath, ['server/index.ts'], { cwd: join(here, '..'), env: { ...process.env, PORT: String(PORT), DATA_DIR: join(dir, 'server'), DEMO: '1' }, stdio: 'ignore' })
+  const server = spawn(process.execPath, ['server/index.ts'], { /* `SERVER`: another folder with VoidSync. */ cwd: process.env.SERVER ?? join(here, '..'), env: { ...process.env, PORT: String(PORT), DATA_DIR: join(dir, 'server'), DEMO: '1' }, stdio: 'ignore' })
   await until('the server', () => fetch(HOME))
   mkdirSync(prof); writeFileSync(join(prof, 'voidsync.json'), JSON.stringify({ home: HOME, ...config }))
   const exe = process.env.RIFT_EXE, args = [...(exe ? [] : [here]), `--user-data-dir=${prof}`, `--discord=http://localhost:${site.address().port}`, ...more, ...(real ? [] : ['--use-fake-device-for-media-stream']), /* No graphics card on build machines. */ '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', ...(process.env.SCALE ? [`--force-device-scale-factor=${process.env.SCALE}`] : []), ...(windows || exe ? [] : ['--no-sandbox'])]

@@ -20,7 +20,7 @@ import { dropOn, fromDiscord, toFile } from './carry.js'
 import { BAR_CSS, BUTTONS, CSS, findEnd, findIcon, findMark, findSide, ICON, MARK_CSS, shape, SIDE_CSS } from './discord.js'
 import { FRAME } from './frame.js'
 import { around, changed, play, screens, vast, within } from './genesis.js'
-import { BAR, landing, layout, LIST, SHARE, SIDE, SPLIT } from './layout.js'
+import { BAR, landing, layout, LIST, pill, SHARE, SIDE, SPLIT } from './layout.js'
 import { exposed, needsX11, replace, startAfter } from './linux.js'
 import { sharing } from './share.js'
 
@@ -195,11 +195,19 @@ const wants = new Map(), sources = async () => (await desktopCapturer.getSources
   .filter(x => x.id.startsWith('screen:') || (x.name && !x.thumbnail.isEmpty())).map(x => ({ id: x.id, name: x.name, kind: x.id.split(':')[0], picture: x.thumbnail.toDataURL(), icon: x.appIcon && !x.appIcon.isEmpty() ? x.appIcon.resize({ width: 32 }).toDataURL() : '' }))
 /** The one who asks what to stream, as Discord or as VoidSync. Only Windows can give the PC's sound. */
 const asks = {}
-const asking = (look, sound) => (asks[look] ??= sharing({ here, trace, own: () => win.homes().map(x => x.webContents).filter(c => !c.isDestroyed() && win.isHome(c.getURL())), warn: body => toast({ title: 'Streaming', body }), sound: process.platform === 'win32' ? sound : '', kept: () => config().streams?.[look], keep: x => change({ streams: { ...config().streams, [look]: x } }) }))
+const asking = (look, sound) => (asks[look] ??= sharing({ here, trace, own: () => win.homes().map(x => x.webContents).filter(c => !c.isDestroyed() && win.isHome(c.getURL())), warn: body => toast({ title: 'Streaming', body }), sound: process.platform === 'win32' ? sound : '', ...(look === 'discord' && { tell: liveBar }), kept: () => config().streams?.[look], keep: x => change({ streams: { ...config().streams, [look]: x } }) }))
 function askWhat(look, sound, heard) {
   if (look === 'voidsync' && big) return asking(look, sound).answer({ window: big.window, area: big.main, card: true, look, heard, hue: config().notes.hue })
   const area = () => { const { width, height } = w.getContentBounds(), y = w.isFullScreen() ? 0 : barOf().bar; return { x: 0, y, width, height: Math.max(1, height - y) } }
   return asking(look, sound).answer({ window: w, area, look, heard, hue: config().notes.hue, tone: icon?.list, light: !!top?.light })
+}
+/** The sound of a stream on Discord, in the bar on top. It's only there while one goes out. */
+let live = null
+function liveBar(parts) {
+  if (!w) return
+  if (parts && !alive(live)) { live = own('live'); w.contentView.addChildView(live); live.webContents.on('did-finish-load', arrange) }
+  if (!parts && live) { const v = live; live = null; w.contentView.removeChildView(v); v.webContents.close() }
+  arrange()
 }
 /** `ours` says which pages of a session may use the microphone and so on. Everything else, such as players in them, may only fill the screen. */
 function permissions(s, ours, sound, look) {
@@ -244,7 +252,7 @@ function openWindow() {
   edge.webContents.on('did-finish-load', stir)
   for (const what of ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) w.on(what, () => { unchoose(); arrange() })
   w.on('close', e => { if (leaving) return; e.preventDefault(); w.hide(); hint() })
-  w.on('closed', () => { big?.gone(); w = big = null; for (const v of [discord, voidsync, button, edge, drop, rift, bar, choice]) if (alive(v)) v.webContents.close() })
+  w.on('closed', () => { big?.gone(); w = big = null; for (const v of [discord, voidsync, button, edge, drop, rift, bar, choice, live]) if (alive(v)) v.webContents.close() })
   arrange()
   if (config().windows.rift?.max ?? true) w.maximize()
   w.show(); arrange()
@@ -285,6 +293,11 @@ function arrange() {
   const own = turned && shrunk && !!top
   if (!full) bar.setBounds(own ? { x: p.voidsync.x, y: 0, width: p.voidsync.width, height: b.bar } : top ? { x: width - BUTTONS, y: 0, width: BUTTONS, height: b.bar } : { x: 0, y: 0, width, height: b.bar })
   bar.webContents.send('bar', { own: !!b.above, void: own, light: !own && !!top?.light, max: w.isMaximized() })
+  const parts = asks.discord?.parts()
+  if (alive(live) && parts) {
+    const at = pill(width, { n: Object.keys(parts).length, height: b.bar, buttons: BUTTONS, icons: top ? undefined : 8, column: own && p.voidsync })
+    live.setVisible(!full); live.setBounds(at.bounds); live.webContents.send('live', { parts, small: at.small, light: !own && !!top?.light })
+  }
   const size = strip || !icon ? 40 : icon.size, room = size + 10
   button.setBounds(strip ? { x: 0, y: b.bar, width: LIST, height: Math.max(height - b.bar, 1) } : { x: 0, y: Math.round(p.discord.y + (icon?.y ?? 4) - 5), width: list(), height: Math.round(room) })
 }
@@ -463,7 +476,8 @@ function makeDiscord() {
   discord = new WebContentsView({ webPreferences: { ...safe, session: s, spellcheck: true } })
   // Until the page has drawn something. It would be white.
   discord.setBackgroundColor('#1e1f22')
-  const c = discord.webContents, out = url => { if (/^https?:/.test(url)) void shell.openExternal(url) }
+  // A link into a watchroom, from a card of “/watch”, leads to VoidSync right here. All others open in the browser.
+  const c = discord.webContents, out = url => { const to = win.isHome(url) && /^room:[\w-]{4,20}$/.exec(new URL(url).searchParams.get('go') ?? ''); if (to) void go(to[0]); else if (/^https?:/.test(url)) void shell.openExternal(url) }
   c.setWindowOpenHandler(({ url }) => {
     // A call in a window of its own is a page Discord fills itself.
     if (url === '' || url === 'about:blank' || (isDiscord(url) && /^\/popout/.test(new URL(url).pathname))) return { action: 'allow', overrideBrowserWindowOptions: { icon: win.art('icon.png'), autoHideMenuBar: true, webPreferences: { ...safe, session: s } } }
@@ -673,6 +687,7 @@ function messages() {
   ipcMain.on('rift', from(() => rift, (what, took) => { trace(what); answer?.(what, took) }))
   ipcMain.on('bar', from(() => bar, what => { if (what === 'min') w.minimize(); else if (what === 'max') { if (w.isMaximized()) w.unmaximize(); else w.maximize() } else if (what === 'close') w.close() }))
   ipcMain.on('drop', from(() => drop, what => void hand(what)))
+  ipcMain.on('live', from(() => live, (of, v, off, done) => asks.discord?.level(of, v, off, done)))
   ipcMain.on('edge', from(() => edge, done => {
     const { x, y, width, height } = w.getContentBounds(), at = screen.getCursorScreenPoint()
     if (turned) share = done === 'reset' ? SHARE : Math.min(.75, Math.max(.2, (x + width - at.x) / width))

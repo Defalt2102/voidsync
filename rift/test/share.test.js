@@ -47,9 +47,20 @@ test('Choosing what to stream', { timeout: 240_000 }, async () => {
     if (await p.run(() => !document.getElementById('pc').hidden && document.getElementById('pc').ariaChecked === 'true')) await p.click('#pc')
     await pause(300); shot('51-share-device'); await go(p); await until('an answer', () => discord.run(() => window.shared))
     let got = await came(discord); assert.ok(got.wide > 300 && got.sounds === 1 && (got.loud || silent), JSON.stringify(got)); assert.deepEqual([kept().discord.with, kept().discord.device], [true, device])
+    // The small bar: mutes it, and makes it quieter.
+    const live = async () => (await app.targets()).some(t => t.url.includes('live.html')), small = await app.page('live.html')
+    await until('the sound in the bar', () => small.run(() => !document.querySelector('[data-of=device]').hidden)); assert.equal(await small.run(() => document.querySelector('[data-of=sound]').hidden), true, 'only what was chosen')
+    await pause(400); shot('56-live-bar'); await small.click('[data-of=device] button'); await pause(400); shot('56-live-muted')
+    assert.equal((await came(discord)).loud, false, 'muted'); assert.equal(await small.run(() => document.querySelector('[data-of=device] button').ariaPressed), 'true')
+    await small.click('[data-of=device] button'); await pause(300); got = await came(discord); assert.ok(got.loud || silent, 'heard again')
+    await small.run(() => { const r = document.querySelector('[data-of=device] input'); r.value = 40; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')) }); await until('it to be remembered', () => kept().discord.loud?.device === 40)
+    // It stays with VoidSync open, also as a column on the right, where it's on that one's own bar.
+    const rest = () => until('at rest', () => button.run(() => document.querySelector('button').ariaPressed === 'true')), wide = await small.run(() => innerWidth)
+    await button.run(() => { program.toggle(false) }); await until('VoidSync', () => seen(voidsync)); await rest(); await pause(1200); shot('56-live-voidsync'); assert.equal(await small.run(() => innerWidth), wide)
+    await button.run(() => { program.toggle(true) }); await pause(2500); shot('56-live-column'); await button.run(() => { program.toggle(true) }); await until('Discord', async () => !await seen(voidsync)); await button.run(() => { program.toggle(false) }); await until('VoidSync', () => seen(voidsync)); await rest(); await button.run(() => { program.toggle(false) }); await until('Discord', async () => !await seen(voidsync))
     const plays = async () => (await app.targets()).filter(t => t.url.includes('play.html')).length
     assert.equal(await plays(), 1); await stop(discord)
-    await until('the hidden page to go', async () => await plays() === 0)
+    await until('the hidden page to go', async () => await plays() === 0); assert.equal(await live(), false, 'the bar goes too')
 
     // With the PC's sound as well, which only Windows has. Build machines may have none to give, but the device has to be heard all the same.
     if (windows) {
@@ -89,13 +100,13 @@ test('With VoidSync over all screens, it asks on the main one', { timeout: 150_0
 })
 
 /** With a virtual cable as the only sound device, which is what people use for a second one: what's played there comes in again. `REAL=1`, see the job `sound` in the workflow. */
-test('The PC’s sound and a real second device are heard', { timeout: 180_000, skip: !process.env.REAL }, async () => {
+test('The PC’s sound and a real second device are heard', { timeout: 260_000, skip: !process.env.REAL }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'tone-')), file = join(dir, 'tone.wav'), rate = 48_000, b = Buffer.alloc(44 + rate * 4)
   b.write('RIFF', 0); b.writeUInt32LE(36 + rate * 4, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22); b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(rate * 4, 40)
   for (let i = 0; i < rate; i++) { const v = Math.round(9000 * Math.sin(2 * Math.PI * 880 * i / rate)); b.writeInt16LE(v, 44 + i * 4); b.writeInt16LE(v, 46 + i * 4) }
   writeFileSync(file, b)
   // A game, so to speak: 880 Hz from another program. The page plays 440 Hz, like a friend's voice in the call.
-  const game = !windows ? spawn('sh', ['-c', `while paplay '${file}'; do :; done`], { stdio: 'ignore' }) : spawn('powershell', ['-NoProfile', '-Command', `(New-Object Media.SoundPlayer '${file}').PlayLooping(); Start-Sleep 170`], { stdio: 'ignore' }), { app, discord, voidsync, button, end } = await setUp({ real: true })
+  const game = !windows ? spawn('sh', ['-c', `while paplay '${file}'; do :; done`], { stdio: 'ignore' }) : spawn('powershell', ['-NoProfile', '-Command', `(New-Object Media.SoundPlayer '${file}').PlayLooping(); Start-Sleep 250`], { stdio: 'ignore' }), { app, discord, voidsync, button, end } = await setUp({ real: true })
   const heard = () => discord.run(async () => {
     const s = window.shared; if (typeof s === 'string') return s
     if (!s.getAudioTracks().length) return { game: 0, call: 0, music: 0, tracks: 0 }
@@ -123,14 +134,17 @@ test('The PC’s sound and a real second device are heard', { timeout: 180_000, 
     console.log('DEVICES', await discord.run(async () => (await navigator.mediaDevices.enumerateDevices()).map(d => `${d.kind} ${d.label}`).join(' | ')))
     await discord.run(() => { const x = new AudioContext(), o = x.createOscillator(), g = x.createGain(); g.gain.value = .25; o.frequency.value = 440; o.connect(g).connect(x.destination); o.start() })
     const got = { none: await share(false, false), device: await share(false, true), again: await share(false, true), ...(windows && { pc: await share(true, false), both: await share(true, true) }), last: await share(false, true) }
+    // In the small bar, while it runs.
+    const turn = (of, what) => async () => { const bar = await app.page('live.html'); await until('its place in the bar', () => bar.run(of => !document.querySelector(`[data-of=${of}]`).hidden, of)); await bar.run((of, v) => { const e = document.querySelector(`[data-of=${of}]`), r = e.querySelector('input'); if (v === 'mute') return e.querySelector('button').click(); r.value = v; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')) }, of, what) }
+    got.quiet = await share(false, true, turn('device', 50)); got.muted = await share(false, true, turn('device', 'mute')); if (windows) got.hushed = await share(true, false, turn('sound', 'mute'))
     if (windows) {
       // VoidSync's radio, so to speak: 660 Hz.
       const music = on => voidsync.run(on => { if (!on) return void window.tone.close(); const x = window.tone = new AudioContext(), o = x.createOscillator(), g = x.createGain(); g.gain.value = .25; o.frequency.value = 660; o.connect(g).connect(x.destination); o.start() }, on)
       await button.click('button'); await until('VoidSync', () => seen(voidsync)); await music(true); await pause(1500); await button.click('button'); await until('Discord', async () => !await seen(voidsync)).catch(() => {}); got.music = await share(true, false); await music(false)
       await pause(3000); got.later = await share(true, false, () => music(true))
     }
-    assert.equal(got.none.tracks, 0, 'both off sends nothing'); assert.ok(got.device.game > .02, 'the second device is heard'); if (!windows) return
-    assert.ok(got.pc.game > .02, 'the PC’s sound is heard'); assert.ok(got.pc.call < got.pc.game / 20, 'and the call isn’t in it'); assert.ok(got.both.game > .02, 'both together'); assert.ok(got.pc.music < .002, 'VoidSync is quiet')
+    assert.equal(got.none.tracks, 0, 'both off sends nothing'); assert.ok(got.device.game > .02, 'the second device is heard'); assert.ok(got.quiet.call > .01 && got.quiet.call < got.last.call / 2, 'quieter'); assert.ok(got.muted.game < .001, 'muted'); if (!windows) return
+    assert.ok(got.pc.game > .02, 'the PC’s sound is heard'); assert.ok(got.pc.call < got.pc.game / 20, 'and the call isn’t in it'); assert.ok(got.both.game > .02, 'both together'); assert.ok(got.pc.music < .002, 'VoidSync is quiet'); assert.ok(got.hushed.game < .001, 'the PC’s sound muted')
     assert.ok(got.music.music > .02 && got.music.game > .02, 'what VoidSync plays is in the PC’s sound'); assert.ok(got.music.call < got.music.game / 20, 'still without the call'); assert.ok(got.later.music > .02 && got.later.call < got.later.game / 20, 'also when it starts after the stream')
   } catch (e) { shot('57-share-failed'); throw e } finally { game.kill(); await end() }
 })

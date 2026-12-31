@@ -36,3 +36,8 @@ export function layout(width, height, { split = SPLIT, strip = false, list = LIS
     drop: { x: left, y: end, width: wide, height: Math.max(height - end, 1) },
   }
 }
+/** The small bar with the sound of a stream, in the bar on top: beside the window's buttons and what Discord has there (`icons`), or on VoidSync's own part of it (`column`). `n` is how many sounds it holds. Without room for the sliders it's `small`. */
+export function pill(width, { n, height, buttons, icons = 110, column }) {
+  const full = 50 + n * 108, small = 50 + n * 28, room = column ? column.width - buttons - 16 : width / 2 - 100 - buttons - icons, wide = room >= full ? full : small
+  return { small: wide === small, bounds: { x: Math.round(column ? column.x + 8 : Math.max(0, width - buttons - icons - wide)), y: 0, width: wide, height } }
+}

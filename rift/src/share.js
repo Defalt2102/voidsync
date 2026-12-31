@@ -8,8 +8,8 @@ import { BrowserWindow, desktopCapturer, session, systemPreferences, WebContents
 import { join } from 'node:path'
 
 const LARGE = { width: 720, height: 640 }
-/** `here` is the program's folder, `kept` what was chosen last time, `keep` remembers it. `sound` is how the PC's sound is taken, or empty where that can't be done. `own` lists VoidSync's pages. `warn` tells people when a device didn't work. */
-export function sharing({ here, kept, keep, sound, own, warn, trace }) {
+/** `here` is the program's folder, `kept` what was chosen last time, `keep` remembers it. `sound` is how the PC's sound is taken, or empty where that can't be done. `own` lists VoidSync's pages. `warn` tells people when a device didn't work, `tell` what's heard in the stream that's running, for the small bar where it can be changed. */
+export function sharing({ here, kept, keep, sound, own, warn, trace, tell = () => {} }) {
   const safe = { sandbox: true, contextIsolation: true, nodeIntegration: false, preload: join(here, 'src', 'share.cjs') }, media = name => {
     // Sessions of their own: these pages may use microphones and webcams, the others of the program may not. And apart from each other, or the solid one makes the other solid too.
     const s = session.fromPartition(name), mine = url => String(url).startsWith('file:')
@@ -42,13 +42,27 @@ export function sharing({ here, kept, keep, sound, own, warn, trace }) {
         const s = known.find(s => s.id === what.id), text = x => (typeof x === 'string' && x.length < 300 ? x : ''), cam = more.cams ? text(what.cam) : '', device = more.devices ? text(what.device) : ''
         if (!s && !cam) return
         const it = { ...(cam ? { cam } : { id: s.id, name: s.name }), sound: more.heard && what.sound === true, device: what.with === true ? device : '' }
-        keep({ ...last, ...(more.heard && { sound: it.sound }), ...(more.devices && { with: !!it.device, ...(device && { device }) }) })
+        keep({ ...kept(), ...(more.heard && { sound: it.sound }), ...(more.devices && { with: !!it.device, ...(device && { device }) }) })
         me.end(it)
       })
       window.on('resize', fit); fit(); window.contentView.addChildView(v)
       c.once('did-finish-load', () => { if (!c.isDestroyed()) c.focus() })
       void c.loadFile(join(here, 'pages', 'share.html'))
     })
+  }
+
+  /** The stream whose sound can be changed right now: its hidden page, and how loud each part is, from 0 to 100. */
+  let out = null
+  const loud = p => (p.off ? 0 : p.v / 100)
+  function shown(it) { out = it; tell(it && it.parts) }
+  /** From the small bar. */
+  function level(of, v, off, done) {
+    const p = out?.parts[of]
+    if (!p || !(v >= 0 && v <= 100)) return
+    p.v = Math.round(v); p.off = off
+    if (!out.c.isDestroyed()) void out.c.executeJavaScript(`level('${of}', ${loud(p)})`).catch(() => {})
+    // Being muted isn't remembered: next time nobody would know why they aren't heard.
+    if (done) keep({ ...kept(), loud: { ...kept()?.loud, [of]: p.v } })
   }
 
   /** The hidden page that plays a webcam, or sound devices, for as long as someone takes it from there. */
@@ -61,14 +75,20 @@ export function sharing({ here, kept, keep, sound, own, warn, trace }) {
     c.setAudioMuted(true)
     await p.loadFile(join(here, 'pages', 'play.html'))
     // As if clicked, which the PC's sound needs.
-    const said = await Promise.race([c.executeJavaScript(`play(${JSON.stringify({ cam, device, too })})`, true), new Promise(r => setTimeout(r, 12_000, { why: 'late' }))])
+    const last = kept()?.loud ?? {}, parts = { sound: { v: last.sound ?? 100 }, device: { v: last.device ?? 100, name: device } }
+    const said = await Promise.race([c.executeJavaScript(`play(${JSON.stringify({ cam, device, too, loud: { sound: loud(parts.sound), device: loud(parts.device) } })})`, true), new Promise(r => setTimeout(r, 12_000, { why: 'late' }))])
     trace('plays', JSON.stringify(said))
+    for (const [of, on] of [['sound', said.too], ['device', said.device]]) if (!on) delete parts[of]
+    const me = { c, parts }, over = () => { if (out === me) shown(null) }
+    if (said.too || said.device) shown(me)
+    p.once('closed', over)
     // What VoidSync plays, from the moment it does. It goes on being heard here.
     const had = new Set(), hear = async () => { for (const v of own?.() ?? []) if (!had.has(v.id) && v.isCurrentlyAudible()) { had.add(v.id); whose = v.mainFrame; trace('plays too', await c.executeJavaScript('hear()', true).catch(e => e.message)); whose = null } }
     let idle = 0, busy = false
     const t = setInterval(() => {
       if (p.isDestroyed()) return clearInterval(t)
       idle = c.isBeingCaptured() ? 0 : idle + 1
+      if (idle > 1) over(); else if (!idle && !out && (said.too || said.device)) shown(me)
       if (idle > 3) { clearInterval(t); return p.destroy() }
       if (said.too && !busy) { busy = true; void hear().catch(() => {}).finally(() => { busy = false }) }
     }, 2000)
@@ -91,5 +111,5 @@ export function sharing({ here, kept, keep, sound, own, warn, trace }) {
     if (p && !it.cam && !heard) p.close()
     return { video: picture || p.frame, ...(heard && { audio: p.frame }) }
   }
-  return { answer, close: () => now?.end(null), /** For tests. */ page: () => now?.c ?? null }
+  return { answer, level, parts: () => out?.parts ?? null, close: () => now?.end(null), /** For tests. */ page: () => now?.c ?? null }
 }

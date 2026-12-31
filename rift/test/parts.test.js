@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { addresses, fromDiscord } from '../src/carry.js'
 import { COLOUR, findEnd, findIcon, findSide, shape } from '../src/discord.js'
-import { landing, layout } from '../src/layout.js'
+import { landing, layout, pill } from '../src/layout.js'
 import { exposed, needsX11, replace } from '../src/linux.js'
 import { EFFECTS } from '../pages/effects.js'
 import { ways } from '../pages/genesis.js'
@@ -97,4 +97,15 @@ test('Genesis breaks the screen with the window first, then its neighbours, then
   const [, , corner] = ways([at(0), at(2), at(2, 1)]).way; assert.deepEqual(corner, [1, 1, 2])
   // The window isn't always on the first, and one that touches no other still gets its turn.
   assert.deepEqual(ways([at(-2), at(0)], 1).way, [[-1, 0, 1], [0, 0, 0]]); assert.deepEqual(far([at(0), at(5)]), [0, 4])
+})
+
+test('The sound of a stream fits into the bar on top', () => {
+  for (const w of [640, 900, 1440, 3840]) for (const n of [1, 2]) {
+    const { bounds: b, small } = pill(w, { n, height: 36, buttons: 132 })
+    assert.ok(b.x >= 0 && b.x + b.width <= w - 132 - 110, `${w} ${n}`); if (!small) assert.ok(b.x >= w / 2 + 100, 'beside the title in the middle')
+  }
+  assert.equal(pill(1440, { n: 2, height: 36, buttons: 132 }).small, false); assert.equal(pill(900, { n: 2, height: 36, buttons: 132 }).small, true)
+  // VoidSync as a column has a bar of its own there.
+  const column = { x: 900, width: 540 }, { bounds: b } = pill(1440, { n: 2, height: 36, buttons: 132, column }); assert.ok(b.x > 900 && b.x + b.width < 1440 - 132)
+  assert.equal(pill(1000, { n: 2, height: 36, buttons: 132, column: { x: 680, width: 320 } }).small, true)
 })

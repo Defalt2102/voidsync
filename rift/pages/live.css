@@ -1,0 +1,21 @@
+/* The sound of a stream on Discord, in the bar on top. It takes after Discord's own small parts, and as wide as layout.js says. */
+:root { --ink: #dfe0e2; --back: #ffffff14; --over: #ffffff1f; --accent: #5865f2; --rest: #ffffff38; --off: #f23f43 }
+:root.light { --ink: #313338; --back: #0000000f; --over: #00000017; --rest: #0000002e; --off: #d22d39 }
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+body { height: 100vh; overflow: hidden; display: flex; align-items: center; user-select: none; color: var(--ink); font: 700 11px/1 "gg sans", "Segoe UI", system-ui, sans-serif; -webkit-app-region: no-drag }
+main { width: 100%; height: 28px; display: flex; align-items: center; gap: 4px; padding: 0 4px 0 6px; border-radius: 8px; background: var(--back); animation: come .18s ease-out }
+@keyframes come { from { opacity: 0; transform: translateY(-6px) } }
+b { flex: none; width: 34px; height: 16px; display: grid; place-content: center; border-radius: 8px; background: var(--off); color: #fff }
+span { display: flex; align-items: center; gap: 2px }
+button { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; display: grid; place-content: center; cursor: pointer }
+button:hover { background: var(--over) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round } .full { fill: currentColor }
+.cut { display: none } .off .cut { display: inline } .off button { color: var(--off) } .off .wave { display: none }
+input { appearance: none; width: 76px; height: 20px; margin: 0; background: none; cursor: pointer }
+input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--at), var(--rest) var(--at)) }
+.off input::-webkit-slider-runnable-track { background: var(--rest) }
+input::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0006 }
+.small input { display: none }
+@media (prefers-reduced-motion: reduce) { main { animation: none } }

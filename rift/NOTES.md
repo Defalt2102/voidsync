@@ -1,8 +1,10 @@
-- Sharing your screen on Discord now asks in Discord's look, inside the window. In VoidSync it looks like VoidSync
-- Streams on Discord can show a webcam, and send another sound device beside your voice, such as a mixer, a capture card or a virtual cable. Each sound has its own switch, and your choice is remembered
+- While you stream on Discord, a small bar at the top of the window has the sound of your PC and of your second device: mute either one, or change how loud it is, without stopping the stream. The wheel over it works too. How loud is remembered for next time
+- Join on a card from /watch, new in VoidSync 1.96, opens the watchroom right in Rift instead of your browser
 
 From before:
 
+- Sharing your screen on Discord now asks in Discord's look, inside the window. In VoidSync it looks like VoidSync
+- Streams on Discord can show a webcam, and send another sound device beside your voice, such as a mixer, a capture card or a virtual cable. Each sound has its own switch, and your choice is remembered
 - With VoidSync over all your screens, pictures you open large are in the middle of the main one, and so are videos, articles and windows. It also fits when your screens are scaled differently
 - A picture for Discord can be let go of anywhere in the zone for it, not only in its upper half
 - Genesis, a seventh way VoidSync can open: every screen goes dark, a black hole swallows what's on them, and the galaxy born from it becomes VoidSync, as wide as all your screens
