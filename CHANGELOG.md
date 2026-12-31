@@ -1,6 +1,7 @@
 # Patch notes
 
-## Next
+## 1.98.0 (December 31, 2026)
+<!-- tags: Board templates, Webcam preview, New update look -->
 
 ### Canvas
 - **Eight new board templates**: together they use every block, from art and streams to games, anime, drawing and planning your day

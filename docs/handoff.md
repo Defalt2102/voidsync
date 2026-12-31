@@ -1,9 +1,10 @@
 # Handoff
 
-State on December 31, 2026, after 1.97.0. Written when a long session was closed. CLAUDE.md has the rules, `docs/map/` the files; this is only what stands in neither. Delete it once it's out of date.
+State on December 31, 2026, after 1.98.0. Written when a long session was closed. CLAUDE.md has the rules, `docs/map/` the files; this is only what stands in neither. Delete it once it's out of date.
 
 ## Just finished
 
+- **1.98.0, the update popup and What's new** in a new look. The number is drawn strip by strip in `web/src/lib/ribbon.ts`. Not tried: Firefox, a real phone.
 - **1.97.0, Pinterest block.** Type a name or paste a link, tick boards, done. Checked against the real Pinterest: a `pin.it` link shared from the app, the wall, originals, saving as a file. Not tried: Firefox, a real phone, dragging a pin into another program.
   - Pinterest's widget addresses are open to every web page but undocumented. They give the latest 50 pins per board or profile, no search, and no list of someone's boards: the ones offered are those its latest pins are on.
   - Its pictures show everywhere, but a page only gets one as a file through `/api/relay` (`onlyRelayed` in `web/src/lib/relay.ts`). With `RELAY=0`, saving and copying pins doesn't work. No companion change was needed.
