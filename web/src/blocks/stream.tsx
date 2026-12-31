@@ -8,7 +8,7 @@ import type { Live } from '../../../shared/types.ts'
 import { showCard } from '../components/ProfileCard.tsx'
 import { IconButton, Segmented, Toggle } from '../components/ui.tsx'
 import { errorText } from '../lib/api.ts'
-import { useDevices } from '../lib/devices.ts'
+import { mirrored, useDevices } from '../lib/devices.ts'
 import { offer, openMenu, type Section } from '../lib/menu.ts'
 import { onStage, type Spot } from '../lib/stage.ts'
 import { deskId } from '../state/desks.ts'
@@ -19,6 +19,7 @@ import { toast } from '../state/ui.ts'
 import type { BlockProps } from './registry.ts'
 import { chooseDevice, DeviceSelect, Switch } from './stream/Devices.tsx'
 import { Face, Loudness, Said, Screen } from './stream/Screen.tsx'
+import { Ready } from './stream/Ready.tsx'
 import { Viewers } from './stream/Viewers.tsx'
 import { Who } from './stream/Who.tsx'
 import './stream.css'
@@ -29,7 +30,7 @@ const inWords = (q: Quality) => (q.sharp ? 'text stays readable' : `${sizeName(q
 
 export function View({ block }: BlockProps) {
   const lives = useStreams(s => s.lives), mine = useStreams(s => s.mine), loaded = useStreams(s => s.loaded), wanted = useStreams(s => s.wanted), chosen = useStreams(s => s.who), tuned = useTuned(s => s.all), big = useTuned(s => s.big), desk = deskId(block.board)
-  const [form, setForm] = useState<'options' | 'who' | null>(null), [alone, setAlone] = useState(false), [busy, setBusy] = useState(false), box = useRef<HTMLDivElement>(null), { full, flip } = useFull(box), { idle, ...moves } = useIdle()
+  const [form, setForm] = useState<'options' | 'who' | 'cam' | null>(null), [plan, setPlan] = useState<{ title: string; what: What }>({ title: '', what: canStream() ? 'screen' : 'cam' }), [alone, setAlone] = useState(false), [busy, setBusy] = useState(false), box = useRef<HTMLDivElement>(null), { full, flip } = useFull(box), { idle, ...moves } = useIdle()
   useEffect(needStreams, [])
   useEffect(() => { useTuned.setState(s => ({ views: s.views + 1 })); return () => useTuned.setState(s => ({ views: s.views - 1 })) }, [])
   // Someone clicked on "is live" somewhere else.
@@ -38,15 +39,17 @@ export function View({ block }: BlockProps) {
   const ended = Object.values(tuned).filter(t => t.now === 'ended' && !lives.some(l => l.peer === t.live.peer)).map(t => t.live)
   const rank = (l: Live) => Number(l.peer === big) * 4 + Number(!!tuned[l.peer]) * 2 + Number(!!desk && l.desk === desk)
   const list = [...lives, ...ended].sort((a, b) => rank(b) - rank(a) || a.since - b.since), large = !!big && list[0]?.peer === big, screen = canStream(), cam = canCam(), can = screen || cam, who = audienceOn(chosen, block.board), nobody = who.kind === 'people' && !who.people.length
-  // As on Discord: one click, and the browser asks what to share. Everything else was set before.
-  const share = (what: What = screen ? 'screen' : 'cam') => { if (nobody) return setForm('options'); setBusy(true); attempt(goLive(who, '', usual(), what).finally(() => setBusy(false))) }
-  const options: Section[] = mine ? own(mine, () => setForm('who')) : [[screen && { label: 'Share your screen', icon: MonitorUp, run: () => share('screen') }, cam && { label: 'Share your webcam', icon: Video, run: () => share('cam') }], [{ label: 'Stream options', icon: SlidersHorizontal, run: () => setForm('options') }]]
-  if (form && !(form === 'who' && !mine)) return <div className="live-block" ref={box}>{form === 'who' ? <div className="live-form"><Who board={block.board} /><div className="row"><button type="button" className="btn primary" onClick={() => setForm(null)}>Done</button></div></div> : <Options board={block.board} onDone={() => setForm(null)} />}</div>
+  const ask = (f: 'options' | 'cam', what: What, title = '') => { setPlan({ title, what }); setForm(f) }
+  // As on Discord: one click, and the browser asks what to share. Everything else was set before. A webcam is on at once, so that one is seen alone first.
+  const share = (what: What = screen ? 'screen' : 'cam') => { if (nobody || what === 'cam') return ask(nobody ? 'options' : 'cam', what); setBusy(true); attempt(goLive(who, '', usual(), what).finally(() => setBusy(false))) }
+  const options: Section[] = mine ? own(mine, () => setForm('who')) : [[screen && { label: 'Share your screen', icon: MonitorUp, run: () => share('screen') }, cam && { label: 'Share your webcam', icon: Video, run: () => share('cam') }], [{ label: 'Stream options', icon: SlidersHorizontal, run: () => ask('options', screen ? 'screen' : 'cam') }]]
+  if (form === 'cam') return <div className="live-block" ref={box}><Ready board={block.board} title={plan.title} words={inWords(usual())} onChange={() => ask('options', 'cam', plan.title)} onDone={() => setForm(null)} /></div>
+  if (form && !(form === 'who' && !mine)) return <div className="live-block" ref={box}>{form === 'who' ? <div className="live-form"><Who board={block.board} /><div className="row"><button type="button" className="btn primary" onClick={() => setForm(null)}>Done</button></div></div> : <Options board={block.board} first={plan} onCam={title => ask('cam', 'cam', title)} onDone={() => setForm(null)} />}</div>
   return (
     <div className={`live-block ${full ? 'full' : ''} ${large && (alone || list.length < 2) ? 'sole' : ''} ${idle ? 'idle' : ''}`} ref={box} {...moves}>
       {list.length ? <Stage list={list} large={large} alone={alone} full={full} flip={flip} onWho={() => setForm('who')} />
         : <div className="live-empty"><ScreenShare size={30} /><b>{loaded ? 'Nobody is live' : 'Looking who’s live…'}</b><p className="dim">{can ? `Share your ${screen ? 'screen or webcam' : 'webcam'}, or wait for someone else. Streams show up here by themselves.` : 'Streams show up here by themselves.'}</p>
-          {can && <><div className="row">{screen && <button type="button" className="btn primary" disabled={busy} onClick={() => share('screen')}><MonitorUp size={16} />Share your screen</button>}{cam && <button type="button" className={`btn ${screen ? '' : 'primary'}`} disabled={busy} onClick={() => share('cam')}><Video size={16} />Webcam</button>}</div><small className="dim">For {wording(who)}, {inWords(usual())}. <button type="button" className="as-link" onClick={() => setForm('options')}>Change</button></small></>}</div>}
+          {can && <><div className="row">{screen && <button type="button" className="btn primary" disabled={busy} onClick={() => share('screen')}><MonitorUp size={16} />Share your screen</button>}{cam && <button type="button" className={`btn ${screen ? '' : 'primary'}`} disabled={busy} onClick={() => share('cam')}><Video size={16} />Webcam</button>}</div><small className="dim">For {wording(who)}, {inWords(usual())}. <button type="button" className="as-link" onClick={() => ask('options', screen ? 'screen' : 'cam')}>Change</button></small></>}</div>}
       {list.length > 0 && <div className="live-bar">
         {mine && <Controls m={mine} />}
         {can && <span className={`live-share ${mine ? 'on' : ''}`}><IconButton label={mine ? 'Stop streaming' : `Share your ${screen ? 'screen' : 'webcam'} with ${wording(who)}`} disabled={busy} onClick={mine ? stopStream : () => share()}>{mine ? <MonitorOff size={18} /> : <MonitorUp size={18} />}</IconButton><IconButton label={mine ? 'Your stream' : 'Stream options'} onClick={e => openMenu(e.currentTarget, ...options)}><ChevronDown size={14} /></IconButton></span>}
@@ -153,14 +156,14 @@ function useHere() {
 }
 function Own({ onWho, ...p }: Look & { onWho: () => void }) {
   const mine = useStreams(s => s.mine)!, here = useHere()
-  return <Tile {...p} kind={mine.what === 'cam' ? 'mirror' : ''} menu={own(mine, onWho)}><Screen stream={here ? mine.stream : null} />{here && mine.face && <Face stream={mine.face} mirror />}{!here && <div className="live-note"><b>You’re still live</b><span>This preview rests while you’re elsewhere, to save power.</span></div>}</Tile>
+  return <Tile {...p} kind={mine.what === 'cam' && mirrored(mine.stream) ? 'mirror' : ''} menu={own(mine, onWho)}><Screen stream={here ? mine.stream : null} />{here && mine.face && <Face stream={mine.face} mirror={mirrored(mine.face)} />}{!here && <div className="live-note"><b>You’re still live</b><span>This preview rests while you’re elsewhere, to save power.</span></div>}</Tile>
 }
 
 /** Everything that's set before going live. */
-function Options({ board, onDone }: { board?: string; onDone: () => void }) {
+function Options({ board, first, onCam, onDone }: { board?: string; first: { title: string; what: What }; onCam: (title: string) => void; onDone: () => void }) {
   const who = audienceOn(useStreams(s => s.who), board), nobody = who.kind === 'people' && !who.people.length
-  const screen = canStream(), [what, setWhat] = useState<What>(screen ? 'screen' : 'cam'), picks = useDevices(s => s.picks), [q, keep] = useState<Quality>(usual), [title, setTitle] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), set = (p: Partial<Quality>) => { const n = { ...q, ...p }; keep(n); remember(n) }
-  const start = () => { setBusy(true); setError(''); goLive(who, title.trim(), q, what).then(ok => { if (ok) onDone() }, e => setError(errorText(e))).finally(() => setBusy(false)) }
+  const screen = canStream(), [what, setWhat] = useState<What>(first.what), picks = useDevices(s => s.picks), [q, keep] = useState<Quality>(usual), [title, setTitle] = useState(first.title), [busy, setBusy] = useState(false), [error, setError] = useState(''), set = (p: Partial<Quality>) => { const n = { ...q, ...p }; keep(n); remember(n) }
+  const start = () => { if (what === 'cam') return onCam(title.trim()); setBusy(true); setError(''); goLive(who, title.trim(), q, what).then(ok => { if (ok) onDone() }, e => setError(errorText(e))).finally(() => setBusy(false)) }
   return (
     <form className="live-form" onSubmit={e => { e.preventDefault(); start() }}>
       <input value={title} maxLength={80} placeholder="What are you showing? (optional)" aria-label="Title" onChange={e => setTitle(e.target.value)} />
@@ -178,7 +181,7 @@ function Options({ board, onDone }: { board?: string; onDone: () => void }) {
       <Toggle label="Second sound device" hint="Goes out beside your voice, untouched and in stereo: a mixer, an instrument, a capture card or a virtual cable." on={q.more} onChange={more => set({ more })} />{q.more && <DeviceSelect use="more" />}
       {what === 'screen' && canCam() && <><Toggle label="Webcam in the corner" on={q.cam} onChange={cam => set({ cam })} />{q.cam && <DeviceSelect use="cam" />}</>}
       {error && <p className="error" role="alert">{error}</p>}
-      <div className="row"><button type="button" className="btn" onClick={onDone}>Back</button><button className="btn primary" disabled={busy || nobody || (q.more && !picks.more)} title={nobody ? 'Pick at least one friend first' : q.more && !picks.more ? 'Choose the second sound device first' : undefined}>{what === 'cam' ? <Video size={16} /> : <MonitorUp size={16} />}Share your {what === 'cam' ? 'webcam' : 'screen'}</button></div>
+      <div className="row"><button type="button" className="btn" onClick={onDone}>Back</button><button className="btn primary" disabled={busy || nobody || (q.more && !picks.more)} title={nobody ? 'Pick at least one friend first' : q.more && !picks.more ? 'Choose the second sound device first' : undefined}>{what === 'cam' ? <Video size={16} /> : <MonitorUp size={16} />}{what === 'cam' ? 'See your webcam first' : 'Share your screen'}</button></div>
     </form>
   )
 }

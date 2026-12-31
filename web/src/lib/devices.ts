@@ -72,9 +72,11 @@ export async function openCam(height: number, fps: number): Promise<MediaStream>
     black ??= d
   } catch (e) { no ??= e }
   if (!black) throw no ?? new DOMException('', 'NotFoundError')
-  toast(`“${black.name}” only sends a black picture. Another program may be using it. The arrow beside the camera button has all webcams.`)
+  toast(`“${black.name}” only sends a black picture. Another program may be using it. Free it there, or choose another webcam.`)
   return open(black, wanted)
 }
+/** People know their own face from the mirror. What a program or a capture card sends is a finished picture, and its text would be backwards. Viewers never get it mirrored. */
+export const mirrored = (s?: MediaStream | null) => !!s && !/virtual|\bobs\b|vtube|vcam|unity video|xsplit|manycam|streamlabs|capture|cam link|\bndi\b/i.test(s.getVideoTracks()[0]?.label ?? '')
 /** Why one couldn't be used. */
 export const whyNot = (e: unknown, use: Use) => {
   const what = use === 'mic' ? 'Your microphone' : use === 'cam' && !useDevices.getState().picks.cam ? 'Your webcam' : `“${useDevices.getState().picks[use]?.name ?? 'That device'}”`, why = (e as Error)?.name

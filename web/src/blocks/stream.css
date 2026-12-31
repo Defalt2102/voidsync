@@ -47,7 +47,7 @@
 /* A webcam in the corner, above the line with the buttons. */
 .live-face { position: absolute; right: 10px; bottom: 46px; width: clamp(64px, 22%, 300px); aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #0008; box-shadow: 0 6px 22px -6px #000, 0 0 0 1px #ffffff2e; pointer-events: none }
 .live-face video { width: 100%; height: 100%; object-fit: cover }
-:is(.live-face.mirror, .live-tile.mirror) > video { scale: -1 1 }
+:is(.live-face.mirror, .live-tile.mirror, .live-mirror.mirror) > video { scale: -1 1 }
 .live-buttons { display: flex; align-items: center; gap: 2px; margin-left: auto; flex: none; opacity: 0; transition: opacity .2s }
 .live-tile:is(:hover, :focus-within) :is(.live-eyes, .live-buttons) { opacity: 1 }
 :is(.live-tile, .live-pip) .icon-btn { width: 32px; height: 32px; color: #fff; filter: drop-shadow(0 1px 3px #000) }
@@ -102,5 +102,7 @@ html[data-tuner] .live-pip { right: 276px }
 .live-form { height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; padding: 10px }
 .live-who-may { display: grid; gap: 8px }
 .live-pick { max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px }
+.live-form .live-mirror { position: relative; flex: 1 0 130px; min-height: 0; overflow: hidden; border-radius: 12px; background: #0b0910; color: #fff; display: grid; place-items: center }
+.live-form .live-mirror video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
 /* Always in sight, however long the form gets. */
 .live-form > .row { margin-top: auto; justify-content: end; position: sticky; bottom: -10px; z-index: 2; padding: 8px 0 10px; margin-bottom: -10px; background: var(--surface) }

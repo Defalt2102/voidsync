@@ -99,12 +99,14 @@ function take(stream: MediaStream, q: Quality) {
   v.onended = stopStream
   studio!.sound.put('screen', stream, q.sound)
 }
-const drop = (s?: MediaStream | null) => { for (const t of s?.getTracks() ?? []) { t.onended = null; t.stop() } }
+export const drop = (s?: MediaStream | null) => { for (const t of s?.getTracks() ?? []) { t.onended = null; t.stop() } }
 const change = (p: Partial<Mine>) => useStreams.setState(s => (s.mine ? { mine: { ...s.mine, ...p } } : s))
 
-/** Has to come from a click. False if the person changed their mind. */
-export async function goLive(to: Audience, title: string, q: Quality, what: What = 'screen'): Promise<boolean> {
-  const stream = await choose(q, what)
+/** The webcam, for its streamer alone. It goes to `goLive` once they like what they see, or to `drop`. */
+export const lookFirst = () => choose(usual(), 'cam') as Promise<MediaStream>
+/** Has to come from a click. False if the person changed their mind. `ready` is what they saw beforehand, see `lookFirst`. */
+export async function goLive(to: Audience, title: string, q: Quality, what: What = 'screen', ready?: MediaStream): Promise<boolean> {
+  const stream = ready ?? await choose(q, what)
   if (!stream) return false
   stopStream()
   const sound = mix(), peer = crypto.randomUUID()
