@@ -104,6 +104,8 @@ export class Hub {
   private abouts = new Map<WebSocket, About>()
   /** Set by monitor.ts. A page said more about itself, or someone's last page is gone. */
   onAbout: (userId: number, left: boolean) => void = () => {}
+  /** Set by monitor.ts. Someone began or stopped looking at a page. */
+  onLook: (userId: number) => void = () => {}
   /** Connections of pages someone is looking at. */
   private looking = new Set<WebSocket>()
   constructor(db: DB, watcher: Watcher) { this.db = db; this.watcher = watcher }
@@ -193,7 +195,7 @@ export class Hub {
         if (m.t === 'watch' && Array.isArray(m.feeds)) return this.watcher.set(ws, m.feeds.filter(f => typeof f === 'string').slice(0, 60))
         if (m.t === 'page' && typeof m.build === 'string') { this.builds.set(ws, m.build.slice(0, 20)); this.onCount(); const tell = (e: ServerEvent) => ws.send(JSON.stringify(e)); this.onHello(tell, id); this.onAbout(id, false); return this.onPage(tell, m.build) }
         if (m.t === 'about') { const about = aboutOf(m.about); if (about) { this.abouts.set(ws, about); this.onAbout(id, false) } return }
-        if (m.t === 'here') return void (m.on === true ? this.looking.add(ws) : this.looking.delete(ws))
+        if (m.t === 'here') { if (m.on === true ? !this.looking.has(ws) && this.looking.add(ws) : this.looking.delete(ws)) this.onLook(id); return }
         if (m.t === 'rooms' && Array.isArray(m.ids)) return this.onRooms(ws, id, m.ids.filter(Number.isInteger).slice(0, 20), m.cast)
         if (m.t === 'seeing' && Array.isArray(m.what)) return this.onSeeing(ws, id, m.what.filter(w => typeof w === 'string').slice(0, 60))
         if (m.t === 'stream') return this.onStream(ws, id, m)
@@ -216,7 +218,7 @@ export class Hub {
     })
     ws.on('close', () => {
       this.watcher.set(ws, [])
-      this.looking.delete(ws)
+      if (this.looking.delete(ws)) this.onLook(id)
       this.builds.delete(ws)
       this.abouts.delete(ws)
       this.onCount()

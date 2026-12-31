@@ -1,5 +1,10 @@
 # Patch notes
 
+## Next
+
+### Bugfixes
+- VoidMonitor remembers visits, versions and its last 24 hours when VoidSync updates, and knows when everyone was last active
+
 ## 1.95.0 (December 31, 2026)
 <!-- tags: Sharper streams, Webcam streams, Second sound device, Who’s watching -->
 
