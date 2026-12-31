@@ -10,11 +10,12 @@
 .renew:has(.primary:hover) .void-glow { scale: 1.2 }
 .rn-sky :is(h2, ul, p) { position: relative; pointer-events: none }
 .rn-sky h2 { max-width: 330px; container-type: inline-size; font: 400 25px/1.2 var(--display) }
-.rn-sky h2 > * { display: block; width: fit-content }
+.rn-sky h2 :is(b, span) { display: block; width: fit-content }
 /* The old number stands where the new one will. */
-.rn-sky h2 b { position: relative; margin: 1px 0 5px -3px; font: 400 80px/1 var(--display); font-size: min(80px, 100cqi / var(--wide)); white-space: nowrap }
-.rn-sky h2 i { display: inline-block; font-style: normal } .rn-sky h2 i + i { margin-left: .02em }
-.rn-sky .was { position: absolute; left: 0; top: 0; opacity: 1 } .rn-sky .was i { opacity: 0 }
+.rn-sky h2 b { position: relative; margin: 1px 0 5px -3px; font: 400 80px/1 var(--display); font-size: min(80px, 100cqi / var(--wide)); letter-spacing: .015em; white-space: nowrap }
+.rn-sky .was { position: absolute; left: 0; top: 0; opacity: 0 }
+/* Where the number is drawn while it falls or comes out. */
+canvas.rn-ribbon { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
 .rn-sky ul { display: grid; gap: 5px; margin-top: 20px; list-style: none }
 .rn-sky li { display: flex; align-items: center; gap: 11px; width: fit-content; font-weight: 550; animation: sc-up .6s calc(.35s + var(--i) * .06s) var(--ease) backwards }
 /* Dots of the canvas, lit up. */
@@ -26,14 +27,17 @@
 .renew.going { pointer-events: none; overflow: hidden; border-color: var(--void); box-shadow: none; transition: border-color .5s .3s }
 .renew.going .rn-foot { background: var(--void); border-color: var(--void); transition: background .5s .2s, border-color .5s .2s }
 .renew.going .void-glow { opacity: 0; transition: opacity .55s .2s }
-.renew.going .well-hole { animation: rn-close .95s forwards }
-@keyframes rn-close { 60% { scale: 1.25; animation-timing-function: cubic-bezier(.7, 0, 1, .6) } 95%, to { scale: 0 } }
+.renew.going .well-hole { animation: rn-close 1.05s forwards }
+@keyframes rn-close { 74% { scale: 1.2; animation-timing-function: cubic-bezier(.7, 0, 1, .6) } 97%, to { scale: 0 } }
 .renew.going::backdrop { background: var(--void); animation: rn-night .8s } @keyframes rn-night { from { background: color-mix(in srgb, var(--void) 76%, transparent) } }
 /* Without motion, nothing is waited for either. */
 [data-calm] .renew * { animation-delay: 0s !important }
 @media (prefers-reduced-motion: reduce) { .renew * { animation-delay: 0s !important } }
 .bar .to-renew { color: var(--accent) } .bar .to-renew svg { animation: spin 1.2s var(--ease) }
 @media (max-width: 560px) {
+  /* The hole is above the text here, so the name makes way for the numbers. */
+  .rn-sky h2:has(.was) > span:first-child { animation: rn-aside 1.7s .6s ease-in-out } .renew.going h2 > span { animation: none !important }
   .rn-sky { --d: 92px; --hx: calc(100% - 108px); --hy: 96px; padding: 150px 24px 24px } .rn-sky .well-dots { mask: linear-gradient(#000 130px, #0006 200px) }
   .rn-foot { flex-wrap: wrap; padding: 16px 24px 20px } .rn-foot p { flex: 1 0 100%; margin: 0 0 6px } .rn-foot .btn { flex: 1; padding-block: 11px } .rn-foot .primary { flex: 2 }
 }
+@keyframes rn-aside { 15%, 80% { opacity: .08 } }
