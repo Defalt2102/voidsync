@@ -73,7 +73,7 @@ function Steps({ update, onLater, onNever }: { update: boolean; onLater: () => v
   const waiting = <p className="waiting" role="status"><i /><i /><i />Waiting for the companion. This page notices by itself.</p>
   return <>
     <h2 id="guide">{update ? 'Update your companion' : 'One small helper, and your feeds come alive'}</h2>
-    <p className="dim">{update ? 'There’s a new version. It takes the same steps, and replaces the old one.' : `Danbooru’s pictures, Pixiv, X, streams and news only talk to your own browser. The VoidSync companion lets ${name} show them here. It takes about a minute${firefox && !__SIGNED__ ? '' : ', once'}.`}</p>
+    <p className="dim">{update ? 'There’s a new version. It takes the same steps, and replaces the old one.' : `Danbooru’s pictures, Pixiv, X and streams only talk to your own browser. The VoidSync companion lets ${name} show them here. It takes about a minute${firefox && !__SIGNED__ ? '' : ', once'}.`}</p>
     {firefox ? <ol>{__SIGNED__ ? <>
       {step(0, 'Add it to Firefox', <>
         <a className="btn primary big" href="/companion/firefox.xpi" onClick={() => go(1)}><Puzzle size={18} />Add to Firefox</a>
@@ -139,7 +139,7 @@ function Done({ onClose }: { onClose: () => void }) {
 const Elsewhere = ({ onClose }: { onClose: () => void }) => (
   <div className="guide-done">
     <h2 id="guide">{isPhone() ? 'Feeds need a computer' : 'This browser can’t show every feed'}</h2>
-    <p className="dim">Danbooru’s pictures, Pixiv, X, streams and news need the VoidSync companion, which runs in Chrome, Edge, Brave, Opera and Firefox (128 or newer) on a computer. Chats, friends and your canvas work everywhere.</p>
+    <p className="dim">Danbooru’s pictures, Pixiv, X and streams need the VoidSync companion, which runs in Chrome, Edge, Brave, Opera and Firefox (128 or newer) on a computer. Chats, friends and your canvas work everywhere.</p>
     <button className="btn primary" onClick={onClose}>Got it</button>
   </div>
 )

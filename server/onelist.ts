@@ -41,7 +41,7 @@ export function oneList(db: DB) {
 
 /** Since 1.85: blocks that became part of others are turned into them, and those that left are taken off, on all boards and in templates. */
 export function asToday(db: DB) {
-  const old = "('video', 'calendar', 'season', 'gcal', 'applecal', 'outlookcal', 'deskchat', 'github', 'duel', 'clock', 'patchnotes')"
+  const old = "('video', 'calendar', 'season', 'gcal', 'applecal', 'outlookcal', 'deskchat', 'github', 'duel', 'clock', 'patchnotes', 'news')"
   for (const table of ['blocks', 'desk_blocks']) for (const r of db.prepare(`SELECT rowid at, data FROM ${table} WHERE json_extract(data, '$.type') IN ${old}`).all() as any[]) {
     const b = today(JSON.parse(r.data))
     if (b) db.prepare(`UPDATE ${table} SET data = ? WHERE rowid = ?`).run(JSON.stringify(b), r.at); else db.prepare(`DELETE FROM ${table} WHERE rowid = ?`).run(r.at)

@@ -14,7 +14,7 @@ const old = [
   { ...at, id: 'v', type: 'video', title: 'Films', group: 'g', config: { url: 'https://youtu.be/a', queue: ['https://youtu.be/b'], 'arrow:n': { to: 'n' } } },
   { ...at, id: 'c', type: 'calendar', config: { remind: { x: 1 }, ahead: '30', everyone: true, org: 'Hololive' } }, { ...at, id: 'c2', type: 'calendar', config: {} },
   { ...at, id: 's', type: 'season', config: { sort: 'score', kind: 'TV' } }, { ...at, id: 'g1', type: 'gcal', config: { cals: [{ id: 'q' }] } }, { ...at, id: 'g2', type: 'applecal', config: { cals: [] } }, { ...at, id: 'g3', type: 'outlookcal', config: { cals: [] } },
-  ...['deskchat', 'github', 'duel', 'clock', 'patchnotes'].map(type => ({ ...at, id: type, type, config: {} })), { ...at, id: 'n', type: 'note', config: { text: 'Hi' } },
+  ...['deskchat', 'github', 'duel', 'clock', 'patchnotes', 'news'].map(type => ({ ...at, id: type, type, config: {} })), { ...at, id: 'n', type: 'note', config: { text: 'Hi' } },
 ]
 const wanted = [['c', 'streams'], ['c2', 'streams'], ['g1', 'cal'], ['g2', 'cal'], ['g3', 'cal'], ['n', 'note'], ['s', 'watchlist'], ['v', 'room']]
 const kinds = (list: any[]) => list.map(b => [b.id, b.type]).sort((a, b) => (a[0] < b[0] ? -1 : 1))

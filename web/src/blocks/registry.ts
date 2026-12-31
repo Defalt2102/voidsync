@@ -1,6 +1,6 @@
 /** Block type → icon and lazily loaded UI. To add a block: a file here, an entry here, an entry in meta.ts. */
 import { lazy, type ComponentType } from 'react'
-import { WandSparkles, Activity, Bookmark, Bot, Boxes, Cake, CalendarDays, Dices, Drama, Frame, GalleryThumbnails, Hourglass, Image, Images, Inbox, Library, Lightbulb, ListChecks, ListOrdered, MessagesSquare, Newspaper, Palette, PencilLine, Pin, Pipette, Presentation, Radio, RadioTower, StickyNote, TvMinimalPlay, type LucideIcon, IdCard, ScreenShare, Wallet, Gem, Gamepad, Gift } from 'lucide-react'
+import { WandSparkles, Activity, Bookmark, Bot, Boxes, Cake, CalendarDays, Dices, Drama, Frame, GalleryThumbnails, Hourglass, Image, Images, Inbox, Library, Lightbulb, ListChecks, ListOrdered, MessagesSquare, Palette, PencilLine, Pin, Pipette, Presentation, Radio, RadioTower, StickyNote, TvMinimalPlay, type LucideIcon, IdCard, ScreenShare, Wallet, Gem, Gamepad, Gift } from 'lucide-react'
 import type { Block, BlockType } from '../../../shared/types.ts'
 import { part } from '../lib/fresh.ts'
 import { XLogo } from './XLogo.tsx'
@@ -23,7 +23,6 @@ export const registry: Record<ViewType, ReturnType<typeof load>> & { group: { ic
   pixiv: load(Palette, () => import('./pixiv.tsx'), true),
   twitter: load(XLogo, () => import('./twitter.tsx')),
   streams: load(Radio, () => import('./streams.tsx')),
-  news: load(Newspaper, () => import('./news.tsx')),
   chat: load(MessagesSquare, () => import('./chat.tsx')),
   saved: load(Library, () => import('./saved.tsx')),
   note: load(StickyNote, () => import('./note.tsx')),

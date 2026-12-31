@@ -10,7 +10,6 @@ export const meta: Record<BlockType, Meta> = {
   pinterest: { name: 'Pinterest', blurb: 'Your boards, or anyone’s', also: 'pins moodboard inspiration ideas', w: 456, h: 576, minW: 240, minH: 240, config: { from: [], size: 'm' } },
   twitter: { name: 'X / Twitter', blurb: 'Your timeline, accounts, hashtags', w: 384, h: 576, minW: 288, minH: 240, config: { mode: 'home', watch: ['hololive_En', 'NIJISANJI_World'] } },
   streams: { name: 'Twitch and YouTube', blurb: 'Channels you like: live, new and planned', also: 'streams stream calendar kick vtuber', w: 432, h: 528, minW: 264, minH: 240, config: { mode: 'mine', org: '', links: [] } },
-  news: { name: 'News', blurb: 'Headlines and community posts', w: 408, h: 432, minW: 264, minH: 192, config: { topics: ['VTuber'], subs: ['VirtualYoutubers', 'Hololive'] } },
   chat: { name: 'Chat', blurb: 'Friends, private and group chats', w: 480, h: 528, minW: 288, minH: 264, config: {} },
   saved: { name: 'Collection', blurb: 'Artworks you starred, in folders', w: 456, h: 480, minW: 240, minH: 216, config: { size: 'm' } },
   note: { name: 'Note', blurb: 'A scrap of paper in space', w: 288, h: 240, minW: 168, minH: 120, config: { text: '' } },
@@ -49,7 +48,7 @@ export const shelves: { name: string; types: BlockType[] }[] = [
   { name: 'Make and show', types: ['gallery', 'frame', 'draw', 'character', 'palette', 'tiers', 'diffusion'] },
   { name: 'Watch and listen', types: ['streams', 'room', 'radio', 'watchlist', 'stream'] },
   { name: 'With friends', types: ['chat', 'activity', 'birthdays', 'guess'] },
-  { name: 'Every day', types: ['twitter', 'news', 'note', 'delivery', 'checklist', 'cal', 'finance', 'countdown'] },
+  { name: 'Every day', types: ['twitter', 'note', 'delivery', 'checklist', 'cal', 'finance', 'countdown'] },
   { name: 'Games', types: ['steam', 'free', 'gacha'] },
   { name: 'VoidSync', types: ['group', 'suggest', 'bot'] },
 ]
