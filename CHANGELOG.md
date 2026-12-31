@@ -2,6 +2,9 @@
 
 ## Next
 
+### Canvas
+- **Eight new board templates**: together they use every block, from art and streams to games, anime, drawing and planning your day
+
 ### Bugfixes
 - Pointing at a friend’s dot on the Anime Watchlist shows a card with who is there
 - Every bar on the Anime Watchlist has the same look, with episode numbers underneath

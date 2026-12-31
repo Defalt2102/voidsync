@@ -7,9 +7,10 @@ import { registry } from '../blocks/registry.ts'
 import { api, errorText } from '../lib/api.ts'
 import { openMenu, shareItem } from '../lib/menu.ts'
 import { useOverlay } from '../lib/overlay.ts'
+import { READY } from '../lib/ready.ts'
 import { copyText } from '../lib/save.ts'
 import { allBoards, useBoard } from '../state/board.ts'
-import { applyTemplate, findTemplate, keepTemplate, loadTemplates, READY, saveTemplate, useTemplates } from '../state/templates.ts'
+import { applyTemplate, findTemplate, keepTemplate, loadTemplates, saveTemplate, useTemplates } from '../state/templates.ts'
 import { toast, useUI } from '../state/ui.ts'
 import { IconButton, Toggle } from './ui.tsx'
 import './templates.css'
@@ -18,7 +19,7 @@ import './templates.css'
 function Preview({ blocks }: { blocks: Block[] }) {
   const x = Math.min(...blocks.map(b => b.x)), y = Math.min(...blocks.map(b => b.y)), w = Math.max(...blocks.map(b => b.x + b.w)) - x, h = Math.max(...blocks.map(b => b.y + b.h)) - y
   return (
-    <div className="mini"><div style={{ aspectRatio: `${w} / ${h}`, ...(w / h > 1.6 ? { width: '100%' } : { height: '100%' }) }}>
+    <div className="mini"><div style={{ aspectRatio: `${w} / ${h}`, width: `min(100cqw, ${w / h * 100}cqh)` }}>
       {[...blocks].sort((a, b) => Number(b.type === 'group') - Number(a.type === 'group')).map(b => { const Icon = registry[b.type]?.icon; return <i key={b.id} className={b.type === 'group' ? 'area' : ''} style={{ left: `${(b.x - x) / w * 100}%`, top: `${(b.y - y) / h * 100}%`, width: `${b.w / w * 100}%`, height: `${b.h / h * 100}%`, '--n': blockOrder.indexOf(b.type) } as any}>{b.type !== 'group' && Icon && <Icon size={14} />}</i> })}
     </div></div>
   )

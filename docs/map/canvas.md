@@ -19,7 +19,7 @@
 | Shared boards: blocks, rights, pointers (server) / keeping in step / tab and panel / pointers | `server/desks.ts` / `web/src/state/desks.ts`, `takeIn` and `flush` in `board.ts` / `web/src/components/Shared.tsx` / `web/src/lib/cursors.ts`, `web/src/components/Cursors.tsx` |
 | Others' changes on a shared board played as animations (`by` in `desk-blocks` says whose) | `web/src/lib/motions.ts` |
 | Which settings stay each person's own on a shared board or out of a template (add new personal ones here) | `shared/own.ts` |
-| Board templates (server / client) | `server/templates.ts` / `web/src/state/templates.ts` (the ready ones), `web/src/components/Templates.tsx` |
+| Board templates (server / client) | `server/templates.ts` / `web/src/state/templates.ts`, `web/src/components/Templates.tsx`; the ready ones: `web/src/lib/ready.ts` (a new block goes into one) |
 | Phones: pages, bottom bar, chat (`PHONE` in `web/src/lib/phone.ts` and the same query in the CSS) | `web/src/components/Phone.tsx`, `web/src/styles/phone.css` |
 | Undo and redo | `web/src/state/history.ts` |
 | Quick search (Ctrl+K) | `web/src/components/QuickSearch.tsx` |
