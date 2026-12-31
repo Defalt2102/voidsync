@@ -81,6 +81,8 @@ export const copyOnServer = (u: string) => second(u)
 const second = (u: string) => (onServer() ? `/api/${u.includes('pximg') ? 'pixiv' : u.includes('gelbooru') ? 'gelbooru' : 'danbooru'}/image?u=${encodeURIComponent(u)}` : undefined)
 /** Every way to a picture that may not exist, one after the other. Unlike below, a failure says nothing about the site. */
 export function waysTo(u: string): (() => Promise<string>)[] {
+  // Every size of a pin there is comes directly.
+  if (original(u).startsWith('https://i.pinimg.com/')) return [async () => u]
   const now = first(u, true), other = second(u) ?? (lent(u) ? relayUrl(u) : undefined)
   return [...(now ? [async () => now] : []), ...(useCompanion.getState().version && !onServer() && !relayed(u) ? [() => copy(u)] : other && other !== now ? [async () => other] : [])]
 }

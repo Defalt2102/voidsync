@@ -43,8 +43,8 @@ export async function addToAlbum(id: number, art: Art) {
 /** Several at once, in small loads. */
 export async function addAllToAlbum(id: number, arts: Art[]) {
   const sfw = useAlbums.getState().albums[id]?.sfw, all = arts.length
-  if (!(arts = arts.filter(fromSite)).length) return toast('Shared folders only take artworks from Danbooru, Gelbooru and Pixiv.')
-  if (arts.length < all) toast(`Shared folders only take artworks from Danbooru, Gelbooru and Pixiv, so ${all - arts.length} of these ${all} stayed out.`)
+  if (!(arts = arts.filter(fromSite)).length) return toast('Shared folders only take artworks from Danbooru, Gelbooru, Pixiv and Pinterest.')
+  if (arts.length < all) toast(`Shared folders only take artworks from Danbooru, Gelbooru, Pixiv and Pinterest, so ${all - arts.length} of these ${all} stayed out.`)
   if (arts.length === 1 && !sfw) return addToAlbum(id, arts[0])
   const by = useSession.getState().me!.id, name = useAlbums.getState().albums[id]?.name ?? ''
   let refused = 0

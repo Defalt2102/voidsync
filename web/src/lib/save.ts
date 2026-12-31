@@ -5,7 +5,7 @@ import { clip } from './clips.ts'
 import { canDraw } from './honest.ts'
 import { onServer } from './feeds.ts'
 import { slugged } from './details.ts'
-import { reach, relaysPicture, relayUrl } from './relay.ts'
+import { onlyRelayed, reach, relaysPicture, relayUrl } from './relay.ts'
 import { useCompanion } from './companion.ts'
 import { imageUrl, original } from './remoteImage.ts'
 import { found, wholes } from './whole.ts'
@@ -32,7 +32,7 @@ const names = new WeakMap<Blob, string>()
 function nameIn(res: Response) { try { return called(decodeURIComponent(res.headers.get('content-disposition')?.match(/filename\*=UTF-8''(\S+)/)?.[1] ?? '')) } catch { return '' } }
 export async function picture(url: string): Promise<Blob> {
   const u = original(url), failed = new Error('This picture couldn’t be loaded.')
-  const res = await (/^https:/.test(u) && useCompanion.getState().version ? reach(u) : fetch(u.startsWith('https:') && relaysPicture(u) && !onServer() ? relayUrl(u) : imageUrl(u))).catch(() => { throw failed })
+  const res = await (/^https:/.test(u) && useCompanion.getState().version && !onlyRelayed(u) ? reach(u) : fetch(u.startsWith('https:') && relaysPicture(u) && !onServer() ? relayUrl(u) : imageUrl(u))).catch(() => { throw failed })
   if (!res.ok) throw failed
   const b = await res.blob(), name = nameIn(res)
   if (name) names.set(b, name)

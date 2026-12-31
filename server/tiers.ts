@@ -23,8 +23,8 @@ export function tiers(db: DB, hub: Hub) {
   const item = z.object({
     id, pos, row: row.default(null), title: z.string().trim().min(1).max(300), sub: z.string().trim().max(300).optional(), art: sharedArt.optional(), explicit: z.boolean().optional(),
     // Artworks from the sites the blocks show, characters and shows from AniList.
-    src: z.string().max(500).regex(/^(https:\/\/(cdn\.donmai\.us|img\d\.gelbooru\.com|i\.pximg\.net|s4\.anilist\.co)\/|\/api\/demo\/art\/)[^\s"'\\]*$/, 'That picture can’t be on a tier list.'),
-    link: z.string().max(500).regex(/^https:\/\/(danbooru\.donmai\.us|gelbooru\.com|www\.pixiv\.net|anilist\.co)\//),
+    src: z.string().max(500).regex(/^(https:\/\/(cdn\.donmai\.us|img\d\.gelbooru\.com|i\.pximg\.net|i\.pinimg\.com|s4\.anilist\.co)\/|\/api\/demo\/art\/)[^\s"'\\]*$/, 'That picture can’t be on a tier list.'),
+    link: z.string().max(500).regex(/^https:\/\/(danbooru\.donmai\.us|gelbooru\.com|www\.pixiv\.net|www\.pinterest\.com|anilist\.co)\//),
   })
   const tell = (tier: number, items: TierItem[], gone: string[] = []) => hub.send(people(tier), { t: 'tier-items', tier, items, gone })
   /** A row that was removed in the meantime counts as none. */

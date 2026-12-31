@@ -26,7 +26,9 @@ export const relayed = (url: string) => {
   return !!site && useSession.getState().features.relay && !!useCompanion.getState().version && (useBlocked.getState()[site] ?? 0) > Date.now()
 }
 /** Pictures the server passes on, see `imageOf` in server/relay.ts. */
-export const relaysPicture = (url: string) => useSession.getState().features.relay && /^https:\/\/(cdn\.donmai\.us|i\.pximg\.net|img\d\.gelbooru\.com)\/.+\.(jpe?g|png|gif|webp|avif)$/i.test(url)
+export const relaysPicture = (url: string) => useSession.getState().features.relay && /^https:\/\/(cdn\.donmai\.us|i\.pximg\.net|i\.pinimg\.com|img\d\.gelbooru\.com)\/.+\.(jpe?g|png|gif|webp|avif)$/i.test(url)
+/** Pinterest shows its pictures everywhere, but a page only gets one as a file through the server. No companion knows it. */
+export const onlyRelayed = (url: string) => relaysPicture(url) && url.startsWith('https://i.pinimg.com/')
 export function relayUrl(url: string) {
   const u = new URL(url)
   // Your key is for the site alone.

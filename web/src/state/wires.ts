@@ -1,5 +1,5 @@
 /** What arrows do in the browser of whoever clicks: tags, artists and shows go on to connected blocks. What there is: shared/wires.ts. The rest happens in server/wires.ts. */
-import type { Art, Block, Source } from '../../../shared/types.ts'
+import type { Art, Block, TagSite as Source } from '../../../shared/types.ts'
 import { doing } from '../../../shared/wires.ts'
 import { arrowsFrom } from '../lib/arrows.ts'
 import { errorText } from '../lib/api.ts'

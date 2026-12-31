@@ -10,7 +10,7 @@ export function openWindow(url: string) {
 }
 
 /** Sites that only work as their own page. */
-const APPS = /(^|\.)(x|twitter|pixiv|discord|reddit|youtube|twitch|gelbooru|danbooru\.donmai)\.(com|net|us)$/
+const APPS = /(^|\.)(x|twitter|pixiv|pinterest|discord|reddit|youtube|twitch|gelbooru|danbooru\.donmai)\.(com|net|us)$/
 export function openInside(address: string, about: { title?: string; source?: string } = {}) {
   const u = new URL(address, location.href)
   if (!/^https?:$/.test(u.protocol)) return

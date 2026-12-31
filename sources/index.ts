@@ -5,9 +5,11 @@
 import { z } from 'zod'
 import type { FeedKind, Page } from '../shared/types.ts'
 import { parse } from '../shared/error.ts'
+import { PLACE } from '../shared/pinterest.ts'
 import * as danbooru from './danbooru.ts'
 import * as gelbooru from './gelbooru.ts'
 import { news } from './news.ts'
+import { pins } from './pinterest.ts'
 import * as pixiv from './pixiv.ts'
 import { streams } from './streams.ts'
 import { tweets } from './twitter.ts'
@@ -59,6 +61,11 @@ const registry: Record<FeedKind, Def<any>> = {
       q: csv(/^[^,]{1,80}$/, 25, 'is too long.'), sensitive: flag, explicit: flag, ai: flag, page,
     }).refine(q => q.mode !== 'artists' || q.q.every(id => /^\d{1,12}$/.test(id)), 'Pixiv artists are followed by their numeric ID.'),
     load: async q => (q.mode === 'ranking' ? pixiv.ranking(q.ranking, q) : !q.q.length ? empty : q.mode === 'tags' ? pixiv.byTags(q.q, q) : pixiv.byArtists(q.q, q)),
+  }),
+  pinterest: define({
+    every: 120_000,
+    query: z.object({ q: csv(PLACE, 20, 'isn’t a board or profile on Pinterest.') }),
+    load: async q => (q.q.length ? pins(q.q) : empty),
   }),
   twitter: define({
     every: 120_000,

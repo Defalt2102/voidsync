@@ -103,7 +103,7 @@ function Dialog({ p }: { p: Parcel }) {
       <ul>{list.map(x => <li key={x.id}><button type="button" disabled={!!state[x.id]} onClick={() => void send(x)}>
         {x.face ? <Avatar user={x.face} size={34} /> : <i>{x.icon}</i>}<span><b>{x.name}</b>{x.detail && <small>{x.detail}</small>}</span>
         <em>{state[x.id] === 'busy' ? 'Sending…' : state[x.id] === 'done' ? <><Check size={15} />Done</> : where === 'chats' ? 'Send' : 'Add'}</em></button></li>)}</ul>
-      {!all.length && <p className="dim none">{where === 'chats' ? <><MessageCircle size={18} />No chats yet. Add a friend first.</> : p.files.length ? 'Folders hold artworks from Danbooru, Gelbooru and Pixiv. For other pictures, add a gallery block to a board. It shows up here then.' : 'Folders only take pictures. Links fit into a chat or onto a board.'}</p>}
+      {!all.length && <p className="dim none">{where === 'chats' ? <><MessageCircle size={18} />No chats yet. Add a friend first.</> : p.files.length ? 'Folders hold artworks from Danbooru, Gelbooru, Pixiv and Pinterest. For other pictures, add a gallery block to a board. It shows up here then.' : 'Folders only take pictures. Links fit into a chat or onto a board.'}</p>}
       {p.files.length > 0 && !p.art && where !== 'boards' && <Toggle label="Mark as explicit" on={explicit} onChange={setExplicit} />}
     </div></dialog>
   )

@@ -5,7 +5,7 @@ import { get } from '../../lib/api.ts'
 import { artists, pretty, tags, tally, type Count, type Pick } from '../../lib/sift.ts'
 import { useLibrary } from '../../state/library.ts'
 
-const SITES = { danbooru: 'Danbooru', gelbooru: 'Gelbooru', pixiv: 'Pixiv', own: 'Own pictures' }
+const SITES = { danbooru: 'Danbooru', gelbooru: 'Gelbooru', pixiv: 'Pixiv', pinterest: 'Pinterest', own: 'Own pictures' }
 const num = (n: number) => n.toLocaleString('en')
 function Bars({ title, list, of, onPick }: { title: string; list: Count[]; /** Of how many. */ of: number; onPick?: (name: string) => void }) {
   if (!list.length) return null

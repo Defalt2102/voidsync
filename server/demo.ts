@@ -28,9 +28,9 @@ export function art(source: Source, seed: string, page: number): Page<Art> {
     const src = `/api/demo/art/${Math.floor(r() * 1e9)}-${w}x${h}.svg`
     const id = `demo-${Math.floor(r() * 1e9)}`
     return {
-      key: `${source}:${id}`, source, title: pick(r, SUBJECTS), artist: artist.replace(/_/g, ' '), artistKey: source === 'pixiv' ? String(1000 + ARTISTS.indexOf(artist)) : artist,
-      tags: [artist, ...TAGS.filter(() => r() > 0.45)], thumb: src, full: src, w, h,
-      url: source === 'pixiv' ? 'https://www.pixiv.net/' : source === 'gelbooru' ? 'https://gelbooru.com/' : 'https://danbooru.donmai.us/', createdAt: new Date(n * TICK).toISOString(), explicit: false,
+      key: `${source}:${id}`, source, title: pick(r, SUBJECTS), artist: source === 'pinterest' ? '' : artist.replace(/_/g, ' '), artistKey: source === 'pinterest' ? '' : source === 'pixiv' ? String(1000 + ARTISTS.indexOf(artist)) : artist,
+      tags: source === 'pinterest' ? [] : [artist, ...TAGS.filter(() => r() > 0.45)], thumb: src, full: src, w, h,
+      url: source === 'pixiv' ? 'https://www.pixiv.net/' : source === 'gelbooru' ? 'https://gelbooru.com/' : source === 'pinterest' ? 'https://www.pinterest.com/' : 'https://danbooru.donmai.us/', createdAt: new Date(n * TICK).toISOString(), explicit: false,
     }
   })
   return { items, next: page < 8 ? page + 1 : null, demo: true }
@@ -96,7 +96,14 @@ export function streams(q: { everyone: boolean; channels: string[]; week?: boole
 }
 export const tagHits = (q: string) => [...ARTISTS.map(value => ({ value, count: 120, kind: 'artist' })), ...TAGS.map(value => ({ value, count: 52000, kind: 'tag' })), { value: 'virtual_youtuber', count: 410000, kind: 'tag' }].filter(t => t.value.includes(q)).slice(0, 8)
 
+/** What a profile or board on Pinterest looks like when it's added. */
+export const pinboard = (place: string) => {
+  const [who, board] = place.split('/'), name = (s: string) => s.replace(/[-_]/g, ' ').replace(/^./, c => c.toUpperCase())
+  return { place, name: name(board ?? who), pins: 24, boards: board ? [] : ['quiet-rooms', 'night-skies', 'sketch-ideas', 'garden-plans'].map((b, i) => ({ place: `${who}/${b}`, name: name(b), cover: `/api/demo/art/${i * 41 + 7}-236x300.svg` })) }
+}
+
 export const samples: Record<FeedKind, (q: any) => Page<unknown>> = {
+  pinterest: q => ({ ...art('pinterest', q.q.join(), 1), next: null }),
   gelbooru: q => art('gelbooru', q.q.join(), q.page),
   danbooru: q => q.random ? { items: art('danbooru', q.q.join() + q.random, 1).items, next: null, demo: true } : art('danbooru', q.q.join(), q.page), pixiv: q => art('pixiv', q.mode + q.ranking + q.q.join(), q.page),
   twitter: q => tweets(q.q), news: () => news(), streams: q => streams(q),

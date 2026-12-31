@@ -7,6 +7,7 @@ export const meta: Record<BlockType, Meta> = {
   danbooru: { name: 'Danbooru', blurb: 'Tags and artists you follow', w: 528, h: 672, minW: 240, minH: 240, config: { mode: 'tags', tags: ['virtual_youtuber'], hide: [], size: 'm' } },
   gelbooru: { name: 'Gelbooru', blurb: 'Tags and artists, from Gelbooru', w: 528, h: 672, minW: 240, minH: 240, config: { mode: 'tags', tags: ['virtual_youtuber'], hide: [], size: 'm' } },
   pixiv: { name: 'Pixiv', blurb: 'Rankings, tags and artists', w: 456, h: 576, minW: 240, minH: 240, config: { mode: 'ranking', ranking: 'daily', tags: [], size: 'm' } },
+  pinterest: { name: 'Pinterest', blurb: 'Your boards, or anyone’s', also: 'pins moodboard inspiration ideas', w: 456, h: 576, minW: 240, minH: 240, config: { from: [], size: 'm' } },
   twitter: { name: 'X / Twitter', blurb: 'Your timeline, accounts, hashtags', w: 384, h: 576, minW: 288, minH: 240, config: { mode: 'home', watch: ['hololive_En', 'NIJISANJI_World'] } },
   streams: { name: 'Twitch and YouTube', blurb: 'Channels you like: live, new and planned', also: 'streams stream calendar kick vtuber', w: 432, h: 528, minW: 264, minH: 240, config: { mode: 'mine', org: '', links: [] } },
   news: { name: 'News', blurb: 'Headlines and community posts', w: 408, h: 432, minW: 264, minH: 192, config: { topics: ['VTuber'], subs: ['VirtualYoutubers', 'Hololive'] } },
@@ -44,7 +45,7 @@ export const meta: Record<BlockType, Meta> = {
 }
 /** The block menu, sorted by what someone is after. Every block stands in one of these, and all other lists of blocks follow this order. */
 export const shelves: { name: string; types: BlockType[] }[] = [
-  { name: 'Find art', types: ['danbooru', 'gelbooru', 'pixiv', 'saved', 'pick', 'slides'] },
+  { name: 'Find art', types: ['danbooru', 'gelbooru', 'pixiv', 'pinterest', 'saved', 'pick', 'slides'] },
   { name: 'Make and show', types: ['gallery', 'frame', 'draw', 'character', 'palette', 'tiers', 'diffusion'] },
   { name: 'Watch and listen', types: ['streams', 'room', 'radio', 'watchlist', 'stream'] },
   { name: 'With friends', types: ['chat', 'activity', 'birthdays', 'guess'] },

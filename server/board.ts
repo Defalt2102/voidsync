@@ -10,7 +10,7 @@ import type { Hub } from './hub.ts'
 const coord = z.number().finite().min(-1e6).max(1e6)
 export const block = z.object({
   id: z.string().min(1).max(40),
-  type: z.enum(['danbooru', 'gelbooru', 'pixiv', 'twitter', 'news', 'streams', 'chat', 'saved', 'note', 'cal', 'checklist', 'room', 'group', 'activity', 'draw', 'radio', 'countdown', 'pick', 'guess', 'gallery', 'frame', 'bot', 'diffusion', 'tiers', 'slides', 'palette', 'watchlist', 'birthdays', 'suggest', 'character', 'stream', 'delivery', 'finance', 'gacha', 'steam', 'free']),
+  type: z.enum(['danbooru', 'gelbooru', 'pixiv', 'pinterest', 'twitter', 'news', 'streams', 'chat', 'saved', 'note', 'cal', 'checklist', 'room', 'group', 'activity', 'draw', 'radio', 'countdown', 'pick', 'guess', 'gallery', 'frame', 'bot', 'diffusion', 'tiers', 'slides', 'palette', 'watchlist', 'birthdays', 'suggest', 'character', 'stream', 'delivery', 'finance', 'gacha', 'steam', 'free']),
   x: coord, y: coord, w: z.number().min(100).max(20000), h: z.number().min(80).max(20000), z: z.number().int(),
   title: z.string().max(60).optional(),
   accent: z.string().max(20).optional(),
@@ -24,8 +24,8 @@ const https = z.url({ protocol: /^https$/ }).max(1000)
 /** Proxied and demo images are same-origin paths. */
 const image = z.union([https, z.string().max(1000).regex(/^\/api\//)])
 export const art = z.object({
-  key: z.string().regex(/^(danbooru|gelbooru|pixiv):[\w-]{1,40}$/),
-  source: z.enum(['danbooru', 'gelbooru', 'pixiv']),
+  key: z.string().regex(/^(danbooru|gelbooru|pixiv|pinterest):[\w-]{1,40}$/),
+  source: z.enum(['danbooru', 'gelbooru', 'pixiv', 'pinterest']),
   title: z.string().max(500), artist: z.string().max(200), artistKey: z.string().max(200),
   tags: z.array(z.string().max(200)).max(80),
   thumb: image, full: image, url: https,
@@ -38,12 +38,12 @@ const savedArt = z.discriminatedUnion('source', [art, art.extend({
 })])
 type SavedArt = z.infer<typeof savedArt>
 /** Artwork other people get to see: from the sites the blocks show and from nowhere else. */
-const picture = z.string().max(500).regex(/^(https:\/\/(cdn\.donmai\.us|img\d\.gelbooru\.com|i\.pximg\.net)\/|\/api\/demo\/art\/)[^\s"'\\]*$/, 'That artwork can’t be shared.')
+const picture = z.string().max(500).regex(/^(https:\/\/(cdn\.donmai\.us|img\d\.gelbooru\.com|i\.pximg\.net|i\.pinimg\.com)\/|\/api\/demo\/art\/)[^\s"'\\]*$/, 'That artwork can’t be shared.')
 const film = z.string().max(500).regex(/^https:\/\/(cdn\.donmai\.us|[\w-]+\.gelbooru\.com)\/[^\s"'\\?#]+\.(mp4|webm)$/, 'That video can’t be shared.')
 const size = z.number().int().min(1).max(50_000)
 export const sharedArt = art.extend({
   thumb: picture, full: picture, w: size, h: size, video: film.optional(),
-  url: z.string().max(500).regex(/^https:\/\/(danbooru\.donmai\.us|gelbooru\.com|www\.pixiv\.net)\//, 'That artwork can’t be shared.'),
+  url: z.string().max(500).regex(/^https:\/\/(danbooru\.donmai\.us|gelbooru\.com|www\.pixiv\.net|www\.pinterest\.com)\//, 'That artwork can’t be shared.'),
 })
 const follow = z.object({
   source: z.enum(['danbooru', 'gelbooru', 'pixiv', 'twitter', 'youtube']),

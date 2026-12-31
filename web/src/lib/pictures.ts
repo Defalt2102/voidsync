@@ -14,7 +14,7 @@ const web = (u: string | null | undefined) => (u && (/^data:image\//.test(u) || 
 const looksLikeOne = /\.(jpe?g|png|gif|webp|avif|bmp|svg)(:\w+)?([?#]|$)/i
 export function sourcesIn(data: DataTransfer): Source[] {
   const arts = artsIn(data), pic = data.getData(PIC)
-  if (arts.length) return arts.map(a => ({ urls: [a.full, a.thumb], title: `${a.title} by ${a.artist}`, art: a, link: a.url, explicit: a.explicit }))
+  if (arts.length) return arts.map(a => ({ urls: [a.full, a.thumb], title: a.artist ? `${a.title} by ${a.artist}` : a.title, art: a, link: a.url, explicit: a.explicit }))
   if (pic) { const p = JSON.parse(pic) as Pic; return [{ urls: [p.src], title: p.title, link: p.link, explicit: p.explicit, art: p.art }] }
   const files = filesIn(data)
   if (files.length) return files.map(file => ({ file }))
@@ -41,7 +41,7 @@ function unpack(url: string): Blob {
   const text = coded ? atob(body.replace(/\s/g, '')) : unescape(body)
   return new Blob([Uint8Array.from(text, c => c.charCodeAt(0))], { type })
 }
-const KNOWN = /^https:\/\/(cdn\.donmai\.us|img\d\.gelbooru\.com|i\.pximg\.net)\//
+const KNOWN = /^https:\/\/(cdn\.donmai\.us|img\d\.gelbooru\.com|i\.pximg\.net|i\.pinimg\.com)\//
 /** KLIPY's terms don't allow copies. */
 const NO_COPY = /^https:\/\/([\w-]+\.)*klipy\.(com|co)\//
 

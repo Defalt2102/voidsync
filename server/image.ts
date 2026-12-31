@@ -9,6 +9,7 @@ import { request, UA } from '../sources/upstream.ts'
 export const danbooruImage = (u: string, range?: string) => either('Danbooru', 'https://cdn.donmai.us', u, { Referer: 'https://danbooru.donmai.us/' }, range)
 export const gelbooruImage = (u: string, range?: string) => either('Gelbooru', u.match(/^https:\/\/(?:img\d|video-cdn\d*)\.gelbooru\.com(?=\/)/)?.[0] ?? '', u, { Referer: 'https://gelbooru.com/' }, range)
 export const pixivImage = (u: string, _range?: string) => fetchImage('Pixiv', 'https://i.pximg.net', u, headers())
+export const pinterestImage = (u: string, _range?: string) => fetchImage('Pinterest', 'https://i.pinimg.com', u)
 
 export interface Fetched { type: string; body: ReadableStream<Uint8Array>; /** For a part of a video. */ status?: number; headers?: Record<string, string> }
 const either = (name: string, origin: string, u: string, headers: Record<string, string>, range?: string) => (/\.(mp4|webm)$/.test(u) ? fetchVideo(name, origin, u, headers, range) : fetchImage(name, origin, u, headers))

@@ -1,0 +1,23 @@
+.pinterest { height: 100% }
+.pinterest.wide { display: flex; flex-direction: column }
+.pinterest.wide > .tabs { overflow-x: auto; scrollbar-width: none }
+.pinterest.wide > .tabs button { flex: none }
+.pinterest > .rest { position: relative; flex: 1; min-height: 0 }
+.pin-add { display: grid; gap: 10px; align-content: center }
+.pinterest > .pin-add { min-height: 100%; max-width: 400px; margin: auto; padding: 20px; text-align: center; justify-items: center }
+.pin-add > svg { color: var(--accent) }
+.pin-add h3 { font-size: 17px }
+.pin-add p { font-size: 13.5px; text-wrap: balance }
+.pin-boards { width: 100%; display: grid; gap: 6px }
+.pin-boards button { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 5px 12px 5px 5px; border: 1px solid var(--line); border-radius: 12px; text-align: left; transition: background .2s, border-color .2s }
+.pin-boards button:hover { background: var(--raised) }
+.pin-boards button[aria-pressed=true] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent) }
+.pin-boards :is(img, i) { flex: none; width: 36px; height: 36px; border-radius: 8px; object-fit: cover; background: var(--raised) }
+.pin-boards i { display: grid; place-items: center; color: var(--accent) }
+.pin-boards b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 14px }
+.pin-boards svg { flex: none; color: var(--accent) }
+.pin-list { display: grid; gap: 4px }
+.pin-list li { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 10px; background: var(--raised) }
+.pin-list span { flex: 1; min-width: 0 }
+.pin-list :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600 }
+.pin-list small { font-size: 12px; font-weight: 400; color: var(--dim) }

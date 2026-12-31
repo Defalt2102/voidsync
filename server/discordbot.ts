@@ -16,7 +16,7 @@ import type { DB } from './db.ts'
 import { svg } from './demo.ts'
 import { HttpError, parse } from './http.ts'
 import type { Hub } from './hub.ts'
-import { danbooruImage, gelbooruImage, pixivImage } from './image.ts'
+import { danbooruImage, gelbooruImage, pinterestImage, pixivImage } from './image.ts'
 import { jointPeople } from './joint.ts'
 
 const API = 'https://discord.com/api/v10'
@@ -27,7 +27,7 @@ const LIMIT = 10 * 1024 * 1024 - 64 * 1024
 const RIGHTS = (1 << 10) | (1 << 11) | (1 << 14) | (1 << 15)
 /** VoidSync's violet, as in the dark theme. */
 const VIOLET = 0xb688fe
-const SITES = { danbooru: 'Danbooru', gelbooru: 'Gelbooru', pixiv: 'Pixiv' } as const
+const SITES = { danbooru: 'Danbooru', gelbooru: 'Gelbooru', pixiv: 'Pixiv', pinterest: 'Pinterest' } as const
 const icon = new Blob([readFileSync(join(import.meta.dirname, 'voidsync.png'))], { type: 'image/png' })
 
 /** `final`: trying again wouldn't help. `wait`: Discord said for how long. */
@@ -136,7 +136,7 @@ export function discordBots(db: DB, hub: Hub, o: { /** The bot emotes come from.
   /** Links saved long ago point at the server's copy. */
   const original = (u: string) => { const m = u.match(/^\/api\/(?:(?:pixiv|danbooru|gelbooru)\/image|relay)\?u=(.+)$/); return m ? decodeURIComponent(m[1]) : u }
   const smaller = (u: string) => u.replace(/^(https:\/\/img\d\.gelbooru\.com\/)(?:samples\/(.+)\/sample_|images\/(.+)\/(?=\w{32}\.jpg$))/, '$1thumbnails/$2$3/thumbnail_')
-  const load = { danbooru: danbooruImage, gelbooru: gelbooruImage, pixiv: pixivImage }
+  const load = { danbooru: danbooruImage, gelbooru: gelbooruImage, pixiv: pixivImage, pinterest: pinterestImage }
   /** The picture, or a smaller one if it's too large. Null if the site doesn't have it anymore. */
   async function pictureOf(a: SiteArt): Promise<Blob | null> {
     const demo = o.demo && a.full.match(/^\/api\/demo\/art\/(\d+)-(\d{2,4})x(\d{2,4})\.svg$/)

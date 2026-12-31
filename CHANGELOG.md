@@ -1,6 +1,11 @@
 # Patch notes
 
-## Next
+## 1.97.0 (December 31, 2026)
+<!-- tags: Pinterest, Search any anime, X sign-in fixed -->
+
+### New blocks
+- **Pinterest**: type your name there or paste the link of any public board, and its pins are on your canvas. No sign-in and no companion, also on phones
+- **Pins work like artworks**: star them, send them to friends, or drop them into galleries and tier lists
 
 ### Watchlist
 - The search on the watchlist’s Season page finds any anime, not just the ones of the season you’re looking at

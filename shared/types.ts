@@ -2,7 +2,9 @@ import type { THEN } from './radio.ts'
 import type { FolderRef } from './bots.ts'
 import type { EmoteServer } from './emotes.ts'
 import type { Look } from './look.ts'
-export type Source = 'danbooru' | 'gelbooru' | 'pixiv'
+/** Sites with artists and tags that can be searched and followed. */
+export type TagSite = 'danbooru' | 'gelbooru' | 'pixiv'
+export type Source = TagSite | 'pinterest'
 export type FollowSource = 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'youtube'
 export type Theme = 'dark' | 'light'
 
@@ -109,7 +111,7 @@ export interface Folders { folders: Folder[]; /** Folder ids by artwork key. */ 
 export interface Follow { source: FollowSource; value: string; label: string }
 
 export type BlockType =
-  | 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams' | 'chat' | 'saved' | 'note' | 'checklist' | 'room'
+  | 'danbooru' | 'gelbooru' | 'pixiv' | 'pinterest' | 'twitter' | 'news' | 'streams' | 'chat' | 'saved' | 'note' | 'checklist' | 'room'
   | 'activity' | 'draw' | 'radio' | 'countdown' | 'pick' | 'guess' | 'gallery' | 'frame'
   | 'character' | 'tiers' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'suggest' | 'delivery' | 'finance' | 'gacha' | 'steam' | 'free' | 'cal'
   /** Only for admins, and never on a shared board. */
@@ -350,7 +352,7 @@ export interface Template { id: number; name: string; code: string; blocks: Bloc
 /** What someone carries across a shared board right now. */
 export interface Held { id: string; x: number; y: number; w: number; h: number; /** Over the void. */ over?: boolean }
 export interface BoardPatch { upsert: Block[]; remove: string[] }
-export type FeedKind = 'danbooru' | 'gelbooru' | 'pixiv' | 'twitter' | 'news' | 'streams'
+export type FeedKind = 'danbooru' | 'gelbooru' | 'pixiv' | 'pinterest' | 'twitter' | 'news' | 'streams'
 
 /** Pushed from server to browser. */
 /** What a Discord Bot Connection block does. Its token never leaves the server. `every` is in minutes. */

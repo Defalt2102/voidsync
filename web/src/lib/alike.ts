@@ -36,7 +36,7 @@ const pair = (a: string, b: string) => (a < b ? `${a} ${b}` : `${b} ${a}`)
 export function setApart(arts: Art[]) { const all = read(APART); arts.forEach((a, i) => arts.slice(i + 1).forEach(b => { all[pair(a.key, b.key)] = '1' })); store(APART, all) }
 
 /** The best first: the most pixels, then the site that keeps the original. */
-const rank = { pixiv: 0, danbooru: 1, gelbooru: 2, own: 3 } as const
+const rank = { pixiv: 0, danbooru: 1, gelbooru: 2, pinterest: 3, own: 4 } as const
 const best = (a: Art, b: Art) => b.w * b.h - a.w * a.h || rank[a.source] - rank[b.source]
 
 /** Reads what isn't known yet, a few at a time. `onStep` says how far it is; what's found so far comes along now and then. */

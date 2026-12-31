@@ -7,6 +7,7 @@
 | Finding a picture's source: the window (hands the file to SauceNAO or IQDB with a form) / anime scenes from trace.moe | `web/src/components/SourceFinder.tsx` / `web/src/lib/scenes.ts` |
 | One artist's works, or one tag, in a Danbooru, Gelbooru or Pixiv block | `web/src/blocks/ByArtist.tsx`, `showArtist`, `showTag` in `web/src/state/board.ts` |
 | Danbooru and Gelbooru blocks: what they share (the search in the header and chosen tags, Pixiv's too: `TagSearch.tsx`; any block can export a `Head`) / Gelbooru's own | `web/src/blocks/Booru.tsx` / `sources/gelbooru.ts` (reads public pages, its API wants a key), `web/src/lib/details.ts` (artist and full picture, looked up one at a time) |
+| Pinterest: what it gives (the latest 50 pins of public boards, straight from the browser, no search) / which names and links count (tested in `test/pinterest.test.ts`) / short links from the app / the block, adding boards. Pins have no artist or tags: `hasTags` in `web/src/lib/star.ts` | `sources/pinterest.ts` / `shared/pinterest.ts` / `server/pinterest.ts` / `web/src/blocks/pinterest.tsx` |
 | One source | `sources/<name>.ts` (runs in the browser, or on the server with `SERVER_FEEDS`) |
 | Feed parameters, poll intervals | `sources/index.ts` |
 | How the browser loads feeds, images | `web/src/lib/feeds.ts`, `remoteImage.ts` |

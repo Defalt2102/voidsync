@@ -8,14 +8,14 @@ import { z } from 'zod'
 import { getText } from '../sources/upstream.ts'
 import { headers } from '../sources/pixiv.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
-import { danbooruImage, gelbooruImage, pixivImage, passOn } from './image.ts'
+import { danbooruImage, gelbooruImage, pinterestImage, pixivImage, passOn } from './image.ts'
 
 /** `query` lists what may be asked. Anything else, such as a key, is dropped. */
 const FEEDS = [
   { name: 'Danbooru', host: 'danbooru.donmai.us', paths: /^\/(posts|autocomplete)\.json$/, query: ['tags', 'limit', 'page', 'search[query]', 'search[type]'], headers: () => ({}) },
   { name: 'Pixiv', host: 'www.pixiv.net', paths: /^\/(ranking\.php|ajax\/search\/artworks\/[^/]+|ajax\/user\/\d+(\/profile\/(all|illusts))?)$/, query: null, headers },
 ]
-const IMAGES: Record<string, typeof danbooruImage> = { 'cdn.donmai.us': danbooruImage, 'i.pximg.net': pixivImage }
+const IMAGES: Record<string, typeof danbooruImage> = { 'cdn.donmai.us': danbooruImage, 'i.pximg.net': pixivImage, /* Shows its pictures everywhere, but only this gets one as a file. */ 'i.pinimg.com': pinterestImage }
 const imageOf = (host: string) => (Object.hasOwn(IMAGES, host) ? IMAGES[host] : /^img\d\.gelbooru\.com$/.test(host) ? gelbooruImage : null)
 const KEEP = 25_000, MOST = 60
 

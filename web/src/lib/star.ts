@@ -1,5 +1,5 @@
 /** The star on pictures of galleries and frames: what goes into the collection for one. */
-import type { Art, Pic, SiteArt } from '../../../shared/types.ts'
+import type { Art, Pic, SiteArt, TagSite } from '../../../shared/types.ts'
 
 /** An artwork from a site is saved as that. Anything else as a picture of one's own, of which the server makes a copy (`adopt` in server/board.ts). People's own videos can't be saved. */
 export function starOf(p: Pic): Art | null {
@@ -9,3 +9,5 @@ export function starOf(p: Pic): Art | null {
 }
 /** Others can't load someone's own pictures, so these never go into shared things. */
 export const fromSite = (a: Art): a is SiteArt => a.source !== 'own'
+/** Pins have neither an artist nor tags. */
+export const hasTags = (a: Art): a is Art & { source: TagSite } => a.source !== 'own' && a.source !== 'pinterest'

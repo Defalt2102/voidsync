@@ -100,7 +100,7 @@ function Table({ it, size }: { it: TierList; size: number }) {
     setAim(null)
     if (!arts.length && !e.dataTransfer.types.includes(PIC)) return
     e.preventDefault(); e.stopPropagation()
-    if (!arts.length) return toast('Tier lists take artworks from Danbooru, Gelbooru and Pixiv, and characters and shows from “Add”.')
+    if (!arts.length) return toast('Tier lists take artworks from Danbooru, Gelbooru, Pixiv and Pinterest, and characters and shows from “Add”.')
     void addItems(it.id, arts.map(fromArt), to.row, to.before)
   }
   const tile = (i: TierItem) => <Tile key={i.id} it={it} i={i} away={held?.item.id === i.id} mark={!!aim && aim.before === i.id && held?.item.id !== i.id} onGrab={e => grab(e, i)} menu={() => itemMenu(i)} />

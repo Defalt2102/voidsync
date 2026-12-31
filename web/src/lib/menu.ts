@@ -3,7 +3,8 @@
  * so a picture in a block shows the picture's actions first and the block's below.
  */
 import { knob } from './knobs.ts'
-import { fromSite } from './star.ts'
+import { fromSite, hasTags } from './star.ts'
+import { onlyRelayed } from './relay.ts'
 import { create } from 'zustand'
 import type { SyntheticEvent } from 'react'
 import type { LucideIcon } from 'lucide-react'
@@ -69,12 +70,12 @@ export function saveItem(art: Art): Item {
   return { label: saved ? 'Remove from collection' : 'Save to collection', icon: saved ? StarOff : Star, run: () => toggleSave(art) }
 }
 export function artItems(art: Art, open?: () => void): Section[] {
-  const film = !!art.video && readable(art.video), reachable = !!useCompanion.getState().version || !art.full.startsWith('https:')
+  const film = !!art.video && readable(art.video), reachable = !!useCompanion.getState().version || !art.full.startsWith('https:') || onlyRelayed(art.full)
   return [
     [open && { label: 'Open with tags', icon: Maximize2, run: open },
       saveItem(art),
       folderItem([art]),
-      art.source !== 'own' && shareItem({ attachment: { art } }), art.source !== 'own' && followItem(art.source, art.artistKey, art.artist)],
+      art.source !== 'own' && shareItem({ attachment: { art } }), hasTags(art) && followItem(art.source, art.artistKey, art.artist)],
     [film && { label: 'Download video', icon: FolderDown, run: doing(() => complete(art).then(a => saveArt(a, a.video!, nameOf(a)))) },
       reachable && !art.video && { label: 'Download picture', icon: FolderDown, run: doing(() => complete(art).then(a => saveArt(a, a.full, nameOf(a)))) },
       reachable && canCopyPictures() && { label: 'Copy picture', icon: Images, run: doing(() => complete(art).then(a => copyPicture(a.full)), 'Picture copied.') },

@@ -23,11 +23,13 @@ export const useEpoch = create<{ n: number }>(() => ({ n: 0 }))
 let loading: ReturnType<typeof start> | undefined
 export const local = () => (loading ??= start())
 async function start() {
-  const [sources, up, { Watcher }, { keys }, danbooru, gelbooru, pixiv, streams, { looks }] = await part(() => Promise.all([
+  const [sources, up, { Watcher }, { keys }, danbooru, gelbooru, pixiv, streams, { looks }, pinterest] = await part(() => Promise.all([
     import('../../../sources/index.ts'), import('../../../sources/upstream.ts'), import('../../../sources/watcher.ts'), import('../../../sources/keys.ts'),
-    import('../../../sources/danbooru.ts'), import('../../../sources/gelbooru.ts'), import('../../../sources/pixiv.ts'), import('../../../sources/streams.ts'), import('../../../sources/looks.ts'),
+    import('../../../sources/danbooru.ts'), import('../../../sources/gelbooru.ts'), import('../../../sources/pixiv.ts'), import('../../../sources/streams.ts'), import('../../../sources/looks.ts'), import('../../../sources/pinterest.ts'),
   ]))
   up.setTransport(async (url, headers) => {
+    // Pinterest lets every web page read public boards.
+    if (url.host === 'widgets.pinterest.com') return fetch(url, { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(12_000) })
     if (useCompanion.getState().version) return reach(url.href, headers)
     // Danbooru is the one site that lets web pages read it.
     if (url.host === 'danbooru.donmai.us') try { return await fetch(url, { signal: AbortSignal.timeout(12_000) }) } catch { /* challenged by Cloudflare */ }
@@ -44,7 +46,7 @@ async function start() {
   document.addEventListener('visibilitychange', () => watch())
   addEventListener('online', () => watch()); addEventListener('offline', () => watch())
   watch()
-  return { feeds, keys, reset: up.forget, watcher: watcher as Watcher, danbooru, gelbooru, pixiv, streams, looks }
+  return { feeds, keys, reset: up.forget, watcher: watcher as Watcher, danbooru, gelbooru, pixiv, pinterest, streams, looks }
 }
 
 const handlers = new Map<string, Set<(p: Page<any>) => void>>()
@@ -91,5 +93,8 @@ export const looksOf = async (who: Who): Promise<Traits | null> => {
   const q = new URLSearchParams({ name: who.name, ...(who.first && { first: who.first }) }); for (const s of who.series) q.append('series', s); for (const o of who.others.slice(0, 5)) q.append('others', o)
   return get(`/danbooru/looks?${q}`)
 }
+/** Whether there is such a board or profile, and what it's called. */
+export const pinboard = async (place: string) => (onServer() ? get<import('../../../sources/pinterest.ts').Found>(`/pinterest/find?place=${encodeURIComponent(place)}`) : (await local()).pinterest.find(place))
+export const boardOfPin = async (id: string) => (onServer() ? (await get<{ place: string }>(`/pinterest/pin/${id}`)).place : (await local()).pinterest.boardOf(id))
 export const youtubeChannel = async (handle: string) => (onServer() ? get<{ id: string; name: string }>(`/youtube/channel/${encodeURIComponent(handle)}`)
   : (await local()).streams.resolveChannel(handle))

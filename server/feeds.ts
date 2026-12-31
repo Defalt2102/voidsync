@@ -7,10 +7,12 @@ import { HttpError, parse } from './http.ts'
 import { autocomplete, otherNames } from '../sources/danbooru.ts'
 import { looks } from '../sources/looks.ts'
 import { autocomplete as onGelbooru } from '../sources/gelbooru.ts'
-import { danbooruImage, gelbooruImage, pixivImage, passOn } from './image.ts'
+import { danbooruImage, gelbooruImage, pinterestImage, pixivImage, passOn } from './image.ts'
 import * as demo from './demo.ts'
 import type { Features } from '../shared/types.ts'
 import type { Feeds } from '../sources/index.ts'
+import * as pinterest from '../sources/pinterest.ts'
+import { PLACE } from '../shared/pinterest.ts'
 import * as pixiv from '../sources/pixiv.ts'
 import { resolveChannel } from '../sources/streams.ts'
 
@@ -46,11 +48,14 @@ export function feedRoutes(feeds: Feeds | null, isDemo: boolean, closed: () => b
     const id = parse(z.string().regex(/^\d{1,12}$/, 'Paste a Pixiv profile link or its numeric ID.'), req.params.id)
     res.json({ id, name: isDemo ? `Artist ${id}` : await pixiv.artistName(id) })
   })
-  for (const [path, load] of [['/pixiv/image', pixivImage], ['/danbooru/image', danbooruImage], ['/gelbooru/image', gelbooruImage]] as const) r.get(path, async (req, res) => {
+  for (const [path, load] of [['/pixiv/image', pixivImage], ['/danbooru/image', danbooruImage], ['/gelbooru/image', gelbooruImage], ['/pinterest/image', pinterestImage]] as const) r.get(path, async (req, res) => {
     const img = await load(parse(z.string().max(500), req.query.u), req.headers.range)
     res.status(img.status ?? 200).set({ ...img.headers, 'Content-Type': img.type, 'Cache-Control': 'private, max-age=604800, immutable' })
     await passOn(img.body, res)
   })
+
+  r.get('/pinterest/find', async (req, res) => { const place = parse(z.string().regex(PLACE, 'That isn’t a board or profile on Pinterest.'), req.query.place); res.json(isDemo ? demo.pinboard(place) : await pinterest.find(place)) })
+  r.get('/pinterest/pin/:id', async (req, res) => { const id = parse(z.string().regex(/^\d{6,25}$/), req.params.id); res.json({ place: isDemo ? 'demo/quiet-rooms' : await pinterest.boardOf(id) }) })
 
   r.get('/youtube/channel/:handle', async (req, res) => {
     const handle = parse(z.string().regex(/^[\p{L}\p{N}._-]{2,40}$/u, 'Paste a YouTube channel link or @handle.'), req.params.handle)

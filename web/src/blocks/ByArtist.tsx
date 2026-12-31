@@ -1,12 +1,12 @@
 /** While a block shows one artist's works, or everything with one tag: which, and the way back to the block's own settings. */
 import type { ReactNode } from 'react'
 import { ArrowLeft } from 'lucide-react'
-import type { Source } from '../../../shared/types.ts'
+import type { TagSite } from '../../../shared/types.ts'
 import { IconButton } from '../components/ui.tsx'
 import { toggleFollow, useFollowing } from '../state/library.ts'
 
 interface Artist { key: string; name: string; /** It's a tag, not an artist. */ tag?: boolean }
-export function ByArtist({ source, artist, onBack, children }: { source: Source; artist?: Artist | null; onBack: () => void; children: ReactNode }) {
+export function ByArtist({ source, artist, onBack, children }: { source: TagSite; artist?: Artist | null; onBack: () => void; children: ReactNode }) {
   const following = useFollowing(source, artist?.key ?? '')
   if (!artist) return children
   return (
