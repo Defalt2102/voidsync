@@ -1,6 +1,8 @@
 # Patch notes
 
 ## Next
+
+### Watchlist
 - The search on the watchlist’s Season page finds any anime, not just the ones of the season you’re looking at
 - Watching, Planned and Finished each have a small search of their own
 - A trashcan on each show under Watching takes it off your list, with Undo
