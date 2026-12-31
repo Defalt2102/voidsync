@@ -9,6 +9,8 @@
 - **News** is no longer a block, and leaves the boards it was on
 
 ### Bugfixes
+- User Streams: the webcam button shows your own picture first. Others only see it once you click Go live
+- User Streams: your own view of OBS Virtual Camera and other virtual cameras is no longer mirrored. Viewers always saw it the right way round
 - User Streams: the webcam no longer stays black when another program such as OBS has it open. VoidSync takes the first one with a picture, OBS Virtual Camera included, and the arrow beside the camera button shows all of them and which one is on
 - Switching from the webcam in the corner to the webcam as the picture keeps it sharp
 - Pointing at a friend’s dot on the Anime Watchlist shows a card with who is there
