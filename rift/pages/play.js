@@ -8,12 +8,13 @@ window.play = async ({ cam, device, too }) => {
     v.srcObject = s; await v.play(); said.cam = true
   } catch (e) { said.why = e.message }
   if (!device) return said
-  const all = new AudioContext({ latencyHint: 'interactive' })
-  try { all.createMediaStreamSource(await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: await find('audioinput', device) }, channelCount: { ideal: 2 }, ...plain } })).connect(all.destination); said.device = true } catch (e) { said.why = e.message }
+  // Also looked at by the tests.
+  const all = window.sound = new AudioContext({ latencyHint: 'interactive' }), join = s => { const n = all.createMediaStreamSource(s); n.connect(all.destination); (window.parts ??= []).push(n) }
+  try { join(await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: await find('audioinput', device) }, channelCount: { ideal: 2 }, ...plain } })); said.device = true } catch (e) { said.why = e.message }
   // Without any sound device to play on, Windows may never answer.
   if (too) try {
     const s = await Promise.race([navigator.mediaDevices.getDisplayMedia({ video: { width: 160, height: 90, frameRate: 1 }, audio: plain }), new Promise((_, no) => setTimeout(no, 4000, new Error('The PC’s sound didn’t come.')))])
-    if (s.getAudioTracks().length) { all.createMediaStreamSource(new MediaStream(s.getAudioTracks())).connect(all.destination); said.too = true }
+    if (s.getAudioTracks().length) { join(new MediaStream(s.getAudioTracks())); said.too = true }
   } catch (e) { said.why = e.message }
   return said
 }

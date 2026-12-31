@@ -60,7 +60,7 @@ export function sharing({ here, kept, keep, sound, warn, trace }) {
     await p.loadFile(join(here, 'pages', 'play.html'))
     // As if clicked, which the PC's sound needs.
     const said = await Promise.race([c.executeJavaScript(`play(${JSON.stringify({ cam, device, too })})`, true), new Promise(r => setTimeout(r, 12_000, { why: 'late' }))])
-    trace('plays', said)
+    trace('plays', JSON.stringify(said))
     let idle = 0
     const t = setInterval(() => { if (p.isDestroyed()) return clearInterval(t); idle = c.isBeingCaptured() ? 0 : idle + 1; if (idle > 3) { clearInterval(t); p.destroy() } }, 2000)
     return { frame: c.mainFrame, said, close: () => { clearInterval(t); if (!p.isDestroyed()) p.destroy() } }
