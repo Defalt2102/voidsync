@@ -5,7 +5,6 @@
 ### Bugfixes
 - Pointing at a friend’s dot on the Anime Watchlist shows a card with who is there
 - Every bar on the Anime Watchlist has the same look, with episode numbers underneath
-- Subreddits in the News block load again. Reddit switched off its feeds, so posts now come through Google News, which has many subreddits but not all. They open on Reddit in a small window
 
 ## 1.97.0 (December 31, 2026)
 <!-- tags: Pinterest, Search any anime, X sign-in fixed -->

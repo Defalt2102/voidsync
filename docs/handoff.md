@@ -13,7 +13,7 @@ State on December 31, 2026, after 1.97.0. Written when a long session was closed
 ## Open, waiting for the owner
 
 - **Cosplay block.** Offered: a wall of pictures read from X (Bluesky as a second source), hashtags safe for work only, explicit pictures only from accounts an admin approved, whose owners say they're 18 or older and post their own work. The owner hasn't answered. An open search for explicit pictures of real people was turned down by the session, not by the owner.
-- **News and Reddit.** Reddit ended its feeds in November 2026. Subreddits now come through Google News (`site:reddit.com/r/…` in `sources/news.ts`), which has nothing recent from some, such as r/anime and r/Nijisanji. The companion still lists the old address; take it out the next time it changes anyway.
+- **News and Reddit.** Reddit reportedly switched off RSS in November 2026, and `sources/news.ts` reads `hot.rss`. The owner was asked whether subreddits still load, no answer yet. Not checked.
 
 ## Ideas nobody asked to build
 

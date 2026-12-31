@@ -4,7 +4,7 @@ import { danbooruImage, pixivImage } from '../server/image.ts'
 import * as danbooru from '../sources/danbooru.ts'
 import { createFeeds } from '../sources/index.ts'
 import { keys } from '../sources/keys.ts'
-import { news, parseNews } from '../sources/news.ts'
+import { parseNews } from '../sources/news.ts'
 import { parseHolodex, parseKick, parseTwitch, parseYoutube, parseYoutubeLive, streams } from '../sources/streams.ts'
 import { parseTweets } from '../sources/twitter.ts'
 import * as pixiv from '../sources/pixiv.ts'
@@ -157,9 +157,11 @@ test('pixiv rankings mix in R-18 works, and work without them', async () => {
   assert.match(without.notice!, /R-18/)
 })
 
-test('news reads RSS, and drops unsafe links', () => {
-  const rss = parseNews(`<rss><channel><item><title>Big &amp; bold - Paper</title><link>https://n.example/1</link><guid>1</guid><pubDate>Mon, 05 Jan 2026 10:00:00 GMT</pubDate><source url="https://p">Paper</source></item><item><title>x</title><link>javascript:alert(1)</link></item></channel></rss>`)
+test('news reads RSS and Atom, and drops unsafe links', () => {
+  const rss = parseNews(`<rss><channel><item><title>Big &amp; bold - Paper</title><link>https://n.example/1</link><guid>1</guid><pubDate>Mon, 05 Jan 2026 10:00:00 GMT</pubDate><source url="https://p">Paper</source></item><item><title>x</title><link>javascript:alert(1)</link></item></channel></rss>`, 'Google News')
   assert.deepEqual(rss, [{ id: '1', title: 'Big & bold', url: 'https://n.example/1', source: 'Paper', createdAt: '2026-01-05T10:00:00.000Z' }])
+  const atom = parseNews(`<feed><entry><id>t3_1</id><title>Post</title><link href="https://www.reddit.com/r/x/1"/><published>2026-01-05T10:00:00+00:00</published></entry></feed>`, 'r/x')
+  assert.equal(atom[0].url, 'https://www.reddit.com/r/x/1')
 })
 
 test('youtube, holodex and X answers are understood', () => {
@@ -186,20 +188,10 @@ test('danbooru images are only fetched from its image host', async () => {
   assert.equal(f.mock.callCount(), 1)
 })
 
-test('news: subreddits come through Google News, and one it lacks is named', async () => {
-  const asked: string[] = []
-  const item = (title: string, source: string, n: number) => `<item><title>${title} - ${source}</title><link>https://news.google.com/rss/articles/${title.length}${n}</link><guid>${title}${n}</guid><pubDate>${new Date(Date.UTC(2026, 0, 5, 10, n)).toUTCString()}</pubDate><source url="https://s">${source}</source></item>`
-  const f = answer((u: any) => {
-    const q = new URL(u).searchParams.get('q')!
-    asked.push(new URL(u).host + ' ' + q)
-    return new Response(`<rss><channel>${/r\/Busy/.test(q) ? Array.from({ length: 40 }, (_, n) => item(`r/Busy on Reddit: Post ${n}`, 'Reddit', n)).join('') : /^Cats/.test(q) ? item('Cats', 'Paper', 0) : ''}</channel></rss>`)
-  })
-  const page = await news(['Cats'], ['Busy', 'Gone'])
-  assert.equal(f.mock.callCount(), 3)
-  assert.deepEqual(asked.sort(), ['news.google.com Cats when:14d', 'news.google.com site:reddit.com/r/Busy when:14d', 'news.google.com site:reddit.com/r/Gone when:14d'])
-  assert.equal(page.items.length, 31)
-  assert.deepEqual([page.items[0].title, page.items[0].source], ['Post 39', 'r/Busy'])
-  assert.equal(page.notice, 'Google News has no recent posts from r/Gone.')
+test('news: reddit posts bring their text and picture', () => {
+  const [r] = parseNews(`<feed><entry><id>1</id><title>T</title><link href="https://www.reddit.com/r/a/1"/><content type="html">&lt;p&gt;Hi &lt;img src="https://preview.redd.it/a.jpg?x=1&amp;amp;y=2"&gt;&lt;/p&gt;</content></entry></feed>`, 'r/a')
+  assert.match(r.html!, /^<p>Hi/)
+  assert.equal(r.image, 'https://preview.redd.it/a.jpg?x=1&y=2')
 })
 
 const UC = 'UC1DCedRgGHBdm81E1llLhOQ'

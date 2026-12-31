@@ -10,7 +10,6 @@
 | Pinterest: what it gives (the latest 50 pins of public boards, straight from the browser, no search) / which names and links count (tested in `test/pinterest.test.ts`) / short links from the app / the block, adding boards. Pins have no artist or tags: `hasTags` in `web/src/lib/star.ts` | `sources/pinterest.ts` / `shared/pinterest.ts` / `server/pinterest.ts` / `web/src/blocks/pinterest.tsx` |
 | One source | `sources/<name>.ts` (runs in the browser, or on the server with `SERVER_FEEDS`) |
 | Feed parameters, poll intervals | `sources/index.ts` |
-| News: headlines, and subreddits through Google News (Reddit has no feeds any more) | `sources/news.ts`, `web/src/blocks/news.tsx`, tested in `test/browser/news.mjs` |
 | How the browser loads feeds, images | `web/src/lib/feeds.ts`, `remoteImage.ts` |
 | Going around geo-blocks (server / client) | `server/relay.ts` / `web/src/lib/relay.ts` |
 | Pictures sent in chats, on phones and wherever there's no companion | `lent` in `web/src/lib/remoteImage.ts` (`sent` asks for it), tested in `test/browser/no-companion.mjs` |
