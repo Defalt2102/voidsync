@@ -7,8 +7,7 @@ For whoever continues VoidSync Rift. Delete this file once it's taken over. How 
 | What | Where | State |
 | --- | --- | --- |
 | Rift 0.8.0 | `shared` | Released as `rift-v0.8.0`. New: the sound bar while you stream on Discord, and Join from a `/watch` card opens in Rift |
-| VoidSync 1.96.2 | `main` | Released, the owner's server runs it. `/watch` came with 1.96.0 |
-| Fix for the X sign-in | `claude/cool-ptolemy-vbyys0`, commit `1f1184e` | Done and tested, **not on `main`, not released** |
+| VoidSync 1.96.3 | `main`, `d2baa78` | Released. It brings the fix for the X sign-in. `/watch` came with 1.96.0 |
 
 ## The X sign-in
 
@@ -19,17 +18,17 @@ The owner's words: "x block isnt taking my login on the rift app", "i am logging
 - **Tested:** the browser check fails without the fix and passes with it, on 1.96.2. In Rift on Linux, `test/x.test.js` signs in at a stand-in for x.com: X shows in the block, also with VoidSync closed during the sign-in, and again after a restart.
 - **Not tested:** a real X account, and Rift on Windows. Passkeys can't work in Rift, as they're turned off for Discord's sign-in.
 - **On `shared`:** the same line in this branch's older copy of `x.ts`, the test, and a line for it in the Linux part of `shared.yml`. Pushed with `[skip ci]`, so that line runs for the first time with the next push.
-- **To release it, once the owner says so:** on a clean, current `main`, `git cherry-pick -n 1f1184e`, then `npm run release -- patch "…"`. Read `docs/releasing.md` first.
+- **Released** with 1.96.3 on the owner's word. A server on 1.96.2 or older still has the bug.
 
 ## Open for the owner
 
-1. Release the X fix on `main`? They were asked at the end of the old session. Without an answer there, ask again.
+1. Try X in Rift with their own account, on 1.96.3.
 2. Try `/watch` and its Join button once on real Discord. Not known to have been done: whether the command shows up and whether Join leads to the right address wasn't tested here. The server takes the address from the redirect addresses of the Discord application, else `PUBLIC_URL`.
 3. Rift with a real webcam, microphone and graphics card is untested too. The sound was measured on a real Windows with a virtual cable only.
 
 ## What the owner decided
 
-- "Push only to "shared", nothing to main", said about Rift. Releases on `main` were approved one by one: User Streams, then `/watch`.
+- "Push only to "shared", nothing to main", said about Rift. Releases on `main` were approved one by one: User Streams, `/watch`, then the X fix.
 - "Neither can reach the other, and Discord's page gets no access to the program." On Discord's page: "only add a little CSS", "Never read messages or the token, click anything or call Discord's API", and it must still work if the CSS stops fitting.
 - Outside links open in the browser. A Discord call keeps running while VoidSync is open.
 - Discord's own streaming button stays Discord's: the window for choosing looks like Discord there, and like VoidSync in VoidSync.
