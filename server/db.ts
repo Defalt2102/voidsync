@@ -347,6 +347,8 @@ export function openDb(path: string): DB {
   db.exec('CREATE TABLE IF NOT EXISTS monitor_past (at INTEGER PRIMARY KEY, sync INTEGER NOT NULL, link INTEGER, ms INTEGER)')
   // The watchroom of a channel on Discord, see discordroom.ts.
   db.exec('CREATE TABLE IF NOT EXISTS discord_rooms (channel TEXT PRIMARY KEY, room_id INTEGER NOT NULL UNIQUE REFERENCES rooms(id) ON DELETE CASCADE)')
+  // The card of “/watch” in a channel, see discordwatch.ts. `token` is the command's and works for 15 minutes. `said` is what it shows, `at` since when. It outlives its room, to say that it's gone.
+  db.exec('CREATE TABLE IF NOT EXISTS discord_cards (channel TEXT PRIMARY KEY, message TEXT NOT NULL, room_id INTEGER NOT NULL, app TEXT NOT NULL, token TEXT NOT NULL, made INTEGER NOT NULL, at INTEGER NOT NULL, said TEXT NOT NULL)')
   // Finding words in chats: capitals and accents don't matter, and emotes count as their names.
   db.function('holds', { deterministic: true }, (text: any, q: any) => (text && fold(inWords(String(text))).includes(String(q)) ? 1 : 0))
   // What's looked for when something goes, which would otherwise mean reading a whole table.

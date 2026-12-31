@@ -79,11 +79,13 @@ function reload() { if (loading) again = true; else loading = load().catch(() =>
 export function needRooms() { if (!useRooms.getState().loaded && !loading) reload() }
 export const roomsLoaded = async () => { needRooms(); await loading; return Object.values(useRooms.getState().rooms) }
 
-/** Goes to the block showing this room, or adds one. */
+/** The block that shows this room, wherever it is. */
+export const blockOf = (id: number) => { const room = useRooms.getState().rooms[id]; return seek(b => b.type === (room?.radio ? 'radio' : 'room') && !b.config.solo && (b.config.room === id || (!!room?.desk && !b.config.room && b.board === `desk:${room.desk}`))) }
+/** Goes to it, or adds one. */
 export function openRoom(id: number) {
-  const room = useRooms.getState().rooms[id], type = room?.radio ? 'radio' : 'room', b = seek(b => b.type === type && !b.config.solo && (b.config.room === id || (!!room?.desk && !b.config.room && b.board === `desk:${room.desk}`)))
+  const room = useRooms.getState().rooms[id], b = blockOf(id)
   if (b) flyTo(b)
-  else if (!room?.desk) addBlock(type, { room: id })
+  else if (!room?.desk) addBlock(room?.radio ? 'radio' : 'room', { room: id })
 }
 
 onLive(e => {

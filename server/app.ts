@@ -71,7 +71,7 @@ import { desktop } from './desktop.ts'
 import { Watcher } from '../sources/watcher.ts'
 import type { Me } from '../shared/types.ts'
 
-export function createApp(o: { dbPath: string; demo?: boolean; /** Stands in for Stable Diffusion. */ forge?: string; trustProxy?: boolean; serverFeeds?: boolean; discordGateway?: string; discordApi?: string; /** Tests bring a bot, and answer for Discord's files. */ discordToken?: string; discordFiles?: typeof fetch; githubApi?: string; /** Tests answer for Google, Apple and Outlook. */ calendarFetch?: typeof fetch; /** For MyAnimeList. */ malFetch?: typeof fetch; /** Stands in for Voidlink, see monitor.ts. */ voidlink?: string; /** And for radio stations. */ stations?: Outside; /** How long a song has to play before arrows write it down, see wires.ts. */ listened?: number; youtubeApi?: string; pushService?: RegExp; /** What the build left behind, see release.ts. */ release?: string }) {
+export function createApp(o: { dbPath: string; demo?: boolean; /** Stands in for Stable Diffusion. */ forge?: string; trustProxy?: boolean; serverFeeds?: boolean; discordGateway?: string; discordApi?: string; /** How long changes for the card of “/watch” gather, in ms. */ discordSoon?: number; /** Tests bring a bot, and answer for Discord's files. */ discordToken?: string; discordFiles?: typeof fetch; githubApi?: string; /** Tests answer for Google, Apple and Outlook. */ calendarFetch?: typeof fetch; /** For MyAnimeList. */ malFetch?: typeof fetch; /** Stands in for Voidlink, see monitor.ts. */ voidlink?: string; /** And for radio stations. */ stations?: Outside; /** How long a song has to play before arrows write it down, see wires.ts. */ listened?: number; youtubeApi?: string; pushService?: RegExp; /** What the build left behind, see release.ts. */ release?: string }) {
   const db = openDb(o.dbPath)
   // Browsers load feeds themselves, unless this server was told to.
   const feeds = o.demo ? createFeeds(samples) : o.serverFeeds ? createFeeds() : null
@@ -128,7 +128,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; /** Stands in for
   boss.hooks.issues = tracker.view
   const anime = mal(db, hub, boss.changed, o.malFetch)
   const line = gateway(o.discordToken, { url: o.discordGateway, api: o.discordApi }), emoji = emotes(hub, line)
-  const bridges = bridge(db, hub, line, uploads, o.discordFiles), menu = discordMenu(db, hub, line, uploads, o.discordFiles)
+  const bridges = bridge(db, hub, line, uploads, o.discordFiles), menu = discordMenu(db, hub, line, uploads, o.discordFiles, o.discordSoon)
   bridges.more.open = menu.open
   wires(db, hub, o.listened)
   const bots = discordBots(db, hub, { token: process.env.DISCORD_BOT_TOKEN, demo: o.demo, api: o.discordApi })
@@ -173,6 +173,6 @@ export function createApp(o: { dbPath: string; demo?: boolean; /** Stands in for
   // Browsers and proxies keep connections for about a minute. Opening one anew takes longer than most answers.
   server.keepAliveTimeout = 75_000
   hub.attach(server)
-  server.on('close', () => { line.stop(); bots.stop(); boss.stop(); bell.stop(); painter.stop(); fresh.stop(); guides.stop(); program.stop(); tracker.stop(); watch.stop() })
+  server.on('close', () => { line.stop(); menu.stop(); bots.stop(); boss.stop(); bell.stop(); painter.stop(); fresh.stop(); guides.stop(); program.stop(); tracker.stop(); watch.stop() })
   return { server, db, bell, program }
 }

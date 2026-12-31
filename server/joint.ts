@@ -38,6 +38,8 @@ export function joint<T extends Joint>(db: DB, hub: Hub, kind: JointKind, o: {
   max?: number
   /** Someone came to it with a code or an invitation. */
   joined?: (id: number, userId: number) => void
+  /** Its name, code, people or contents changed. */
+  changed?: (id: number) => void
   /** Someone isn't on it anymore. */
   left?: (id: number, userId: number) => void
 }) {
@@ -53,6 +55,7 @@ export function joint<T extends Joint>(db: DB, hub: Hub, kind: JointKind, o: {
     const row = db.prepare(`SELECT * FROM ${kind}s WHERE id = ?`).get(id), whole = full(row)
     if (o.personal) for (const user of people(id)) hub.send([user], o.event(full(row, user)))
     else hub.send(people(id), o.event(whole))
+    o.changed?.(id)
     return whole
   }
   const free = (row: JointRow) => { if (o.bound?.(row)) throw new HttpError(400, `This ${noun} belongs to ${kind === 'desk' ? 'a group chat, which decides who’s on it' : 'a shared board'}.`); return row }

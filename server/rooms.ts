@@ -45,13 +45,14 @@ export function rooms(db: DB, hub: Hub, files: { keepSound: (id: string, user: n
     made: (id, body) => { if (body.radio === true) db.prepare('UPDATE rooms SET radio = 1 WHERE id = ?').run(id) },
     bound: row => !!row.desk_id,
     event: room => ({ t: 'room', room }), gone: id => ({ t: 'room-gone', id }),
-    left: (id, user) => dropped(id, user),
+    changed: id => hub.roomed(id), left: (id, user) => dropped(id, user),
   })
   const limit = rateLimiter(300, 60_000, 'That’s a lot of changes at once. Wait a moment and try again.')
 
   function save(id: number, old: RoomState, next: Partial<RoomState>, by: number | null): RoomState {
     const { now: _, ...s } = { ...old, at: Date.now(), ...next, by, rev: old.rev + 1 }
     db.prepare('UPDATE rooms SET state = ? WHERE id = ?').run(JSON.stringify(s), id)
+    if (s.video?.id !== old.video?.id) hub.roomed(id)
     return { ...s, now: Date.now() }
   }
   const saveQueue = (id: number, queue: RoomVideo[]) => db.prepare('UPDATE rooms SET queue = ? WHERE id = ?').run(JSON.stringify(queue), id)
@@ -67,6 +68,7 @@ export function rooms(db: DB, hub: Hub, files: { keepSound: (id: string, user: n
   function here(id: number) {
     const now = hereIn(id)
     hub.send(people(id), { t: 'room-here', id, here: now })
+    hub.roomed(id)
     // With fewer people, a vote may be over.
     if (now.length && count(id)) changed(id)
     clearTimeout(leaving.get(id)); leaving.delete(id)
@@ -81,6 +83,15 @@ export function rooms(db: DB, hub: Hub, files: { keepSound: (id: string, user: n
         hub.send(people(id), { t: 'room-state', id, state })
       } catch { /* the server is shutting down */ }
     }, empty).unref())
+  }
+  hub.inRoom = hereIn
+  hub.putOn = (id, user, url) => {
+    const row = jointFor(db, 'room', id, user), queue = queueOf(row), video = url && { id: newId(), url }
+    if (video && stateOf(row).video && hereIn(id).length) {
+      if (queue.length >= MAX_QUEUE) throw new HttpError(400, `The list holds up to ${MAX_QUEUE} videos.`)
+      saveQueue(id, [...queue, video])
+    } else if (video) start(row, video, user)
+    changed(id)
   }
   hub.watching = (user): Watching | null => {
     const id = [...open.values()].filter(o => o.user === user).flatMap(o => [...o.ids]).at(-1)
@@ -271,6 +282,9 @@ export function rooms(db: DB, hub: Hub, files: { keepSound: (id: string, user: n
     const row = jointFor(db, 'room', idOf(req.params.id), req.user.id), { title } = parse(z.object({ title: songTitle }), req.body)
     limit(String(req.user.id))
     const queue = queueOf(row), it = queue.find(v => v.id === req.params.video)
+    // In a watchroom, what's on isn't in the list anymore.
+    const s = stateOf(row)
+    if (!row.radio && s.video?.id === req.params.video && !s.video.title) { const { now: _, ...rest } = s; db.prepare('UPDATE rooms SET state = ? WHERE id = ?').run(JSON.stringify({ ...rest, video: { ...s.video, title } }), row.id); changed(row.id) }
     if (it && it.title !== title) { saveQueue(row.id, queue.map(v => (v === it ? { ...v, title } : v))); changed(row.id) }
     res.status(204).end()
   })

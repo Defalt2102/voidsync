@@ -31,6 +31,17 @@ export function framed(req: Request, res: Response) {
     .replace('frame-src ', 'frame-src https://www.youtube.com '))
 }
 
+const roomOf = (db: DB, channel: string) => (db.prepare('SELECT room_id id FROM discord_rooms WHERE channel = ?').get(channel) as any)?.id as number | undefined
+/** The one watchroom of a channel, made by whoever needs it first. */
+export function channelRoom(db: DB, channel: string, name: unknown, me: number) {
+  return roomOf(db, channel) ?? tx(db, () => {
+    const { id } = db.prepare('INSERT INTO rooms (name, code, owner_id, created) VALUES (?, ?, ?, ?) RETURNING id').get(typeof name === 'string' && name ? `${name} on Discord`.slice(0, 60) : 'Watchroom on Discord', newCode(), me, Date.now()) as any
+    db.prepare('INSERT INTO room_members VALUES (?, ?)').run(id, me)
+    db.prepare('INSERT INTO discord_rooms VALUES (?, ?)').run(channel, id)
+    return id as number
+  })
+}
+
 export function discordRoom(db: DB, hub: Hub, line: Line, o: { enter: (req: Request, res: Response, userId: number) => void; store: (id: number, p: Who) => void; closed: () => string | null; joined: () => void }) {
   const door = Router(), router = Router()
   // Everyone arrives through Discord's proxy, so counting by address would count them all together.
@@ -104,23 +115,14 @@ export function discordRoom(db: DB, hub: Hub, line: Line, o: { enter: (req: Requ
       await new Promise(r => setTimeout(r, 700))
     }
   }
-  const roomOf = (channel: string) => (db.prepare('SELECT room_id id FROM discord_rooms WHERE channel = ?').get(channel) as any)?.id as number | undefined
   router.post('/discord/activity/room', async (req, res) => {
     const { instance } = parse(z.object({ instance: z.string().regex(/^[\w-]{5,200}$/) }), req.body), me = req.user.id, discord = findUser(db, me).discord_id
     limitRoom(String(me))
     if (!discord) throw new HttpError(400, 'Link Discord first.')
     const channel = await channelOf(instance, discord)
-    if (roomOf(channel) === undefined) {
-      // The bot only knows channels of servers it's on.
-      const name = await line.ask('GET', `/channels/${channel}`).then(c => c?.name, () => null)
-      // Someone else may have been faster.
-      if (roomOf(channel) === undefined) tx(db, () => {
-        const { id } = db.prepare('INSERT INTO rooms (name, code, owner_id, created) VALUES (?, ?, ?, ?) RETURNING id').get(typeof name === 'string' && name ? `${name} on Discord`.slice(0, 60) : 'Watchroom on Discord', newCode(), me, Date.now()) as any
-        db.prepare('INSERT INTO room_members VALUES (?, ?)').run(id, me)
-        db.prepare('INSERT INTO discord_rooms VALUES (?, ?)').run(channel, id)
-      })
-    }
-    res.json(hub.adders.room(roomOf(channel)!, me))
+    // The bot only knows channels of servers it's on.
+    const id = roomOf(db, channel) ?? channelRoom(db, channel, await line.ask('GET', `/channels/${channel}`).then(c => c?.name, () => null), me)
+    res.json(hub.adders.room(id, me))
   })
   return { door, router }
 }

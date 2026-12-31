@@ -67,6 +67,12 @@ export function Inside({ room, blockId }: { room: Room; blockId: string }) {
   useEffect(() => enterRoom(room.id), [room.id])
   useEffect(() => openNotes(room.id), [room.id])
   useWatched(isOwn(state.video?.url) ? undefined : state.video?.url, state.video?.title ?? show?.label ?? 'Video', state.playing)
+  // The player knows what a video is called, the server doesn't. The first one here to hear it tells the others.
+  useEffect(() => {
+    if (!heard || heard.id !== state.video?.id || state.video.title) return
+    const t = setTimeout(() => void api('PATCH', `/rooms/${room.id}/videos/${heard.id}`, { title: heard.title.slice(0, 200) }).catch(() => {}), Math.random() * 1500)
+    return () => clearTimeout(t)
+  }, [heard, state.video?.id, state.video?.title])
   useEffect(() => {
     const ro = new ResizeObserver(([e]) => { const { width: w, height: h } = e.contentRect; setSize({ wide: w >= (h >= TALL ? WIDE : NARROW), tall: h >= TALL, ample: w >= WIDE }) })
     ro.observe(root.current!)

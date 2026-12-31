@@ -79,6 +79,13 @@ export class Hub {
   lookers: (key: string) => number[] = () => []
   /** Set by joint.ts. Puts someone on a checklist, watchroom and so on. */
   adders: Record<string, (id: number, userId: number) => unknown> = {}
+  /** Set by rooms.ts. Who has a watchroom open, and putting a link on in it: at once, or after what's on while someone is there. */
+  inRoom: (room: number) => number[] = () => []
+  putOn: (room: number, userId: number, url: string | null) => void = () => {}
+  /** Set by discordwatch.ts. Something about a watchroom changed: what's on, who's there, its name, or it's gone. */
+  roomed: (room: number) => void = () => {}
+  /** Where an admin has VoidSync open. Only for when nothing else says what its address is. */
+  home: string | null = null
   /** Set by galleries.ts. The gallery of a block on a shared board, and who has those of a board. */
   gallery: (by: number, block: string, desk: number | null, from: number | null) => { id: number } = () => ({ id: 0 })
   deskPeople: (desk: number) => void = () => {}
@@ -165,6 +172,7 @@ export class Hub {
       const session = req.url === '/ws' && ownPage(req.headers.origin, req.headers.host) ? sessionFrom(this.db, req.headers.cookie) : null
       // Someone with a temporary password chooses their own first.
       if (!session || session.user.mustChange || !this.welcome(session.user.id)) return socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n')
+      if (session.user.admin && req.headers.origin?.startsWith('https:')) this.home = req.headers.origin
       wss.handleUpgrade(req, socket, head, ws => this.accept(ws, session.user.id, session.hash))
     })
     const beat = setInterval(() => {

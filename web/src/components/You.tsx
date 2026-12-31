@@ -25,7 +25,7 @@ export function Sharing() {
   const me = useSession(s => s.me)!
   return (
     <section className="accounts"><h3>What friends see</h3>
-      <Toggle label="Show which watchroom or radio I’m in" hint="Friends can join you there with one click." on={me.watching} onChange={watching => void updateMe({ watching })} />
+      <Toggle label="Show which watchroom or radio I’m in" hint="Friends can join you there with one click. On Discord, cards from /watch then name you too." on={me.watching} onChange={watching => void updateMe({ watching })} />
       <Toggle label="Show how far I am in shows" hint="On the watchlist, and only for shows a friend has on theirs too." on={me.progress} onChange={progress => void updateMe({ progress })} />
       <OwnBirthday />
       <Shares />

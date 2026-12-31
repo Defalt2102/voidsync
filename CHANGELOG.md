@@ -1,6 +1,14 @@
 # Patch notes
 
-## Next
+## 1.96.0 (December 31, 2026)
+<!-- tags: /watch on Discord, Live watchroom card, Titles for everyone -->
+
+### Discord
+- **Type /watch on Discord**, with or without a link: it opens a watchroom for the channel and posts a card with what’s on, who’s there and a button to join. The card stays up to date on servers with VoidSync’s bot
+- **Only people who want to are named** on that card: those who show which watchroom they’re in. Everyone else is just counted
+
+### Watchrooms
+- **Titles show for everyone** as soon as one person’s player knows them, instead of just “YouTube video”
 
 ### Bugfixes
 - VoidMonitor remembers visits, versions and its last 24 hours when VoidSync updates, and knows when everyone was last active

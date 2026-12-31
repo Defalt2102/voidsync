@@ -1,12 +1,14 @@
 /**
  * “Send to VoidSync” inside Discord: right-click a message, Apps, and pick a chat, the notes or a folder. An official message command of the bot's application.
- * People add it to their Discord account, or it's there because the bot is on the server. Discord hands over only the one message, and says who picked it.
+ * Beside it stands “/watch”, see discordwatch.ts.
+ * People add them to their Discord account, or they're there because the bot is on the server. Discord hands over only the one message, and says who picked it.
  * Whoever that is here, their linked Discord account tells. All answers can be seen by them alone.
  */
 import { randomBytes } from 'node:crypto'
 import { jot } from './captures.ts'
 import { latestChats } from './couriers.ts'
 import type { DB } from './db.ts'
+import { discordWatch, WATCH } from './discordwatch.ts'
 import type { files } from './files.ts'
 import { linkedUser, loadMedia, mediaOf, nameOf, wordsOf, type Media } from './fromdiscord.ts'
 import type { Line } from './gateway.ts'
@@ -19,25 +21,29 @@ const WAITS = 14 * MINUTE
 /** A list holds 25. */
 const CHATS = 10, FOLDERS = 13
 /** Counts up when what's registered with Discord changes. */
-const EDITION = 1
+const EDITION = 2
 interface Held { user: number; discord: string; at: number; text: string; media: Media[]; by: string; link: string; adult: boolean; sent?: { chat: number; message: number } }
 
-export function discordMenu(db: DB, hub: Hub, line: Line, uploads: Pick<ReturnType<typeof files>, 'bring' | 'drop'>, load: typeof fetch = fetch) {
+export function discordMenu(db: DB, hub: Hub, line: Line, uploads: Pick<ReturnType<typeof files>, 'bring' | 'drop'>, load: typeof fetch = fetch, wait?: number) {
   const held = new Map<string, Held>(), limit = rateLimiter(20, MINUTE, 'That’s a lot at once. Wait a moment and try again.')
-  let open: boolean | null = null
+  let open: boolean | null = null, home: string | null = null
   const app = () => ((db.prepare("SELECT value FROM settings WHERE key = 'discord-app'").get() as any)?.value as string | undefined)?.split(' ') ?? []
 
-  /** Tells Discord about the command, and that people may add it to their account. Once for each application. */
+  /** Tells Discord about the commands, and that people may add them to their account. Once for each application. */
   async function register() {
     const it = await line.ask('GET', '/applications/@me')
     open = typeof it.bot_public === 'boolean' ? it.bot_public : null
-    if (it.interactions_endpoint_url) return console.warn('[Discord] “Send to VoidSync” can’t work: this application sends what people click to an “Interactions Endpoint URL”. Clear that field in its settings.')
+    // Linking accounts only works with this server's address on that list, so it's one the owner entered.
+    const back = '/api/discord/callback', known = ((it.redirect_uris ?? []) as unknown[]).filter((u): u is string => typeof u === 'string' && u.endsWith(back))
+    home = (known.find(u => u.startsWith('https:')) ?? known[0])?.slice(0, -back.length) ?? null
+    if (it.interactions_endpoint_url) return console.warn('[Discord] “Send to VoidSync” and /watch can’t work: this application sends what people click to an “Interactions Endpoint URL”. Clear that field in its settings.')
     if (app()[0] === line.app && app()[1] === String(EDITION)) return
     const types = it.integration_types_config ?? {}
     // Kept as it is for servers. "1" stands for people's own accounts.
     if (!types['1']) await line.ask('PATCH', '/applications/@me', { integration_types_config: { '0': {}, ...types, '1': { oauth2_install_params: { scopes: ['applications.commands'], permissions: '0' } } } })
     // The same name again replaces it. In servers, private chats with the bot, and everywhere else.
     await line.ask('POST', `/applications/${line.app}/commands`, { name: NAME, type: 3, integration_types: [0, 1], contexts: [0, 1, 2] })
+    await line.ask('POST', `/applications/${line.app}/commands`, WATCH)
     db.prepare("INSERT OR REPLACE INTO settings VALUES ('discord-app', ?)").run(`${line.app} ${EDITION}`)
   }
 
@@ -118,14 +124,18 @@ export function discordMenu(db: DB, hub: Hub, line: Line, uploads: Pick<ReturnTy
     return only(`Sent to **${plain(chat.name)}**.${lost ? ` ${lost === 1 ? 'One file' : `${lost} files`} didn’t get through.` : ''}`, row({ type: 2, style: 2, label: 'Undo', custom_id: `undo:${key}` }))
   }
 
+  const rooms = discordWatch(db, hub, line, { answer, plain, wait, home: () => process.env.PUBLIC_URL?.replace(/\/+$/, '') || home || hub.home })
+  /** Someone wrote “/watch”. */
+  const watch = async (d: any) => { const me = whose(d); limit(String(me.id)); await rooms.open(d, me.id) }
+
   line.listen((type, d) => {
     if (type === 'READY') void register().catch(e => console.warn('[Discord] “Send to VoidSync” couldn’t be set up:', (e as Error).message))
     if (type !== 'INTERACTION_CREATE') return
-    const job = d.type === 2 && d.data?.type === 3 && d.data.name === NAME ? chosen(d) : d.type === 3 ? picked(d) : null
+    const job = d.type === 2 && d.data?.type === 3 && d.data.name === NAME ? chosen(d) : d.type === 2 && d.data?.type === 1 && d.data.name === WATCH.name ? watch(d) : d.type === 3 ? picked(d) : null
     job?.catch(e => {
       if (!(e instanceof HttpError)) console.error(e)
       return answer(d, 4, only(e instanceof HttpError ? e.message : 'Something broke on our side. Try again.')).catch(() => {})
     })
   })
-  return { app: () => (line.on ? app()[0] ?? null : null), open: () => open }
+  return { app: () => (line.on ? app()[0] ?? null : null), open: () => open, stop: rooms.stop }
 }

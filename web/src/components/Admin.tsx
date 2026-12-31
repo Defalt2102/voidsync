@@ -176,16 +176,16 @@ function SongSearch({ on }: { on: boolean }) {
   )
 }
 
-/** The bot that brings emotes also links groups with channels, see server/bridge.ts, and puts “Send to VoidSync” into Discord's menu, see server/discordmenu.ts. */
+/** The bot that brings emotes also links groups with channels, see server/bridge.ts, and puts “Send to VoidSync” and /watch into Discord, see server/discordmenu.ts. */
 function DiscordBot() {
   const v = useDiscord(s => s.view)
   useEffect(() => { void run(loadDiscord()) }, [])
   if (!v) return null
-  if (!v.connected) return <section className="admin-part"><h3>Discord bot</h3><p className="dim">{v.on ? 'It isn’t connected right now. VoidSync keeps trying.' : 'Optional. Brings emotes from your Discord server, links groups with channels there, and puts “Send to VoidSync” into Discord’s menu for messages. The readme says how to set it up, under “GIFs and Discord”.'}</p></section>
+  if (!v.connected) return <section className="admin-part"><h3>Discord bot</h3><p className="dim">{v.on ? 'It isn’t connected right now. VoidSync keeps trying.' : 'Optional. Brings emotes from your Discord server, links groups with channels there, and puts “Send to VoidSync” and /watch into Discord. The readme says how to set it up, under “GIFs and Discord”.'}</p></section>
   return (
     <section className="admin-part"><h3>Discord bot</h3>
       <p>To link a group with a channel, open the group, click its member count and pick “Link to Discord”.</p>
-      {v.open === false && <p className="error" role="alert">Only you can add “Send to VoidSync” to your Discord account so far. To let everyone, turn on “Public Bot” on the Bot page of your Discord application.</p>}
+      {v.open === false && <p className="error" role="alert">Only you can add “Send to VoidSync” and /watch to your Discord account so far. To let everyone, turn on “Public Bot” on the Bot page of your Discord application.</p>}
       {v.links.length > 0 && <ul className="admin-people">{v.links.map(l => <li key={l.chat}><div className="row"><span className="who"><b>{l.name}</b><small>#{l.channel} on {l.server}, {l.people} {l.people === 1 ? 'person' : 'people'} here</small></span>
         <button className="btn" onClick={() => void run(api('DELETE', `/conversations/${l.chat}/discord`))}>Unlink</button></div>{l.trouble && <p className="error" role="alert">{l.trouble}</p>}</li>)}</ul>}
       {v.invite && <a className="btn" href={v.invite} target="_blank" rel="noreferrer">Invite the bot to a server</a>}

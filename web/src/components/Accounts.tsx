@@ -100,7 +100,7 @@ export function DiscordPart() {
         {discord !== null ? <button className="btn" disabled={busy} onClick={() => unlink()}>Unlink</button>
           : features.discord && <button className="btn primary" onClick={() => useUI.setState({ discord: true })}>Link</button>}
       </Row>
-      {discord !== null && features.discordApp && <Row name="Send to VoidSync, in Discord" text="Add it to your Discord account. Then right-click a message there (on a phone, hold it), choose Apps, then “Send to VoidSync”, and pick a chat, your notes or a folder. VoidSync only gets that one message.">
+      {discord !== null && features.discordApp && <Row name="VoidSync in Discord’s own menus" text="Add it to your Discord account. Type /watch anywhere there, with or without a link, to open a watchroom and post a card to join it. Or right-click a message there (on a phone, hold it), choose Apps, then “Send to VoidSync”, and pick a chat, your notes or a folder. VoidSync only gets that one message.">
         <a className="btn" target="_blank" rel="noreferrer" href={`https://discord.com/oauth2/authorize?${new URLSearchParams({ client_id: features.discordApp, integration_type: '1', scope: 'applications.commands' })}`}>Add to Discord</a></Row>}
       {(discord !== null || features.discord) && <details className="discord-more"><summary>What VoidSync does with your Discord data</summary><DiscordData /></details>}
     </section>
