@@ -5,6 +5,9 @@
 ### Canvas
 - **Eight new board templates**: together they use every block, from art and streams to games, anime, drawing and planning your day
 
+### Updates
+- **A new look for new versions**: the old number falls into the black hole and the new one comes out of it. What’s new starts with the newest version, and earlier ones are folded below it
+
 ### Gone
 - **News** is no longer a block, and leaves the boards it was on
 
