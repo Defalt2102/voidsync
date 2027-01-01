@@ -28,7 +28,7 @@ test('Choosing what to stream', { timeout: 240_000 }, async () => {
   const go = p => p.run(() => { setTimeout(() => document.getElementById('go').click(), 50) })
   const page = async () => { const p = await app.page('share.html'); await until('its list', () => p.run(() => !document.body.hidden)); return p }
   try {
-    await button.see('button'); await until('room for the button', () => button.run(() => innerHeight < 80)); await pause(1200)
+    await button.see('button'); await until('room for the button', () => button.run(() => document.body.dataset.come > 0 && innerHeight < 80)); await pause(1200)
     // Windows plays nothing at all without a sound device, so there's nothing to hear on build machines. The last test here has one.
     const silent = windows && !await discord.run(async () => (await navigator.mediaDevices.enumerateDevices()).some(d => d.kind === 'audiooutput')); if (silent) console.log('No sound device here: only looks whether the sound is sent.')
     // Discord asks, and nothing is shared if they change their mind.
@@ -89,7 +89,7 @@ test('With VoidSync over all screens, it asks on the main one', { timeout: 150_0
   const screens = [{ x: 640, y: 0, width: 800, height: 600 }, { x: 0, y: 100, width: 640, height: 480 }]
   const { app, button, end } = await setUp({ more: [`--screens=${JSON.stringify(screens)}`], config: { effect: 'genesis', notes: { keys: [], hue: '', calm: true } } })
   try {
-    const voidsync = await app.page(HOME); await button.see('button'); await until('room for the button', () => button.run(() => innerHeight < 80)); await pause(1200)
+    const voidsync = await app.page(HOME); await button.see('button'); await until('room for the button', () => button.run(() => document.body.dataset.come > 0 && innerHeight < 80)); await pause(1200)
     await button.click('button'); await until('all screens', () => voidsync.run(() => innerWidth > 1300), 75_000); await pause(800)
     await voidsync.run(() => { navigator.mediaDevices.getDisplayMedia({ video: true }).then(s => { window.shared = s }, e => { window.shared = e.name }) })
     const p = await app.page('share.html'); await until('its list', () => p.run(() => !document.body.hidden)); await pause(2500); shot('54-share-everywhere');
@@ -130,7 +130,7 @@ test('The PC’s sound and a real second device are heard', { timeout: 260_000, 
     const before = await inside(), got = await heard(); console.log('INSIDE', JSON.stringify([before, await inside()])); console.log('HEARD', JSON.stringify({ pc, device, ...got }), app.said().split('\n').filter(l => / plays /.test(l)).at(-1) ?? ''); await discord.run(() => { for (const t of window.shared.getTracks()) t.stop() }); await until('the hidden page to go', async () => !(await app.targets()).some(t => t.url.includes('play.html'))); return got
   }
   try {
-    await button.see('button'); await until('room for the button', () => button.run(() => innerHeight < 80)); await pause(1200)
+    await button.see('button'); await until('room for the button', () => button.run(() => document.body.dataset.come > 0 && innerHeight < 80)); await pause(1200)
     console.log('DEVICES', await discord.run(async () => (await navigator.mediaDevices.enumerateDevices()).map(d => `${d.kind} ${d.label}`).join(' | ')))
     await discord.run(() => { const x = new AudioContext(), o = x.createOscillator(), g = x.createGain(); g.gain.value = .25; o.frequency.value = 440; o.connect(g).connect(x.destination); o.start() })
     const got = { none: await share(false, false), device: await share(false, true), again: await share(false, true), ...(windows && { pc: await share(true, false), both: await share(true, true) }), last: await share(false, true) }

@@ -60,7 +60,7 @@ program.onButton(({ open, waiting, unread, size, room, around, icon, face, list,
   draw(dock)
   if (veiled) { stop?.(); stop = null; classList.add('coming') }
   else if (come !== came) {
-    came = come; stop?.()
+    came = come; stop?.(); /* For tests: it's where it belongs. */ document.body.dataset.come = come
     const over = () => { stop = null; classList.remove('coming') }
     if (still || matchMedia('(prefers-reduced-motion: reduce)').matches) over(); else { classList.add('coming'); stop = arrive(button, over) }
   }

@@ -1,0 +1,25 @@
+# Only on this branch for a moment: the tests of Rift that failed on Windows, without building the installer. Releases nothing.
+name: Try Rift on Windows
+on: { push: { branches: [claude/project-thread-syzcf0] } }
+permissions: { contents: read }
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { test: [dock, rift], motion: ['0', '1'] } }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npx vite build
+      - run: npm ci --ignore-scripts
+        working-directory: desktop
+      - run: npm ci && node node_modules/electron/install.js && npm run prepare-app
+        working-directory: rift
+      - working-directory: rift
+        run: |
+          powershell -Command 'Set-DisplayResolution -Width 1600 -Height 900 -Force' || true
+          powershell -Command "Add-Type -Namespace U -Name P -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool SystemParametersInfo(uint a, uint b, System.IntPtr c, uint d);'; [U.P]::SystemParametersInfo(0x1043, 0, [IntPtr]${{ matrix.motion }}, 3)"
+          if [ ${{ matrix.test }} = dock ]; then export REST=1; fi
+          node --test test/${{ matrix.test }}.test.js
