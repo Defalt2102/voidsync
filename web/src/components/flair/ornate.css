@@ -1,0 +1,36 @@
+/* The drawn frames (Ornate.tsx). As in flair.css, only transform and opacity move. */
+:is(.fr-silk, .fr-ouroboros, .fr-astrolabe, .fr-nightbloom) { --thin: max(.6, var(--k)) }
+.pframe .t-main { fill: var(--main) } .pframe .t-light { fill: var(--light) } .pframe .t-deep { fill: var(--deep) } .pframe .t-void { fill: var(--void) }
+.pframe .lit { border-radius: 0; overflow: hidden; -webkit-mask-size: 100% 100%; mask-size: 100% 100% }
+.pframe .lit .fr-sky { background: conic-gradient(#0000 4%, var(--light) 17%, #fff 22%, var(--light) 27%, #0000 40%, #0000 56%, var(--light) 70%, #0000 84%); animation-duration: 16s }
+
+.fr-silk .sheet { fill: var(--main); fill-rule: evenodd; opacity: .2 } .fr-silk .sheet.n1 { fill: var(--deep); opacity: .5 }
+.fr-silk .thread { fill: none; stroke: var(--main); stroke-width: calc(var(--thin) * .9px); opacity: .75 } .fr-silk .thread.n1 { stroke: var(--deep) }
+.fr-silk .lit.back { opacity: .7 } .fr-silk .lit.back .fr-sky { animation-duration: 23s; animation-direction: reverse }
+
+.fr-ouroboros .rim { stroke: var(--void); stroke-width: calc(var(--thin) * 1px); stroke-linejoin: round } .fr-ouroboros g .rim, .fr-ouroboros .jaw { stroke-width: .9px }
+.fr-ouroboros .jaw { fill: var(--deep) } .fr-ouroboros :is(.horn, .fang) { fill: var(--light) }
+.fr-ouroboros .belly { fill: var(--light); opacity: .75 } .fr-ouroboros .shade { fill: var(--void); opacity: .45 } .fr-ouroboros .gloss { fill: var(--light); opacity: .4 }
+.fr-ouroboros :is(.scales, .ribs) { fill: none; stroke: var(--void); stroke-width: calc(var(--thin) * .9px); opacity: .7 } .fr-ouroboros .ribs { opacity: .4 }
+.fr-ouroboros .lit { opacity: .8 } .fr-ouroboros .lit .fr-sky { animation-direction: reverse }
+.fr-ouroboros .iris { fill: color-mix(in srgb, var(--light) 45%, #fff) } .fr-ouroboros .eye { filter: drop-shadow(0 0 calc(var(--k) * 4px) var(--light)); animation: fr-eye 6s ease-in-out infinite } @keyframes fr-eye { 0%, 46%, 50%, 100% { opacity: 1 } 24%, 74% { opacity: .85 } 48% { opacity: 0 } }
+
+.fr-astrolabe :is(.rail, .ticks, .marks) { fill: none; stroke: var(--main); stroke-width: calc(var(--thin) * 1.3px) } .fr-astrolabe .rail.fine { stroke-width: calc(var(--thin) * .7px); opacity: .8 } .fr-astrolabe .ticks { stroke-width: calc(var(--thin) * .8px); opacity: .6 }
+.fr-astrolabe .band { fill: var(--void); fill-rule: evenodd; opacity: .8 } .fr-astrolabe .plate { fill: var(--void); stroke: var(--main); stroke-width: calc(var(--thin) * 1.2px) } .fr-astrolabe .dial :is(.rail, .plate) { stroke-width: 1.1px } .fr-astrolabe .dial .marks { stroke-width: .8px }
+.fr-astrolabe .ring { animation: fr-turn 30s linear infinite } .fr-astrolabe .rose { animation: fr-sway 9s ease-in-out infinite alternate } .fr-astrolabe .sun { animation: fr-turn 48s linear infinite }
+.fr-astrolabe :is(.ring.n1, .ring.n3) { animation-direction: reverse } .fr-astrolabe :is(.rose.n1, .rose.n3) { animation-delay: -4.5s } @keyframes fr-sway { from { transform: rotate(-24deg) } to { transform: rotate(24deg) } }
+/* The moon goes through its phases, one after another. */
+.fr-astrolabe .moon { animation: fr-phase 10.5s ease-in-out infinite } @keyframes fr-phase { 0%, 38%, 100% { opacity: .38 } 14% { opacity: 1 } }
+.fr-astrolabe .moon.n1 { animation-delay: 1.5s } .fr-astrolabe .moon.n2 { animation-delay: 3s } .fr-astrolabe .moon.n3 { animation-delay: 4.5s } .fr-astrolabe .moon.n4 { animation-delay: 6s } .fr-astrolabe .moon.n5 { animation-delay: 7.5s } .fr-astrolabe .moon.n6 { animation-delay: 9s }
+
+.fr-nightbloom .stem { fill: none; stroke: var(--main); stroke-width: calc(var(--thin) * 2px); stroke-linecap: round } .fr-nightbloom .stem.thin { stroke: var(--deep); stroke-width: calc(var(--thin) * 1.3px) }
+.fr-nightbloom .leaf-a { fill: var(--main) } .fr-nightbloom .leaf-b { fill: var(--deep) } .fr-nightbloom .rib { fill: none; stroke: var(--light); stroke-width: calc(var(--thin) * .7px); opacity: .7 }
+.fr-nightbloom .s-main { stop-color: var(--main) } .fr-nightbloom .s-light { stop-color: var(--light) } .fr-nightbloom .s-deep { stop-color: var(--deep) } .fr-nightbloom .s-void { stop-color: var(--void) }
+:is(.fr-nightbloom .bloom, .fr-astrolabe .dial) > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; border-radius: 0; margin: 0 }
+.fr-nightbloom .petal { stroke: var(--void); stroke-width: .7px } .fr-nightbloom .vein { fill: none; stroke: var(--light); stroke-width: .5px; opacity: .45 }
+.fr-nightbloom .stamen { fill: none; stroke: var(--light); stroke-width: .6px } .fr-nightbloom .grain { fill: #fff }
+.fr-nightbloom .petals { animation: fr-open 7s ease-in-out infinite alternate } .fr-nightbloom .petals.l1 { --far: .88; --turn: 7deg } .fr-nightbloom .petals.l2 { --far: .78; --turn: -12deg }
+@keyframes fr-open { from { transform: scale(var(--far, .94)) rotate(var(--turn, -4deg)) } to { transform: none } }
+.fr-nightbloom .n1 > .petals { animation-delay: -2.6s } .fr-nightbloom .n2 > .petals { animation-delay: -5s }
+.fr-nightbloom .mote { width: calc(var(--k) * 3px); height: calc(var(--k) * 3px); border-radius: 50%; background: var(--light); box-shadow: 0 0 calc(var(--k) * 6px) var(--main); opacity: 0; animation: fr-mote 6s ease-in-out infinite }
+@keyframes fr-mote { 0% { opacity: 0; transform: none } 35% { opacity: 1 } 70% { opacity: .5 } 100% { opacity: 0; transform: translate(calc(var(--k) * 9px), calc(var(--k) * -26px)) } }

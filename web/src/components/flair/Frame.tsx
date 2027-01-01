@@ -3,9 +3,8 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import type { Kind } from '../../../../shared/flair.ts'
 import { dice, tones, useSeen } from '../../lib/flair.ts'
 import './Deco.tsx'
+import { Art, Astrolabe, n1, Nightbloom, Ouroboros, Silk, type Size } from './Ornate.tsx'
 
-type Size = { w: number; h: number; k: number; r: number }
-const n1 = (n: number) => Math.round(n * 10) / 10
 /** Points along the edge, `step` apart, and which way is out. */
 function around({ w, h, k, r }: Size, step: number, seed: number, off: number) {
   const rnd = dice(seed), out: [number, number][] = [], c = r * .3
@@ -15,7 +14,6 @@ function around({ w, h, k, r }: Size, step: number, seed: number, off: number) {
 }
 const line = (p: [number, number][]) => `M${p.map(q => q.join(' ')).join('L')}Z`
 const star = (x: number, y: number, s: number) => { const i = s * .2; return `M${n1(x)} ${n1(y - s)}L${n1(x + i)} ${n1(y - i)}L${n1(x + s)} ${n1(y)}L${n1(x + i)} ${n1(y + i)}L${n1(x)} ${n1(y + s)}L${n1(x - i)} ${n1(y + i)}L${n1(x - s)} ${n1(y)}L${n1(x - i)} ${n1(y - i)}Z` }
-const Art = ({ s, className, children }: { s: Size; className?: string; children: ReactNode }) => <svg className={className} viewBox={`0 0 ${s.w} ${s.h}`} aria-hidden>{children}</svg>
 
 function Constellation(s: Size) {
   const { lines, stars } = useMemo(() => { const p = around(s, Math.max(9, 62 * s.k), 7, 5), rnd = dice(3), stars = ['', '', '']; p.forEach(([x, y], i) => { stars[i % 3] += star(x, y, (i % 4 ? 3.5 + rnd() * 3 : 9 + rnd() * 4) * s.k) }); return { lines: line(p), stars } }, [s.w, s.h, s.k])
@@ -44,10 +42,13 @@ const DRAWN: Record<Kind<'frame'>, (s: Size) => ReactNode> = {
   comet: () => <><v-box className="fr-line" /><v-box className="fr-ring wide"><v-box className="fr-sky" /></v-box><v-box className="fr-ring"><v-box className="fr-sky" /></v-box></>,
   plasma: () => <><v-box className="fr-glow" /><v-box className="fr-ring"><v-box className="fr-sky" /><v-box className="fr-sky back" /></v-box></>,
   constellation: Constellation, crystal: Crystal, static: Static,
+  silk: Silk, ouroboros: Ouroboros, astrolabe: Astrolabe, nightbloom: Nightbloom,
 }
+/** These stand out the most, so they get finer on a whole profile as narrow as a phone. */
+const FINER = new Set<string>(['silk', 'ouroboros', 'astrolabe', 'nightbloom'])
 /** Goes into something with `position: relative` and corners of `r` pixels. `k` is its size, 1 as usual. */
-export default function Frame({ kind, color, k = 1, r = 20 }: { kind: Kind<'frame'>; color: string; k?: number; r?: number }) {
-  const ref = useRef<HTMLElement>(null), [size, setSize] = useState<Size | null>(null), Drawn = DRAWN[kind]
+export default function Frame({ kind, color, k: full = 1, r = 20 }: { kind: Kind<'frame'>; color: string; k?: number; r?: number }) {
+  const ref = useRef<HTMLElement>(null), [size, setSize] = useState<Size | null>(null), Drawn = DRAWN[kind], k = full === 1 && size && size.w < 500 && FINER.has(kind) ? .7 : full
   useSeen(ref)
   useLayoutEffect(() => {
     // Without what an animation around it does to its size.
