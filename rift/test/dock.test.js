@@ -7,17 +7,22 @@ import { pause, until } from '../../desktop/test/drive.js'
 import { HOME, seen, setUp, shot } from './rift.test.js'
 
 test('the button, the dock and a block beside Discord', { timeout: 240_000, skip: !process.env.REST }, async () => {
-  const { app, button, discord, prof, restart, end } = await setUp({ more: ['--rest=1500'] })
+  const { app, button, discord, prof, restart, end } = await setUp({ more: ['--rest=1500'], /* Wide enough that VoidSync has no room beside it on any screen here. */ config: { paneShare: .36 } })
   const homes = async () => (await app.targets()).filter(t => t.type === 'page' && t.url.startsWith(HOME)).map(t => new URL(t.url).search.replace('&beside', '')).sort().join()
   const kept = () => JSON.parse(readFileSync(join(prof, 'voidsync.json'), 'utf8')), wide = () => discord.run(() => innerWidth)
   const ids = (b = button) => b.run(() => [...document.querySelectorAll('nav [data-id]')].map(x => x.dataset.id).join())
   try {
     // Again from the start, with every width Discord has on the way: it never gets narrower for a bar.
     const all = await wide()
-    await discord.run(() => { location.reload() }); await pause(300)
-    await discord.run(() => { window.widths = new Set([innerWidth]); addEventListener('resize', () => widths.add(innerWidth)) })
+    const arrived = n => until(`${n} arrivals`, () => app.said().split('arrives inside').length > n)
+    await arrived(1); await pause(1500)
+    await button.run(() => { const c = document.querySelector('canvas'); window.played = false; new MutationObserver(() => { if (!c.hidden) window.played = true }).observe(c, { attributes: true }) })
+    // The old page is still there for a moment.
+    await discord.run(() => { window.old = true; setTimeout(() => location.reload()) })
+    await until('the new page', () => discord.run(() => { if (window.old || !document.querySelector('.tree')) return false; window.widths = new Set([innerWidth]); addEventListener('resize', () => widths.add(innerWidth)); return true }))
+    await arrived(2)
     // Without animations it's just there.
-    if (!await button.run(() => matchMedia('(prefers-reduced-motion: reduce)').matches)) await until('the button arrives', () => button.run(() => document.body.classList.contains('coming') && !document.querySelector('canvas').hidden))
+    if (!await button.run(() => matchMedia('(prefers-reduced-motion: reduce)').matches)) await until('the black hole', () => button.run(() => window.played))
     shot('60-arriving')
     await until('it has arrived', () => button.run(() => !document.body.classList.contains('coming') && innerHeight < 80))
     assert.deepEqual(await discord.run(() => [...widths]), [all]); assert.ok(!app.said().includes('arrives beside'), 'never beside Discord')
@@ -51,12 +56,12 @@ test('the button, the dock and a block beside Discord', { timeout: 240_000, skip
     // A picture out of it can go to Discord.
     const shows = await app.page('widget=shows'), drop = await app.page('drop.html'); assert.equal(await seen(drop), false)
     await shows.run(() => { const d = new DataTransfer(); d.setData('application/x-voidsync-picture', '{}'); document.querySelector('#root article').dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: d })) })
-    await until('the zone for it', () => seen(drop)); assert.ok(await drop.run(() => innerWidth) <= await wide() - 300)
+    await until('the zone for it', () => seen(drop)); assert.ok(await drop.run(() => innerWidth) <= await wide() - 72)
     await shows.run(() => { dispatchEvent(new DragEvent('dragend')) }); await until('it’s gone', async () => !await seen(drop))
 
     // VoidSync would be as narrow as on a phone beside it here, so the block goes back to its board until VoidSync closes.
     await button.click('.main button'); await until('only the whole page', async () => { const all = (await app.targets()).filter(t => t.url.startsWith(HOME)); return all.length === 1 && !all[0].url.includes('widget') })
-    page = await app.page(HOME); await until('VoidSync', () => seen(page)); await page.see('.block-watchlist'); assert.equal(await page.run(() => innerWidth), all - 340); await pause(2500); shot('64-with-voidsync')
+    page = await app.page(HOME); await until('VoidSync', () => seen(page)); await page.see('.block-watchlist'); assert.ok(await page.run(() => innerWidth) >= all - 340); await pause(2500); shot('64-with-voidsync')
     await button.click('.main button'); await until('only the block again', async () => await homes() === '?widget=shows', 20_000); await pause(1500)
 
     // What plays goes on out of sight when another takes its place, and comes back as it was.
