@@ -1,0 +1,38 @@
+/* Decorations that are drawn in full (drawn.tsx). The tones come from flair.css, and only transform and opacity move. */
+
+/* Night bloom: the big flower opens ring by ring, from the inside out. */
+.d-bloom .stem { fill: none; stroke: color-mix(in oklab, var(--main) 45%, var(--deep)); stroke-width: 1.9; stroke-linecap: round } .d-bloom .thin { stroke-width: 1.1; stroke: var(--main) }
+.d-bloom .leaf { fill: var(--main) } .d-bloom .dark { fill: color-mix(in oklab, var(--main) 35%, var(--deep)) } .d-bloom .rib { fill: none; stroke: var(--void); stroke-width: .5; opacity: .6 }
+.d-bloom .petal { stroke: var(--void); stroke-width: .55; stroke-linejoin: round } .d-bloom .heart { fill: #fff }
+.d-bloom > .bl-vine { animation: bl-sway 6s ease-in-out infinite alternate } .d-bloom > .bl-small { animation: bl-sway 6s -.7s ease-in-out infinite alternate }
+@keyframes bl-sway { from { transform: rotate(-1.6deg) } to { transform: rotate(1.6deg) } }
+.d-bloom > .bl-big { transform-origin: 24.4% 78.5%; animation: bl-open 5.2s cubic-bezier(.45, 0, .3, 1) infinite alternate } .d-bloom > .b1 { animation-delay: -.5s } .d-bloom > .b2 { animation-delay: -1s }
+@keyframes bl-open { from { transform: scale(.8) rotate(-14deg) } to { transform: scale(1.04) rotate(5deg) } }
+.d-bloom > .bl-pollen { animation: bl-rise 5.6s linear infinite } .d-bloom > .p1 { animation-delay: -2.8s }
+@keyframes bl-rise { 0% { opacity: 0; transform: translateY(5%) } 25%, 60% { opacity: 1 } 100% { opacity: 0; transform: translate(2%, -13%) } }
+
+/* Seraph: the picture hides where the wings begin. The box is larger than what's drawn, as a mask cuts at the box. */
+.d-seraph .se-behind { inset: -20%; -webkit-mask: radial-gradient(closest-side, #0000 49.6%, #000 50.4%); mask: radial-gradient(closest-side, #0000 49.6%, #000 50.4%) } .d-seraph .se-room { inset: 14.286% }
+.d-seraph .se-wing > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible } .d-seraph .right { transform: scaleX(-1) }
+.d-seraph .se-wing path { stroke: var(--void); stroke-width: .6; stroke-linejoin: round } .d-seraph .se-wing .rib { fill: none; stroke-width: .45; opacity: .45 }
+.d-seraph .se-wing > svg { transform-origin: 30% 76%; animation: se-beat 3.6s ease-in-out infinite alternate } .d-seraph .se-wing > .se-short { animation-delay: -.45s }
+@keyframes se-beat { from { transform: rotate(-3deg) scale(.985) } to { transform: rotate(4.5deg) scale(.97, 1) } }
+.d-seraph .se-halo ellipse { fill: none; stroke: var(--light); stroke-width: 1.5 } .d-seraph .se-halo .aura { stroke: var(--main); stroke-width: 3.6 }
+.d-seraph > .se-halo { transform-origin: 50% 8%; animation: se-float 3.6s -1s ease-in-out infinite alternate } @keyframes se-float { from { transform: translateY(1.2%) rotate(-4deg) } to { transform: translateY(-1.6%) rotate(-1deg) } }
+.d-seraph > .se-down { animation: se-fall 5.4s ease-in infinite } @keyframes se-fall { 0% { opacity: 0; transform: translateY(-9%) rotate(-3deg) } 25%, 55% { opacity: .9 } 90%, 100% { opacity: 0; transform: translateY(9%) rotate(5deg) } }
+
+/* Astrolabe: twelve equal parts, so one tick of 30 degrees can start over unseen. */
+.d-astrolabe .s-void { stop-color: var(--void) } .d-astrolabe .band { fill: none; stroke-width: 7.4 } .d-astrolabe .line { fill: none; stroke: var(--main); stroke-width: 1 } .d-astrolabe .ticks { fill: none; stroke: var(--light); stroke-width: .75 }
+.d-astrolabe > .as-ring { animation: as-tick 2.4s infinite } @keyframes as-tick { 0%, 62% { transform: none; animation-timing-function: cubic-bezier(.5, 0, .25, 1.7) } 100% { transform: rotate(30deg) } }
+.d-astrolabe > .as-stars { animation: as-back 26s linear infinite } @keyframes as-back { to { transform: rotate(-120deg) } }
+.d-astrolabe .face { fill: #fff; stroke: var(--light); stroke-width: 1.6 } .d-astrolabe .dark { fill: var(--void); stroke: var(--main); stroke-width: .9 }
+.d-astrolabe > .as-sun { transform: rotate(50deg); animation: as-round 24s linear infinite } .d-astrolabe > .as-moon { transform: rotate(239deg); animation: as-round 40s -21s linear infinite } @keyframes as-round { from { transform: rotate(50deg) } to { transform: rotate(410deg) } }
+
+/* Night tide: everything sways around the middle of the picture, like water in a round glass. */
+.d-tide .foam { fill: none; stroke: var(--light); stroke-width: 1.5; stroke-linecap: round } .d-tide .white { fill: var(--light) } .d-tide .ti-lines { fill: none; stroke: var(--light); stroke-width: .9; stroke-linecap: round; opacity: .7 }
+.d-tide .sail { fill: #fff } .d-tide .shade { fill: var(--light) } .d-tide .hull { fill: var(--light); stroke: var(--deep); stroke-width: .7; stroke-linejoin: round } .d-tide .sail { stroke: var(--deep); stroke-width: .7; stroke-linejoin: round }
+.d-tide > .ti-back { animation: ti-sway 4.4s ease-in-out infinite alternate } .d-tide > .ti-front { animation: ti-sway 3.6s -1.9s ease-in-out infinite alternate-reverse }
+@keyframes ti-sway { from { transform: rotate(-5deg) } to { transform: rotate(5deg) } }
+.d-tide > .ti-wave { animation: ti-swell 4.4s -.5s ease-in-out infinite alternate } @keyframes ti-swell { from { transform: rotate(-5deg) } to { transform: rotate(3deg) scale(1.015) } }
+.d-tide > .ti-boat { transform-origin: 50% 76%; animation: ti-rock 2.2s ease-in-out infinite alternate } @keyframes ti-rock { from { transform: translateY(1%) rotate(-7deg) } to { transform: translateY(-1.6%) rotate(6deg) } }
+.d-tide > .ti-spray { animation: ti-spray 8.8s -.5s ease-out infinite } @keyframes ti-spray { 0%, 32% { opacity: 0; transform: translate(-3%, 4%) } 47% { opacity: 1 } 68%, 100% { opacity: 0; transform: translate(3%, 3%) } }
