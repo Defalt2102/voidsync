@@ -4,6 +4,7 @@
 
 - Friend activity has **Animes**: the episodes friends tick off, and shows they start or finish. Each person turns it on under what friends see. MyAnimeList imports stay out
 - The watchlist's Season page marks anime you've finished with a checkmark and a green border
+- **More room on phones**: the bar with the logo is gone. What you missed and your profile are at the bottom now, search is beside the names of your blocks, which make way while you scroll, and Following is in your profile
 
 ### Bugfixes
 - The new backgrounds, profile frames, picture decorations, name styles and Northern lights take far less work to draw, and look the same

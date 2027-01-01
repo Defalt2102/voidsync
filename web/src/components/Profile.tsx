@@ -7,6 +7,7 @@ import { openProfile, useUI, type Section } from '../state/ui.ts'
 import { showProfile } from './FullProfile.tsx'
 import { ProfilePicture } from './ProfilePicture.tsx'
 import { About, findPages, settingsPages, SignOut, type PageId } from './SettingsPages.tsx'
+import { Extra } from './Phone.tsx'
 import { Status } from './You.tsx'
 import { Named } from './flair/Named.tsx'
 import { Avatar, bannerStyle, IconButton } from './ui.tsx'
@@ -24,6 +25,7 @@ export function You() {
         <Status />
         <button type="button" className="btn" onClick={() => showProfile(me, true)}><Pencil size={15} />Banner, decorations and widgets</button>
       </section>
+      <Extra />
       <section className="looks">
         <h3>Picture and name</h3>
         <ProfilePicture />
