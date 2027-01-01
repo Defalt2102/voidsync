@@ -38,9 +38,9 @@ export interface Circle { id: number; name: string; people: number[] }
 export const ACCENT = 300
 export interface Me extends User { theme: Theme; /** The hue of the accent colour, from 0 to 359. */ accent: number; look: Look; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Was told once what linking Discord is good for. */ offered: boolean; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean; admin: boolean; /** Signed in with a temporary password. */ mustChange: boolean; bio: string; /** Lets friends see which watchroom you're in, and join it. */ watching: boolean; /** What friends see in their activity block. Empty unless chosen. */ shares: Share[]; /** Month and day, such as `04-21`. The year is nobody's business. */ birthday: string | null; /** Friends see how far you are in shows you both have on your watchlists. */ progress: boolean; view: Layout; pronouns: string; widgets: ProfileWidget[]; /** The circles that see their activity. `null` means all friends. */ sharesTo: number[] | null; /** An uploaded banner, instead of the one from Discord. */ cover: boolean }
 /** Artworks saved, videos watched, checklist entries ticked off. */
-export type Share = 'saved' | 'watched' | 'finished'
+export type Share = 'saved' | 'watched' | 'finished' | 'anime'
 /** Something a friend did. `art` for saved, `url` for watched, `title` and `place` (the checklist) for finished. */
-export interface Activity { id: number; user: User; kind: Share; at: number; art?: Art; url?: string; title?: string; place?: string }
+export interface Activity { id: number; user: User; kind: Share; at: number; art?: Art; url?: string; title?: string; place?: string; /** Of an anime: how far they got. */ cover?: string; episode?: number; total?: number | null; state?: WatchState }
 export interface AdminUser extends User { created: number; admin: boolean; locked: boolean; /** Hasn't replaced the temporary password yet. */ waiting: boolean }
 /** What was built: `dist/release.json`, from scripts/stamp.ts. `news` has what the latest releases were about, newest first. */
 export interface ReleaseInfo { version: string; build: string; /** The newest companion. */ companion?: string; news: { version: string; topics: string[] }[] }

@@ -65,6 +65,23 @@ test('only the chosen circles see what someone does', async () => {
   await a.call('DELETE', `/circles/${close.id}`)
   assert.deepEqual(await sees(b), [0, 0]); await a.call('PUT', '/activity/to', { to: null }); assert.deepEqual(await sees(c), [1, 1])
 })
+test('friends see the anime someone watches, but nothing of an import', async () => {
+  const a = await signUp('lena'), b = await signUp('mira')
+  await friends(a, b, 'mira')
+  const show = { title: 'Show', cover: '', total: 12, state: 'watching', episode: 0 }
+  const put = (patch: object) => a.call('PUT', '/watchlist/7', { ...show, ...patch })
+  const seen = async () => (await b.call('GET', '/activity')).body.map((e: any) => [e.title, e.state, e.episode])
+  await put({ episode: 1 }); assert.deepEqual(await seen(), [])
+  await a.call('PUT', '/activity/shares', { shares: ['anime'] })
+  await put({ episode: 2 }); await put({ episode: 3 })
+  assert.deepEqual(await seen(), [['Show', 'watching', 3]])
+  // One back takes the news back.
+  await put({ episode: 2 }); assert.deepEqual(await seen(), [])
+  await a.call('POST', '/watchlist/import', { items: [{ ...show, id: 7, episode: 9, at: 1 }, { ...show, id: 9, state: 'finished', episode: 12, at: 2 }] })
+  assert.deepEqual(await seen(), [])
+  await put({ state: 'finished', episode: 12 }); assert.deepEqual(await seen(), [['Show', 'finished', 12]])
+  await a.call('DELETE', '/watchlist/7'); assert.deepEqual(await seen(), [])
+})
 test('a group’s board has the same people as the group', async () => {
   const a = await signUp('ines'), b = await signUp('jan1'), c = await signUp('kim1')
   await friends(a, b, 'jan1'); await friends(a, c, 'kim1')

@@ -32,8 +32,8 @@ export class Hub {
   /** Set by desks.ts. Who's in a group chat, or its name, changed: its board follows. */
   groupBoard: (conversation: number) => void = () => {}
   /** Set by activity.ts. Someone did something friends may see, or took it back. */
-  did: (userId: number, kind: Share, key: string, what: Pick<Activity, 'art' | 'url' | 'title' | 'place'>) => void = () => {}
-  undid: (userId: number, kind: Share, key: string) => void = () => {}
+  did: (userId: number, kind: Share, key: string, what: Pick<Activity, 'art' | 'url' | 'title' | 'place' | 'cover' | 'episode' | 'total' | 'state'>) => void = () => {}
+  undid: (userId: number, kind: Share, key: string, since?: number) => void = () => {}
   /** Set by drawings.ts. Passes on what's being drawn. */
   onInk: (userId: number, m: { drawing: number; stroke: unknown }) => void = () => {}
   /** Set by galleries.ts. Passes on what's being moved in one. */

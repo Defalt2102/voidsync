@@ -7,6 +7,7 @@
 .activity article > div { flex: 1; min-width: 0; display: grid; gap: 7px; justify-items: start; font-size: 14px }
 .activity article p { overflow-wrap: anywhere }
 .activity article small { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: var(--dim); font-size: 12.5px; white-space: nowrap }
+.activity .cover { width: 56px; aspect-ratio: 2/3; object-fit: cover; border-radius: 9px; background: var(--raised) }
 .activity .art { position: relative; border-radius: 12px; overflow: hidden; background: var(--raised); max-width: 100% }
 .activity .art img { max-width: 100%; max-height: 210px; min-height: 60px; min-width: 60px; object-fit: contain }
 .activity .art > button:first-child { display: block; min-height: 60px; min-width: 60px }
