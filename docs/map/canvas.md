@@ -21,7 +21,7 @@
 | Others' changes on a shared board played as animations (`by` in `desk-blocks` says whose) | `web/src/lib/motions.ts` |
 | Which settings stay each person's own on a shared board or out of a template (add new personal ones here) | `shared/own.ts` |
 | Board templates (server / client) | `server/templates.ts` / `web/src/state/templates.ts`, `web/src/components/Templates.tsx`; the ready ones: `web/src/lib/ready.ts` (a new block goes into one) |
-| Phones: pages, bottom bar, chat (`PHONE` in `web/src/lib/phone.ts` and the same query in the CSS) | `web/src/components/Phone.tsx`, `web/src/styles/phone.css` |
+| Phones: pages, search and names at the top (they make way while scrolling: `web/src/lib/reading.ts`), bottom bar, chat, what a phone has in its profile (`Extra`) (`PHONE` in `web/src/lib/phone.ts` and the same query in the CSS) | `web/src/components/Phone.tsx`, `web/src/styles/phone.css` |
 | Undo and redo | `web/src/state/history.ts` |
 | Quick search (Ctrl+K) | `web/src/components/QuickSearch.tsx` |
 | Block menu, dragging out of it / which block stands on which shelf | `web/src/components/VoidDock.tsx`, `void-menu.css` / `shelves` in `web/src/blocks/meta.ts` |

@@ -76,6 +76,8 @@ function Later({ small = false }: { small?: boolean }) {
 
 /** Boards, bottom left. On a phone, everything is at the bottom. */
 function Places() { useLooking(); return usePhone() ? <Phone /> : <Boards /> }
+/** On a phone there's no top bar: what's on it is at the bottom too, and in your profile. */
+function Top() { return usePhone() ? null : <TopBar /> }
 
 export function App() {
   const { ready, error, closed } = useSession()
@@ -101,7 +103,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion={still ? 'always' : 'user'}>
-      {id && WIDGET ? <><Widget /><Tuner /><Later small /><Hints /><InLine /><Renew /><ContextMenu /><ProfileCard /><FullProfile /></> : id ? <>{app ? <Suspense><AppMode /></Suspense> : <><Canvas /><Compass /><TopBar /></>}<VoidDock /><div className="strips"><TryingOn /><TourStrip /><LiveStrip /></div>{!app && <Places />}<Tuner /><Pip /><QuickSearch /><Hints /><Welcome /><InLine /><Renew /><Pitch /><DevSuite /><Later /><ContextMenu /><ProfileCard /><FullProfile /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
+      {id && WIDGET ? <><Widget /><Tuner /><Later small /><Hints /><InLine /><Renew /><ContextMenu /><ProfileCard /><FullProfile /></> : id ? <>{app ? <Suspense><AppMode /></Suspense> : <><Canvas /><Compass /><Top /></>}<VoidDock /><div className="strips"><TryingOn /><TourStrip /><LiveStrip /></div>{!app && <Places />}<Tuner /><Pip /><QuickSearch /><Hints /><Welcome /><InLine /><Renew /><Pitch /><DevSuite /><Later /><ContextMenu /><ProfileCard /><FullProfile /></> : choosing ? <><Sky /><NewPassword /></> : closed !== null ? <><Sky /><Closed message={closed} /></> : ready ? <><Sky /><AuthScreen /></> : error && (
         <main className="offline"><p>{error}</p><button className="btn primary" onClick={() => void boot()}>Try again</button></main>
       )}
       <Toasts />

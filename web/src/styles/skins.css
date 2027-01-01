@@ -129,4 +129,4 @@
 .strip .btn { min-height: 32px; padding: 0 12px }
 .strip > span { overflow: hidden; text-overflow: ellipsis }
 @keyframes strip-in { from { translate: 0 -22px; opacity: 0 } }
-@media (max-width: 720px) { .strips { width: calc(100vw - 20px); top: 58px } .strip { max-width: 100% } }
+@media (max-width: 720px) { .strips { width: calc(100vw - 20px) } .strip { max-width: 100% } }

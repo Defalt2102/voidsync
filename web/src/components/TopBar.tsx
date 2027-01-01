@@ -13,6 +13,8 @@ import { offer } from '../lib/menu.ts'
 import type { Mode } from '../../../shared/types.ts'
 
 const icons: Record<Mode, LucideIcon> = { on: Circle, away: Clock3, dnd: BellOff }
+/** What your picture offers on a right-click, or when it's held. */
+export const modeItems = (now: Mode) => (Object.keys(modes) as Mode[]).map(mode => ({ label: mode === now ? `${modes[mode]} (now)` : modes[mode], icon: icons[mode], run: () => updateMe({ mode }) }))
 
 export function TopBar() {
   const me = useSession(s => s.me)!, theme = useSession(s => s.theme), demo = useSession(s => s.features.demo), closed = useSession(s => s.features.maintenance)
@@ -37,7 +39,7 @@ export function TopBar() {
         <IconButton className="to-theme" label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'} onClick={e => toggleTheme(e.currentTarget.getBoundingClientRect())}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</IconButton>
         {me.admin && <IconButton label="Admin" onClick={() => toggle('admin')}><Shield size={18} /></IconButton>}
         <button className="me" aria-label="Your profile" title="Your profile" onClick={() => toggle('profile')}
-          onContextMenu={e => offer(e, (Object.keys(modes) as Mode[]).map(mode => ({ label: mode === me.mode ? `${modes[mode]} (now)` : modes[mode], icon: icons[mode], run: () => updateMe({ mode }) })))}><Avatar user={me} online={me.mode === 'on' ? undefined : true} size={32} /></button>
+          onContextMenu={e => offer(e, modeItems(me.mode))}><Avatar user={me} online={me.mode === 'on' ? undefined : true} size={32} /></button>
       </nav>
       <div className="bar zoom" role="toolbar" aria-label="View">
         <button className="btn ghost" onClick={tidy} title="Pack all blocks neatly"><LayoutGrid size={16} />Tidy up</button>
