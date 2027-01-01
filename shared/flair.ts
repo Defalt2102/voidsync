@@ -1,6 +1,6 @@
 /** What people wear on their profile: a decoration around the picture, an effect, a frame and a style for the name, each in a colour of its own. */
 export const FLAIR = {
-  deco: { horizon: 'Event horizon', moons: 'Three moons', flames: 'Void flames', shards: 'Shards', voidling: 'Voidling' },
+  deco: { horizon: 'Event horizon', moons: 'Three moons', flames: 'Void flames', shards: 'Shards', voidling: 'Voidling', bloom: 'Night bloom', seraph: 'Seraph', astrolabe: 'Astrolabe', tide: 'Night tide' },
   effect: { collapse: 'Collapse', rift: 'Rift', meteors: 'Meteor shower', warp: 'Warp', tendrils: 'From the deep' },
   frame: { comet: 'Comets', plasma: 'Accretion', constellation: 'Constellation', crystal: 'Crystal corners', static: 'Static' },
   name: { nebula: 'Nebula', eclipse: 'Eclipse', neon: 'Glow', stardust: 'Stardust', echo: 'Echo' },

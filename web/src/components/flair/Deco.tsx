@@ -2,14 +2,12 @@
 import { useId, useRef, type ReactNode } from 'react'
 import type { Kind } from '../../../../shared/flair.ts'
 import { dice, tones, useSeen } from '../../lib/flair.ts'
+import { Art, at, round } from './art.tsx'
+import { astrolabe, bloom, seraph, tide } from './drawn.tsx'
 import './flair.css'
 
 // Elements without a meaning, which the selectors of other parts (`span`, `i`) don't reach.
 declare module 'react' { namespace JSX { interface IntrinsicElements { 'v-box': React.DetailedHTMLProps<React.HTMLAttributes<HTMLElement>, HTMLElement> } } }
-
-// The picture is a circle with a radius of 42 around the middle of 120 × 120.
-const Art = ({ className, children }: { className: string; children: ReactNode }) => <svg className={className} viewBox="0 0 120 120" aria-hidden>{children}</svg>
-const round = (n: number) => Math.round(n * 10) / 10, at = (deg: number, r: number) => { const a = (deg - 90) * Math.PI / 180; return [round(60 + Math.cos(a) * r), round(60 + Math.sin(a) * r)] }
 
 /** Tongues of fire all around, long at the top and short below. */
 function flames(seed: number, n: number, size: number) {
@@ -52,6 +50,7 @@ const DRAWN: Record<Kind<'deco'>, (p: { id: string }) => ReactNode> = {
     <Art className="vo-eyes"><ellipse cx="53.5" cy="11" rx="3" ry="4" /><ellipse cx="66.5" cy="11" rx="3" ry="4" /></Art>
     <Art className="vo-dust"><path d="M27 21l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2zM15 38l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8zM37 6l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" /></Art>
   </>,
+  bloom, seraph, astrolabe, tide,
 }
 export default function Deco({ kind, color }: { kind: Kind<'deco'>; color: string }) {
   const ref = useRef<HTMLElement>(null), id = useId(), Drawn = DRAWN[kind]
