@@ -1,5 +1,10 @@
 # Patch notes
 
+## Next
+
+### Profiles
+- **Four new profile frames**: Silk, Ouroboros, Astrolabe and Nightbloom, in any colour you like
+
 ## 1.98.0 (December 31, 2026)
 <!-- tags: Board templates, Webcam preview, New update look -->
 

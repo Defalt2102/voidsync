@@ -1,4 +1,5 @@
 // Decorations, effects, frames and name styles: picked beside one's own profile, seen by everyone at once.
+import { FLAIR } from '../../shared/flair.ts'
 import { api, board, ok, pal, run } from './lib.mjs'
 
 /** Decorations that something around them cuts off. Those scrolled half out of view don't count: only first ones, at the top of their list. */
@@ -20,7 +21,8 @@ await run(async ({ mk, inApp, shot, db }) => {
   await a.waitForTimeout(500)
   const box = async s => a.locator(s).boundingBox(), panel = await box('.flair-picker'), room = await box('.profile-room')
   ok('the panel stands left of the profile, as high as it', panel.x + panel.width < room.x && Math.abs(panel.height - room.height) < 2 && panel.x >= 0, { panel, room })
-  const pick = async (tab, kind) => { await a.click(`.flair-picker [role=tab]:has-text("${tab}")`); ok(`${tab}: five and none`, await a.locator('.flair-picker [role=radio]').count() === 6); await a.click(`.flair-picker [data-kind=${kind}]`) }
+  const SLOT = { Picture: 'deco', Effect: 'effect', Frame: 'frame', Name: 'name' }
+  const pick = async (tab, kind) => { await a.click(`.flair-picker [role=tab]:has-text("${tab}")`); ok(`${tab}: all of them and none`, await a.locator('.flair-picker [role=radio]').count() === Object.keys(FLAIR[SLOT[tab]]).length + 1); await a.click(`.flair-picker [data-kind=${kind}]`) }
   await pick('Picture', 'voidling'); await a.waitForSelector('.profile-room .d-voidling')
   await b.waitForSelector('.profile-side .d-voidling'); ok('others see it without doing anything', true)
   await pick('Effect', 'rift'); await pick('Frame', 'constellation'); await pick('Name', 'nebula')
@@ -33,6 +35,14 @@ await run(async ({ mk, inApp, shot, db }) => {
     new MutationObserver((_, o) => { if (e.dataset.now === 'rests') from ||= performance.now(); else if (from) { o.disconnect(); ok(performance.now() - from) } }).observe(e, { attributes: true, attributeFilter: ['data-now'] })
   })); ok('the effect rests five seconds and plays again', rested > 4500 && rested < 5900, rested)
   ok('the frame sticks out of the window', await a.evaluate(() => { const f = document.querySelector('.profile-room > .pframe').getBoundingClientRect(), w = document.querySelector('.profile-room').getBoundingClientRect(); return f.left < w.left && f.bottom > w.bottom }))
+  // The drawn frames go all the way around, and only a little way in.
+  await a.click('.flair-picker [role=tab]:has-text("Frame")')
+  for (const kind of ['silk', 'ouroboros', 'astrolabe', 'nightbloom']) {
+    await a.click(`.flair-picker [data-kind=${kind}]`); await a.waitForSelector(`.profile-room > .fr-${kind} > svg path`)
+    const art = await a.evaluate(() => { const room = document.querySelector('.profile-room').getBoundingClientRect(), all = [...document.querySelectorAll('.profile-room > .pframe svg *')].filter(e => e.getBBox && !e.closest('radialGradient')).map(e => e.getBoundingClientRect()).filter(r => r.width || r.height); return [Math.min(...all.map(r => r.left)) - room.left, Math.min(...all.map(r => r.top)) - room.top, room.right - Math.max(...all.map(r => r.right)), room.bottom - Math.max(...all.map(r => r.bottom)), document.querySelectorAll('.profile-room > .pframe path[d*=NaN]').length].map(Math.round) })
+    ok(`${kind} surrounds the profile`, art.slice(0, 4).every(n => n < 0 && n > -60) && !art[4], art); await shot(a, kind)
+  }
+  await a.click('.flair-picker [data-kind=constellation]'); await a.click('.flair-picker [role=tab]:has-text("Name")')
   // The colour picker sends one change after another, only the last counts.
   for (const c of ['#ff0000', '#00ff00', '#12ab34']) await a.locator('.flair-picker input[type=color]').fill(c)
   const kept = () => db().prepare('SELECT flair FROM users WHERE id = ?').get(a.uid).flair

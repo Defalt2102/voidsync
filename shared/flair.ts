@@ -2,7 +2,7 @@
 export const FLAIR = {
   deco: { horizon: 'Event horizon', moons: 'Three moons', flames: 'Void flames', shards: 'Shards', voidling: 'Voidling' },
   effect: { collapse: 'Collapse', rift: 'Rift', meteors: 'Meteor shower', warp: 'Warp', tendrils: 'From the deep' },
-  frame: { comet: 'Comets', plasma: 'Accretion', constellation: 'Constellation', crystal: 'Crystal corners', static: 'Static' },
+  frame: { comet: 'Comets', plasma: 'Accretion', constellation: 'Constellation', crystal: 'Crystal corners', static: 'Static', silk: 'Silk', ouroboros: 'Ouroboros', astrolabe: 'Astrolabe', nightbloom: 'Nightbloom' },
   name: { nebula: 'Nebula', eclipse: 'Eclipse', neon: 'Glow', stardust: 'Stardust', echo: 'Echo' },
 } as const
 export type Slot = keyof typeof FLAIR
