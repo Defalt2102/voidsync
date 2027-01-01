@@ -8,6 +8,7 @@
 - **Four new profile effects**: Northern lights, two Koi that circle each other, a Star clock and a Night bloom. Pick one under Edit profile, in any colour
 ### Canvas
 - **Four new backgrounds**: Galaxy, Moonrise, Jellyfish and Blossom are painted scenes that move slowly, follow your accent colour and have a look of their own in light mode. They’re in the settings under Appearance, Background
+- **Four new name styles**: Quicksilver, Cut gem, Brushstroke and Orbit, in any colour you like
 
 ## 1.98.0 (December 31, 2026)
 <!-- tags: Board templates, Webcam preview, New update look -->

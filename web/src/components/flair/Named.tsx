@@ -13,5 +13,5 @@ export const Named = memo(({ user, name }: { user: Partial<Pick<User, 'flair'>> 
 export function Styled({ kind, color, text }: { kind: Kind<'name'>; color: string; text: string }) {
   const ref = useRef<HTMLSpanElement>(null)
   useSeen(ref)
-  return <span ref={ref} className="nm" style={tones(color)}>{text.split(EMOJI).map((t, i) => (i % 2 ? t : t && <span key={i} className={`nm-${kind}`}>{t}</span>))}</span>
+  return <span ref={ref} className={`nm on-${kind}`} style={tones(color)}>{text.split(EMOJI).map((t, i) => (i % 2 ? t : t && <span key={i} className={`nm-${kind}`}>{t}</span>))}</span>
 }
