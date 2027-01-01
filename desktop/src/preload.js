@@ -18,7 +18,8 @@ const companion = {
 
 if (top && home && location.origin === home) {
   const api = {
-    mini: arg('voidsync-mini') === 'yes',
+    // In Rift, all of VoidSync's pages share a process, and so what it was started with. There the address says it.
+    mini: arg('voidsync-program').startsWith('rift/') ? new URLSearchParams(location.search).has('widget') : arg('voidsync-mini') === 'yes',
     program: (([name, version]) => ({ name, version }))(arg('voidsync-program').split('/')),
     front: () => ipcRenderer.send('front'),
     /** Whether the page is about to take a picture of the screen or only sound. */

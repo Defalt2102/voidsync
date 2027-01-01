@@ -1,3 +1,6 @@
+import { BLOCKS } from './icons.js'
+import { arrive } from './arrive.js'
+
 const button = document.querySelector('button'), count = document.querySelector('b'), { style, classList } = document.body
 // Left: above Discord. Right: on its right side.
 button.addEventListener('click', () => { if (!held) program.toggle(false); held = false })
@@ -24,12 +27,42 @@ addEventListener('contextmenu', e => e.preventDefault())
 // Not when the mouse only passes by.
 let near = 0
 button.addEventListener('pointerenter', () => { near = setTimeout(() => program.near(), 120) }); button.addEventListener('pointerleave', () => clearTimeout(near))
-program.onButton(({ open, waiting, unread, size, around, icon, face, list }) => {
+/* The dock. */
+const nav = document.querySelector('nav'), svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`
+/** For blocks that are newer than this program. */
+const PLAIN = '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M4 9h16"/>'
+let drawn = ''
+function draw(dock) {
+  nav.hidden = !dock
+  const now = JSON.stringify(dock?.blocks ?? [])
+  if (!dock || now === drawn) return
+  drawn = now
+  const tile = (name, icon, click) => { const b = document.createElement('button'); b.type = 'button'; b.title = b.ariaLabel = name; b.innerHTML = svg(icon); b.addEventListener('click', click); return b }
+  nav.replaceChildren(...dock.blocks.map(({ id, type, title, on, plays }) => {
+    const b = tile(title, BLOCKS[type]?.icon ?? PLAIN, () => program.dock(id))
+    b.dataset.id = id; b.ariaPressed = String(on); b.classList.toggle('plays', plays)
+    b.addEventListener('contextmenu', () => program.dockMenu(id))
+    return b
+  }), Object.assign(tile('Choose blocks for the dock', '<path d="M5 12h14M12 5v14"/>', () => program.dockChoose()), { className: 'more' }))
+}
+
+/** `come` is a new number each time the button arrives in Discord. While it's `veiled`, its place only looks like the list. */
+let came = 0, stop = null
+program.onButton(({ open, waiting, unread, size, room, around, icon, face, list, veiled, come, still, dock }) => {
   button.ariaPressed = String(open)
   button.ariaLabel = unread ? `VoidSync, ${unread} unread` : 'VoidSync'
   count.hidden = !unread; count.textContent = unread > 99 ? '99+' : unread
   classList.toggle('unread', !!unread)
   classList.toggle('waiting', !!waiting)
   classList.toggle('beside', !!list)
-  for (const [k, v] of Object.entries({ size: `${size}px`, around, icon, face, list })) if (v) style.setProperty(`--${k}`, v); else style.removeProperty(`--${k}`)
+  classList.toggle('light', !list && around?.match(/\d+/g)?.reduce((n, x) => n + Number(x), 0) > 380)
+  for (const [k, v] of Object.entries({ size: `${size}px`, room: `${room}px`, around, icon, face, list })) if (v) style.setProperty(`--${k}`, v); else style.removeProperty(`--${k}`)
+  draw(dock)
+  if (veiled) { stop?.(); stop = null; classList.add('coming') }
+  else if (come !== came) {
+    came = come; stop?.()
+    const over = () => { stop = null; classList.remove('coming') }
+    if (still || matchMedia('(prefers-reduced-motion: reduce)').matches) over(); else { classList.add('coming'); stop = arrive(button, over) }
+  }
+  if (veiled) requestAnimationFrame(() => requestAnimationFrame(() => program.veiled()))
 })

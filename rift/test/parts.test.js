@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { addresses, fromDiscord } from '../src/carry.js'
-import { COLOUR, findEnd, findIcon, findSide, shape } from '../src/discord.js'
-import { landing, layout, pill } from '../src/layout.js'
+import { COLOUR, findEnd, findIcon, findPlace, findSide, shape } from '../src/discord.js'
+import { docked, fits, high, known, MOST } from '../src/dock.js'
+import { landing, layout, paneWide, pill } from '../src/layout.js'
 import { exposed, needsX11, replace } from '../src/linux.js'
 import { EFFECTS } from '../pages/effects.js'
 import { ways } from '../pages/genesis.js'
@@ -39,6 +40,30 @@ test('on its side, VoidSync is a column on the right', () => {
     assert.deepEqual([p.drop.x, p.drop.x + p.drop.width, p.edge.x], [340, 900, 880])
   }
   for (const w of [640, 800, 3840]) { const p = layout(w, 600, { turned: true, open: true, strip: true, side: 340 }); assert.equal(p.voidsync.x + p.voidsync.width, w); assert.ok(p.discord.width > 200 && p.voidsync.width >= 320 - 72, `${w}: ${JSON.stringify(p)}`) }
+})
+test('one block beside Discord, and everything else shares the rest', () => {
+  for (const [w, h] of [[640, 480], [1400, 900], [3840, 2160]]) for (const turned of [false, true]) for (const open of [false, true]) {
+    const pane = paneWide(w, .27, open ? (turned ? 400 : 340) : null), p = layout(w, h, { pane, turned, open, side: 340, bar: 36 })
+    if (!pane) { assert.ok(open && w < 1900); continue }
+    assert.deepEqual(p.pane, { x: w - pane, y: 36, width: pane, height: h - 36 }); assert.ok(pane >= 300 && p.discord.x + p.discord.width <= w - pane && p.discord.width > 0, `${w}: ${JSON.stringify(p)}`)
+    assert.equal(p.voidsync.x + p.voidsync.width, w - pane); assert.equal(p.drop.x + p.drop.width, open && turned ? p.voidsync.x : w - pane)
+  }
+  assert.deepEqual([paneWide(1400, .27, 340), paneWide(1920, .27, 340) > 0], [0, true], 'VoidSync never gets as narrow as on a phone for it')
+})
+test('the dock has what people chose, or what most would want', () => {
+  const at = (id, type, board, title) => ({ id, type, board, title }), all = known([at('g', 'group'), at('c', 'chat'), at('r', 'radio', 'two'), at('n', 'note', 'two', 'Shopping'), at('x', 'brandnew')], [{ id: 'main', name: 'Home' }, { id: 'two', name: 'Music' }])
+  assert.deepEqual(all.map(b => [b.id, b.title, b.board]), [['x', 'Block', 'Home'], ['c', 'Chat', 'Home'], ['r', 'Radio', 'Music'], ['n', 'Shopping', 'Music']])
+  assert.deepEqual(docked(all).map(b => b.id), ['r', 'c']); assert.deepEqual(docked(all, ['n', 'gone', 'c']).map(b => b.id), ['n', 'c']); assert.deepEqual(docked(all, []), [])
+  assert.ok(fits(480) >= 1 && fits(480) < MOST && fits(900) >= MOST); assert.equal(high(0, 0), 0); assert.ok(high(0, 3) > 0)
+})
+test('the place for the button is found before anything shows there', () => {
+  const C = [[22, 33, 27], [33, 22, 27], [27, 33, 22]]
+  for (const [k, light] of [[1, false], [1.25, true]]) {
+    const W = 120 * k, H = 180 * k, hit = (x, y, l, t) => (x >= l * k && x < (l + 2) * k && y >= t * k && y < (t + 12) * k ? C[Math.floor((y / k - t) / 4)] : null)
+    const at = findPlace(paint(W, H, (x, y) => (hit(x, y, 16, 40) ?? hit(x, y, 54, 68) ?? [18, 18, 20]).map(n => (light ? 255 - n : n))), W, H, k)
+    assert.deepEqual([at.x, at.y, at.size].map(Math.round), [16, 40, 40]); assert.equal(at.list, light ? 'rgb(237,237,235)' : 'rgb(18,18,20)')
+  }
+  assert.equal(findPlace(new Uint8Array(120 * 180 * 4).fill(20), 120, 180, 1), null)
 })
 test('the button’s place is found by its colour alone', () => {
   const W = 180, H = 270, px = new Uint8Array(W * H * 4).fill(20)

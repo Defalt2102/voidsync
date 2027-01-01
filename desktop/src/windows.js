@@ -116,6 +116,8 @@ export function openMain({ hidden = false, path = '/' } = {}) {
 }
 /** For a program that shows VoidSync in a part of its own window, see ../../rift: `w` is that window with VoidSync's `webContents`. */
 export function adopt(w, path) { main = w; watch(w); load(w, path) }
+/** The same for one block in a part of that window. */
+export function adoptBlock(id, w) { widgets.set(id, w); w.webContents.once('destroyed', () => { if (widgets.get(id) === w) widgets.delete(id) }); w.framed = true; watch(w); load(w, `/?widget=${encodeURIComponent(id)}&beside`) }
 /** Windows filled by the page, such as the chat of a watchroom. They go when it does. */
 const filled = new Set()
 export const busy = () => [...filled].some(w => !w.isDestroyed()) || pages().some(w => w.isVisible())

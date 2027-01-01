@@ -10,6 +10,17 @@ contextBridge.exposeInMainWorld('program', {
   onChoose: f => ipcRenderer.on('choose', (_e, o) => f(o)),
   onEffect: f => ipcRenderer.on('effect', (_e, kind) => f(kind)),
   onButton: f => ipcRenderer.on('button', (_e, s) => f(s)),
+  /** The button covers its place, so the marks there can go. */
+  veiled: () => ipcRenderer.send('veiled'),
+  /** The dock: pins a block beside Discord or puts it away, its menu, and choosing which blocks are in it. */
+  dock: id => ipcRenderer.send('dock', String(id)),
+  dockMenu: id => ipcRenderer.send('dock-menu', String(id)),
+  dockChoose: () => ipcRenderer.send('dock-choose'),
+  dockSet: ids => ipcRenderer.send('dock-set', ids.map(String)),
+  onDock: f => ipcRenderer.on('dock', (_e, o) => f(o)),
+  /** The line between Discord and the block beside it is dragged. */
+  pane: done => ipcRenderer.send('pane', done),
+  onPane: f => ipcRenderer.on('pane', (_e, there) => f(there)),
   rift: (what, took) => ipcRenderer.send('rift', what, took),
   onRift: f => ipcRenderer.on('rift', (_e, o) => f(o)),
   onRiftOver: f => ipcRenderer.on('rift-over', () => f()),

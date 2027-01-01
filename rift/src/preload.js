@@ -27,8 +27,12 @@ if (top && home && location.origin === home) {
   const calm = () => ipcRenderer.send('calm', 'calm' in document.documentElement.dataset)
   addEventListener('DOMContentLoaded', () => { calm(); new MutationObserver(calm).observe(document.documentElement, { attributes: true, attributeFilter: ['data-calm'] }) })
 
+  const beside = new URLSearchParams(location.search).has('beside')
+  // Beside Discord it has no edge. What it asks the whole page for, such as a chat, opens there.
+  if (beside) new BroadcastChannel('voidsync-widgets').onmessage = ({ data }) => { if (typeof data?.go === 'string') ipcRenderer.send('pane-go', data.go) }
+
   // A small window of its own gets its torn edge. Drawn again only when its size changes.
-  if (new URLSearchParams(location.search).get('widget')) addEventListener('DOMContentLoaded', () => {
+  if (!beside && new URLSearchParams(location.search).get('widget')) addEventListener('DOMContentLoaded', () => {
     const edge = document.createElement('canvas'); edge.id = 'rift-edge'; edge.ariaHidden = 'true'
     let next = 0
     const draw = () => { next = 0; if (innerWidth > 60 && innerHeight > 60) tear(edge, innerWidth, innerHeight, devicePixelRatio) }

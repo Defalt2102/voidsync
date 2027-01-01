@@ -78,10 +78,11 @@ jobs:
           REST=1 node --test test/choose.test.js; choose=$?
           REST=1 node --test test/share.test.js; share=$?
           REST=1 MEMORY=1 node --test test/float.test.js; float=$?
+          REST=1 node --test test/dock.test.js; dock=$?
           TAG=genesis- SCREENS='[{"x":640,"y":0,"width":800,"height":600},{"x":0,"y":100,"width":640,"height":480}]' node test/genesis-look.mjs; genesis=$?
           # Only for pictures. Without a graphics card it can take too long, which says nothing about the program.
           ${{ contains(github.event.head_commit.message, '[rift]') }} && STOPS=1 node --test test/rift.test.js
-          exit $((parts + real + still + quick + rest + note + choose + share + float + genesis))
+          exit $((parts + real + still + quick + rest + note + choose + share + float + dock + genesis))
         shell: bash --noprofile --norc {0}
       # Printed as text, for looking at a build from afar.
       - name: The next version comes by itself, into the same folder
@@ -142,8 +143,9 @@ jobs:
           HANDS=1 REST=1 on node --test test/choose.test.js; choose=$?
           REST=1 on node --test test/share.test.js; share=$?
           REST=1 MEMORY=1 on node --test test/float.test.js; float=$?
+          REST=1 on node --test test/dock.test.js; dock=$?
           REST=1 on node --test --test-name-pattern="sign-in to X" test/x.test.js; x=$?
-          exit $((parts + real + hands + rest + note + choose + share + float + x))
+          exit $((parts + real + hands + rest + note + choose + share + float + dock + x))
         shell: bash --noprofile --norc {0}
       # Ubuntu doesn't let an AppImage have a sandbox. Then it must say so instead of going without.
       - name: Without a sandbox it refuses
