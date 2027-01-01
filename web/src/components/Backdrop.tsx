@@ -1,16 +1,20 @@
 /** The backgrounds that are more than dots or stars. Painted once and then only moved, which costs next to nothing. Stars and lines on top are drawn by lib/dots.ts. */
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { BackPic } from '../../../shared/look.ts'
 import { usePool } from '../lib/pool.tsx'
 import { useRemoteImage } from '../lib/remoteImage.ts'
 import { useSession, worn } from '../state/session.ts'
+import { part } from '../lib/fresh.ts'
 import { usePhone } from './Phone.tsx'
+
+const Scenery = lazy(() => part(() => import('./Scenery.tsx')))
 
 const PAINTED = ['nebula', 'aurora', 'retro', 'paper']
 export function Backdrop() {
   const { back, pic } = worn(useSession()), phone = usePhone()
   if (phone) return null
   if (back === 'picture') return pic && (pic.file || pic.folder) ? <div className="backdrop is-picture" aria-hidden style={{ '--blur': `${pic.blur}px`, '--dark': pic.dim / 100 } as object}>{pic.file ? <Fading list={[`/api/files/${pic.file}`]} /> : <Turns pic={pic} />}</div> : null
+  if (back === 'galaxy' || back === 'moonrise' || back === 'jellyfish' || back === 'blossom') return <Suspense><Scenery name={back} key={back} /></Suspense>
   return PAINTED.includes(back) ? <div className={`backdrop is-${back}`} aria-hidden key={back}><i /><i /><i /></div> : null
 }
 
