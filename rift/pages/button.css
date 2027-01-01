@@ -1,34 +1,61 @@
 /* Behaves like the servers in Discord's list: a mark on the left, a number at the corner. */
 * { box-sizing: border-box; margin: 0 }
 body { height: 100vh; overflow: hidden; user-select: none; background: var(--list, transparent) }
-button { position: absolute; left: 50%; top: 50%; width: var(--size, 40px); height: var(--size, 40px); translate: -50% -50%; border: 0; border-radius: 30%; background: var(--icon, transparent); cursor: pointer; transition: box-shadow .2s }
-button::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #fff; opacity: 0; transition: opacity .15s }
-button:hover::before { opacity: .12 }
-button:active::before { opacity: .04 }
-button[aria-pressed=true] { box-shadow: 0 0 14px 1px #8b5cf6b0 }
+.main { position: relative; height: var(--room, 100vh) }
+.main button { position: absolute; left: 50%; top: 50%; width: var(--size, 40px); height: var(--size, 40px); translate: -50% -50%; border: 0; border-radius: 30%; background: var(--icon, transparent); cursor: pointer; transition: box-shadow .2s }
+.main button::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #fff; opacity: 0; transition: opacity .15s }
+.main button:hover::before { opacity: .12 }
+.main button:active::before { opacity: .04 }
+.main button[aria-pressed=true] { box-shadow: 0 0 14px 1px #8b5cf6b0 }
 /* VoidSync's page is on its way. */
-.waiting button { animation: wait .7s ease-in-out infinite alternate }
+.waiting .main button { animation: wait .7s ease-in-out infinite alternate }
 @keyframes wait { from { box-shadow: 0 0 6px 0 #8b5cf660 } to { box-shadow: 0 0 18px 4px #a78bfad0 } }
 /* Beside Discord it stands on top, where a server list begins. */
-body.beside button { top: 34px }
+body.beside .main { height: 64px }
+body.beside .main button { top: 34px }
 /* Held: a circle fills up around a smaller icon, and bursts when it's full. */
-svg { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; translate: -50% -50%; rotate: -90deg; overflow: visible; opacity: 0; scale: .8; transition: opacity .2s, scale .25s cubic-bezier(.2, 1.4, .4, 1); pointer-events: none }
+.main svg { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; translate: -50% -50%; rotate: -90deg; overflow: visible; opacity: 0; scale: .8; transition: opacity .2s, scale .25s cubic-bezier(.2, 1.4, .4, 1); pointer-events: none }
 circle { fill: none; stroke: #ffffff1f; stroke-width: 3 }
 circle:last-child { stroke: #b794ff; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; filter: drop-shadow(0 0 2px #a855f7) }
 .holding svg { opacity: 1; scale: 1 }
-body.holding { background: var(--list, var(--around, #1e1f22)) }
-button { transition: box-shadow .2s, scale .25s cubic-bezier(.2, 1.2, .4, 1) }
-.holding button { background: var(--face, var(--icon)); scale: .72; box-shadow: none }
-.holding button::before, .holding b { opacity: 0 }
+body.holding .main { background: var(--list, var(--around, #1e1f22)) }
+.main button { transition: box-shadow .2s, scale .25s cubic-bezier(.2, 1.2, .4, 1) }
+.holding .main button { background: var(--face, var(--icon)); scale: .72; box-shadow: none }
+.holding .main button::before, .holding b { opacity: 0 }
 .full circle:last-child { stroke: #fff; animation: burst .6s ease-out forwards }
-.full button { animation: pop .5s cubic-bezier(.2, 1.5, .4, 1) }
+.full .main button { animation: pop .5s cubic-bezier(.2, 1.5, .4, 1) }
 @keyframes burst { 40% { stroke-width: 5; filter: drop-shadow(0 0 5px #c084fc) } to { stroke-width: 0; stroke: #c084fc } }
 @keyframes pop { 30% { scale: .84 } }
-body.beside svg { top: 34px }
+body.beside .main svg { top: 34px }
 button:focus-visible { outline: 2px solid #c4b5fd; outline-offset: 2px }
 i { position: absolute; left: -4px; top: 50%; width: 8px; height: 8px; border-radius: 0 4px 4px 0; background: #fff; translate: 0 -50%; scale: 0; transition: height .18s, scale .18s }
 body.unread i { scale: 1 }
-body:has(button:hover) i { scale: 1; height: 20px }
-body:has(button[aria-pressed=true]) i { scale: 1; height: 40px }
+body:has(.main button:hover) i { scale: 1; height: 20px }
+body:has(.main button[aria-pressed=true]) i { scale: 1; height: 40px }
 button b { position: absolute; right: -5px; bottom: -5px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #da373c; color: #fff; font: 700 11px/16px "gg sans", "Segoe UI", system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 3px var(--around, #1e1f22) }
+/* It arrives: a black hole as small as the button, and the button comes out of it. Until then its place looks like the list around it. */
+.face { position: absolute; inset: 0; border-radius: inherit; background: var(--face); clip-path: circle(0); display: none }
+.coming .face { display: block }
+.main canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.coming .main { background: var(--list, var(--around, #1e1f22)) }
+.coming .main button { background: none; box-shadow: none; animation: none }
+.coming b, .coming i, .coming nav { opacity: 0 }
+/* The dock: favourite blocks, smaller than a server, so they read as the button's own. */
+nav { position: absolute; left: 0; right: 0; top: var(--room, 100vh); display: grid; justify-items: center; align-content: start; gap: 8px; padding-top: 2px; transition: opacity .3s }
+body.beside nav { top: 64px }
+nav[hidden] { display: none }
+nav button { position: relative; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 10px; display: grid; place-content: center; background: #231938; color: #b688fe; cursor: pointer; transition: background .2s, color .2s, transform .2s cubic-bezier(.2, 1.4, .4, 1) }
+nav button:hover { background: #30244a; transform: scale(1.08) }
+nav button:active { transform: scale(.94) }
+nav button[aria-pressed=true] { background: #b688fe; color: #160830 }
+nav svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+/* It still plays, also out of sight. */
+nav .plays::after { content: ''; position: absolute; right: -3px; bottom: -3px; width: 9px; height: 9px; border-radius: 50%; background: #ffb56b; box-shadow: 0 0 0 3px var(--around, #1e1f22) }
+nav .more { height: 20px; background: none; color: #a99cc9 }
+nav .more:hover { background: none; color: #b688fe }
+.light nav button { background: #f0eafa; color: #7a31ca }
+.light nav button:hover { background: #dbd0ee }
+.light nav button[aria-pressed=true] { background: #7a31ca; color: #fff }
+.light nav .more { background: none; color: #655680 }
+.light nav .plays::after { background: #a84a08 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important } }
