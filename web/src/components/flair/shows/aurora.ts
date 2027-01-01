@@ -5,11 +5,11 @@ const SKY = many(56, 21), SNOW = many(34, 22)
 /** From the back to the front: where the hem hangs, how tall, how bright, and from which side it unrolls. */
 const CURTAINS = [[.32, .32, .55, 1], [.48, .42, .78, -1], [.69, .54, 1, 1]] as const
 
-export const aurora: Show = { long: 6200, draw({ c, w, h, u, light, glow, ray }, p, t, rest) {
+export const aurora: Show = { long: 6200, draw({ c, w, h, u, light, glow, ray, haze }, p, t, rest) {
   const come = part(p, 0, .42), go = part(p, .66, 1), on = p > 0 && p < 1 ? ease(part(p, 0, .3)) * (1 - ease(part(p, .74, 1))) : 0
   c.fillStyle = light
   for (const [a, b, d, e] of SKY) { const r = (.8 + d * 1.3) * u; c.globalAlpha = (.05 + on * .3) * (1 + Math.sin(t * (.5 + e) + d * 9)) + .02; c.beginPath(); c.arc(a * w, b * h * .8, r, 0, TAU); c.fill() }
-  for (const [k, [hem, tall, bright, way]] of CURTAINS.entries()) {
+  haze(() => { for (const [k, [hem, tall, bright, way]] of CURTAINS.entries()) {
     const quiet = k === 1 ? rest * .17 : 0; if (!on && !quiet) continue
     const n = Math.round(Math.min(120, Math.max(46, w / 6)))
     for (let i = 0; i < n; i++) {
@@ -23,7 +23,7 @@ export const aurora: Show = { long: 6200, draw({ c, w, h, u, light, glow, ray },
       const wave = .5 + .5 * Math.sin(s * 29 + t * 1.1 + 2 * Math.sin(s * 7 + k - t * .2)), fine = .5 + .5 * Math.sin(s * 83 - t * 1.9 + k * 5), surge = Math.exp(-(((((s * way - t * .24 + k * .37) % 1 + 1) % 1 - .5) / .13) ** 2))
       ray(x, y, w / n * 5, h * tall * (.5 + .36 * wave + .2 * surge) * (.4 + .6 * Math.max(open, quiet * 4)), bright * apart * (a * (.12 + .33 * wave + .14 * fine + .17 * surge) + lead * .22))
     }
-  }
+  } })
   if (!on) return
   glow(w / 2, h * .36, w * .7, on * .13)
   // Glitter sinks out of the hems.

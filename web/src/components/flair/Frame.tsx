@@ -44,16 +44,16 @@ const DRAWN: Record<Kind<'frame'>, (s: Size) => ReactNode> = {
   constellation: Constellation, crystal: Crystal, static: Static,
   silk: Silk, ouroboros: Ouroboros, astrolabe: Astrolabe, nightbloom: Nightbloom,
 }
-/** These stand out the most, so they get finer on a whole profile as narrow as a phone. */
+/** These stand out the most, so they get finer on a whole profile as narrow as a phone. They move slowly (lib/slow.ts). */
 const FINER = new Set<string>(['silk', 'ouroboros', 'astrolabe', 'nightbloom'])
 /** Goes into something with `position: relative` and corners of `r` pixels. `k` is its size, 1 as usual. */
 export default function Frame({ kind, color, k: full = 1, r = 20 }: { kind: Kind<'frame'>; color: string; k?: number; r?: number }) {
   const ref = useRef<HTMLElement>(null), [size, setSize] = useState<Size | null>(null), Drawn = DRAWN[kind], k = full === 1 && size && size.w < 500 && FINER.has(kind) ? .7 : full
-  useSeen(ref)
+  useSeen(ref, size && kind)
   useLayoutEffect(() => {
     // Without what an animation around it does to its size.
     const look = () => { const e = ref.current!; if (e.offsetWidth) setSize(s => (s?.w === e.offsetWidth && s.h === e.offsetHeight ? s : { w: e.offsetWidth, h: e.offsetHeight, k, r: r + 6 * k })) }, o = new ResizeObserver(look)
     look(); o.observe(ref.current!); return () => o.disconnect()
   }, [k, r])
-  return <v-box ref={ref} className={`pframe fr-${kind}`} style={{ ...tones(color), '--k': k, '--r': `${r}px`, '--d': `${Math.ceil(Math.hypot(size?.w ?? 0, size?.h ?? 0)) + 4}px` } as object}>{size && <Drawn {...size} />}</v-box>
+  return <v-box ref={ref} className={`pframe fr-${kind}${FINER.has(kind) ? ' slow' : ''}`} style={{ ...tones(color), '--k': k, '--r': `${r}px`, '--d': `${Math.ceil(Math.hypot(size?.w ?? 0, size?.h ?? 0)) + 4}px` } as object}>{size && <Drawn {...size} />}</v-box>
 }

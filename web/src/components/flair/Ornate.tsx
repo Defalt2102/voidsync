@@ -1,5 +1,5 @@
 /** The frames that are drawn rather than made of light: silk, a serpent, an astrolabe, and flowers. Each follows the edge, so its parts keep their size on any profile. */
-import { useId, useMemo, type ReactNode } from 'react'
+import { useId, useMemo, type CSSProperties, type ReactNode } from 'react'
 import { dice } from '../../lib/flair.ts'
 import './ornate.css'
 
@@ -7,6 +7,8 @@ export type Size = { w: number; h: number; k: number; r: number }
 type Spot = [x: number, y: number]
 export const n1 = (n: number) => Math.round(n * 10) / 10
 export const Art = ({ s, className, children }: { s: Size; className?: string; children: ReactNode }) => <svg className={className} viewBox={`0 0 ${s.w} ${s.h}`} aria-hidden>{children}</svg>
+/** The same for something small: only as large as that is, so nothing empty has to be moved and faded. `box`: left, top, right, bottom. */
+const Bit = ({ box, className, children }: { box: number[]; className?: string; children: ReactNode }) => { const x = Math.floor(box[0]), y = Math.floor(box[1]), w = Math.ceil(box[2]) - x, h = Math.ceil(box[3]) - y; return <svg className={`bit ${className ?? ''}`} viewBox={`${x} ${y} ${w} ${h}`} style={{ '--x': `${x}px`, '--y': `${y}px`, '--w': `${w}px`, '--h': `${h}px` } as CSSProperties} aria-hidden>{children}</svg> }
 const TAU = Math.PI * 2, soft = (n: number) => { const x = Math.min(1, Math.max(0, n)); return x * x * (3 - 2 * x) }
 
 /** Once around, clockwise from the left end of the top. `at(d, o)`: the point after `d` pixels, `o` outside of the edge. `out`: which way is out there. `corner(i)`: the middle of a corner, from the top right on. */
@@ -36,10 +38,11 @@ function flow(p: Spot[], closed = false) {
 const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 /** From places around a middle, turned and moved to where they belong. */
 const placed = (x: number, y: number, turn: number, k: number) => (a: number, b: number) => `${n1(x + (a * Math.cos(turn) - b * Math.sin(turn)) * k)} ${n1(y + (a * Math.sin(turn) + b * Math.cos(turn)) * k)}`
-/** Light that wanders around behind a stencil. */
+/** Light that wanders around behind a stencil. On whole profiles only along the edges: the large empty middle would cost more than all the rest. */
 const Lit = ({ s, d, width, fill, className = '' }: { s: Size; d: string; width?: number; fill?: boolean; className?: string }) => {
   const m = 30 * s.k, mask = useMemo(() => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-m} ${-m} ${s.w + 2 * m} ${s.h + 2 * m}"><path d="${d}" fill="${fill ? '#000' : 'none'}" stroke="${fill ? 'none' : '#000'}" stroke-width="${width ?? 1}"/></svg>`)}")`, [d, s.w, s.h])
-  return <v-box className={`lit ${className}`} style={{ inset: -m, maskImage: mask, WebkitMaskImage: mask }}><v-box className="fr-sky" /></v-box>
+  const W = s.w + 2 * m, H = s.h + 2 * m, deep = Math.ceil(m + 28 * s.k), strips = s.w > 300 && H > 3 * deep ? [[0, 0, W, deep], [0, H - deep, W, deep], [0, deep, deep, H - 2 * deep], [W - deep, deep, deep, H - 2 * deep]] : [[0, 0, W, H]], size = `${W}px ${H}px`
+  return <>{strips.map(([x, y, w, h], i) => { const at = `${-x}px ${-y}px`; return <v-box key={i} className={`lit ${className}`} style={{ inset: 'auto', left: x - m, top: y - m, width: w, height: h, maskImage: mask, WebkitMaskImage: mask, maskSize: size, WebkitMaskSize: size, maskPosition: at, WebkitMaskPosition: at }}><v-box style={{ inset: 'auto', left: -x, top: -y, width: W, height: H }}><v-box className="fr-sky" /></v-box></v-box> })}</>
 }
 
 /** Two ribbons of fine threads that fold over each other. */
@@ -75,7 +78,7 @@ export function Ouroboros(s: Size) {
       d += step
     }
     const [x, y] = e.at(from, k * 1.5)
-    return { body: band(-1, 1), belly: band(-1, -.5), shade: band(.62, 1), gloss: band(.12, .34), scales, shine, spines, ribs, head: `translate(${n1(x - 9 * k)} ${n1(y - k)}) scale(${n1(16.5 * k) / 10})` }
+    return { body: band(-1, 1), belly: band(-1, -.5), shade: band(.62, 1), gloss: band(.12, .34), scales, shine, spines, ribs, head: `translate(${n1(x - 9 * k)} ${n1(y - k)}) scale(${n1(16.5 * k) / 10})`, face: [x - 64 * k, y - 38 * k, x + 42 * k, y + 22 * k], eyes: [x - 14 * k, y - 20 * k, x + 20 * k, y + 8 * k] }
   }, [s.w, s.h, s.k])
   return <>
     <Art s={s}>
@@ -84,14 +87,14 @@ export function Ouroboros(s: Size) {
       <path className="t-main rim" d={g.body} /><path className="belly" d={g.belly} /><path className="ribs" d={g.ribs} /><path className="shade" d={g.shade} /><path className="gloss" d={g.gloss} /><path className="scales" d={g.scales} />
     </Art>
     <Lit s={s} d={g.shine} fill />
-    <Art s={s}><g transform={g.head}>
+    <Bit box={g.face}><g transform={g.head}>
       <path className="horn rim" d="M-1 -9C-8 -12 -15 -19 -28 -18C-20 -15 -16 -9 -7 -4Z" /><path className="t-deep rim" d="M-4 -5C-9 -9 -13 -12 -20 -13C-16 -9 -15 -7 -14 -5.5C-18 -5 -21 -4 -25 -1C-20 -1 -17 0 -14.5 1.5C-17 4 -18.5 6.5 -19 10C-15 7.5 -11 6.8 -5 6Z" />
       <path className="t-main rim" d="M-10 -5.5C-6 -8 -3 -10.5 2 -11C7 -11.5 10 -8.5 15 -7.5C19 -7 21 -8.5 24 -6.5C27.5 -4.5 28.5 -1.5 27.5 2C26.5 .5 25 .3 23 .8C16 2.2 10 1.5 4 2C2 5 -3 7 -10 6.5C-7 2 -7 -1 -10 -5.5Z" />
       <path className="gloss" d="M0 -9.5C6 -10.5 9 -7.5 15 -6C19 -5.3 21 -6.7 23.5 -5C19 -4 13 -4 8 -6C5 -7.3 3 -8.3 0 -9.5Z" />
       <path className="fang rim" d="M22 .8L21.6 6.4L19.4 1.3ZM16.4 1.7L15.6 5L14 1.8Z" /><path className="t-void" d="M24 -4.4C25.4 -4.6 26 -3.8 25.8 -3C25 -3.4 24.4 -3.6 24 -4.4Z" />
       <path className="t-void" d="M1.2 -7.6C6 -8.6 10.8 -6 12.4 -2.6C8 -1 3 -2.2 1.2 -7.6Z" />
-    </g></Art>
-    <Art s={s} className="eye"><g transform={g.head}><path className="iris" d="M2.7 -6.6C6.2 -7.2 9.6 -5.3 11 -3.2C7.6 -2.1 4.2 -3 2.7 -6.6Z" /><path className="t-void" d="M6.9 -6.6Q7.9 -4.6 7.2 -2.5Q6 -4.5 6.9 -6.6Z" /></g></Art>
+    </g></Bit>
+    <Bit box={g.eyes} className="eye"><g transform={g.head}><path className="iris" d="M2.7 -6.6C6.2 -7.2 9.6 -5.3 11 -3.2C7.6 -2.1 4.2 -3 2.7 -6.6Z" /><path className="t-void" d="M6.9 -6.6Q7.9 -4.6 7.2 -2.5Q6 -4.5 6.9 -6.6Z" /></g></Bit>
   </>
 }
 
@@ -120,7 +123,7 @@ export function Astrolabe(s: Size) {
     <Art s={s}><path className="band" d={rails.join('')} /><path className="rail" d={rails[0]} /><path className="rail fine" d={rails[1]} /><path className="ticks" d={ticks} /><path className="marks" d={marks} />
       {discs.map(([x, y, r], i) => <circle key={i} className="plate" cx={x} cy={y} r={r + 2 * s.k} />)}{dials.map(([x, y], i) => <circle key={i} className="plate" cx={x} cy={y} r={25 * s.k} />)}</Art>
     <Lit s={s} d={marks + ticks} width={1.6 * Math.max(.6, s.k)} />
-    {moons.map((d, i) => <Art key={i} s={s} className={`moon n${i}`}><path className="t-light" d={d} /></Art>)}
+    {moons.map((d, i) => { const [x, y, r] = discs[i]; return <Bit key={i} box={[x - r - 1, y - r - 1, x + r + 1, y + r + 1]} className={`moon n${i}`}><path className="t-light" d={d} /></Bit> })}
     {dials.map((d, i) => wheel(d, <>
       {turning(`ring n${i}`, <><circle className="rail" r="18.6" /><path className="marks" d={spokes(36, 15.6, 17, 3, 1.6)} /><circle className="t-light" cx="18.6" r="2.3" /><circle className="t-main" cx="-18.6" r="1.5" /></>)}
       {turning(`rose n${i}`, halves(ROSE))}</>, i))}

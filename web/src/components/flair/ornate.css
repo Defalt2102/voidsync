@@ -1,7 +1,8 @@
 /* The drawn frames (Ornate.tsx). As in flair.css, only transform and opacity move. */
 :is(.fr-silk, .fr-ouroboros, .fr-astrolabe, .fr-nightbloom) { --thin: max(.6, var(--k)) }
 .pframe .t-main { fill: var(--main) } .pframe .t-light { fill: var(--light) } .pframe .t-deep { fill: var(--deep) } .pframe .t-void { fill: var(--void) }
-.pframe .lit { border-radius: 0; overflow: hidden; -webkit-mask-size: 100% 100%; mask-size: 100% 100% }
+.pframe .lit { border-radius: 0; overflow: hidden; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat }
+.pframe > svg.bit { inset: auto; left: var(--x); top: var(--y); width: var(--w) !important; height: var(--h) !important }
 .pframe .lit .fr-sky { background: conic-gradient(#0000 4%, var(--light) 17%, #fff 22%, var(--light) 27%, #0000 40%, #0000 56%, var(--light) 70%, #0000 84%); animation-duration: 16s }
 
 .fr-silk .sheet { fill: var(--main); fill-rule: evenodd; opacity: .2 } .fr-silk .sheet.n1 { fill: var(--deep); opacity: .5 }

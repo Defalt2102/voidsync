@@ -308,6 +308,12 @@ export const evening: Painter = (g, w, h, { hue, light }) => {
 }
 /** The outline of one petal, from its root at 0 to its notch at -1. */
 const PETAL = 'M0 0C-.2-.14-.5-.46-.42-.8C-.38-.97-.2-1.04-.07-1L0-.89L.07-1C.2-1.04 .38-.97 .42-.8C.5-.46 .2-.14 0 0Z'
+/** One that falls. */
+export const petal: Painter = (g, w, h, { hue, light }) => {
+  const k = Math.min(w, h / 1.07), fill = g.createLinearGradient(0, 0, 0, h)
+  fill.addColorStop(0, light ? ok(0.88, 0.07, hue + 22) : ok(0.94, 0.04, hue + 22)); fill.addColorStop(1, light ? ok(0.7, 0.16, hue + 36) : ok(0.72, 0.14, hue + 36))
+  const place = new DOMMatrix([k, 0, 0, k, w / 2, h / 2 + k * 0.515]), shape = new Path2D(); shape.addPath(new Path2D(PETAL), place); g.fillStyle = fill; g.fill(shape)
+}
 /** Blossoms seen from several sides. */
 function blossoms({ hue, light }: Tone, side: number, dim: number) {
   const d = dice(70), petal = new Path2D(PETAL)

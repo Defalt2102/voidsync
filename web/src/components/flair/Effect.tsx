@@ -28,10 +28,15 @@ export default function Effect({ kind, color, idles }: { kind: Kind<'effect'>; c
   useEffect(() => {
     const el = ref.current!, c = el.getContext('2d')!, show = SHOWS[kind], { l, c: chroma, h } = toLch(color), of = (l: number, k: number) => `oklch(${l.toFixed(3)} ${(chroma * k).toFixed(3)} ${h.toFixed(1)})`
     const bright = Math.min(.8, Math.max(.55, l)), main = of(bright, 1), light = of(bright * .4 + .57, .55), deep = of(bright * .42, .8), glows = [lamp(main), lamp(light)]
-    let hangs: HTMLCanvasElement | undefined
+    let hangs: HTMLCanvasElement | undefined, half: CanvasRenderingContext2D | undefined, to = c
     let size = { w: 0, h: 0 }, id = 0, seen = true, last = 0, start = 0
     const s: Stage = { c, w: 0, h: 0, u: 1, main, light, deep, glow: (x, y, r, a, light) => { c.globalAlpha = Math.min(1, Math.max(0, a)); c.drawImage(glows[light ? 1 : 0], x - r, y - r, r * 2, r * 2) },
-      ray: (x, y, wide, tall, a) => { c.globalAlpha = Math.min(1, Math.max(0, a)); c.drawImage(hangs ??= veil(main, light), x - wide / 2, y - tall, wide, tall * 1.05) } }
+      haze: draw => {
+        half ??= document.createElement('canvas').getContext('2d')!; const w = Math.ceil(el.width / 2), h = Math.ceil(el.height / 2)
+        if (half.canvas.width !== w || half.canvas.height !== h) { half.canvas.width = w; half.canvas.height = h } else { half.setTransform(1, 0, 0, 1, 0, 0); half.clearRect(0, 0, w, h) }
+        half.setTransform(w / s.w, 0, 0, h / s.h, 0, 0); half.globalCompositeOperation = 'lighter'; to = half; draw(); to = c; c.globalAlpha = 1; c.drawImage(half.canvas, 0, 0, s.w, s.h)
+      },
+      ray: (x, y, wide, tall, a) => { to.globalAlpha = Math.min(1, Math.max(0, a)); to.drawImage(hangs ??= veil(main, light), x - wide / 2, y - tall, wide, tall * 1.05) } }
     const paint = (now: number) => {
       const rests = knob('effect-rest'), at = (now - start) % (show.long + rests), p = calm() ? 1 : at < show.long ? at / show.long : 1, rest = p >= 1 ? 1 : Math.max(0, 1 - p / .12, (p - .88) / .12), k = el.width / s.w
       el.dataset.now = p >= 1 ? 'rests' : 'plays'

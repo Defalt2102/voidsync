@@ -1,4 +1,4 @@
-/* The painted scenes behind the blocks: components/Scenery.tsx. Layers are painted once, here they're placed and moved. What moves is always an <i>, so it rests with everything else (lib/rest.ts). Without movement each has to look right where it stands. */
+/* The painted scenes behind the blocks: components/Scenery.tsx. Layers are painted once, here they're placed and moved. What moves is always an <i>, so it rests with everything else (lib/rest.ts), and about 30 times a second at most (lib/slow.ts). Without movement each has to look right where it stands. */
 .scenery canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
 .scenery i { display: block }
 .scenery .sc-full { inset: 0 }
@@ -7,12 +7,12 @@
 
 .is-galaxy .gx-place { --d: max(112vw, 150vh); left: 61%; top: 47%; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2) }
 .is-galaxy .gx-tip { inset: 0; transform: rotate(-21deg) scaleY(.44) }
-.is-galaxy .gx-turn { inset: 0; animation: gx-turn 600s linear infinite }
+.is-galaxy .gx-turn { inset: 0; --each: 2; animation: gx-turn 600s linear infinite }
 .is-galaxy .gx-heart { inset: 41% 35%; transform: rotate(-21deg) }
 @keyframes gx-turn { to { transform: rotate(-1turn) } }
 
 .is-moonrise .mr-moon { --d: clamp(130px, 25vh, 300px); left: 67%; top: 30%; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2) }
-.is-moonrise .mr-mist { inset: 52% -30% 22%; animation: mr-mist 110s ease-in-out infinite alternate }
+.is-moonrise .mr-mist { --each: 3; inset: 52% -30% 22%; animation: mr-mist 110s ease-in-out infinite alternate }
 .is-moonrise .mr-mist.m1 { inset: 60% -30% 14%; animation-duration: 84s; animation-direction: alternate-reverse }
 .is-moonrise .mr-mist.m2 { inset: 70% -30% 3%; animation-duration: 66s }
 .is-moonrise .mr-mist.m3 { inset: 80% -30% -4%; animation-duration: 54s; animation-direction: alternate-reverse; opacity: .6 }
@@ -22,7 +22,7 @@
 [data-theme=light] .backdrop.is-moonrise + .dots { opacity: 0 }
 [data-theme=light] .backdrop.is-jellyfish + .dots { opacity: .25 }
 
-.is-jellyfish .jf-rays { inset: 0 -10%; transform-origin: 56% -50%; animation: jf-rays 23s ease-in-out infinite alternate }
+.is-jellyfish .jf-rays { --each: 3; inset: 0 -10%; transform-origin: 56% -50%; animation: jf-rays 23s ease-in-out infinite alternate }
 .is-jellyfish .jf-rays.r1 { animation-duration: 31s; animation-direction: alternate-reverse }
 /* The stars are specks in the water here. */
 .backdrop.is-jellyfish + .dots { opacity: .5 }
@@ -40,21 +40,18 @@
 .is-jellyfish .arms { inset: calc(var(--u) * .6) 0 0; transform-origin: 50% 0; animation: jf-arms var(--beat) cubic-bezier(.45, 0, .4, 1) infinite }
 @keyframes jf-bell { 0%, 100% { transform: none } 34% { transform: translateY(-3%) scale(.87, 1.09) } }
 @keyframes jf-arms { 0%, 100% { transform: none } 34% { transform: translateY(-1%) scale(.88, .95) } 62% { transform: scale(.97, 1.05) } }
-.is-jellyfish .jf-kelp { transform-origin: 50% 100%; animation: jf-kelp 17s ease-in-out infinite alternate }
+.is-jellyfish .jf-kelp { --each: 3; transform-origin: 50% 100%; animation: jf-kelp 17s ease-in-out infinite alternate }
 .is-jellyfish .jf-kelp.k1 { animation-duration: 13s; animation-direction: alternate-reverse }
 @keyframes jf-kelp { from { transform: skewX(-1.6deg) } to { transform: skewX(1.6deg) } }
 
-.is-blossom .bl-sway { transform-origin: 20% 0; animation: bl-sway 15s ease-in-out infinite alternate }
+.is-blossom .bl-sway { --each: 3; transform-origin: 20% 0; animation: bl-bough 15s ease-in-out infinite alternate }
 .is-blossom .bl-sway.b0 { transform-origin: 100% 0; animation-duration: 19s }
 .is-blossom .bl-sway.b2 { transform-origin: 100% 74%; animation-duration: 12s; animation-direction: alternate-reverse }
-@keyframes bl-sway { from { transform: rotate(-.55deg) } to { transform: rotate(.75deg) } }
+@keyframes bl-bough { from { transform: rotate(-.55deg) } to { transform: rotate(.75deg) } }
 /* Three in one another: falling, swinging from side to side, tumbling. */
 .is-blossom .bl-fall { top: 0; transform: translateY(var(--y)); animation: bl-fall var(--t) linear var(--d) infinite }
 .is-blossom .bl-fall > i { position: relative; animation: bl-swing var(--w) ease-in-out var(--d) infinite alternate }
-.is-blossom .bl-fall > i > i { position: relative; width: calc(20px * var(--s)); height: calc(23px * var(--s)); transform: rotate(var(--a)); animation: bl-tumble calc(var(--w) * 2.3) linear var(--d) infinite;
-  background: linear-gradient(oklch(.94 .04 calc(var(--hue) + 22)), oklch(.72 .14 calc(var(--hue) + 36)));
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-.5 -1.05 1 1.07'%3E%3Cpath d='M0 0C-.2-.14-.5-.46-.42-.8C-.38-.97-.2-1.04-.07-1L0-.89L.07-1C.2-1.04 .38-.97 .42-.8C.5-.46 .2-.14 0 0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat }
-[data-theme=light] .is-blossom .bl-fall > i > i { background: linear-gradient(oklch(.88 .07 calc(var(--hue) + 22)), oklch(.7 .16 calc(var(--hue) + 36))) }
+.is-blossom .bl-fall > i > i { position: relative; width: calc(20px * var(--s)); height: calc(23px * var(--s)); transform: rotate(var(--a)); animation: bl-tumble calc(var(--w) * 2.3) linear var(--d) infinite }
 @keyframes bl-fall { from { transform: translate(0, -6vh) } to { transform: translate(-22vw, 106vh) } }
 @keyframes bl-swing { from { transform: translateX(-34px) } to { transform: translateX(34px) } }
 @keyframes bl-tumble { from { transform: rotate(var(--a)) rotate3d(1, .6, 0, 0deg) } to { transform: rotate(calc(var(--a) + 1turn)) rotate3d(1, .6, 0, 2turn) } }

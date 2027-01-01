@@ -6,6 +6,7 @@ export interface Stage {
   main: string; light: string; deep: string
   glow: (x: number, y: number, r: number, a: number, light?: boolean) => void
   /** A soft upright ray, `y` is its bright lower end. */ ray: (x: number, y: number, wide: number, tall: number, a: number) => void
+  /** Rays drawn in here go through a picture of half the size. They're soft anyway, and many that overlap take a quarter of the time. */ haze: (draw: () => void) => void
 }
 /** `p` runs from 0 to 1 while one plays, `t` is the time in seconds, `rest` how much of the quiet part is there: 1 between two plays. */
 export interface Show { /** How long it plays, in ms. */ long: number; draw: (s: Stage, p: number, t: number, rest: number) => void }

@@ -54,6 +54,6 @@ const DRAWN: Record<Kind<'deco'>, (p: { id: string }) => ReactNode> = {
 }
 export default function Deco({ kind, color }: { kind: Kind<'deco'>; color: string }) {
   const ref = useRef<HTMLElement>(null), id = useId(), Drawn = DRAWN[kind]
-  useSeen(ref)
+  useSeen(ref, kind)
   return <v-box ref={ref} className={`deco d-${kind}`} style={tones(color) as object}><Drawn id={id} /></v-box>
 }

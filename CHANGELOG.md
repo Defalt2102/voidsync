@@ -1,5 +1,11 @@
 # Patch notes
 
+## Next
+
+### Bugfixes
+- The new backgrounds, profile frames, picture decorations, name styles and Northern lights take far less work to draw, and look the same
+- The branches of the background Blossom no longer swing too far
+
 ## 1.99.0 (January 1, 2027)
 <!-- tags: Name styles, Profile frames, Profile effects, Picture decorations, New backgrounds -->
 
