@@ -1,5 +1,5 @@
 /** How VoidSync looks for someone, besides the theme and the accent colour. Saved with the account. */
-export const BACKS = ['dots', 'grid', 'stars', 'plain', 'nebula', 'aurora', 'retro', 'paper', 'picture'] as const
+export const BACKS = ['dots', 'grid', 'stars', 'plain', 'nebula', 'aurora', 'retro', 'paper', 'galaxy', 'moonrise', 'jellyfish', 'blossom', 'picture'] as const
 /** What blocks are made of. Everyone chooses one for all blocks, and any block can have its own (`skin` in its config). How they look is in web/src/styles/skins.css. */
 export const SKINS = ['plain', 'glass', 'neon', 'polaroid', 'crt', 'paper', 'bare'] as const
 export type Skin = (typeof SKINS)[number]

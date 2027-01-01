@@ -72,6 +72,7 @@ function Rest() {
     <details className="fold"><summary><span><b>Background</b><small>{phone ? 'Its colour' : 'Pattern, your own picture, colour'}</small></span><ChevronDown size={17} /></summary><div>
     {!phone && <div className="field"><span className="label">Background</span><Segmented label="Background" value={look.back} options={[['dots', 'Dots'], ['grid', 'Grid'], ['stars', 'Stars'], ['plain', 'Plain']]} onChange={back => set({ back })} />
       <Segmented label="More backgrounds" value={look.back} options={[['nebula', 'Nebula'], ['aurora', 'Aurora'], ['retro', 'Retro'], ['paper', 'Paper']]} onChange={back => set({ back })} />
+      <Segmented label="Scenes" value={look.back} options={[['galaxy', 'Galaxy'], ['moonrise', 'Moonrise'], ['jellyfish', 'Jellyfish'], ['blossom', 'Blossom']]} onChange={back => set({ back })} />
       <Segmented label="Your own background" value={look.back} options={[['picture', <><ImagePlus size={15} />Your own picture</>]]} onChange={back => set({ back, pic: look.pic ?? PIC })} />
       {look.back === 'picture' && <OwnPicture look={look} set={set} />}</div>}
     <div className="field"><span className="pair label">Colour of the background{look.tint && <button type="button" className="link" onClick={() => set({ tint: null })}>Usual violet</button>}</span>
