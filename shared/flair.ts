@@ -3,7 +3,7 @@ export const FLAIR = {
   deco: { horizon: 'Event horizon', moons: 'Three moons', flames: 'Void flames', shards: 'Shards', voidling: 'Voidling' },
   effect: { collapse: 'Collapse', rift: 'Rift', meteors: 'Meteor shower', warp: 'Warp', tendrils: 'From the deep' },
   frame: { comet: 'Comets', plasma: 'Accretion', constellation: 'Constellation', crystal: 'Crystal corners', static: 'Static' },
-  name: { nebula: 'Nebula', eclipse: 'Eclipse', neon: 'Glow', stardust: 'Stardust', echo: 'Echo' },
+  name: { nebula: 'Nebula', eclipse: 'Eclipse', neon: 'Glow', stardust: 'Stardust', echo: 'Echo', mercury: 'Quicksilver', gem: 'Cut gem', ink: 'Brushstroke', orbit: 'Orbit' },
 } as const
 export type Slot = keyof typeof FLAIR
 export const SLOTS = Object.keys(FLAIR) as Slot[]
