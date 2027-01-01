@@ -79,7 +79,7 @@ test('Discord and VoidSync in one window', { timeout: 300_000, skip: !!process.e
   try {
     await button.see('button')
     // The button found its room in the server list.
-    await until('room for the button', () => button.run(() => !document.body.style.getPropertyValue('--list') && document.body.style.getPropertyValue('--size') === '40px' && innerHeight < 80))
+    await until('room for the button', () => button.run(() => document.body.dataset.come > 0 && !document.body.style.getPropertyValue('--list') && document.body.style.getPropertyValue('--size') === '40px' && innerHeight < 80))
     await pause(700); shot('1-discord'); await memory('started', prof)
     assert.equal(await seen(voidsync), false)
     assert.deepEqual(await discord.run(() => window.scripts), [], 'nothing of the program in Discord')

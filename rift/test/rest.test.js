@@ -7,7 +7,7 @@ import { HOME, memory, seen, setUp } from './rift.test.js'
 test('VoidSync’s page only stays while it’s of use', { timeout: 150_000, skip: !process.env.REST }, async () => {
   const { app, discord, button, prof, end } = await setUp({ more: ['--rest=2500'] }), there = async () => (await app.targets()).some(t => t.url.startsWith(HOME))
   try {
-    await until('room for the button', () => button.run(() => innerHeight < 80)); await pause(1500)
+    await until('room for the button', () => button.run(() => document.body.dataset.come > 0 && innerHeight < 80)); await pause(1500)
     assert.equal(await there(), false, 'nothing is loaded that nobody asked for'); await memory('started', prof)
     await button.click('button')
     let page = await app.page(HOME)

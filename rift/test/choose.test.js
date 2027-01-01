@@ -28,7 +28,7 @@ test('Holding the button', { timeout: windows ? 600_000 : 330_000 }, async () =>
     await send('pointerup'); await button.click('button')
   }
   try {
-    await button.see('button'); await until('room for the button', () => button.run(() => innerHeight < 80)); await pause(1500)
+    await button.see('button'); await until('room for the button', () => button.run(() => document.body.dataset.come > 0 && innerHeight < 80)); await pause(1500)
     assert.equal(kind(), undefined)
 
     // Let go too early: neither the choice nor VoidSync.

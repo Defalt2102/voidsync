@@ -13,9 +13,9 @@ test('the button, the dock and a block beside Discord', { timeout: 240_000, skip
   const ids = (b = button) => b.run(() => [...document.querySelectorAll('nav [data-id]')].map(x => x.dataset.id).join())
   try {
     // Again from the start, with every width Discord has on the way: it never gets narrower for a bar.
-    const all = await wide()
     const arrived = n => until(`${n} arrivals`, () => app.said().split('arrives inside').length > n)
     await arrived(1); await pause(1500)
+    const all = await wide()
     await button.run(() => { const c = document.querySelector('canvas'); window.played = false; new MutationObserver(() => { if (!c.hidden) window.played = true }).observe(c, { attributes: true }) })
     // The old page is still there for a moment.
     await discord.run(() => { window.old = true; setTimeout(() => location.reload()) })
