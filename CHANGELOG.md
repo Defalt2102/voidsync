@@ -1,14 +1,16 @@
 # Patch notes
 
-## Next
+## 1.99.0 (January 1, 2027)
+<!-- tags: Name styles, Profile frames, Profile effects, Picture decorations, New backgrounds -->
 
 ### Profiles
 - **Four new picture decorations**: a night bloom that opens and closes, seraph wings with a halo, a ticking astrolabe with sun and moon, and a night tide that carries a paper boat
-- **Four new profile frames**: Silk, Ouroboros, Astrolabe and Nightbloom, in any colour you like
-- **Four new profile effects**: Northern lights, two Koi that circle each other, a Star clock and a Night bloom. Pick one under Edit profile, in any colour
+- **Four new profile effects**: Northern lights, two Koi that circle each other, a Star clock and a Night bloom
+- **Four new profile frames**: Silk, Ouroboros, Astrolabe and Nightbloom
+- **Four new name styles**: Quicksilver, Cut gem, Brushstroke and Orbit. All of these are under Edit profile, in any colour
+
 ### Canvas
-- **Four new backgrounds**: Galaxy, Moonrise, Jellyfish and Blossom are painted scenes that move slowly, follow your accent colour and have a look of their own in light mode. They’re in the settings under Appearance, Background
-- **Four new name styles**: Quicksilver, Cut gem, Brushstroke and Orbit, in any colour you like
+- **Four new backgrounds**: Galaxy, Moonrise, Jellyfish and Blossom are painted scenes that move slowly and follow your accent colour. They’re in the settings under Appearance, Background
 
 ## 1.98.0 (December 31, 2026)
 <!-- tags: Board templates, Webcam preview, New update look -->
