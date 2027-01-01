@@ -1,4 +1,5 @@
 // Decorations, effects, frames and name styles: picked beside one's own profile, seen by everyone at once.
+import { FLAIR } from '../../shared/flair.ts'
 import { api, board, ok, pal, run } from './lib.mjs'
 
 /** Decorations that something around them cuts off. Those scrolled half out of view don't count: only first ones, at the top of their list. */
@@ -20,7 +21,7 @@ await run(async ({ mk, inApp, shot, db }) => {
   await a.waitForTimeout(500)
   const box = async s => a.locator(s).boundingBox(), panel = await box('.flair-picker'), room = await box('.profile-room')
   ok('the panel stands left of the profile, as high as it', panel.x + panel.width < room.x && Math.abs(panel.height - room.height) < 2 && panel.x >= 0, { panel, room })
-  const pick = async (tab, kind) => { await a.click(`.flair-picker [role=tab]:has-text("${tab}")`); ok(`${tab}: five and none`, await a.locator('.flair-picker [role=radio]').count() === 6); await a.click(`.flair-picker [data-kind=${kind}]`) }
+  const slots = { Picture: 'deco', Effect: 'effect', Frame: 'frame', Name: 'name' }, pick = async (tab, kind) => { await a.click(`.flair-picker [role=tab]:has-text("${tab}")`); ok(`${tab}: all of them and none`, await a.locator('.flair-picker [role=radio]').count() === Object.keys(FLAIR[slots[tab]]).length + 1); await a.click(`.flair-picker [data-kind=${kind}]`) }
   await pick('Picture', 'voidling'); await a.waitForSelector('.profile-room .d-voidling')
   await b.waitForSelector('.profile-side .d-voidling'); ok('others see it without doing anything', true)
   await pick('Effect', 'rift'); await pick('Frame', 'constellation'); await pick('Name', 'nebula')
