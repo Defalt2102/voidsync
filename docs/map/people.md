@@ -9,7 +9,7 @@
 | Friends from Discord as suggestions: reading and keeping them / allowing it | `meet` in `server/discord.ts` (table `discord_pals`) / `DiscordFriends` in `web/src/components/Admin.tsx` |
 | What people are told about their Discord data (has to stay true when `server/discord.ts` changes) | `web/src/components/DiscordData.tsx` |
 | Who's online, and who may see it | `watcherIds` in `server/users.ts`, `server/hub.ts` / `useOnline` in `web/src/state/social.ts` |
-| Friend activity (server / client) | `server/activity.ts` (called through `hub.did`) / `web/src/state/activity.ts`, `web/src/components/Shares.tsx`. Banners of Twitch channels: `web/src/lib/streamers.ts` |
+| Friend activity (server / client) | `server/activity.ts` (called through `hub.did`) / `web/src/state/activity.ts`, `web/src/components/Shares.tsx` (the anime kind comes from `server/watchlist.ts`, never from an import; tested in `test/profiles.test.ts` and `test/browser/activity.mjs`). Banners of Twitch channels: `web/src/lib/streamers.ts` |
 | Codes, members, sharing of what people own together, such as checklists (server / client) | `server/joint.ts` / `web/src/components/Joint.tsx` |
 | Who has something shared in view (server / client) | `server/seeing.ts` / `web/src/lib/seeing.ts` |
 | Birthdays entered by hand, only for yourself (`own`) | `/birthdays` in `server/people.ts`, `Entry` in `web/src/blocks/birthdays.tsx`, tested in `test/browser/birthdays.mjs` |

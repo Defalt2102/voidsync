@@ -3,6 +3,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { tx, type DB } from './db.ts'
 import { HttpError, parse, rateLimiter } from './http.ts'
+import { AGAIN } from './activity.ts'
 import { friendIds, type Hub } from './hub.ts'
 import { idOf } from './joint.ts'
 import type { FriendWatched, Watched } from '../shared/types.ts'
@@ -21,6 +22,13 @@ export function watchlist(db: DB, hub: Hub) {
     // Friends without that show aren't told that it's on this person's list.
     const friends = me.progress ? friendIds(db, me.id) : []
     if (friends.length) hub.send((db.prepare(`SELECT user_id id FROM watched WHERE id = ? AND user_id IN (${friends.map(() => '?').join()})`).all(id, ...friends) as any[]).map(w => w.id as number), { t: 'friend-watched', user: me.id, show: id, at: item && { user: me.id, show: id, episode: item.episode, state: item.state } })
+  }
+  /** For friend activity. Only what's changed by hand: an import from MyAnimeList would bury everything else. */
+  const did = (me: number, old: Pick<Watched, 'state' | 'episode'> | undefined, w: Watched) => {
+    const done = w.state === 'finished' && old?.state !== 'finished', started = w.state === 'watching' && !w.episode && old?.state !== 'watching'
+    if (done || started || w.episode > (old?.episode ?? 0)) hub.did(me, 'anime', String(w.id), { title: w.title, cover: w.cover, total: w.total, state: w.state, episode: w.episode })
+    // Taken back, as after a slip: what was just told about it no longer holds.
+    else if (old && (w.episode < old.episode || (old.state === 'finished' && w.state !== 'finished'))) hub.undid(me, 'anime', String(w.id), Date.now() - AGAIN)
   }
   r.get('/watchlist', (req, res) => {
     const me = req.user.id, friends = friendIds(db, me)
@@ -48,16 +56,19 @@ export function watchlist(db: DB, hub: Hub) {
   r.put('/watchlist/:id', (req, res) => {
     const id = idOf(req.params.id), me = req.user.id, w = parse(one, req.body)
     limit(String(me))
-    if (!db.prepare('SELECT 1 FROM watched WHERE user_id = ? AND id = ?').get(me, id) && (db.prepare('SELECT count(*) n FROM watched WHERE user_id = ?').get(me) as any).n >= MAX) throw new HttpError(400, `A watchlist holds up to ${MAX} shows.`)
+    const old = db.prepare('SELECT state, episode FROM watched WHERE user_id = ? AND id = ?').get(me, id) as Pick<Watched, 'state' | 'episode'> | undefined
+    if (!old && (db.prepare('SELECT count(*) n FROM watched WHERE user_id = ?').get(me) as any).n >= MAX) throw new HttpError(400, `A watchlist holds up to ${MAX} shows.`)
     const item = toItem(db.prepare(`INSERT INTO watched VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET title = excluded.title, cover = excluded.cover, total = excluded.total, state = excluded.state, episode = excluded.episode, at = excluded.at RETURNING *`)
       .get(me, id, w.title, w.cover, w.total, w.state, w.total ? Math.min(w.episode, w.total) : w.episode, Date.now()))
     tell(req.user, id, item)
+    did(me, old, item)
     res.json(item)
   })
   r.delete('/watchlist/:id', (req, res) => {
     const id = idOf(req.params.id)
     db.prepare('DELETE FROM watched WHERE user_id = ? AND id = ?').run(req.user.id, id)
     tell(req.user, id, null)
+    hub.undid(req.user.id, 'anime', String(id))
     res.status(204).end()
   })
   return r
