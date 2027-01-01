@@ -3,6 +3,7 @@
 ## Next
 
 - Friend activity has **Animes**: the episodes friends tick off, and shows they start or finish. Each person turns it on under what friends see. MyAnimeList imports stay out
+- The watchlist's Season page marks anime you've finished with a checkmark and a green border
 
 ### Bugfixes
 - The new backgrounds, profile frames, picture decorations, name styles and Northern lights take far less work to draw, and look the same
