@@ -26,4 +26,8 @@ run(async ({ mk, shot }) => {
   ok('a search goes over all anime, whatever is picked', await season.locator('article').count() === 1 && await season.locator('[aria-label="Season after"]').isDisabled() && await season.locator('[aria-label="Show"]').isDisabled())
   await find.fill('zzz'); await season.locator('text=Nothing goes by that name.').waitFor(); await find.fill(''); await season.locator('text=The Tea Shop at Pier 9').waitFor({ state: 'detached' })
   ok('and the season is back after it', await season.locator('[aria-label="Season after"]').isEnabled() && await season.locator('article').count() === 1)
+  await season.locator('article .cover').click(); await season.locator('article.on').waitFor()
+  const mine = (await api(c, 'GET', '/watchlist')), saved = (mine.items ?? mine).find(i => i.title !== 'Quiet Star')
+  await api(c, 'PUT', `/watchlist/${saved.id}`, { ...saved, state: 'finished' }); await season.locator('article.done .cover[aria-label^="Finished"]').waitFor()
+  ok('a finished show is marked', await season.locator('article.done .bell svg.lucide-check').count() === 1); await c.mouse.move(900, 600); await c.waitForTimeout(700); await shot(c, 'done')
 })
