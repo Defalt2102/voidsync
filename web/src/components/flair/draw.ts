@@ -1,13 +1,10 @@
-/** What the profile effects draw. `p` runs from 0 to 1 while one plays, `t` is the time in seconds, `rest` how much of the quiet part is there: 1 between two plays. */
+/** What the profile effects draw. Those with more to them have a file in `shows/`. */
 import type { Kind } from '../../../../shared/flair.ts'
-import { dice } from '../../lib/flair.ts'
-
-export interface Stage { c: CanvasRenderingContext2D; w: number; h: number; /** Size of things, 1 on a large profile. */ u: number; main: string; light: string; deep: string; glow: (x: number, y: number, r: number, a: number, light?: boolean) => void }
-export interface Show { /** How long it plays, in ms. */ long: number; draw: (s: Stage, p: number, t: number, rest: number) => void }
-
-const TAU = Math.PI * 2, cut = (n: number) => Math.min(1, Math.max(0, n)), ease = (n: number) => { const x = cut(n); return x * x * (3 - 2 * x) }, part = (p: number, from: number, to: number) => cut((p - from) / (to - from))
-/** `n` things with four numbers each that never change. */
-const many = (n: number, seed: number) => { const rnd = dice(seed); return Array.from({ length: n }, () => [rnd(), rnd(), rnd(), rnd()] as const) }
+import { aurora } from './shows/aurora.ts'
+import { bloom } from './shows/bloom.ts'
+import { clock } from './shows/clock.ts'
+import { koi } from './shows/koi.ts'
+import { cut, ease, many, part, TAU, type Show } from './stage.ts'
 
 const DUST = many(170, 1), CRACK = many(26, 2), SPARKS = many(70, 3), FALLING = many(24, 4), SKY = many(60, 5), STARS = many(190, 6), ARMS = many(9, 8)
 
@@ -114,4 +111,4 @@ const tendrils: Show = { long: 6000, draw({ c, w, h, u, main, light, deep, glow 
   if (rest) glow(w / 2, h, w * .3, rest * .1 * (1 + .4 * Math.sin(t)))
   if (eyes > 0) for (const s of [-1, 1]) { const x = w / 2 + s * 34 * u, y = h - 46 * u; glow(x, y, 52 * u, eyes * .8); c.globalAlpha = eyes; c.fillStyle = light; c.beginPath(); c.ellipse(x, y, 13 * u, 7.5 * u * eyes * blink, s * .28, 0, TAU); c.fill(); c.globalCompositeOperation = 'source-over'; c.fillStyle = '#0a0414'; c.beginPath(); c.ellipse(x, y, 2.6 * u, 6.6 * u * eyes * blink, 0, 0, TAU); c.fill(); c.globalCompositeOperation = 'lighter' }
 } }
-export const SHOWS: Record<Kind<'effect'>, Show> = { collapse, rift, meteors, warp, tendrils }
+export const SHOWS: Record<Kind<'effect'>, Show> = { collapse, rift, meteors, warp, tendrils, aurora, koi, clock, bloom }

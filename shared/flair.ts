@@ -1,9 +1,9 @@
 /** What people wear on their profile: a decoration around the picture, an effect, a frame and a style for the name, each in a colour of its own. */
 export const FLAIR = {
   deco: { horizon: 'Event horizon', moons: 'Three moons', flames: 'Void flames', shards: 'Shards', voidling: 'Voidling', bloom: 'Night bloom', seraph: 'Seraph', astrolabe: 'Astrolabe', tide: 'Night tide' },
-  effect: { collapse: 'Collapse', rift: 'Rift', meteors: 'Meteor shower', warp: 'Warp', tendrils: 'From the deep' },
+  effect: { collapse: 'Collapse', rift: 'Rift', meteors: 'Meteor shower', warp: 'Warp', tendrils: 'From the deep', aurora: 'Northern lights', koi: 'Koi', clock: 'Star clock', bloom: 'Night bloom' },
   frame: { comet: 'Comets', plasma: 'Accretion', constellation: 'Constellation', crystal: 'Crystal corners', static: 'Static', silk: 'Silk', ouroboros: 'Ouroboros', astrolabe: 'Astrolabe', nightbloom: 'Nightbloom' },
-  name: { nebula: 'Nebula', eclipse: 'Eclipse', neon: 'Glow', stardust: 'Stardust', echo: 'Echo' },
+  name: { nebula: 'Nebula', eclipse: 'Eclipse', neon: 'Glow', stardust: 'Stardust', echo: 'Echo', mercury: 'Quicksilver', gem: 'Cut gem', ink: 'Brushstroke', orbit: 'Orbit' },
 } as const
 export type Slot = keyof typeof FLAIR
 export const SLOTS = Object.keys(FLAIR) as Slot[]

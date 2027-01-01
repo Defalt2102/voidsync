@@ -5,6 +5,7 @@
 ### Profiles
 - **Four new picture decorations**: a night bloom that opens and closes, seraph wings with a halo, a ticking astrolabe with sun and moon, and a night tide that carries a paper boat
 - **Four new profile frames**: Silk, Ouroboros, Astrolabe and Nightbloom, in any colour you like
+- **Four new profile effects**: Northern lights, two Koi that circle each other, a Star clock and a Night bloom. Pick one under Edit profile, in any colour
 
 ## 1.98.0 (December 31, 2026)
 <!-- tags: Board templates, Webcam preview, New update look -->
