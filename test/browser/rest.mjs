@@ -32,4 +32,12 @@ run(async ({ mk }) => {
   const rests = name => b.evaluate(n => document.documentElement.hasAttribute(n), name)
   ok('Rift: nothing else rests yet', !await rests('data-rest')); await b.waitForTimeout(6200)
   ok('Rift: decoration rests after 5 seconds, backgrounds don’t', await rests('data-rest') && !await rests('data-rest-back'))
+
+  // A screen that shows a new picture every 7 ms. Only the canvas of the dots is cleared as a whole here.
+  const c = await mk('restc'); await c.addInitScript(() => {
+    window.requestAnimationFrame = f => setTimeout(() => f(performance.now()), 7); window.cancelAnimationFrame = clearTimeout; window.times = []
+    const clear = CanvasRenderingContext2D.prototype.clearRect; CanvasRenderingContext2D.prototype.clearRect = function (...a) { if (this.canvas.matches('.dots')) times.push(performance.now()); return clear.apply(this, a) }
+  }); await c.reload(); await c.waitForSelector('canvas.dots'); await c.waitForTimeout(800)
+  await c.evaluate(() => { times = [] }); for (let i = 0; i < 60; i++) await c.mouse.move(500 + i * 4, 300)
+  const gaps = await c.evaluate(() => times.slice(1).map((t, i) => t - times[i])); ok('fast screens: the dots follow the mouse, but not with every picture', gaps.length > 5 && gaps.every(g => g > 8), gaps)
 })

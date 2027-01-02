@@ -130,8 +130,13 @@ export function startDots(el: HTMLCanvasElement) {
     }
   }
 
+  /** For the pointer and ripples at most about 80 times a second: each time the whole window is put together anew. With the camera always, as the dots stick to the blocks. */
+  const AT_MOST = 9
+  let drawn = 0, due = true
   const draw = (now: number) => {
     raf = 0
+    if (!due && now - drawn < AT_MOST) { raf = requestAnimationFrame(draw); return }
+    drawn = now; due = false
     while (ripples.length && now - ripples[0].t > WAVE) ripples.shift()
     mouse.pull += (mouse.target - mouse.pull) * 0.14
     if (Math.abs(mouse.target - mouse.pull) < 0.01) mouse.pull = mouse.target
@@ -148,7 +153,7 @@ export function startDots(el: HTMLCanvasElement) {
     w = innerWidth; h = innerHeight
     el.width = w * dpr; el.height = h * dpr
     g.setTransform(dpr, 0, 0, dpr, 0, 0)
-    wake()
+    due = true; wake()
   }
   const theme = () => {
     // As the browser works them out, since a canvas doesn't do sums.
@@ -170,7 +175,7 @@ export function startDots(el: HTMLCanvasElement) {
   addEventListener('pointermove', move, { passive: true })
   document.documentElement.addEventListener('pointerleave', away)
   resize(); theme()
-  const off = onCamera(() => wake()), offLook = useSession.subscribe((s, p) => { if (worn(s).back !== worn(p).back) wake() })
+  const off = onCamera(() => { due = true; wake() }), offLook = useSession.subscribe((s, p) => { if (worn(s).back !== worn(p).back) wake() })
   return () => {
     off(); offLook(); watch.disconnect(); cancelAnimationFrame(raf)
     wake = () => {}

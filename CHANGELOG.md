@@ -11,6 +11,7 @@
 - The branches of the background Blossom no longer swing too far
 - The black hole and the backgrounds Nebula, Aurora and Retro take less work to draw
 - In VoidSync Rift the black hole only turns under the mouse and just after opening, and decoration rests sooner
+- Moving the mouse over a board takes less work: the frame of a block lights up in a few steps, and on fast screens the dots behind it don't follow with every single picture
 
 ## 1.99.0 (January 1, 2027)
 <!-- tags: Name styles, Profile frames, Profile effects, Picture decorations, New backgrounds -->
