@@ -2,6 +2,7 @@
 
 ## Next
 
+- On phones, **swipe a message to the right** to answer it
 - Friend activity has **Animes**: the episodes friends tick off, and shows they start or finish. Each person turns it on under what friends see. MyAnimeList imports stay out
 - The watchlist's Season page marks anime you've finished with a checkmark and a green border
 - **More room on phones**: the bar with the logo is gone. What you missed and your profile are at the bottom now, search is beside the names of your blocks, which make way while you scroll, and Following is in your profile

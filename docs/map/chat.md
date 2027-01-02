@@ -15,7 +15,7 @@
 | Pinned chats: place, dragging, staying above fullscreen | `web/src/lib/pins.ts` (used by `BlockFrame.tsx`, and `grabFloat` by the small player in `app/Pane.tsx`), `web/src/lib/overlay.ts` (dialogs beside them) |
 | Pinned chats over a player in fullscreen: look, see-through slider | `.cinema` in `web/src/styles/canvas.css`, `web/src/components/Glass.tsx` |
 | Posts from X in a chat | `web/src/lib/posts.ts` (finding links), `web/src/components/XPost.tsx` (X's embed, or its real page for what guests don't see; also in the viewer), `chat/PostCard.tsx`, `Composer.tsx` (dropping), `web/src/lib/carry.ts` (also carries pictures out of a gallery's free layout) with `extension/x-frame.js` (out of the real X: browsers block drags from other sites' frames) |
-| One message: replies, reactions, deleting, the row of buttons under media (`MediaActions` in `Attachment.tsx`) | `web/src/blocks/chat/Message.tsx`, `Thread.tsx` (jumping to a reply), `server/social.ts` |
+| One message: replies, reactions, deleting, the row of buttons under media (`MediaActions` in `Attachment.tsx`) | `web/src/blocks/chat/Message.tsx`, `web/src/lib/swipe.ts` (swiping to reply on touch), `Thread.tsx` (jumping to a reply), `server/social.ts` |
 | Several pictures in one message (`stack`), pictures that stay on their website (`away`): server / how they're tiled | `server/stack.ts` / `chat/Stack.tsx` |
 | Times and days in chats / who reacted / the small cards while pointing at something (`hinting`, use it instead of `title` where it matters) | `chat/When.tsx` / `chat/Reacted.tsx` / `web/src/components/Hint.tsx` |
 | A group's “Media” page: every picture, video and GIF, by month | `chat/Media.tsx`, `find` with `what` in `server/social.ts` |
