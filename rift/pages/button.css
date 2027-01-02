@@ -1,6 +1,6 @@
 /* Behaves like the servers in Discord's list: a mark on the left, a number at the corner. */
 * { box-sizing: border-box; margin: 0 }
-body { height: 100vh; overflow: hidden; user-select: none; background: var(--list, transparent) }
+body { height: 100vh; overflow: hidden; user-select: none; background: var(--list, var(--cover, transparent)) }
 .main { position: relative; height: var(--room, 100vh) }
 .main button { position: absolute; left: 50%; top: 50%; width: var(--size, 40px); height: var(--size, 40px); translate: -50% -50%; border: 0; border-radius: 30%; background: var(--icon, transparent); cursor: pointer; transition: box-shadow .2s }
 .main button::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #fff; opacity: 0; transition: opacity .15s }

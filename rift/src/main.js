@@ -3,10 +3,10 @@
  * sign-ins, and Discord's has no way into this program. Most of what VoidSync needs comes from the Windows program in
  * `desktop/`, which scripts/prepare.js copies to `built/desktop`.
  */
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { constants as system, setPriority } from 'node:os'
 import { app, BaseWindow, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, powerMonitor, screen, session, shell, systemPreferences, Tray, WebContentsView, BrowserWindow } from 'electron'
-import { accessSync, constants, rmSync } from 'node:fs'
+import { accessSync, appendFileSync, constants, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { dress, openSites } from '../built/desktop/src/sites.js'
 import { background } from '../built/desktop/src/background.js'
@@ -25,6 +25,8 @@ import { around, changed, play, screens, vast, within } from './genesis.js'
 import { BAR, landing, layout, LIST, PANE, paneWide, pill, SHARE, SIDE, SPLIT } from './layout.js'
 import { exposed, needsX11, replace, startAfter } from './linux.js'
 import { measure } from './meter.js'
+import { asView, cut, follow, TOP } from './phoenix.js'
+import { called, findPill } from './pill.js'
 import { sharing } from './share.js'
 
 const here = join(import.meta.dirname, '..'), shared = join(here, 'built', 'desktop'), KEY = 'Ctrl+Alt+P'
@@ -39,6 +41,11 @@ app.commandLine.appendSwitch('disable-blink-features', 'WebAuth')
 if (/^http:\/\/(?!localhost|127\.)/.test(config().home)) app.commandLine.appendSwitch('unsafely-treat-insecure-origin-as-secure', config().home)
 /** Tests put a page of their own here, on this computer only. */
 const trial = /^http:\/\/localhost:\d+$/.test(given('discord')) ? given('discord') : '', DISCORD = trial || 'https://discord.com'
+/** Discord is the program Phoenix and not a page in here, see src/phoenix.js. */
+const PHOENIX = process.platform === 'win32' && !!config().phoenix, /** What lies lowest in the window after Discord. */ LOW = PHOENIX ? 0 : 1
+let phoenix = null, /** What to open once Phoenix is there. */ later = null
+/** Whether people are in this window, or in Phoenix below it. */
+const inFront = () => !!w?.isFocused() || !!phoenix?.front
 // The button, the edge and so on share one process instead of taking 20 to 60 MB each, and none is kept ready for a page that may never come.
 app.commandLine.appendSwitch('process-per-site')
 // The second one: "the PC's sound" is that of other programs. Else a call in Discord would be in a stream, and friends would hear themselves. src/share.js adds what VoidSync plays.
@@ -60,7 +67,7 @@ if (needsX11(alone)) { const args = [...X11, ...process.argv.slice(1)]; if (imag
 else if (exposed(alone) && !trial) void app.whenReady().then(() => { dialog.showErrorBox('VoidSync Rift can’t start safely', 'This Linux doesn’t let the AppImage shield web pages from your files, and Discord’s page would run without that. Install the .deb of VoidSync Rift instead, which sets it up.'); app.exit(1) })
 else if (!app.requestSingleInstanceLock()) app.quit()
 else void app.whenReady().then(start)
-app.on('second-instance', (_e, argv) => (!config().home ? win.openSetup() : argv.includes('--note') ? note() : trial && argv.includes('--turn') ? rotate() : front()))
+app.on('second-instance', (_e, argv) => (!config().home ? win.openSetup() : called(argv) ? fromPlugin() : argv.includes('--note') ? note() : trial && argv.includes('--turn') ? rotate() : front()))
 app.on('before-quit', () => { leaving = true; big?.gone(); big = null; win.quitting(); updates?.stop() })
 app.on('window-all-closed', () => { if (!config().home) app.quit() })
 
@@ -108,7 +115,20 @@ function start() {
   // With a screen more or less, VoidSync can't stay as wide as it was.
   for (const what of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(what, (...a) => { if (big && !playing && !FAKE && changed(...a)) { playing = true; moving = compact({ quick: true }).finally(() => { moving = null }) } })
   watchUpdates()
-  if (config().home) void begin(); else win.openSetup()
+  if (process.platform === 'win32' && app.isPackaged) app.setAsDefaultProtocolClient('voidsync-rift', process.execPath, given('user-data-dir') ? [`--user-data-dir=${given('user-data-dir')}`] : [])
+  if (config().home) void begin().then(() => { if (called(process.argv)) fromPlugin() }); else win.openSetup()
+}
+/** Discord's web version in here, or the program Phoenix. The program starts anew for it. */
+function switchTo(on) { change({ phoenix: on }); app.relaunch({ args: process.argv.slice(1).filter(a => !a.startsWith('voidsync-rift:')) }); app.quit() }
+/** The plugin's own button in Phoenix, which is below ours once that's there. */
+let switching = false
+async function fromPlugin() {
+  // That it could be pressed may mean that ours isn't on top of it.
+  if (PHOENIX) { if (w && !icon) seek(); return w ? void toggle() : void show() }
+  if (switching) return
+  switching = true
+  const { response } = await dialog.showMessageBox({ type: 'question', title: 'VoidSync Rift', icon: win.art('icon.png'), message: 'Put VoidSync into Discord Phoenix?', detail: 'Rift moves into Phoenix’s window, and its own Discord closes. That also ends a call in it. You can change back in the menu next to the clock.', buttons: ['Move into Phoenix', 'Not now'], defaultId: 0, cancelId: 1 }).finally(() => { switching = false })
+  if (response === 0) switchTo(true)
 }
 function drawMenu() {
   const { phase, version } = updates?.state ?? {}
@@ -117,7 +137,7 @@ function drawMenu() {
     { label: 'Open', click: front }, { label: 'Show or hide VoidSync', accelerator: KEY, registerAccelerator: false, click: () => { front(); void toggle() } },
     turning(), { label: 'How VoidSync opens', submenu: Object.entries(EFFECTS).map(([kind, label]) => ({ label, type: 'radio', checked: (config().effect ?? 'rift') === kind, click: () => take(kind) })) },
     { label: 'Write a note', click: () => win.openNote(config().notes) },
-    { label: 'Change VoidSync’s address', click: win.openSetup }, { type: 'separator' },
+    { label: 'Change VoidSync’s address', click: win.openSetup }, ...(process.platform === 'win32' ? [{ label: 'Use Discord Phoenix', type: 'checkbox', checked: PHOENIX, click: () => switchTo(!PHOENIX) }] : []), { type: 'separator' },
     { label: 'Copy a resource report', click: () => void report() }, { label: `Version ${app.getVersion()}`, enabled: false },
     ...(alone.linux && !updates ? [] : [{ label: 'Update by itself', type: 'checkbox', checked: config().update, click: i => { change({ update: i.checked }); if (i.checked) void updates?.check() } }]),
     { type: 'separator' }, { label: 'Quit', click: () => void quit() },
@@ -139,7 +159,7 @@ async function report() {
       for (const { webContents: c } of win.homes()) if (!c.isDestroyed()) { for (const f of c.mainFrame.framesInSubtree) if (!named.has(f.osProcessId)) named.set(f.osProcessId, 'Website in a block'); named.set(c.getOSProcessId(), 'VoidSync') }
       return named
     }
-    const state = () => [`VoidSync ${open ? 'open' : 'closed'}`, `window ${unseen() ? 'out of sight' : w?.isFocused() ? 'in front' : 'behind'}`, pane && 'block beside Discord', streaming > 0 && 'streaming'].filter(Boolean).join(', ')
+    const state = () => [`VoidSync ${open ? 'open' : 'closed'}`, `window ${unseen() ? 'out of sight' : inFront() ? 'in front' : 'behind'}`, PHOENIX && `in Phoenix, ${icon ? `room for the button at ${icon.x}, ${icon.y} and ${icon.room} below` : 'no room for the button found'}`, pane && 'block beside Discord', streaming > 0 && 'streaming'].filter(Boolean).join(', ')
     await clipboard.writeText(await measure({ app, screen, named: whose, state })); say('It’s copied. Paste it wherever you need it.')
   } catch (e) { console.error('Report:', e.message); say('That didn’t work. Try again.') } finally { reporting = false }
 }
@@ -203,7 +223,7 @@ const focused = () => [voidsync, discord].find(v => alive(v) && v.webContents.is
 /** Those of the program, and of the Note Delivery blocks. They work whatever is in front. */
 function shortcuts(fromPage = false) {
   globalShortcut.unregisterAll()
-  globalShortcut.register(KEY, () => { if (!w || playing) return; if ((big?.window ?? w).isFocused()) void toggle(); else { front(); void show() } })
+  globalShortcut.register(KEY, () => { if (playing) return; if (!w) return void show(); if (big ? big.window.isFocused() : inFront()) void toggle(); else { front(); void show() } })
   for (const key of config().notes.keys) {
     let ok = false
     try { ok = globalShortcut.register(key, note) } catch { /* not a key Windows knows */ }
@@ -268,49 +288,77 @@ const own = name => {
 }
 function openWindow() {
   if (w) return
+  if (PHOENIX) return void waitForPhoenix()
   w = new BaseWindow({ ...win.place('rift', 1440, 900), minWidth: 640, minHeight: 480, title: 'VoidSync Rift', titleBarStyle: 'hidden', icon: win.art('icon.png'), backgroundColor: '#1e1f22', show: false, autoHideMenuBar: true })
   w.setMenuBarVisibility(false)
   win.remember('rift', w)
   makeDiscord()
-  ;[button, edge, drop, rift, bar] = ['button', 'edge', 'drop', 'rift', 'bar'].map(own)
-  for (const v of [discord, edge, drop, button, rift, bar]) w.contentView.addChildView(v)
+  w.contentView.addChildView(discord)
+  furnish()
+  if (config().windows.rift?.max ?? true) w.maximize()
+  w.show(); arrange()
+}
+/** Waits for Phoenix, and gives each one that starts a window of Rift's. */
+async function waitForPhoenix() {
+  if (phoenix) return
+  phoenix = { front: false, bring: () => false, launch: () => false }
+  phoenix = await follow({
+    window: () => w, rail: list, below: () => (button?.getVisible() ? button.getBounds().y + button.getBounds().height : TOP), busy: () => playing,
+    found: at => {
+      w = new BaseWindow({ ...at, title: 'VoidSync Rift', icon: win.art('icon.png'), frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, thickFrame: false, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, /* Not in the list for Alt + Tab either. */ type: 'toolbar', skipTaskbar: true, show: false })
+      cut(w)
+      top = { tall: TOP, light: false }; icon = null; side = 0; since = Date.now(); gone = true; seen = false; next = settled = 0
+      discord = asView({ bring: () => phoenix.bring(), picture: async b => { const [p] = await phoenix.look(b).catch(() => [null]); return p ? nativeImage.createFromBitmap(p[0], { width: p[1], height: p[2] }) : nativeImage.createEmpty() } })
+      furnish()
+      if (later !== null) { const to = later; later = null; setTimeout(() => void (to ? go(to) : toggle(true)), 400) }
+    },
+    glance: x => { if (x === undefined || Math.abs(x - side) < 24) seek() },
+    scrolled: async () => { const before = JSON.stringify(icon); seek(1); await lookForIcon(); if (before === JSON.stringify(icon)) return false; glance(); return true },
+    turned: () => { stir(); giveWay() },
+  })
+  // It may already have messages for people before Phoenix is there.
+  if (!w) void listen()
+}
+/** Everything in the window besides Discord. */
+function furnish() {
+  ;[button, edge, drop, rift, bar] = ['button', 'edge', 'drop', 'rift', ...(PHOENIX ? [] : ['bar'])].map(own)
+  for (const v of [edge, drop, button, rift, bar]) if (v) w.contentView.addChildView(v)
   for (const v of [edge, drop, rift, button]) v.setVisible(false)
   button.webContents.on('did-finish-load', tell)
   rift.webContents.on('did-finish-load', ready)
-  bar.webContents.on('did-finish-load', arrange)
+  bar?.webContents.on('did-finish-load', arrange)
   edge.webContents.on('did-finish-load', stir)
   for (const what of ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) w.on(what, () => { unchoose(); arrange(); unpark() })
   w.on('close', e => { if (leaving) return; e.preventDefault(); w.hide(); hint() })
-  w.on('closed', () => { big?.gone(); w = big = null; for (const v of [discord, voidsync, button, edge, drop, rift, bar, choice, live, line, ...panes.values()]) if (alive(v)) v.webContents.close(); panes.clear(); line = null; back = false })
+  w.on('closed', () => { big?.gone(); w = big = null; for (const v of [discord, voidsync, button, edge, drop, rift, bar, choice, live, line, ...panes.values()]) if (alive(v)) v.webContents.close(); panes.clear(); line = null; back = false; if (PHOENIX) { voidsync = null; open = dozed = shrunk = opening = false; icon = null; wish = null; pane = ''; choice = live = null; void listen() } })
   arrange()
-  if (config().windows.rift?.max ?? true) w.maximize()
-  w.show(); arrange()
   win.openWidgets()
   void learn()
   // VoidSync's page comes when someone wants it. Until then the program hears of messages by itself.
   if (REST === Infinity) void makeVoidSync(); else void listen()
-  for (const what of ['hide', 'minimize']) w.on(what, () => setTimeout(() => { if (w && (!w.isVisible() || w.isMinimized())) { slim(discord); slim(voidsync); for (const v of panes.values()) slim(v) } }, 10_000))
+  // What Discord piled up goes once nobody has seen it for a while. Never while it's on the screen: it would have to make all of that again.
+  for (const what of ['hide', 'minimize']) w.on(what, () => { clearTimeout(openWindow.tidy); if (!PHOENIX) openWindow.tidy = setTimeout(() => { if (unseen()) slim() }, 10 * 60_000) })
   for (const what of ['hide', 'minimize']) w.on(what, sleepy)
   for (const what of ['show', 'restore']) w.on(what, awake)
   for (const what of ['focus', 'blur']) w.on(what, giveWay)
-  clearInterval(openWindow.timer); openWindow.timer = setInterval(() => { if (Date.now() >= next) void lookForIcon() }, 600)
-  for (const what of ['focus', 'resize', 'show', 'restore']) w.on(what, () => { next = 0; settled = 0 })
+  clearInterval(openWindow.timer); openWindow.timer = setInterval(() => { if (Date.now() >= next) void lookForIcon() }, PHOENIX ? 200 : 600)
+  for (const what of ['resize', 'show', 'restore']) w.on(what, () => seek())
+  if (!PHOENIX) w.on('focus', () => seek(1))
   for (const what of ['focus', 'blur']) w.on(what, stir)
-  // What Discord piles up over hours goes while nobody is at it.
-  clearInterval(openWindow.tidy); openWindow.tidy = setInterval(() => { if (w && !w.isFocused()) slim(discord) }, 10 * 60_000)
 }
 function hint() {
   if (config().told) return
   change({ told: true })
   new Notification({ title: 'VoidSync Rift is still running', body: alone.linux ? 'Calls and messages go on. Start it again to open it, or press Ctrl+Q in it to quit.' : 'It’s next to the clock, so calls and messages go on. Right-click it there to quit.', silent: true }).show()
 }
-function front() { if (!config().home) return win.openSetup(); if (!w) return openWindow(); if (big) { big.window.show(); big.window.focus(); return voidsync.webContents.focus() } if (w.isMinimized()) w.restore(); w.show(); w.focus() }
-const show = async () => { front(); if (!open) await toggle(true) }
+function front() { if (!config().home) return win.openSetup(); if (!w) { openWindow(); if (PHOENIX && !phoenix.bring() && !phoenix.launch()) toast({ title: 'Discord Phoenix isn’t running', body: 'Start it with Sunbird, and VoidSync is in it.', to: '' }); return } if (big) { big.window.show(); big.window.focus(); return voidsync.webContents.focus() } if (PHOENIX) { phoenix.bring(); w.focus(); return } if (w.isMinimized()) w.restore(); w.show(); w.focus() }
+const show = async () => { front(); if (!w) { later ??= ''; return } if (!open) await toggle(true) }
 async function go(to) {
+  if (!to) return show()
   // It opens where it's asked to, not where it was.
   const slept = dozed; dozed = false
   if (alive(voidsync)) { await show(); return voidsync.webContents.send('go', to) }
-  front(); await makeVoidSync(`/?go=${encodeURIComponent(to)}`); if (slept && open && alive(voidsync)) { voidsync.setVisible(true); voidsync.webContents.focus() } await show()
+  front(); if (!w) { later = to; return } await makeVoidSync(`/?go=${encodeURIComponent(to)}`); if (slept && open && alive(voidsync)) { voidsync.setVisible(true); voidsync.webContents.focus() } await show()
 }
 
 const list = () => (icon ? Math.round(icon.x * 2 + icon.size) : LIST)
@@ -328,18 +376,18 @@ function arrange() {
   for (const [id, v] of panes) if (alive(v)) { v.setVisible(!!beside && id === pane && v.there); if (beside) v.setBounds(filled === 'pane' ? all : { ...beside, x: beside.x + 2, width: beside.width - 2 }) }
   for (const [v, b] of [[discord, p.discord], [big ? null : voidsync, p.voidsync], [edge, p.edge], [drop, p.drop], [rift, { x: 0, y: 0, width, height }]]) if (alive(v)) v.setBounds(b)
   const b = barOf(), full = w.isFullScreen()
-  bar.setVisible(!full)
+  if (alive(bar)) bar.setVisible(!full)
   // Beside a narrower Discord, the bar above VoidSync or a block is this one's.
   const from = turned && shrunk ? p.voidsync.x : p.pane?.x, own = from !== undefined && !!top, column = own && { x: from, width: width - from }
-  if (!full) bar.setBounds(own ? { ...column, y: 0, height: b.bar } : top ? { x: width - BUTTONS, y: 0, width: BUTTONS, height: b.bar } : { x: 0, y: 0, width, height: b.bar })
-  bar.webContents.send('bar', { own: !!b.above, void: own, light: !own && !!top?.light, max: w.isMaximized() })
+  if (!full && alive(bar)) bar.setBounds(own ? { ...column, y: 0, height: b.bar } : top ? { x: width - BUTTONS, y: 0, width: BUTTONS, height: b.bar } : { x: 0, y: 0, width, height: b.bar })
+  if (alive(bar)) bar.webContents.send('bar', { own: !!b.above, void: own, light: !own && !!top?.light, max: w.isMaximized() })
   const parts = asks.discord?.parts()
   if (alive(live) && parts) {
     const at = pill(width, { n: Object.keys(parts).length, height: b.bar, buttons: BUTTONS, icons: top ? undefined : 8, column })
     live.setVisible(!full); live.setBounds(at.bounds); live.webContents.send('live', { parts, small: at.small, light: !own && !!top?.light })
   }
   const room = roomy()
-  button.setBounds(strip ? { x: 0, y: b.bar, width: LIST, height: Math.max(height - b.bar, 1) } : { x: 0, y: Math.round(p.discord.y + (icon?.y ?? 4) - 5), width: list(), height: room + dockNow().high })
+  button.setBounds(strip ? { x: 0, y: b.bar, width: LIST, height: Math.max(height - b.bar, 1) } : { x: 0, y: Math.round(p.discord.y + (icon?.y ?? 4) - 5), width: list(), height: room + (PHOENIX && icon ? icon.room : dockNow().high) })
   makeRoom()
 }
 /** How high the button's own part is, in Discord's list. */
@@ -386,7 +434,7 @@ function tell() {
   if (!alive(button)) return
   button.setVisible(strip || !!icon)
   const dock = dockNow()
-  button.webContents.send('button', { open, waiting, unread, size: strip ? 40 : icon?.size ?? 40, room: roomy(), around: icon?.list, face: ICON, veiled, come, still: still(), dock: dock.high ? { blocks: dock.blocks.map(b => ({ ...b, on: b.id === pane, plays: alive(panes.get(b.id)) && panes.get(b.id).webContents.isCurrentlyAudible() })) } : null, ...(strip && { icon: ICON, list: '#1e1f22' }) })
+  button.webContents.send('button', { open, waiting, unread, size: strip ? 40 : icon?.size ?? 40, room: roomy(), around: icon?.list, face: ICON, veiled, come, still: still(), dock: dock.high ? { blocks: dock.blocks.map(b => ({ ...b, on: b.id === pane, plays: alive(panes.get(b.id)) && panes.get(b.id).webContents.isCurrentlyAudible() })) } : null, ...(strip && { icon: ICON, list: '#1e1f22' }), /* In Phoenix there's no picture below it, only the plugin's bars, which it covers. */ ...(PHOENIX && { icon: ICON, cover: icon?.list }) })
 }
 
 /* ---------- VoidSync's page, which only stays while it's of use ---------- */
@@ -399,7 +447,7 @@ function makeVoidSync(path = '/') {
   const v = voidsync = new WebContentsView({ webPreferences: { ...safe, spellcheck: true, autoplayPolicy: 'no-user-gesture-required', v8CacheOptions: 'bypassHeatCheck', nodeIntegrationInSubFrames: true, preload: join(shared, 'built', 'rift.cjs'), additionalArguments: [`--voidsync-home=${config().home}`, '--voidsync-mini=no', win.named()] } }), c = v.webContents
   if (floats.radio) floats.told.set(c, floats.radio)
   v.setBackgroundColor('#0c0716'); v.setVisible(false)
-  w.contentView.addChildView(v, 1)
+  w.contentView.addChildView(v, LOW)
   arrange()
   coming = new Promise(done => { c.once('did-finish-load', () => setTimeout(done, 350)); c.once('did-fail-load', () => setTimeout(done, 350)); setTimeout(done, 8000) })
   c.on('did-finish-load', () => { if (win.isHome(c.getURL())) setTimeout(() => { if (alive(v)) { ear?.stop(); ear = null } }, 3000) })
@@ -440,6 +488,8 @@ function park() { if (pane && (big || !paneNow(w.getContentBounds().width))) tuc
 function unpark() { if (pane && !big && !alive(panes.get(pane)) && paneNow(w.getContentBounds().width)) { makePane(pane); lit() } }
 function dockNow() {
   const some = w ? docked(blocks, config().dock).slice(0, fits(w.getContentBounds().height)) : []
+  // In Phoenix there's as much room as the plugin made, see its settings.
+  if (PHOENIX) { while (some.length && high(some.length, blocks.length) > (icon?.room ?? 0)) some.pop(); if (high(some.length, blocks.length) > (icon?.room ?? 0)) return { blocks: [], high: 0 } }
   return { blocks: some, high: high(some.length, blocks.length) }
 }
 async function learn() {
@@ -483,7 +533,7 @@ function pin(id) {
   change({ pane })
   if (before) tuck(before)
   if (pane) {
-    if (!alive(line)) { line = own('pane'); w.contentView.addChildView(line, 1); line.webContents.on('did-finish-load', () => lit()) }
+    if (!alive(line)) { line = own('pane'); w.contentView.addChildView(line, LOW); line.webContents.on('did-finish-load', () => lit()) }
     if (!alive(panes.get(pane))) makePane(pane)
   } else if (line) { const v = line; line = null; w.contentView.removeChildView(v); v.webContents.close() }
   lit(); arrange(); tell()
@@ -494,7 +544,7 @@ const lit = () => { if (alive(line)) line.webContents.send('pane', !!panes.get(p
 function makePane(id) {
   const v = new WebContentsView({ webPreferences: { ...safe, spellcheck: true, autoplayPolicy: 'no-user-gesture-required', v8CacheOptions: 'bypassHeatCheck', nodeIntegrationInSubFrames: true, preload: join(shared, 'built', 'rift.cjs'), additionalArguments: [`--voidsync-home=${config().home}`, '--voidsync-mini=yes', win.named()] } }), c = v.webContents
   panes.set(id, v); v.there = false; v.setBackgroundColor('#171026'); v.setVisible(false)
-  w.contentView.addChildView(v, alive(line) ? w.contentView.children.indexOf(line) + 1 : 1)
+  w.contentView.addChildView(v, alive(line) ? w.contentView.children.indexOf(line) + 1 : LOW)
   // It may be out in a small window, since VoidSync was closed with it playing.
   const small = floats.all.get(id)
   if (small && !small.isDestroyed()) { if (small.radio) floats.told.set(c, small.radio); small.close() }
@@ -604,7 +654,7 @@ async function floatIn() {
   setTimeout(() => { for (const id of ids) { const f = floats.all.get(id); if (open && f && !f.isDestroyed()) f.close() } }, 1000)
 }
 /** The edge only moves while someone is there to see it. */
-function stir() { if (alive(edge)) edge.webContents.send('calm', calm, !open || !w?.isFocused(), turned) }
+function stir() { if (alive(edge)) edge.webContents.send('calm', calm, !open || !inFront(), turned) }
 function letGo(wait = REST) {
   clearTimeout(letting)
   if (wait < Infinity && alive(voidsync)) letting = setTimeout(() => void rest(), wait)
@@ -624,10 +674,10 @@ async function rest() {
 /** Discord loads what it lost again, so it's only asked to let go of things once it holds this much, in MB. */
 const LARGE = 700
 const holds = c => { const m = app.getAppMetrics().find(m => m.pid === c.getOSProcessId())?.memory; return m ? (m.privateBytes ?? m.workingSetSize) / 1024 : Infinity }
-/** As if the computer ran out of memory: a page nobody sees throws away what it can make again. Never one that's in a call. */
-function slim(v) {
-  if (!alive(v) || v.webContents.isCurrentlyAudible() || (v === discord && holds(v.webContents) < LARGE)) return
-  const d = v.webContents.debugger
+/** As if the computer ran out of memory: Discord throws away what it can make again. All other pages do so as well, whichever is asked. Never in a call. */
+function slim() {
+  if (!alive(discord) || discord.webContents.isCurrentlyAudible() || holds(discord.webContents) < LARGE) return
+  const d = discord.webContents.debugger
   if (d.isAttached()) return
   try { d.attach(); void d.sendCommand('Memory.simulatePressureNotification', { level: 'critical' }).catch(() => {}).finally(() => { try { d.detach() } catch { /* gone with the page */ } }) } catch { /* not now, then */ }
 }
@@ -658,8 +708,8 @@ function giveWay() {
   if (process.platform !== 'win32') return
   clearTimeout(giveWay.timer)
   giveWay.timer = setTimeout(() => {
-    const away = !w?.isFocused() && !big?.window.isFocused() && !BrowserWindow.getFocusedWindow()
-    for (const { webContents: c } of win.homes()) if (!c.isDestroyed() && win.isHome(c.getURL())) for (const f of c.mainFrame.framesInSubtree) try { setPriority(f.osProcessId, away && !c.isCurrentlyAudible() ? system.priority.PRIORITY_BELOW_NORMAL : system.priority.PRIORITY_NORMAL) } catch { /* it just went */ }
+    const away = !inFront() && !big?.window.isFocused() && !BrowserWindow.getFocusedWindow()
+    for (const { webContents: c } of win.homes()) if (!c.isDestroyed() && win.isHome(c.getURL())) for (const f of c.mainFrame.framesInSubtree) try { /* 0 would be this program itself. */ if (f.osProcessId) setPriority(f.osProcessId, away && !c.isCurrentlyAudible() ? system.priority.PRIORITY_BELOW_NORMAL : system.priority.PRIORITY_NORMAL) } catch { /* it just went */ }
   }, 400)
 }
 /** What the page would do for a message: its sound, and a notification with the face. */
@@ -709,7 +759,7 @@ function makeDiscord() {
   c.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') setTimeout(() => { if (alive(discord)) c.reload() }, 800) })
   c.on('activate', front)
   // A click may open something over the list, and so may keys such as Ctrl+K and Escape. The button and its dock aren't left standing on it. What's typed is nobody's business here.
-  c.on('before-mouse-event', (_e, m) => { if (m.type === 'mouseUp') glance() })
+  c.on('before-mouse-event', (_e, m) => { if (m.type === 'mouseUp' || (m.type === 'mouseWheel' && m.x < list())) glance() })
   c.on('before-input-event', (_e, k) => { if (k.type === 'keyUp' && (k.key === 'Escape' || k.key === 'Control' || k.control || k.meta)) glance() })
   fills(c, 'discord')
   void c.loadURL(`${DISCORD}/app`).catch(() => {})
@@ -731,18 +781,22 @@ function hide() {
 async function unveil() { const k = veil; veil = ''; if (k && alive(discord)) await discord.webContents.removeInsertedCSS(k).catch(() => {}); next = 0 }
 /** Part of Discord's page, and how its pixels lie in memory. */
 async function look(x, y, width, height) {
+  if (PHOENIX) return (await phoenix.look({ x, y, width, height }))[0]
   const { width: w0, height: h0 } = discord.getBounds(), r = { x, y, width: Math.min(width, w0 - x), height: Math.min(height, h0 - y) }
   const bits = (await discord.webContents.capturePage(r)).toBitmap(), s = bits.length ? shape(bits.length / 4, r.width, r.height, screen.getDisplayMatching(w.getBounds()).scaleFactor) : null
   return s && [bits, s.width, s.height, s.scale]
 }
 /**
- * Every look costs a picture of the page, which the graphics card has to hand over. So it's often until all is found, and then only when something may have changed:
- * a click, some keys, another page, another size, the window in front again. Now and then all the same, but never while another program is in front.
+ * Every look costs a picture of Discord, which it has to draw for that. So the place is found once, and then nobody looks again until something may have moved it:
+ * a click, some keys, the wheel over the list, another page, another size, the window in front again. There's no timer that looks now and then, also if nothing was found.
  */
-let next = 0, settled = 0, soon = 0
-const SETTLED = 3, SELDOM = 30_000, /** Without the list, on the page for signing in for one, for how long it's looked for that often. */ EAGER = 60_000
+let next = 0, settled = 0, soon = 0, tries = 0
+const SETTLED = 3, /** How long it's looked for while Discord starts. */ EAGER = 60_000
+/** Looks until it's the same a few times, but `most` times at most. */
+function seek(most = 8) { next = 0; tries = most; if (most > 1) settled = 0 }
+const enough = () => settled >= SETTLED || (--tries <= 0 && Date.now() - (since || outside || 0) > EAGER)
 /** Twice, as things may still be moving the first time. */
-function glance() { clearTimeout(soon); soon = setTimeout(() => { next = 0; void lookForIcon(); soon = setTimeout(() => { next = 0; void lookForIcon() }, 700) }, 220) }
+function glance() { clearTimeout(soon); soon = setTimeout(() => { seek(1); void lookForIcon(); soon = setTimeout(() => { seek(1); void lookForIcon() }, 700) }, 220) }
 async function lookForIcon() {
   if (looking || moving || !w?.isVisible() || w.isMinimized() || !alive(discord)) return
   looking = true; trace('look')
@@ -752,6 +806,7 @@ async function lookForIcon() {
       if (at) { top = at; if (mark) await discord.webContents.removeInsertedCSS(mark); mark = '' }
       if (at || barOf().above !== (places.discord.y > 0)) arrange()
     }
+    if (PHOENIX) return await lookForPill()
     const shot = await look(0, 0, 120, 180), place = veil && shot && !veiled ? findPlace(...shot) : null
     if (place) { trace('place', place.size); veiled = true; covered = Date.now(); icon = place; strip = false; arrange(); tell(); return }
     const found = shot && findIcon(...shot)
@@ -771,7 +826,7 @@ async function lookForIcon() {
       }
     }
     settled = found && top && column === side ? settled + 1 : 0
-    next = settled >= SETTLED ? (w.isFocused() ? Date.now() + SELDOM : Infinity) : Date.now() - (since || outside || Date.now()) > EAGER ? Date.now() + 3000 : 0
+    next = enough() ? Infinity : 0
     // It arrives where it stays, once.
     const arrives = (gone || veiled) && (found || beside)
     if (arrives) { gone = veiled = false; come++; trace('arrives', beside ? 'beside' : 'inside') }
@@ -782,10 +837,32 @@ async function lookForIcon() {
   } catch { /* it's just loading */ } finally { looking = false }
 }
 
+/** The same in Phoenix: where its plugin made room, and where the column with friends or channels ends. Without that room there's only the plugin's own button. */
+let misses = 0
+async function lookForPill() {
+  const { width, height } = w.getContentBounds(), [shot, all] = await phoenix.look({ x: 0, y: 0, width: 110, height: Math.min(900, height) }, { x: 0, y: Math.round(height * .15), width: Math.min(width, LIST + 500), height: Math.round(height * .7) }), found = shot && findPill(...shot)
+  let column = side
+  if (!w || moving) return
+  misses = found ? 0 : misses + 1
+  if (found && (!side || JSON.stringify(found) !== JSON.stringify(icon) || looks++ % 3 === 0)) {
+    const base = Math.round(found.x * 2 + found.size)
+    column = (all && findSide(...all, base + 120, base + 480)) || side || base + SIDE
+  }
+  // Something in Discord may look like the edge of the channels now and then. The button's place is what counts.
+  settled = found && JSON.stringify(found) === JSON.stringify(icon) ? settled + 1 : 0
+  // The longer it isn't there, the longer until the next picture: Discord stops for each.
+  next = enough() ? Infinity : found ? 0 : Date.now() + Math.min(5000, 200 * (1 + misses ** 2))
+  const arrives = gone && found
+  if (arrives) { gone = false; come++; trace('arrives', 'inside') }
+  if (!arrives && column === side && JSON.stringify(found) === JSON.stringify(icon)) return
+  icon = found; side = column; arrange(); tell()
+  if (arrives && !back) { back = true; const id = config().pane; if (id && !pane) setTimeout(() => { if (w && !pane) pin(id) }, 1200) }
+}
+
 /* ---------- The rift ---------- */
 
 /** Tests look at how it went. */
-const trace = (...a) => { if (trial) console.error('RIFT', Date.now() % 1e6, ...a) }
+const trace = (...a) => { if (trial || app.commandLine.hasSwitch('trace')) console.error('RIFT', Date.now() % 1e6, ...a); /* The installed program has nowhere to say it. */ if (app.isPackaged && app.commandLine.hasSwitch('trace')) appendFileSync(join(app.getPath('userData'), 'trace.txt'), `RIFT ${Date.now() % 1e6} ${a.join(' ')}\n`) }
 
 let answer = null
 const says = (what, ms) => new Promise(done => { const t = setTimeout(() => done('late'), ms); answer = (now, took) => { if (now === what || now === 'failed') { clearTimeout(t); if (took) times.push(took); done(now) } } })
@@ -793,6 +870,7 @@ export const times = []
 const still = () => calm || systemPreferences.getAnimationSettings().prefersReducedMotion || !systemPreferences.getAnimationSettings().shouldRenderRichAnimation && !trial
 /** Opens or closes VoidSync. Pressed again on the way, it turns around once it's there. */
 async function toggle(to = big ? false : !(wish ?? open)) {
+  if (!w) return
   // On its way over all screens it isn't turned around. Escape or a click ends it.
   if (playing) return moving
   if (big) { if (to) return front(); if (moving) return moving; moving = compact(); try { return await moving } finally { moving = null } }
@@ -829,7 +907,7 @@ async function compact({ quick = still() } = {}) {
     const all = screens(w, FAKE), a = around(all.map(d => d.bounds)), parts = desk ?? []
     const swap = async () => {
       const b = big; if (!b || !w) return
-      await b.free(voidsync); big = null; w.contentView.addChildView(voidsync, 1)
+      await b.free(voidsync); big = null; w.contentView.addChildView(voidsync, LOW)
       lay(false); w.showInactive(); b.gone()
     }
     const picture = async () => {
@@ -895,6 +973,13 @@ async function hand({ raw, x, y }) {
     drop.webContents.send('drop', 'Getting the picture…')
     const file = await toFile(String(raw).slice(0, 200_000), { home: config().home, get, dir: sent })
     if (!file) { drop.webContents.send('drop', 'This picture couldn’t be loaded.'); return await new Promise(r => setTimeout(r, 2500)) }
+    if (PHOENIX) {
+      // Phoenix can't be handed a file from here, so it's copied like one from the Explorer.
+      const copied = await new Promise(r => execFile('powershell', ['-NoProfile', '-Command', 'Set-Clipboard -LiteralPath $env:RIFT_FILE'], { env: { ...process.env, RIFT_FILE: file }, windowsHide: true }, e => r(!e)))
+      drop.webContents.send('drop', copied ? 'Copied. Press Ctrl+V in Discord to add it.' : 'This picture couldn’t be copied.')
+      discord.webContents.focus()
+      return await new Promise(r => setTimeout(r, 2500))
+    }
     drop.setVisible(false)
     const at = landing(places, x, y)
     await dropOn(discord.webContents, file, at.x, at.y)
@@ -925,7 +1010,7 @@ function messages() {
   ipcMain.on('front', home(() => void show()))
   ipcMain.on('update', home(() => void updates?.check()))
   ipcMain.on('badge', home((_e, n, picture) => badge(n, picture)))
-  ipcMain.on('toast', home((_e, t) => { if (!(big?.window ?? w)?.isFocused() || !open) toast(t) }))
+  ipcMain.on('toast', home((_e, t) => { if (!(big ? big.window.isFocused() : inFront()) || !open) toast(t) }))
   ipcMain.on('know', home((_e, k) => {
     const keys = (Array.isArray(k?.notes) ? k.notes : []).filter(x => typeof x === 'string' && x.length < 60).slice(0, 5), notes = { keys, hue: /^[\d.]{1,8}$/.test(k?.hue) ? k.hue : '', calm: k?.calm === true }, old = config().notes
     if (JSON.stringify(old) === JSON.stringify(notes)) return

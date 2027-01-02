@@ -48,7 +48,7 @@ function draw(dock) {
 
 /** `come` is a new number each time the button arrives in Discord. While it's `veiled`, its place only looks like the list. */
 let came = 0, stop = null
-program.onButton(({ open, waiting, unread, size, room, around, icon, face, list, veiled, come, still, dock }) => {
+program.onButton(({ open, waiting, unread, size, room, around, icon, face, list, veiled, come, still, dock, cover }) => {
   button.ariaPressed = String(open)
   button.ariaLabel = unread ? `VoidSync, ${unread} unread` : 'VoidSync'
   count.hidden = !unread; count.textContent = unread > 99 ? '99+' : unread
@@ -56,7 +56,7 @@ program.onButton(({ open, waiting, unread, size, room, around, icon, face, list,
   classList.toggle('waiting', !!waiting)
   classList.toggle('beside', !!list)
   classList.toggle('light', !list && around?.match(/\d+/g)?.reduce((n, x) => n + Number(x), 0) > 380)
-  for (const [k, v] of Object.entries({ size: `${size}px`, room: `${room}px`, around, icon, face, list })) if (v) style.setProperty(`--${k}`, v); else style.removeProperty(`--${k}`)
+  for (const [k, v] of Object.entries({ size: `${size}px`, room: `${room}px`, around, icon, face, list, cover })) if (v) style.setProperty(`--${k}`, v); else style.removeProperty(`--${k}`)
   draw(dock)
   if (veiled) { stop?.(); stop = null; classList.add('coming') }
   else if (come !== came) {
