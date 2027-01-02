@@ -1,6 +1,6 @@
 /** What you follow and what you saved. Changes show at once and reach your other tabs live. */
 import { create } from 'zustand'
-import type { Art, Folder, Folders, Follow, FollowSource } from '../../../shared/types.ts'
+import type { Art, Folder, FolderRule, Folders, Follow, FollowSource } from '../../../shared/types.ts'
 import { complete, isExplicit } from '../lib/details.ts'
 import { api, errorText, get } from '../lib/api.ts'
 import { onLive, onReconnect } from '../lib/live.ts'
@@ -86,6 +86,14 @@ export async function setSfw(folder: Folder, sfw: boolean) {
     if (!sfw) return
     const gone = inside.filter(a => out.includes(a.key)), n = gone.length
     toast(`“${folder.name}” only takes SFW artworks now.${n ? ` ${n} that ${n > 1 ? 'aren’t' : 'isn’t'}, or couldn’t be checked, went to Unsorted.` : ''}`, n ? { label: 'Undo', run: async () => { await setSfw(folder, false); await putInFolder(gone, folder.id, false) } } : undefined)
+  } catch (e) { toast(errorText(e)) }
+}
+/** Sets what a folder fills itself with. What fits among the unsorted moves in at once. */
+export async function setAuto(folder: Folder, auto: FolderRule[]) {
+  try {
+    const { moved } = await api<{ moved: string[] }>('PATCH', `/folders/${folder.id}`, { auto })
+    const n = moved.length
+    if (n) toast(`${n > 1 ? `${n} artworks` : 'One artwork'} moved into “${folder.name}”.`, { label: 'Undo', run: () => putInFolder(useLibrary.getState().saves.filter(a => moved.includes(a.key)), null, false) })
   } catch (e) { toast(errorText(e)) }
 }
 /** Moves artworks into a folder, or out of any with null. What isn't in the collection yet is saved first. */

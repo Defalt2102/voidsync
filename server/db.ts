@@ -321,7 +321,7 @@ export function openDb(path: string): DB {
   add('messages', { attachment: 'TEXT', reply_to: 'INTEGER', mentions: 'TEXT', everyone: 'INTEGER', edited: 'INTEGER', pinned: 'INTEGER', /* Written on Discord, see bridge.ts: by whom, as JSON. */ outside: 'TEXT' })
   add('room_notes', { reply_to: 'INTEGER' })
   add('saves', { folder: 'INTEGER REFERENCES folders(id) ON DELETE SET NULL' })
-  add('folders', { sfw: 'INTEGER NOT NULL DEFAULT 0' })
+  add('folders', { sfw: 'INTEGER NOT NULL DEFAULT 0', auto: 'TEXT' })
   add('albums', { sfw: 'INTEGER NOT NULL DEFAULT 0' })
   add('rooms', { radio: 'INTEGER NOT NULL DEFAULT 0', jam: 'TEXT', rules: 'TEXT', stations: 'TEXT', /* The radio of a shared board, see radio.ts. */ desk_id: 'INTEGER REFERENCES desks(id) ON DELETE CASCADE' })
   add('countdowns', { at: 'INTEGER', yearly: 'INTEGER NOT NULL DEFAULT 0' })

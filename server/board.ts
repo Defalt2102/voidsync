@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { allToday } from '../shared/today.ts'
 import type { BoardInfo, BoardPatch, Folder, Folders } from '../shared/types.ts'
+import { takes } from '../shared/rules.ts'
 import { tx, type DB } from './db.ts'
 import { HttpError, parse } from './http.ts'
 import type { files } from './files.ts'
@@ -149,10 +150,14 @@ export function board(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof files>, 
     const { n } = db.prepare('SELECT count(*) n FROM saves WHERE user_id = ?').get(req.user.id) as any
     if (n >= 2000) throw new HttpError(400, 'Your collection is full (2,000 artworks). Remove some first.')
     if (a.source === 'own') a = had ? JSON.parse(had.data) as SavedArt : adopt(a, req.user.id)
-    if (db.prepare('INSERT OR IGNORE INTO saves (user_id, key, data, created) VALUES (?, ?, ?, ?)').run(req.user.id, a.key, JSON.stringify(a), Date.now()).changes) hub.did(req.user.id, 'saved', a.key, { art: a })
+    const fresh = !!db.prepare('INSERT OR IGNORE INTO saves (user_id, key, data, created) VALUES (?, ?, ?, ?)').run(req.user.id, a.key, JSON.stringify(a), Date.now()).changes
+    if (fresh) hub.did(req.user.id, 'saved', a.key, { art: a })
+    const into = fresh ? foldersOf(req.user.id).find(f => takes(f, a))?.id : undefined
+    if (into) db.prepare('UPDATE saves SET folder = ? WHERE user_id = ? AND key = ?').run(into, req.user.id, a.key)
     // Saved before ratings were kept: now it's known.
     if (a.explicit !== undefined) db.prepare("UPDATE saves SET data = json_set(data, '$.explicit', json(?)) WHERE user_id = ? AND key = ? AND json_extract(data, '$.explicit') IS NULL").run(String(a.explicit), req.user.id, a.key)
     hub.send([req.user.id], { t: 'save', key: a.key, art: a })
+    if (into) hub.send([req.user.id], { t: 'place', key: a.key, folder: into })
     res.status(204).end()
   })
   hub.collect = (me, a, folder) => {
@@ -201,7 +206,7 @@ export function board(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof files>, 
   })
 
   /* Folders of the collection */
-  const foldersOf = (me: number) => (db.prepare('SELECT id, name, sfw FROM folders WHERE user_id = ? ORDER BY id').all(me) as any[]).map(({ id, name, sfw }): Folder => ({ id, name, ...(sfw && { sfw: true }) }))
+  const foldersOf = (me: number) => (db.prepare('SELECT id, name, sfw, auto FROM folders WHERE user_id = ? ORDER BY id').all(me) as any[]).map(({ id, name, sfw, auto }): Folder => ({ id, name, ...(sfw && { sfw: true }), ...(auto && { auto: JSON.parse(auto) }) }))
   const told = (me: number) => hub.send([me], { t: 'folders', folders: foldersOf(me) })
   const folderBody = z.object({ name: z.string().trim().min(1, 'Give the folder a name.').max(40, 'Keep the name under 40 characters.') })
   /** Whether these may go into that folder. One for SFW takes only what's known to be. */
@@ -224,15 +229,21 @@ export function board(db: DB, hub: Hub, uploads: Pick<ReturnType<typeof files>, 
     res.status(201).json(f)
   })
   r.patch('/folders/:id', (req, res) => {
-    const me = req.user.id, id = Number(req.params.id), p = parse(folderBody.extend({ sfw: z.boolean() }).partial(), req.body)
+    const me = req.user.id, id = Number(req.params.id), p = parse(folderBody.extend({ sfw: z.boolean(), auto: z.array(z.object({ kind: z.enum(['artist', 'tag']), value: z.string().trim().min(1).max(200) })).max(20) }).partial(), req.body)
     if (!foldersOf(me).some(f => f.id === id)) throw folderGone()
     if (p.name !== undefined) db.prepare('UPDATE folders SET name = ? WHERE id = ?').run(p.name, id)
     if (p.sfw !== undefined) db.prepare('UPDATE folders SET sfw = ? WHERE id = ?').run(p.sfw ? 1 : 0, id)
+    if (p.auto !== undefined) db.prepare('UPDATE folders SET auto = ? WHERE id = ?').run(p.auto.length ? JSON.stringify(p.auto) : null, id)
     // What doesn't belong there anymore stays in the collection.
     const out = p.sfw ? (db.prepare("UPDATE saves SET folder = NULL WHERE user_id = ? AND folder = ? AND json_extract(data, '$.explicit') IS NOT 0 RETURNING key").all(me, id) as any[]).map(x => x.key as string) : []
+    // New rules take what's in no folder yet. Nothing leaves another folder.
+    const f = foldersOf(me).find(f => f.id === id)!
+    const moved = p.auto ? (db.prepare('SELECT key, data FROM saves WHERE user_id = ? AND folder IS NULL').all(me) as any[]).filter(x => takes(f, JSON.parse(x.data))).map(x => x.key as string) : []
+    if (moved.length) db.prepare('UPDATE saves SET folder = ? WHERE user_id = ? AND key IN (SELECT value FROM json_each(?))').run(id, me, JSON.stringify(moved))
     told(me)
     if (out.length) hub.send([me], { t: 'places', keys: out, folder: null })
-    res.json({ out })
+    if (moved.length) hub.send([me], { t: 'places', keys: moved, folder: id })
+    res.json({ out, moved })
   })
   // What's inside stays in the collection.
   r.delete('/folders/:id', (req, res) => {
