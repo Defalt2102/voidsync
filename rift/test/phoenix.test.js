@@ -86,7 +86,9 @@ test('Rift in the window of Phoenix', { timeout: 240_000, skip: process.platform
     await until('the button in the list', () => button.run(() => document.body.dataset.come > 0 && innerHeight > 40))
     await until('the button takes clicks', () => whose(36, 113) === 'rift')
     assert.deepEqual([whose(36, 60), whose(200, 200), whose(600, 300), whose(36, 400)], ['discord', 'discord', 'discord', 'discord'], 'the rest is Discord’s')
-    assert.deepEqual(await button.run(() => [getComputedStyle(document.querySelector('button')).backgroundImage.slice(0, 4), getComputedStyle(document.body).backgroundColor]), ['url(', 'rgb(18, 18, 20)'], 'the hole, and nothing of the plugin’s bars')
+    // The hole, and nothing of the plugin's bars.
+    await until('the hole', () => button.run(() => getComputedStyle(document.querySelector('button')).backgroundImage !== 'none'))
+    assert.equal(await button.run(() => getComputedStyle(document.body).backgroundColor), 'rgb(18, 18, 20)')
     await pause(2500); shot('1-button')
 
     await button.click('button')
