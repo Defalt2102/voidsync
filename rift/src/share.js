@@ -8,8 +8,8 @@ import { BrowserWindow, desktopCapturer, session, systemPreferences, WebContents
 import { join } from 'node:path'
 
 const LARGE = { width: 720, height: 640 }
-/** `here` is the program's folder, `kept` what was chosen last time, `keep` remembers it. `sound` is how the PC's sound is taken, or empty where that can't be done. `own` lists VoidSync's pages. `warn` tells people when a device didn't work, `tell` what's heard in the stream that's running, for the small bar where it can be changed. */
-export function sharing({ here, kept, keep, sound, own, warn, trace, tell = () => {} }) {
+/** `here` is the program's folder, `kept` what was chosen last time, `keep` remembers it. `sound` is how the PC's sound is taken, or empty where that can't be done. `own` lists VoidSync's pages. `warn` tells people when a device didn't work, `tell` what's heard in the stream that's running, for the small bar where it can be changed, and `going` when one through the hidden page begins and ends. */
+export function sharing({ here, kept, keep, sound, own, warn, trace, tell = () => {}, going = () => {} }) {
   const safe = { sandbox: true, contextIsolation: true, nodeIntegration: false, preload: join(here, 'src', 'share.cjs') }, media = name => {
     // Sessions of their own: these pages may use microphones and webcams, the others of the program may not. And apart from each other, or the solid one makes the other solid too.
     const s = session.fromPartition(name), mine = url => String(url).startsWith('file:')
@@ -82,6 +82,7 @@ export function sharing({ here, kept, keep, sound, own, warn, trace, tell = () =
     const me = { c, parts }, over = () => { if (out === me) shown(null) }
     if (said.too || said.device) shown(me)
     p.once('closed', over)
+    if (said.cam || said.device || said.too) { going(true); p.once('closed', () => going(false)) }
     // What VoidSync plays, from the moment it does. It goes on being heard here.
     const had = new Set(), hear = async () => { for (const v of own?.() ?? []) if (!had.has(v.id) && v.isCurrentlyAudible()) { had.add(v.id); whose = v.mainFrame; trace('plays too', await c.executeJavaScript('hear()', true).catch(e => e.message)); whose = null } }
     let idle = 0, busy = false

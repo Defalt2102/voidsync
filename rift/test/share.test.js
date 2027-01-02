@@ -50,6 +50,7 @@ test('Choosing what to stream', { timeout: 240_000 }, async () => {
     // The small bar: mutes it, and makes it quieter.
     const live = async () => (await app.targets()).some(t => t.url.includes('live.html')), small = await app.page('live.html')
     await until('the sound in the bar', () => small.run(() => !document.querySelector('[data-of=device]').hidden)); assert.equal(await small.run(() => document.querySelector('[data-of=sound]').hidden), true, 'only what was chosen')
+    const quiet = () => voidsync.run(() => document.documentElement.hasAttribute('data-quiet')); await until('decoration to hold still meanwhile', quiet)
     await pause(400); shot('56-live-bar'); await small.click('[data-of=device] button'); await pause(400); shot('56-live-muted')
     assert.equal((await came(discord)).loud, false, 'muted'); assert.equal(await small.run(() => document.querySelector('[data-of=device] button').ariaPressed), 'true')
     await small.click('[data-of=device] button'); await pause(300); got = await came(discord); assert.ok(got.loud || silent, 'heard again')
@@ -61,6 +62,7 @@ test('Choosing what to stream', { timeout: 240_000 }, async () => {
     const plays = async () => (await app.targets()).filter(t => t.url.includes('play.html')).length
     assert.equal(await plays(), 1); await stop(discord)
     await until('the hidden page to go', async () => await plays() === 0); assert.equal(await live(), false, 'the bar goes too')
+    await until('decoration to go on', async () => !await quiet())
 
     // With the PC's sound as well, which only Windows has. Build machines may have none to give, but the device has to be heard all the same.
     if (windows) {
