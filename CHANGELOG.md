@@ -3,6 +3,8 @@
 ## Next
 
 ### Bugfixes
+- Private chats say at the top when the other person is focusing, and until when
+- Chats no longer stop working on pages that were open from before an update when someone sends a focus invitation
 - The Focus block shows everyone who focuses with you, and who was asked
 - Asking friends to focus along also puts an invitation into your private chat
 

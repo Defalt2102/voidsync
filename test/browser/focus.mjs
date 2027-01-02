@@ -10,6 +10,7 @@ await run(async ({ mk, inApp, shot, db }) => {
   await a.waitForSelector('.focus-time .waits >> text=zoe'); ok('who was asked is in the block', true)
   await api(b, 'GET', '/social').then(async s => { await b.click('.to-chats-button'); ok('there’s a chat for it', s.conversations.length === 1) })
   await b.locator('.block-chat >> text=mira').first().click(); await b.waitForSelector('.shared.invite .btn:text-is("Join")'); await b.waitForTimeout(500); await shot(b, 'chat')
+  ok('the top of the chat says so', /^Focusing until \d\d:\d\d$/.test(await b.locator('.thread > header .at-focus').textContent()))
   // Someone focusing hears nothing, and sees no message pop up.
   const dm = (await api(b, 'POST', '/conversations', { type: 'dm', userId: a.uid })).id; await api(b, 'POST', `/conversations/${dm}/messages`, { body: '@mira hey' }); await a.waitForSelector('.bell-button[data-new]'); await a.waitForTimeout(700)
   ok('a ping only waits under the bell', !await a.locator('.toast').count())
@@ -27,6 +28,10 @@ await run(async ({ mk, inApp, shot, db }) => {
   await a.selectOption('.status-ends select', 'own'); await a.fill('[aria-label="When your status ends"]', '2099-05-01T22:00'); await a.click('.side >> text="Set"'); await a.waitForTimeout(300)
   ok('at any time', new Date((await api(a, 'GET', '/me')).statusUntil).getFullYear() === 2099)
   db().prepare('UPDATE users SET status_until = 1 WHERE id = ?').run(a.uid); await a.waitForFunction(() => document.querySelector('[aria-label="Status text"]').value === ''); ok('and then it’s gone', true)
+
+  // Something this page doesn't know, as from a newer server.
+  db().prepare("UPDATE messages SET attachment = ? WHERE id = (SELECT max(id) FROM messages WHERE attachment LIKE '%focus%')").run(JSON.stringify({ kind: 'later', title: 'From the future' })); await b.reload(); await b.click('.app-side >> text=mira')
+  await b.waitForSelector('.shared.invite >> text=From the future'); ok('something unknown doesn’t stop the chat', !await b.locator('text=This block stopped working').count())
 
   const c = await mk('pia', block, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await pal(a, c); await c.waitForSelector('.focus-time .start'); await c.waitForTimeout(500); await shot(c, 'phone')
   ok('nothing sticks out on a phone', await c.evaluate(() => { const f = document.querySelector('.focus-time'); return f.scrollWidth <= f.clientWidth + 1 }))
