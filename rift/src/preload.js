@@ -27,6 +27,11 @@ if (top && home && location.origin === home) {
   const calm = () => ipcRenderer.send('calm', 'calm' in document.documentElement.dataset)
   addEventListener('DOMContentLoaded', () => { calm(); new MutationObserver(calm).observe(document.documentElement, { attributes: true, attributeFilter: ['data-calm'] }) })
 
+  // While something is streamed, decoration holds still: web/src/lib/rest.ts.
+  const quiet = on => document.documentElement?.toggleAttribute('data-quiet', on === true)
+  ipcRenderer.on('quiet', (_e, on) => quiet(on))
+  addEventListener('DOMContentLoaded', () => void ipcRenderer.invoke('quiet').then(quiet, () => {}))
+
   const beside = new URLSearchParams(location.search).has('beside')
   // Beside Discord it has no edge. What it asks the whole page for, such as a chat, opens there.
   if (beside) new BroadcastChannel('voidsync-widgets').onmessage = ({ data }) => { if (typeof data?.go === 'string') ipcRenderer.send('pane-go', data.go) }

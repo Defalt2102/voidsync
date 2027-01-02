@@ -5,7 +5,7 @@ const canvas = document.querySelector('canvas'), paint = painter(canvas), frame 
 /** Drawings this graphics card can't keep up with go without their finest parts, and then with fewer pixels. */
 const plain = {}, coarse = {}
 /** Graphics cards prepare a drawing the first time they do it. That's done while nobody waits for it. */
-async function warm(kind) { await paint.ready(kind); if (playing) return; paint.use(kind); paint.warm(); paint.rest() }
+async function warm(kind) { await paint.ready(kind); if (playing) return; paint.use(kind); paint.warm(); paint.rest(); globalThis.program.rift('warm') }
 let playing = false
 
 /** Plays it and says how long each picture took. */

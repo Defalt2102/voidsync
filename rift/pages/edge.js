@@ -1,5 +1,5 @@
-/** The lower edge of VoidSync: torn like the rift, with the void showing and a little light on it. It moves slowly, and can be dragged. */
-let held = false, over = false, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, still = true, turned = false, timer = 0
+/** The lower edge of VoidSync: torn like the rift, with the void showing and a little light on it. It can be dragged, and moves slowly under the mouse and just after opening. */
+let held = false, over = false, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, still = true, turned = false, timer = 0, opened = 0, clock = 0
 addEventListener('pointerdown', e => { if (e.button === 0) { held = true; document.body.setPointerCapture(e.pointerId) } })
 addEventListener('pointermove', () => { over = true; if (held) program.edge(false) })
 for (const up of ['pointerup', 'pointercancel']) addEventListener(up, () => { if (held) { held = false; program.edge(true) } })
@@ -13,7 +13,7 @@ const noise = x => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f)
 const tear = (x, t) => END + 5 + noise(x / 83) * 3 + noise(x / 29 + 40 + t * .12) * 2.2 + noise(x / 9 + 90) * 1.1 + Math.sin(x / 140 + t * .7) * .8
 let glow = 0
 function draw() {
-  const k = devicePixelRatio, [W, H] = turned ? [innerHeight, innerWidth] : [innerWidth, innerHeight], [cw, ch] = turned ? [H, W] : [W, H], t = calm ? 0 : performance.now() / 1000
+  const k = devicePixelRatio, [W, H] = turned ? [innerHeight, innerWidth] : [innerWidth, innerHeight], [cw, ch] = turned ? [H, W] : [W, H], t = calm ? 0 : clock / 1000
   if (canvas.width !== Math.round(cw * k) || canvas.height !== Math.round(ch * k)) { canvas.width = Math.round(cw * k); canvas.height = Math.round(ch * k) }
   // On its side, VoidSync lies right of it instead of above.
   if (turned) g.setTransform(0, k, -k, 0, H * k, 0); else g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H)
@@ -38,10 +38,13 @@ function draw() {
     g.strokeStyle = `rgb(167 139 250 / ${.3 + .2 * noise(n * 5 + t * .4)})`; g.beginPath(); g.moveTo(x, y); g.lineTo(x + lean * .3, y + long * .5); g.lineTo(x + lean, y + long); g.stroke()
   }
 }
-/** Every step makes Windows put the whole window together again. So few are made, and none in calm mode or while nobody is at it. */
-function run() { clearInterval(timer); draw(); timer = document.hidden || still || calm ? 0 : setInterval(draw, 160) }
-document.addEventListener('visibilitychange', run)
+/** Every step makes Windows put the whole window together again. So few are made, and only under the mouse or for 3 seconds after opening. None in calm mode or while nobody is at it. Its own clock goes on from where it stopped. */
+const STEP = 160, moves = () => !document.hidden && !still && !calm && (held || over || glow > .02 || performance.now() - opened < 3000)
+function step() { clock += STEP; draw(); globalThis.steps = (globalThis.steps ?? 0) + 1; if (!moves()) { clearInterval(timer); timer = 0 } }
+function run() { draw(); if (!moves()) { clearInterval(timer); timer = 0 } else timer ||= setInterval(step, STEP) }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) opened = performance.now(); run() })
 addEventListener('resize', draw)
-for (const what of ['pointermove', 'pointerleave', 'pointerup']) document.addEventListener(what, () => { if (!timer) draw() })
+// After the ones above, which say whether the mouse is here.
+for (const [on, what] of [[window, 'pointermove'], [window, 'pointerup'], [document, 'pointerleave']]) on.addEventListener(what, () => { if (!timer) run() })
 program.onCalm((on, rest, side) => { still = rest; turned = !!side; document.documentElement.classList.toggle('turned', turned); calm = on || matchMedia('(prefers-reduced-motion: reduce)').matches; run() })
 run()

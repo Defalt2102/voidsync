@@ -16,6 +16,8 @@ function way(of) {
 }
 /** From 0 to 1. Ears don't hear in even steps, so neither does this. Without a jump, which would click. */
 window.level = (of, v) => way(of).gain.setTargetAtTime(v * v, all.currentTime, .015)
+/** As sharp as this page is on this screen, and no sharper: more would be thrown away again. */
+const sharp = (n, most) => ({ ideal: Math.min(most, Math.round(n * devicePixelRatio)) })
 /** Plays it with the rest. `parts` is for tests. */
 function join(stream, of) { const n = way(of).context.createMediaStreamSource(stream); n.connect(way(of)); (window.parts ??= []).push(n) }
 /** The sound the program hands over next: that of the PC, or of one of VoidSync's pages. Its picture is only there because there has to be one. Without any sound device to play on, Windows may never answer. */
@@ -29,7 +31,7 @@ window.play = async ({ cam, device, too, loud }) => {
   if (device || too) for (const of in loud) way(of).gain.value = loud[of] ** 2
   const said = { cam: false, device: false, too: false }, no = e => { said.why = said.why ? `${said.why} ${e.message}` : e.message }
   if (cam) try {
-    const s = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: await find('videoinput', cam) }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } }), v = document.getElementById('cam')
+    const s = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: await find('videoinput', cam) }, width: sharp(1280, 1920), height: sharp(720, 1080), frameRate: { ideal: 30 } } }), v = document.getElementById('cam')
     v.srcObject = s; await v.play(); said.cam = true
   } catch (e) { no(e) }
   if (device) try { join(await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: await find('audioinput', device) }, channelCount: { ideal: 2 }, ...plain } }), 'device'); said.device = true } catch (e) { no(e) }

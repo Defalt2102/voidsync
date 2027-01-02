@@ -15,6 +15,8 @@ export const CSS = `
 [data-list-id="guildsnav"] { box-sizing: border-box !important; padding-top: calc(${SIZE} + 12px) !important; position: relative }
 [data-list-id="guildsnav"]::before { content: ''; position: absolute; top: 4px; left: calc(50% - ${SIZE} / 2); width: ${SIZE}; height: ${SIZE}; border-radius: 12px; background: ${ICON}; pointer-events: none }
 `
+/** Endless animations play once. Holding them still altogether would leave what just opens with one out of sight. */
+export const CALM_CSS = '*, *::before, *::after { animation-iteration-count: 1 !important }'
 /** Until the button is there, its place is empty but for two tiny marks at its corners, in a shade nobody sees: once they're on the screen, so is Discord. */
 const CORNERS = [[22, 33, 27], [33, 22, 27], [27, 33, 22]]
 export const VEIL_CSS = `[data-list-id="guildsnav"]::before { border-radius: 0 !important; background: ${corners(CORNERS)} !important }

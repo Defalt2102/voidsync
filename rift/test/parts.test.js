@@ -7,6 +7,7 @@ import { addresses, fromDiscord } from '../src/carry.js'
 import { COLOUR, findEnd, findIcon, findPlace, findSide, shape } from '../src/discord.js'
 import { docked, fits, high, known, MOST } from '../src/dock.js'
 import { landing, layout, paneWide, pill } from '../src/layout.js'
+import { table } from '../src/meter.js'
 import { exposed, needsX11, replace } from '../src/linux.js'
 import { EFFECTS } from '../pages/effects.js'
 import { ways } from '../pages/genesis.js'
@@ -133,4 +134,9 @@ test('The sound of a stream fits into the bar on top', () => {
   // VoidSync as a column has a bar of its own there.
   const column = { x: 900, width: 540 }, { bounds: b } = pill(1440, { n: 2, height: 36, buttons: 132, column }); assert.ok(b.x > 900 && b.x + b.width < 1440 - 132)
   assert.equal(pill(1000, { n: 2, height: 36, buttons: 132, column: { x: 680, width: 320 } }).small, true)
+})
+test('the resource report adds up what belongs together', () => {
+  const m = (pid, type, secs, mb, more) => ({ pid, type, name: '', cpu: { cumulativeCPUUsage: secs }, memory: { workingSetSize: mb * 1024 }, ...more }), named = new Map([[1, 'Program'], [3, 'Discord']])
+  assert.deepEqual(table([m(1, 'Browser', 5, 90), m(2, 'GPU', 10, 100), m(3, 'Tab', 20, 800)], [m(1, 'Browser', 5.1, 90), m(2, 'GPU', 12, 110), m(3, 'Tab', 21, 820), m(4, 'Tab', 1, 30), m(5, 'Utility', 0, 20, { serviceName: 'network.mojom.NetworkService' })], 10, named),
+    ['Drawing: 20.0 % of a core, 110 MB', 'Discord: 10.0 % of a core, 820 MB', 'Other pages: 10.0 % of a core, 30 MB', 'Program: 1.0 % of a core, 90 MB', 'Network: 0.0 % of a core, 20 MB', 'Together (5): 41.0 % of a core, 1070 MB'])
 })

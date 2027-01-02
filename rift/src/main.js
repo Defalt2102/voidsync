@@ -4,7 +4,8 @@
  * `desktop/`, which scripts/prepare.js copies to `built/desktop`.
  */
 import { spawn } from 'node:child_process'
-import { app, BaseWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, screen, session, shell, systemPreferences, Tray, WebContentsView, BrowserWindow } from 'electron'
+import { constants as system, setPriority } from 'node:os'
+import { app, BaseWindow, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, powerMonitor, screen, session, shell, systemPreferences, Tray, WebContentsView, BrowserWindow } from 'electron'
 import { accessSync, constants, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { dress, openSites } from '../built/desktop/src/sites.js'
@@ -17,12 +18,13 @@ import { KEYS } from '../built/desktop/src/proof.js'
 import { updater } from '../built/desktop/src/update.js'
 import * as win from '../built/desktop/src/windows.js'
 import { dropOn, fromDiscord, toFile } from './carry.js'
-import { BAR_CSS, BUTTONS, CSS, dockCss, findEnd, findIcon, findMark, findPlace, findSide, ICON, MARK_CSS, shape, SIDE_CSS, VEIL_CSS } from './discord.js'
+import { CALM_CSS, BAR_CSS, BUTTONS, CSS, dockCss, findEnd, findIcon, findMark, findPlace, findSide, ICON, MARK_CSS, shape, SIDE_CSS, VEIL_CSS } from './discord.js'
 import { docked, fits, high, known, MOST } from './dock.js'
 import { FRAME } from './frame.js'
 import { around, changed, play, screens, vast, within } from './genesis.js'
 import { BAR, landing, layout, LIST, PANE, paneWide, pill, SHARE, SIDE, SPLIT } from './layout.js'
 import { exposed, needsX11, replace, startAfter } from './linux.js'
+import { measure } from './meter.js'
 import { sharing } from './share.js'
 
 const here = join(import.meta.dirname, '..'), shared = join(here, 'built', 'desktop'), KEY = 'Ctrl+Alt+P'
@@ -44,6 +46,8 @@ app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess
 app.commandLine.appendSwitch('disk-cache-size', String(256 * 1048576))
 /** For how long VoidSync's page stays loaded once it's closed. Tests keep it, unless they say otherwise. */
 const REST = trial ? Number(given('rest')) || Infinity : 10_000
+/** For how long it stays open in a window nobody can see. */
+const DOZE = trial ? Number(given('doze')) || Infinity : 60_000
 const OPENING = 2600, CLOSING = 1300
 /** Tests make several screens out of one. */
 const FAKE = trial && given('screens') ? JSON.parse(given('screens')) : null
@@ -114,10 +118,27 @@ function drawMenu() {
     turning(), { label: 'How VoidSync opens', submenu: Object.entries(EFFECTS).map(([kind, label]) => ({ label, type: 'radio', checked: (config().effect ?? 'rift') === kind, click: () => take(kind) })) },
     { label: 'Write a note', click: () => win.openNote(config().notes) },
     { label: 'Change VoidSync’s address', click: win.openSetup }, { type: 'separator' },
-    { label: `Version ${app.getVersion()}`, enabled: false },
+    { label: 'Copy a resource report', click: () => void report() }, { label: `Version ${app.getVersion()}`, enabled: false },
     ...(alone.linux && !updates ? [] : [{ label: 'Update by itself', type: 'checkbox', checked: config().update, click: i => { change({ update: i.checked }); if (i.checked) void updates?.check() } }]),
     { type: 'separator' }, { label: 'Quit', click: () => void quit() },
   ]))
+}
+
+/** Numbers only: how much each process takes. No names, no addresses, no messages. */
+let reporting = false
+async function report() {
+  if (reporting) return
+  reporting = true
+  const say = body => new Notification({ title: 'Resource report', body, icon: win.art('icon.png'), silent: true }).show()
+  try {
+    say('It starts in 3 seconds and takes 10. Use Rift the way you want it measured.')
+    await new Promise(r => setTimeout(r, 3000))
+    const named = new Map([[process.pid, 'Program']]), add = (v, name) => { if (alive(v)) named.set(v.webContents.getOSProcessId(), name) }
+    add(button, 'Button and edge'); add(discord, 'Discord')
+    for (const { webContents: c } of win.homes()) if (!c.isDestroyed()) { for (const f of c.mainFrame.framesInSubtree) if (!named.has(f.osProcessId)) named.set(f.osProcessId, 'Website in a block'); named.set(c.getOSProcessId(), 'VoidSync') }
+    const state = [`VoidSync ${open ? 'open' : 'closed'}`, `window ${unseen() ? 'out of sight' : w?.isFocused() ? 'in front' : 'behind'}`, pane && 'block beside Discord', streaming > 0 && 'streaming'].filter(Boolean).join(', ')
+    await clipboard.writeText(await measure({ app, screen, named, state })); say('It’s copied. Paste it wherever you need it.')
+  } catch (e) { console.error('Report:', e.message); say('That didn’t work. Try again.') } finally { reporting = false }
 }
 
 /* ---------- New versions of this program, see desktop/src/update.js ---------- */
@@ -196,9 +217,11 @@ function note() {
 
 const wants = new Map(), sources = async () => (await desktopCapturer.getSources({ types: ['window', 'screen'], thumbnailSize: { width: 400, height: 225 }, fetchWindowIcons: true }))
   .filter(x => x.id.startsWith('screen:') || (x.name && !x.thumbnail.isEmpty())).map(x => ({ id: x.id, name: x.name, kind: x.id.split(':')[0], picture: x.thumbnail.toDataURL(), icon: x.appIcon && !x.appIcon.isEmpty() ? x.appIcon.resize({ width: 32 }).toDataURL() : '' }))
+/** How many streams on Discord go through this program. Decoration holds still meanwhile, as all that moves on a shared screen is sent too. */
+let streaming = 0
 /** The one who asks what to stream, as Discord or as VoidSync. Only Windows can give the PC's sound. */
 const asks = {}
-const asking = (look, sound) => (asks[look] ??= sharing({ here, trace, own: () => win.homes().map(x => x.webContents).filter(c => !c.isDestroyed() && win.isHome(c.getURL())), warn: body => toast({ title: 'Streaming', body }), sound: process.platform === 'win32' ? sound : '', ...(look === 'discord' && { tell: liveBar }), kept: () => config().streams?.[look], keep: x => change({ streams: { ...config().streams, [look]: x } }) }))
+const asking = (look, sound) => (asks[look] ??= sharing({ here, trace, own: () => win.homes().map(x => x.webContents).filter(c => !c.isDestroyed() && win.isHome(c.getURL())), warn: body => toast({ title: 'Streaming', body }), sound: process.platform === 'win32' ? sound : '', ...(look === 'discord' && { tell: liveBar, going: on => { streaming += on ? 1 : -1; trace('quiet', streaming > 0); for (const { webContents: c } of win.homes()) if (!c.isDestroyed()) c.send('quiet', streaming > 0) } }), kept: () => config().streams?.[look], keep: x => change({ streams: { ...config().streams, [look]: x } }) }))
 function askWhat(look, sound, heard) {
   if (look === 'voidsync' && big) return asking(look, sound).answer({ window: big.window, area: big.main, card: true, look, heard, hue: config().notes.hue })
   const area = () => { const { width, height } = w.getContentBounds(), y = w.isFullScreen() ? 0 : barOf().bar; return { x: 0, y, width, height: Math.max(1, height - y) } }
@@ -235,7 +258,7 @@ function permissions(s, ours, sound, look) {
 const originOf = url => URL.parse(url)?.origin ?? ''
 const safe = { sandbox: true, contextIsolation: true, nodeIntegration: false }
 const own = name => {
-  const v = new WebContentsView({ webPreferences: { ...safe, preload: join(here, 'src', 'own.cjs'), /* The rift gets ready while it's hidden. The others must rest then. */ backgroundThrottling: name !== 'rift' } })
+  const v = new WebContentsView({ webPreferences: { ...safe, preload: join(here, 'src', 'own.cjs'), /* The rift gets ready while it's hidden, and then rests like the others, see `ready`. */ backgroundThrottling: name !== 'rift' } })
   v.setBackgroundColor('#00000000'); v.webContents.on('will-navigate', e => e.preventDefault())
   void v.webContents.loadFile(join(here, 'pages', `${name}.html`))
   return v
@@ -250,7 +273,7 @@ function openWindow() {
   for (const v of [discord, edge, drop, button, rift, bar]) w.contentView.addChildView(v)
   for (const v of [edge, drop, rift, button]) v.setVisible(false)
   button.webContents.on('did-finish-load', tell)
-  rift.webContents.on('did-finish-load', () => rift.webContents.send('effect', small()))
+  rift.webContents.on('did-finish-load', ready)
   bar.webContents.on('did-finish-load', arrange)
   edge.webContents.on('did-finish-load', stir)
   for (const what of ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) w.on(what, () => { unchoose(); arrange(); unpark() })
@@ -264,6 +287,9 @@ function openWindow() {
   // VoidSync's page comes when someone wants it. Until then the program hears of messages by itself.
   if (REST === Infinity) void makeVoidSync(); else void listen()
   for (const what of ['hide', 'minimize']) w.on(what, () => setTimeout(() => { if (w && (!w.isVisible() || w.isMinimized())) { slim(discord); slim(voidsync); for (const v of panes.values()) slim(v) } }, 10_000))
+  for (const what of ['hide', 'minimize']) w.on(what, sleepy)
+  for (const what of ['show', 'restore']) w.on(what, awake)
+  for (const what of ['focus', 'blur']) w.on(what, giveWay)
   clearInterval(openWindow.timer); openWindow.timer = setInterval(() => { if (Date.now() >= next) void lookForIcon() }, 600)
   for (const what of ['focus', 'resize', 'show', 'restore']) w.on(what, () => { next = 0; settled = 0 })
   for (const what of ['focus', 'blur']) w.on(what, stir)
@@ -278,8 +304,10 @@ function hint() {
 function front() { if (!config().home) return win.openSetup(); if (!w) return openWindow(); if (big) { big.window.show(); big.window.focus(); return voidsync.webContents.focus() } if (w.isMinimized()) w.restore(); w.show(); w.focus() }
 const show = async () => { front(); if (!open) await toggle(true) }
 async function go(to) {
+  // It opens where it's asked to, not where it was.
+  const slept = dozed; dozed = false
   if (alive(voidsync)) { await show(); return voidsync.webContents.send('go', to) }
-  front(); await makeVoidSync(`/?go=${encodeURIComponent(to)}`); await show()
+  front(); await makeVoidSync(`/?go=${encodeURIComponent(to)}`); if (slept && open && alive(voidsync)) { voidsync.setVisible(true); voidsync.webContents.focus() } await show()
 }
 
 const list = () => (icon ? Math.round(icon.x * 2 + icon.size) : LIST)
@@ -340,7 +368,14 @@ function choose() {
 }
 function unchoose(v = choice) { if (choice === v) choice = null; if (!alive(v)) return; w?.contentView.removeChildView(v); v.webContents.close() }
 const EFFECTS = { rift: 'Rift', hole: 'Black hole', nova: 'Supernova', stars: 'Constellation', dawn: 'Sunrise', meteor: 'Meteor shower', genesis: 'Genesis' }
-function take(effect) { if (!EFFECTS[effect]) return; change({ effect }); if (alive(rift)) rift.webContents.send('effect', small()); drawMenu() }
+function take(effect) { if (!EFFECTS[effect]) return; change({ effect }); if (alive(rift)) ready(); drawMenu() }
+/** The drawing gets ready out of sight. Only for that the window isn't held back: one page that isn't keeps all of them drawing. */
+let readying = 0
+function ready() {
+  clearTimeout(readying); rift.webContents.setBackgroundThrottling(false); readying = setTimeout(rested, 20_000)
+  rift.webContents.send('effect', small())
+}
+function rested() { clearTimeout(readying); if (alive(rift)) rift.webContents.setBackgroundThrottling(true) }
 /** What plays in the window. Genesis needs all screens, so closing VoidSync in the window afterwards is up to the hole. */
 const small = () => { const { effect } = config(); return effect === 'genesis' ? 'hole' : EFFECTS[effect] ? effect : 'rift' }
 const turning = () => ({ label: 'VoidSync on the right side', type: 'checkbox', checked: turned, click: () => rotate() })
@@ -424,6 +459,17 @@ function makeRoom(fresh = false) {
     if (n === roomFor || (!fresh && !inside(discord.webContents.getURL()))) return
     roomFor = n; roomKey = n ? await discord.webContents.insertCSS(dockCss(n)) : ''
     if (old) await discord.webContents.removeInsertedCSS(old)
+  }).catch(() => {})
+}
+/** While VoidSync is open, Discord's endless little animations play once instead: each of them, also out of sight, makes the whole window be drawn again. What opens with one still opens. */
+let calmed = '', calming = Promise.resolve()
+function calmDiscord(fresh = false) {
+  calming = calming.then(async () => {
+    if (!alive(discord)) return
+    if (fresh) calmed = ''
+    const c = discord.webContents
+    if (open && !calmed && inside(c.getURL())) calmed = await c.insertCSS(CALM_CSS)
+    else if (!open && calmed) { const k = calmed; calmed = ''; await c.removeInsertedCSS(k) }
   }).catch(() => {})
 }
 /** Shows a block beside Discord, or puts it away when it's there. */
@@ -572,12 +618,46 @@ async function rest() {
   w.contentView.removeChildView(v); v.webContents.close()
   void listen()
 }
+/** Discord loads what it lost again, so it's only asked to let go of things once it holds this much, in MB. */
+const LARGE = 700
+const holds = c => { const m = app.getAppMetrics().find(m => m.pid === c.getOSProcessId())?.memory; return m ? (m.privateBytes ?? m.workingSetSize) / 1024 : Infinity }
 /** As if the computer ran out of memory: a page nobody sees throws away what it can make again. Never one that's in a call. */
 function slim(v) {
-  if (!alive(v) || v.webContents.isCurrentlyAudible()) return
+  if (!alive(v) || v.webContents.isCurrentlyAudible() || (v === discord && holds(v.webContents) < LARGE)) return
   const d = v.webContents.debugger
   if (d.isAttached()) return
   try { d.attach(); void d.sendCommand('Memory.simulatePressureNotification', { level: 'critical' }).catch(() => {}).finally(() => { try { d.detach() } catch { /* gone with the page */ } }) } catch { /* not now, then */ }
+}
+/** Minimised or next to the clock with VoidSync open: after a while it goes as if it was closed, and comes back with the window. What plays, waits or is on its way stays. */
+let dozed = false, dozing = 0
+const unseen = () => !!w && (!w.isVisible() || w.isMinimized())
+function sleepy() { clearTimeout(dozing); if (DOZE < Infinity && unseen()) dozing = setTimeout(() => void doze(), DOZE) }
+async function doze() {
+  const v = voidsync, may = () => unseen() && open && !big && !playing && !moving && alive(v) && v === voidsync
+  if (!may()) return sleepy()
+  const now = await ask()
+  if (!may()) return sleepy()
+  // No answer isn't a yes.
+  if (!now.pings || now.busy || now.sending || now.together || v.webContents.isCurrentlyAudible()) return sleepy()
+  change({ pings: { sound: now.pings.sound !== false, popup: now.pings.popup !== false } })
+  dozed = true; trace('dozes'); w.contentView.removeChildView(v); v.webContents.close()
+  void listen(); sleepy()
+}
+function awake() {
+  clearTimeout(dozing)
+  if (!dozed) return
+  dozed = false
+  if (!open || big) return
+  void makeVoidSync().then(() => { if (open && w?.isFocused() && alive(voidsync)) voidsync.webContents.focus() }); voidsync.setVisible(true)
+}
+/** While another program is in front, VoidSync's processes come after it. Never one that plays something, and never Discord's. Only Windows lets a program take that back. */
+function giveWay() {
+  if (process.platform !== 'win32') return
+  clearTimeout(giveWay.timer)
+  giveWay.timer = setTimeout(() => {
+    const away = !w?.isFocused() && !big?.window.isFocused() && !BrowserWindow.getFocusedWindow()
+    for (const { webContents: c } of win.homes()) if (!c.isDestroyed() && win.isHome(c.getURL())) for (const f of c.mainFrame.framesInSubtree) try { setPriority(f.osProcessId, away && !c.isCurrentlyAudible() ? system.priority.PRIORITY_BELOW_NORMAL : system.priority.PRIORITY_NORMAL) } catch { /* it just went */ }
+  }, 400)
 }
 /** What the page would do for a message: its sound, and a notification with the face. */
 async function told(t, ask) {
@@ -619,15 +699,15 @@ function makeDiscord() {
     out(url); return { action: 'deny' }
   })
   c.on('will-navigate', e => { if (!isDiscord(e.url)) { e.preventDefault(); out(e.url) } })
-  c.on('dom-ready', () => { if (isDiscord(c.getURL())) { void c.insertCSS(CSS + BAR_CSS + SIDE_CSS); hide(); makeRoom(true); void c.insertCSS(MARK_CSS).then(k => { mark = k }) } })
-  c.on('did-navigate', () => { seen = false; marked = false; since = Date.now(); top = null; mark = veil = ''; veiled = false; gone = true; strip = false; icon = null; outside = inside(c.getURL()) ? 0 : Date.now(); if (places) arrange(); tell() })
-  c.on('did-navigate-in-page', (_e, url, main) => { if (!main) return; if (!inside(url)) { seen = false; if (!outside) { outside = Date.now(); gone = true } since = 0; top = null } else { outside = 0; if (!since) { since = Date.now(); gone = true; if (!veil) hide() } } })
+  c.on('dom-ready', () => { if (isDiscord(c.getURL())) { void c.insertCSS(CSS + BAR_CSS + SIDE_CSS); hide(); makeRoom(true); calmDiscord(true); void c.insertCSS(MARK_CSS).then(k => { mark = k }) } })
+  c.on('did-navigate', () => { next = settled = 0; seen = false; marked = false; since = Date.now(); top = null; mark = veil = ''; veiled = false; gone = true; strip = false; icon = null; outside = inside(c.getURL()) ? 0 : Date.now(); if (places) arrange(); tell() })
+  c.on('did-navigate-in-page', (_e, url, main) => { if (!main) return; glance(); if (!inside(url)) { seen = false; if (!outside) { outside = Date.now(); gone = true } since = 0; top = null } else { outside = 0; if (!since) { since = Date.now(); gone = true; if (!veil) hide() } } })
   c.on('did-fail-load', (_e, code, _why, _url, main) => { if (main && code !== -3) setTimeout(() => { if (alive(discord)) void c.loadURL(`${DISCORD}/app`).catch(() => {}) }, 4000) })
   c.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') setTimeout(() => { if (alive(discord)) c.reload() }, 800) })
   c.on('activate', front)
-  // A click may open something over the list. Blocks in the dock aren't left standing on it.
-  let soon = 0
-  c.on('before-mouse-event', (_e, m) => { if (m.type === 'mouseUp' && icon && dockNow().high) { clearTimeout(soon); soon = setTimeout(() => { next = 0; void lookForIcon() }, 220) } })
+  // A click may open something over the list, and so may keys such as Ctrl+K and Escape. The button and its dock aren't left standing on it. What's typed is nobody's business here.
+  c.on('before-mouse-event', (_e, m) => { if (m.type === 'mouseUp') glance() })
+  c.on('before-input-event', (_e, k) => { if (k.type === 'keyUp' && (k.key === 'Escape' || k.key === 'Control' || k.control || k.meta)) glance() })
   fills(c, 'discord')
   void c.loadURL(`${DISCORD}/app`).catch(() => {})
 }
@@ -652,11 +732,17 @@ async function look(x, y, width, height) {
   const bits = (await discord.webContents.capturePage(r)).toBitmap(), s = bits.length ? shape(bits.length / 4, r.width, r.height, screen.getDisplayMatching(w.getBounds()).scaleFactor) : null
   return s && [bits, s.width, s.height, s.scale]
 }
-/** Every look costs a picture of the page. So it's often until all is found, then now and then, and hardly while another program is in front. */
-let next = 0, settled = 0
+/**
+ * Every look costs a picture of the page, which the graphics card has to hand over. So it's often until all is found, and then only when something may have changed:
+ * a click, some keys, another page, another size, the window in front again. Now and then all the same, but never while another program is in front.
+ */
+let next = 0, settled = 0, soon = 0
+const SETTLED = 3, SELDOM = 30_000, /** Without the list, on the page for signing in for one, for how long it's looked for that often. */ EAGER = 60_000
+/** Twice, as things may still be moving the first time. */
+function glance() { clearTimeout(soon); soon = setTimeout(() => { next = 0; void lookForIcon(); soon = setTimeout(() => { next = 0; void lookForIcon() }, 700) }, 220) }
 async function lookForIcon() {
   if (looking || moving || !w?.isVisible() || w.isMinimized() || !alive(discord)) return
-  looking = true
+  looking = true; trace('look')
   try {
     if (!top && inside(discord.webContents.getURL())) {
       const corner = await look(discord.getBounds().width - 60, 0, 60, 64), at = corner && findMark(...corner)
@@ -682,7 +768,7 @@ async function lookForIcon() {
       }
     }
     settled = found && top && column === side ? settled + 1 : 0
-    next = settled < 5 ? 0 : Date.now() + (w.isFocused() ? 1500 : 8000)
+    next = settled >= SETTLED ? (w.isFocused() ? Date.now() + SELDOM : Infinity) : Date.now() - (since || outside || Date.now()) > EAGER ? Date.now() + 3000 : 0
     // It arrives where it stays, once.
     const arrives = (gone || veiled) && (found || beside)
     if (arrives) { gone = veiled = false; come++; trace('arrives', beside ? 'beside' : 'inside') }
@@ -754,7 +840,7 @@ async function compact({ quick = still() } = {}) {
 }
 /** VoidSync beside Discord, or Discord alone. */
 function lay(to) {
-  open = to; opening = false; if (to) park(); else unpark(); stir(); if (shrunk !== (turned && to)) { shrunk = turned && to; arrange() } if (!alive(voidsync)) return tell()
+  open = to; opening = false; if (to) park(); else unpark(); stir(); if (shrunk !== (turned && to)) { shrunk = turned && to; arrange() } calmDiscord(); if (!alive(voidsync)) { if (!to) { dozed = false; if (alive(edge)) edge.setVisible(false) } return tell() }
   voidsync.setVisible(to); edge.setVisible(to); if (!to) carry(false); (to ? voidsync : discord).webContents.focus(); if (pane) arrange(); tell(); if (!to) void learn(); if (to) void floatIn(); else if (!playing) leaves()
 }
 /** Closed: what plays gets its own small window, the rest is unloaded soon. After Genesis only once that's over, so nothing pops up in the middle of it. */
@@ -823,8 +909,15 @@ function messages() {
     return helper.ask(m, { frameId: f === e.sender.mainFrame ? 0 : f.frameTreeNodeId, origin: f.origin, tab: { id: e.sender.id, url: e.sender.getURL() } })
   })
   ipcMain.handle('sharing', home((e, what) => { wants.set(e.sender.id, what === 'picture' ? 'picture' : 'sound') }))
-  ipcMain.handle('state', home(e => ({ rest: true, audible: e.sender.isCurrentlyAudible(), muted: e.sender.isAudioMuted(), idle: 0 })))
-  ipcMain.handle('picture', () => '')
+  ipcMain.handle('state', home(e => ({ rest: true, audible: e.sender.isCurrentlyAudible(), muted: e.sender.isAudioMuted(), idle: powerMonitor.getSystemIdleTime() })))
+  // How a website in a block looked, just before it goes to sleep. The page asks more often, but each costs a picture.
+  ipcMain.handle('picture', home(async (e, r) => {
+    const c = e.sender, z = c.getZoomFactor(), at = Object.fromEntries(['x', 'y', 'width', 'height'].map(k => [k, Math.round(Number(r?.[k]) * z)]))
+    if (powerMonitor.getSystemIdleTime() < 14 * 60 || Object.values(at).some(n => !(n >= 0)) || !at.width || !at.height) return ''
+    const p = await c.capturePage(at), { width } = p.getSize()
+    return p.isEmpty() ? '' : `data:image/jpeg;base64,${(width > 900 ? p.resize({ width: 900, quality: 'good' }) : p).toJPEG(72).toString('base64')}`
+  }))
+  ipcMain.handle('quiet', home(() => streaming > 0))
   ipcMain.handle('from-discord', home((_e, urls) => fromDiscord([urls].flat().map(String), (u, o) => session.defaultSession.fetch(u, o))))
   ipcMain.on('front', home(() => void show()))
   ipcMain.on('update', home(() => void updates?.check()))
@@ -858,7 +951,7 @@ function messages() {
   // Something a single block has no place for, such as a chat, opens in VoidSync.
   ipcMain.on('pane-go', home((e, to) => { if ([...panes.values()].some(v => alive(v) && v.webContents === e.sender)) { if (alive(voidsync)) void show(); else void go(String(to).slice(0, 2000)) } }))
   ipcMain.on('chosen', from(() => choice, kind => { if (kind) take(kind); else { unchoose(); (open && alive(voidsync) ? voidsync : discord).webContents.focus() } }))
-  ipcMain.on('rift', from(() => rift, (what, took) => { trace(what); answer?.(what, took) }))
+  ipcMain.on('rift', from(() => rift, (what, took) => { trace(what); if (what === 'warm') rested(); else answer?.(what, took) }))
   ipcMain.on('bar', from(() => bar, what => { if (what === 'min') w.minimize(); else if (what === 'max') { if (w.isMaximized()) w.unmaximize(); else w.maximize() } else if (what === 'close') w.close() }))
   ipcMain.on('drop', from(() => drop, what => void hand(what)))
   ipcMain.on('live', from(() => live, (of, v, off, done) => asks.discord?.level(of, v, off, done)))

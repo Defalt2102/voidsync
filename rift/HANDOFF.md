@@ -6,6 +6,7 @@ For whoever continues VoidSync Rift. Delete this file once it's taken over. How 
 
 | What | Where | State |
 | --- | --- | --- |
+| Rift 0.10.0 | `shared` | Saves work, see “Saving work” in `README.md`. Needs VoidSync 1.99.5 for the calm black hole. Not measured with the real Discord or a graphics card yet: that's what “Copy a resource report” in the tray menu is for |
 | Rift 0.8.0 | `shared` | Released as `rift-v0.8.0`. New: the sound bar while you stream on Discord, and Join from a `/watch` card opens in Rift |
 | VoidSync 1.96.3 | `main`, `d2baa78` | Released. It brings the fix for the X sign-in. `/watch` came with 1.96.0 |
 
