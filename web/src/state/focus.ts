@@ -1,8 +1,10 @@
 /** Focusing, alone or with friends: what it is on the server (server/focus.ts), and how it's said. */
-import type { User } from '../../../shared/types.ts'
-import { api, errorText } from '../lib/api.ts'
+import { create } from 'zustand'
+import type { Crew, User } from '../../../shared/types.ts'
+import { api, errorText, get } from '../lib/api.ts'
 import { go } from '../lib/go.ts'
-import { onLive } from '../lib/live.ts'
+import { onLive, onReconnect } from '../lib/live.ts'
+import { renew } from '../lib/renew.ts'
 import { focusOver } from './pings.ts'
 import { useSession } from './session.ts'
 import { toast } from './ui.ts'
@@ -16,7 +18,17 @@ export const startFocus = (until: number, text: string, ask: number[] = []) => r
 export const focusWith = (id: number) => run(api('POST', `/focus/with/${id}`))
 export const stopFocus = () => run(api('DELETE', '/focus'))
 
+/** Who's focusing together with you, and whom you asked. Only known once the block asked for it. */
+export const useCrew = create<Crew>(() => ({ here: [], asked: [] }))
+let wanted = false
+const load = () => get<Crew>('/focus').then(crew => useCrew.setState(crew), () => {})
+export function needCrew() { wanted = true; void load() }
+onReconnect(() => { if (wanted) void load() })
+useSession.subscribe((s, p) => { if (p.me && !s.me?.focus && p.me.focus) useCrew.setState({ here: [], asked: [] }) })
+
 onLive(e => {
+  if (e.t === 'focus-crew') useCrew.setState(e.crew)
+  if (e.t === 'social' && e.user) { const u = e.user; useCrew.setState(s => renew(s, u)) }
   if (e.t !== 'focus-over') return
   const more = e.missed > 0
   void focusOver(`Your focus time is over.${more ? ` ${e.missed} new under your bell.` : ' Time for a break.'}`, useSession.getState().me?.mode !== 'dnd', more ? () => go('bell') : undefined)

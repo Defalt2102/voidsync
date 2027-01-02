@@ -15,3 +15,6 @@
 .focus-time section .person :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .focus-time section .person small { color: var(--dim); font-size: 13px }
 .focus-time .row { display: flex; flex-wrap: wrap; gap: 8px }
+.focus-time .crew h3 { display: flex; gap: 8px } .focus-time .crew h3 > span { color: var(--dim); font-weight: 500 }
+.focus-time .crew > p { font-size: 13.5px }
+.focus-time .waits .avatar { opacity: .5 }

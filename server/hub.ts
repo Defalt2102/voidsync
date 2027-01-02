@@ -59,6 +59,8 @@ export class Hub {
   live: (userId: number, desk: number | null, audience: Set<number>, title: string) => void = () => {}
   /** What they do then. Set by social.ts, galleries.ts and lists.ts: a message from someone, a picture in the gallery of a block, an entry on a checklist. */
   say: (conversation: number, userId: number, body: string, pictures?: { files: string[]; explicit: boolean }) => Message = () => { throw new Error('No chats here.') }
+  /** Puts an invitation into the private chat of two friends, which begins with it if they have none. Set by social.ts. */
+  inviteTo: (userId: number, friend: number, a: Attachment) => void = () => {}
   /** Takes a message back for everyone, for whoever may delete it. */
   unsay: (conversation: number, message: number, userId: number) => void = () => {}
   /** For what's written elsewhere: a message by someone here or, without `userId`, an outsider. Changing one, and deleting one without asking who wants it. */

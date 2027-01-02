@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Copy, Drama, EyeOff, Film, Footprints, Wallpaper, FolderDown, FolderHeart, GalleryThumbnails, Hourglass, ImageOff, Images, ListChecks, ListOrdered, Maximize2, PencilLine, Play, ScanSearch, RadioTower, TvMinimalPlay, UsersRound, type LucideIcon } from 'lucide-react'
+import { Copy, Drama, EyeOff, Film, Footprints, Wallpaper, FolderDown, FolderHeart, GalleryThumbnails, Hourglass, ImageOff, Images, ListChecks, ListOrdered, Maximize2, PencilLine, Play, ScanSearch, RadioTower, Target, TvMinimalPlay, UsersRound, type LucideIcon } from 'lucide-react'
 import type { Art, Attachment as Shared, Joint, Piece } from '../../../../shared/types.ts'
 import { SaveButton } from '../../components/SaveButton.tsx'
 import { errorText } from '../../lib/api.ts'
@@ -11,6 +11,10 @@ import { countdowns, drawings, games } from '../../state/joints.ts'
 import { tiers } from '../../state/tiers.ts'
 import { inApp } from '../../state/app.ts'
 import { isStacked, showArtist } from '../../state/board.ts'
+import { focusWith, timeOf } from '../../state/focus.ts'
+import { useSocial } from '../../state/social.ts'
+import { useNow } from '../../lib/time.ts'
+import { go as goTo } from '../../lib/go.ts'
 import { follow, nameIn, needTours, useTours } from '../../state/tours.ts'
 import { useSession } from '../../state/session.ts'
 import { toast, useUI } from '../../state/ui.ts'
@@ -75,6 +79,7 @@ function Bare({ a }: { a: Shared }) {
   if (a.kind === 'drawing' || a.kind === 'countdown' || a.kind === 'game' || a.kind === 'tier' || a.kind === 'desk') return <JointInvite a={a} />
   if (a.kind === 'gallery') return <div className="shared invite"><GalleryThumbnails size={22} /><span><b>{a.title}</b><small>Galleries are shared on shared boards now</small></span></div>
   if (a.kind === 'sticker') return <Sent a={a} />
+  if (a.kind === 'focus') return <FocusInvite a={a} />
   if (a.kind === 'tour') return <TourInvite a={a} />
   // From before 1.85.
   if ((a.kind as string) === 'duel') return <div className="shared invite"><ImageOff size={22} /><span><b>{(a as { title: string }).title}</b><small>Art duels are gone from VoidSync</small></span></div>
@@ -135,6 +140,16 @@ function TourInvite({ a }: { a: Extract<Shared, { kind: 'tour' }> }) {
       {!own && !on && <button type="button" className={`btn ${over ? '' : 'primary'}`} disabled={busy || !loaded} onClick={go}>{over ? 'Open board' : desk ? 'Follow' : 'Join and follow'}</button>}</div>
   )
 }
+/** A friend asks someone along. Open for as long as that friend is still at it. */
+function FocusInvite({ a }: { a: Extract<Shared, { kind: 'focus' }> }) {
+  const me = useSession(s => s.me!), host = useSocial(s => s.friends.find(f => f.id === a.by)?.focus), own = a.by === me.id, [busy, setBusy] = useState(false), now = useNow()
+  const session = own ? me.focus : host, live = session?.group === a.group && session.until > now ? session : null, on = me.focus?.group === a.group, text = live ? live.text : a.title
+  return (
+    <div className="shared invite"><Target size={22} />
+      <span><b>{text || 'Focus along'}</b><small>{live ? `${text ? 'Focus along until' : 'Until'} ${timeOf(live.until)}` : 'This focus time is over'}</small></span>
+      {live && <button type="button" className="btn primary" disabled={busy} onClick={() => { if (on) return goTo('focus'); setBusy(true); void focusWith(a.by).then(done => { setBusy(false); if (done) goTo('focus') }) }}>{on ? 'Open' : 'Join'}</button>}</div>
+  )
+}
 function Invite({ icon: Icon, name, about, on, loaded, open }: { icon: LucideIcon; name: string; about: string; on: boolean; loaded: boolean; open: () => Promise<void> }) {
   const [busy, setBusy] = useState(false)
   const go = () => { setBusy(true); open().catch(e => toast(errorText(e))).finally(() => setBusy(false)) }
@@ -145,7 +160,7 @@ function Invite({ icon: Icon, name, about, on, loaded, open }: { icon: LucideIco
   )
 }
 
-function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' | 'album' | 'poll' | 'drawing' | 'countdown' | 'game' | 'tier' | 'desk' | 'gallery' | 'sticker' | 'tour' | 'stack' }> }) {
+function Media({ a }: { a: Exclude<Shared, { kind: 'list' | 'room' | 'album' | 'poll' | 'drawing' | 'countdown' | 'game' | 'tier' | 'desk' | 'gallery' | 'sticker' | 'tour' | 'focus' | 'stack' }> }) {
   const shown = useThumb((a.kind === 'image' && a.thumb) || a.src, 320, true), { failed } = shown, pull = usePull(a.kind === 'video' ? undefined : a.src, shown)
   const [gone, setGone] = useState(false)
   if (failed && a.kind === 'art') return <p><a href={a.link} target="_blank" rel="noreferrer">{a.title || 'Open the artwork'}</a></p>

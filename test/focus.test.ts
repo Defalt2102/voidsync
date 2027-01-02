@@ -82,3 +82,23 @@ test('while focusing nothing is said, not even reminders, and it waits under the
   assert.equal((await heard(a, e => e.t === 'focus-over')).missed, 2)
   assert.equal((await remind('after')).say, true)
 })
+
+test('the block knows who is there and who was asked, and the invitation is in the chat', async () => {
+  const a = await signUp('crew_a'), b = await signUp('crew_b'), c = await signUp('crew_c'); await pal(a, b, 'crew_b'); await pal(a, c, 'crew_c')
+  const crew = async (p: Who) => { const { here, asked } = (await p.call('GET', '/focus')).body; return [here.map((u: any) => u.id), asked.map((u: any) => u.id)] }, until = soon(25)
+  assert.deepEqual(await crew(a), [[], []])
+  await a.call('PUT', '/focus', { until, text: 'Maths', ask: [b.id, c.id, b.id] })
+  assert.deepEqual(await crew(a), [[], [b.id, c.id]])
+  const said = (await heard(b, e => e.t === 'message')).message, { group } = (await a.call('GET', '/me')).body.focus
+  assert.deepEqual([said.userId, said.attachment], [a.id, { kind: 'focus', by: a.id, group, until, title: 'Maths' }])
+  assert.equal(b.events.filter(e => e.t === 'message').length, 1, 'asked twice, said once')
+  a.events.length = 0; await b.call('POST', `/focus/with/${a.id}`)
+  assert.deepEqual((await heard(a, e => e.t === 'focus-crew')).crew.here.map((u: any) => u.id), [b.id])
+  await c.call('POST', `/focus/with/${a.id}`)
+  assert.deepEqual([await crew(a), await crew(b)], [[[b.id, c.id], []], [[a.id, c.id], []]], 'friends of a friend are there too')
+  // The same chat again, and changing the text asks nobody anew.
+  await c.call('DELETE', '/focus'); await a.call('PUT', '/focus', { until, text: 'Physics' }); assert.deepEqual(await crew(a), [[b.id], [c.id]])
+  await a.call('PUT', '/focus', { until, ask: [c.id] }); const chats = (await c.call('GET', '/social')).body.conversations
+  assert.deepEqual([chats.length, chats[0].unread], [1, 2])
+  await a.call('DELETE', '/focus'); assert.deepEqual([await crew(a), await crew(b)], [[[], []], [[], []]])
+})

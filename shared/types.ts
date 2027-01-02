@@ -21,6 +21,8 @@ export interface User {
   /** What they wear on their profile, see flair.ts. */
   flair: string
 }
+/** Everyone else in your focus session, and friends you asked who aren't in it. */
+export interface Crew { here: User[]; asked: User[] }
 export interface Focus { until: number; text: string; group: number }
 export type Mode = 'on' | 'away' | 'dnd'
 /** The canvas with its blocks, or Application mode: a sidebar with chats and blocks, and one of them open. */
@@ -152,6 +154,8 @@ export type Attachment =
   | { kind: 'album'; album: number; code: string; title: string }
   /** `title` is the question. Who voted for what is in the message's `votes`. */
   | { kind: 'poll'; title: string; options: string[]; multi: boolean }
+  /** An invitation to focus along with `by`, until `until`. `group` is that of Focus. `title` is their text, if they wrote one. */
+  | { kind: 'focus'; by: number; group: number; until: number; title: string }
   | { kind: 'sticker'; src: string; w: number; h: number; title: string }
   /** An invitation to follow someone around a shared board. `code` lets those join who aren't on it. */
   | { kind: 'tour'; desk: number; code: string; title: string }
@@ -392,6 +396,8 @@ export type ServerEvent =
   | { t: 'couriers' }
   | { t: 'birthdays' }
   /** Your focus time ran out. `missed`: what's new under the bell since it began. */
+  /** Who focuses together with you, or whom you asked, changed. */
+  | { t: 'focus-crew'; crew: Crew }
   | { t: 'focus-over'; missed: number }
   | { t: 'themes' }
   | { t: 'sticker-pack'; pack: StickerPack }
