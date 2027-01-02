@@ -133,11 +133,14 @@ async function report() {
   try {
     say('It starts in 3 seconds and takes 10. Use Rift the way you want it measured.')
     await new Promise(r => setTimeout(r, 3000))
-    const named = new Map([[process.pid, 'Program']]), add = (v, name) => { if (alive(v)) named.set(v.webContents.getOSProcessId(), name) }
-    add(button, 'Button and edge'); add(discord, 'Discord')
-    for (const { webContents: c } of win.homes()) if (!c.isDestroyed()) { for (const f of c.mainFrame.framesInSubtree) if (!named.has(f.osProcessId)) named.set(f.osProcessId, 'Website in a block'); named.set(c.getOSProcessId(), 'VoidSync') }
-    const state = [`VoidSync ${open ? 'open' : 'closed'}`, `window ${unseen() ? 'out of sight' : w?.isFocused() ? 'in front' : 'behind'}`, pane && 'block beside Discord', streaming > 0 && 'streaming'].filter(Boolean).join(', ')
-    await clipboard.writeText(await measure({ app, screen, named, state })); say('It’s copied. Paste it wherever you need it.')
+    const whose = () => {
+      const named = new Map([[process.pid, 'Program']]), add = (v, name) => { if (alive(v)) named.set(v.webContents.getOSProcessId(), name) }
+      add(button, 'Button and edge'); add(discord, 'Discord')
+      for (const { webContents: c } of win.homes()) if (!c.isDestroyed()) { for (const f of c.mainFrame.framesInSubtree) if (!named.has(f.osProcessId)) named.set(f.osProcessId, 'Website in a block'); named.set(c.getOSProcessId(), 'VoidSync') }
+      return named
+    }
+    const state = () => [`VoidSync ${open ? 'open' : 'closed'}`, `window ${unseen() ? 'out of sight' : w?.isFocused() ? 'in front' : 'behind'}`, pane && 'block beside Discord', streaming > 0 && 'streaming'].filter(Boolean).join(', ')
+    await clipboard.writeText(await measure({ app, screen, named: whose, state })); say('It’s copied. Paste it wherever you need it.')
   } catch (e) { console.error('Report:', e.message); say('That didn’t work. Try again.') } finally { reporting = false }
 }
 
