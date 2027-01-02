@@ -1,7 +1,9 @@
-- While you focus (new in VoidSync 1.100.0), Rift stays quiet too when VoidSync is closed
-- The resource report shows what changed while it measured, and how much drawing took second by second
+- Rift can move into Discord Phoenix, Discord's new program: the VoidSync button, the dock and VoidSync are in Phoenix's own window. It needs Sunbird and a small plugin for it. Turn it on with "Use Discord Phoenix" in the menu next to the clock. How to set it up is in the [readme](https://github.com/Defalt2102/voidsync/tree/shared/rift/sunbird). Only on Windows
 
 From before:
+
+- While you focus (new in VoidSync 1.100.0), Rift stays quiet too when VoidSync is closed
+- The resource report shows what changed while it measured, and how much drawing took second by second
 
 - Rift takes far less work while you use it: the black hole and VoidSync's torn edge only move under the mouse and for a moment after opening
 - With only Discord open, Rift hardly does anything by itself anymore, and nothing at all to find its button while you're in a game

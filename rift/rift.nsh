@@ -3,3 +3,9 @@
 !macro customInstallMode
   StrCpy $isForceCurrentInstall "1"
 !macroend
+; The link the plugin for Sunbird opens, see src/pill.js, goes with the program.
+!macro customUnInstall
+  ${ifNot} ${isUpdated}
+    DeleteRegKey HKCU "Software\Classes\voidsync-rift"
+  ${endIf}
+!macroend
