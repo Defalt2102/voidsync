@@ -1,5 +1,11 @@
 # Patch notes
 
+## Next
+
+### Bugfixes
+- The Focus block shows everyone who focuses with you, and who was asked
+- Asking friends to focus along also puts an invitation into your private chat
+
 ## 1.100.0 (January 2, 2027)
 <!-- tags: Focus block, Swipe to reply, Self-filling folders, Statuses that end, Friends’ animes -->
 

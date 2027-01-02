@@ -100,6 +100,7 @@ export function bridge(db: DB, hub: Hub, line: Line, uploads: Pick<ReturnType<ty
     if (a.kind === 'stack') for (const p of a.items) await one(p)
     else if (a.kind === 'image' || a.kind === 'video' || a.kind === 'art' || a.kind === 'sticker' || a.kind === 'gif') await one(a)
     else if (a.kind === 'poll') words.push(`**${plain(a.title)}**`, ...a.options.map(o => `- ${plain(o)}`), '-# (poll in VoidSync)')
+    else if (a.kind === 'focus') words.push('-# (invitation to focus in VoidSync)')
     // Never the code, which would let anyone in.
     else words.push(`-# (invitation in VoidSync: ${plain(a.title)})`)
     return { words, added }

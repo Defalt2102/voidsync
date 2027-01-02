@@ -345,6 +345,17 @@ export function social(db: DB, hub: Hub, files: Pick<ReturnType<typeof import('.
     const mark = pics?.explicit && { explicit: true }, claim = (file: string) => files.claim(file, me, c.id)
     return put(c, me, members, body, !pics ? null : tx(db, () => (pics.files.length > 1 ? stacked(pics.files.map(file => ({ file, ...mark })), claim) : { ...claim(pics.files[0]), ...mark })))
   }
+  hub.inviteTo = (me, friend, a) => {
+    requireFriends(me, [friend])
+    const key = [me, friend].sort((a, b) => a - b).join('-'), had = db.prepare('SELECT * FROM conversations WHERE dm_key = ?').get(key) as any
+    const c = had ?? tx(db, () => {
+      const c = db.prepare("INSERT INTO conversations (type, dm_key, created) VALUES ('dm', ?, ?) RETURNING *").get(key, Date.now()) as any
+      for (const u of [me, friend]) db.prepare('INSERT INTO members (conversation_id, user_id) VALUES (?, ?)').run(c.id, u)
+      return c
+    })
+    if (!had) hub.send([me, friend], { t: 'social', only: 'chats' })
+    put(c, me, [me, friend], '', a)
+  }
   hub.bring = (id, m) => {
     const c = db.prepare('SELECT * FROM conversations WHERE id = ?').get(id) as any
     return c ? put(c, m.userId ?? elsewhere(db), memberIds(db, id), m.body, m.attachment, m.replyTo, m.outside) : null
@@ -352,7 +363,7 @@ export function social(db: DB, hub: Hub, files: Pick<ReturnType<typeof import('.
   /** Tells those who may not be looking: a line under the bell for pings and invitations, and a notification for pings and private messages. */
   function tell(c: any, m: Message, from: User) {
     const go = `chat:${c.id}`, a = m.attachment, thing = a && a.kind in NOUN ? (a as { kind: JointKind; title: string }) : null
-    const text = inWords(m.body).slice(0, 200) || (a ? `Sent ${thing ? `an invitation: ${thing.title}` : a.kind === 'poll' ? 'a poll' : a.kind === 'stack' ? `${a.items.length} ${a.items.some(i => i.kind === 'video') ? 'pictures and videos' : 'pictures'}` : a.kind === 'gif' ? 'a GIF' : a.kind === 'video' ? 'a video' : a.kind === 'sticker' ? 'a sticker' : a.kind === 'tour' ? `an invitation to a tour: ${a.title}` : 'a picture'}` : '')
+    const text = inWords(m.body).slice(0, 200) || (a ? `Sent ${thing ? `an invitation: ${thing.title}` : a.kind === 'poll' ? 'a poll' : a.kind === 'stack' ? `${a.items.length} ${a.items.some(i => i.kind === 'video') ? 'pictures and videos' : 'pictures'}` : a.kind === 'gif' ? 'a GIF' : a.kind === 'video' ? 'a video' : a.kind === 'sticker' ? 'a sticker' : a.kind === 'focus' ? `an invitation to focus${a.title && `: ${a.title}`}` : a.kind === 'tour' ? `an invitation to a tour: ${a.title}` : 'a picture'}` : '')
     const said = from.username === ELSEWHERE && m.outside ? `${onDiscord(m.outside)}: ${text}` : text, what = c.type === 'dm' ? '' : c.name
     for (const { id, muted } of db.prepare('SELECT user_id id, muted FROM members WHERE conversation_id = ?1 AND user_id != ?2 AND user_id NOT IN (SELECT user_id FROM barred WHERE other = ?2)').all(c.id, from.id) as any[]) {
       if (MUTED[muted] === 'all') continue
