@@ -90,7 +90,8 @@ test('the block knows who is there and who was asked, and the invitation is in t
   await a.call('PUT', '/focus', { until, text: 'Maths', ask: [b.id, c.id, b.id] })
   assert.deepEqual(await crew(a), [[], [b.id, c.id]])
   const said = (await heard(b, e => e.t === 'message')).message, { group } = (await a.call('GET', '/me')).body.focus
-  assert.deepEqual([said.userId, said.attachment], [a.id, { kind: 'focus', by: a.id, group, until, title: 'Maths' }])
+  const { src, w, h, ...invitation } = said.attachment; assert.deepEqual([said.userId, invitation], [a.id, { kind: 'focus', by: a.id, group, until, title: 'Maths' }])
+  assert.ok(src && w && h, 'pages from before 1.100.1 need a picture, or their chat stops')
   assert.equal(b.events.filter(e => e.t === 'message').length, 1, 'asked twice, said once')
   a.events.length = 0; await b.call('POST', `/focus/with/${a.id}`)
   assert.deepEqual((await heard(a, e => e.t === 'focus-crew')).crew.here.map((u: any) => u.id), [b.id])

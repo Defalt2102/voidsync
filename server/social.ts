@@ -33,6 +33,8 @@ const emoji = z.string().max(64).refine(e => oneEmoji.test(e) || isEmote(e), 'Th
 const MAX_REACTIONS = 20
 
 const outsideOf = (r: any) => (r.outside ? { outside: JSON.parse(r.outside) as Outsider } : {})
+/** Pages from before 1.100.1 take what they don't know for a picture, and their whole chat stops when it has no address. So this one brings one along. */
+const known = (a: Attachment): Attachment => (a.kind === 'focus' ? { ...a, ...{ src: '/logo.svg', w: 120, h: 120 } } : a)
 /** Rows with what belongs to them: the message they answer, and reactions. */
 function toMessages(db: DB, rows: any[]): Message[] {
   const among = (sql: string, ids: number[]) => (ids.length ? db.prepare(sql).all(JSON.stringify(ids)) as any[] : [])
@@ -47,7 +49,7 @@ function toMessages(db: DB, rows: any[]): Message[] {
   const votes = new Map<number, any[]>()
   for (const v of among('SELECT * FROM votes WHERE message_id IN (SELECT value FROM json_each(?)) ORDER BY rowid', rows.filter(r => r.attachment?.startsWith('{"kind":"poll"')).map(r => r.id))) votes.set(v.message_id, [...(votes.get(v.message_id) ?? []), v])
   return rows.map(r => ({
-    id: r.id, conversationId: r.conversation_id, userId: r.user_id, body: r.body, attachment: r.attachment ? JSON.parse(r.attachment) : null, createdAt: r.created,
+    id: r.id, conversationId: r.conversation_id, userId: r.user_id, body: r.body, attachment: r.attachment ? known(JSON.parse(r.attachment)) : null, createdAt: r.created,
     reply: quotes.get(r.reply_to) ?? null, reactions: reactions.get(r.id) ?? [], mentions: r.mentions ? JSON.parse(r.mentions) : [], ...(r.everyone && { everyone: true as const }), edited: !!r.edited, pinned: !!r.pinned, ...outsideOf(r),
     ...(r.attachment?.startsWith('{"kind":"poll"') && { votes: (JSON.parse(r.attachment).options as string[]).map((_, i) => (votes.get(r.id) ?? []).filter(v => v.choice === i).map(v => v.user_id as number)) }),
   }))

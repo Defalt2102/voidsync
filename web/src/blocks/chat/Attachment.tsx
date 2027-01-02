@@ -85,6 +85,8 @@ function Bare({ a }: { a: Shared }) {
   if ((a.kind as string) === 'duel') return <div className="shared invite"><ImageOff size={22} /><span><b>{(a as { title: string }).title}</b><small>Art duels are gone from VoidSync</small></span></div>
   // Drawn by the message, which has the votes.
   if (a.kind === 'poll') return null
+  // From a newer VoidSync than this page. One message must never take the whole chat down.
+  if (typeof (a as { src?: unknown }).src !== 'string') return <div className="shared invite"><ImageOff size={22} /><span><b>{(a as { title?: string }).title || 'Something new'}</b><small>Reload VoidSync to see this</small></span></div>
   return a.kind === 'art' && a.art ? <Post art={a.art} /> : <Media a={a} />
 }
 
