@@ -1,15 +1,25 @@
 # Patch notes
 
-## Next
+## 1.100.0 (January 2, 2027)
+<!-- tags: Focus block, Swipe to reply, Self-filling folders, Statuses that end, Friends’ animes -->
 
-- On phones, **swipe a message to the right** to answer it
-- A collection folder can **fill itself**: give it tags or artists, and matching stars go in
-- **One at a time** goes through your unsorted artworks full screen: tap a folder, or swipe to move on
-- Friend activity has **Animes**: the episodes friends tick off, and shows they start or finish. Each person turns it on under what friends see. MyAnimeList imports stay out
-- **New block: Focus.** Pick how long, add a text if you like, and nothing makes a sound or pops up until then. Friends see a purple mark on your picture, and can focus along
+### New blocks
+- **Focus**: pick how long, add a text if you like, and nothing makes a sound or pops up until then. Friends see a purple mark on your picture, and can focus along
+
+### Friends
 - **Your status can end by itself**: pick when under “Ends” below it
-- The watchlist's Season page marks anime you've finished with a checkmark and a green border
-- **More room on phones**: the bar with the logo is gone. What you missed and your profile are at the bottom now, search is beside the names of your blocks, which make way while you scroll, and Following is in your profile
+- Friend activity has **Animes**: the episodes friends tick off, and shows they start or finish. Each person turns it on under what friends see. MyAnimeList imports stay out
+
+### Collection
+- **Folders that fill themselves**: give a folder tags or artists, and matching stars go in
+- **One at a time** goes through your unsorted artworks full screen: tap a folder, or swipe to move on
+
+### Phones
+- **Swipe a message to the right** to answer it
+- **More room**: the bar with the logo is gone. What you missed and your profile are at the bottom now, search is beside the names of your blocks, which make way while you scroll, and Following is in your profile
+
+### Watchlist
+- The Season page **marks anime you've finished** with a checkmark and a green border
 
 ### Bugfixes
 - The new backgrounds, profile frames, picture decorations, name styles and Northern lights take far less work to draw, and look the same
