@@ -75,7 +75,7 @@ test('Rift in the window of Phoenix', { timeout: 240_000, skip: process.platform
   const tell = s => writeFileSync(`${fake}.txt`, s), discord = () => choose(os.list()), press = () => (exe ? ps('-Command', 'Start-Process voidsync-rift://toggle') : void spawn(createRequire(import.meta.url)('electron'), [...args, 'voidsync-rift://toggle'], { stdio: 'ignore' }))
   /** What Windows says, not what the program thinks: its window over Phoenix's, and whose a place inside Phoenix is. */
   const rift = () => { const d = discord(); return d && os.list().find(x => x.exe !== 'Discord.exe' && /^Chrome_/.test(x.kind) && x.pid === app.kid.pid && os.shown(x.h) && os.above(x.h, d.h))?.h }
-  const looks = () => app.said().split('\n').filter(l => /RIFT \d+ look/.test(l)).length, point = (x, y) => { const a = os.inner(discord().h); ps('-Command', `Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(${a.x + x}, ${a.y + y})`) }
+  const looks = () => (exe ? readFileSync(join(prof, 'trace.txt'), 'utf8') : app.said()).split('\n').filter(l => /RIFT \d+ look/.test(l)).length, point = (x, y) => { const a = os.inner(discord().h); ps('-Command', `Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(${a.x + x}, ${a.y + y})`) }
   const worst = async () => { rmSync(`${fake}.worst`, { force: true }); tell('worst'); return Number(await until('how long it took', () => readFileSync(`${fake}.worst`, 'utf8'))) }
   const over = () => { const r = rift(), d = discord(); return r && JSON.stringify(os.inner(r)) === JSON.stringify(os.inner(d.h)) }
   const whose = (x, y) => { const d = discord(), a = os.inner(d.h), h = os.under(a.x + x, a.y + y); return h === d.h ? 'discord' : h === rift() ? 'rift' : `other ${h}` }
@@ -124,7 +124,7 @@ test('Rift in the window of Phoenix', { timeout: 240_000, skip: process.platform
     const until90 = looks()
     tell('scroll 90'); await seen('hidden'); assert.equal(whose(36, 113), 'discord')
     tell('scroll 0'); await seen('visible'); await until('the button takes clicks again', () => whose(36, 113) === 'rift')
-    await pause(2500); console.log('SCROLLED twice, pictures', looks() - until90); assert.ok(looks() - until90 <= 14, `${looks() - until90} pictures`)
+    await pause(2500); console.log('SCROLLED twice, pictures', looks() - until90); assert.ok(looks() > until90 && looks() - until90 <= 14, `${looks() - until90} pictures`)
 
     // Another program in front lies over both.
     const other = join(dir, 'Other.exe'); cpSync(fake, other); const front = spawn(other), its = await until('another program', () => os.list().find(x => x.exe === 'Other.exe'))

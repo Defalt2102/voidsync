@@ -1,4 +1,5 @@
 - Rift can move into Discord Phoenix, Discord's new program: the VoidSync button, the dock and VoidSync are in Phoenix's own window. It needs Sunbird and a small plugin for it. Turn it on with "Use Discord Phoenix" in the menu next to the clock. How to set it up is in the [readme](https://github.com/Defalt2102/voidsync/tree/shared/rift/sunbird). Only on Windows
+- Discord isn't slowed down by Rift anymore: the place for the VoidSync button is found once instead of every few seconds, and Discord is never asked to free memory while you can see it
 
 From before:
 
@@ -26,4 +27,3 @@ From before:
 - Hold the VoidSync button for three seconds to choose it
 - Tells your VoidSync server which version it is, so the admin can see it in VoidMonitor
 - Three more ways VoidSync can open: a constellation that turns the page over piece by piece, a sunrise seen from orbit, and a meteor shower
-- Discord isn't slowed down by Rift anymore: the place for the VoidSync button is found once instead of every few seconds, and Discord is never asked to free memory while you can see it

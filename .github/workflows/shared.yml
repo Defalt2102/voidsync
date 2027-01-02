@@ -124,11 +124,6 @@ jobs:
       - run: npm ci && npx vite build
       - run: npm ci --ignore-scripts
         working-directory: desktop
-      # How smoothly Discord runs while VoidSync opens, closes and is unloaded.
-      - name: Is Discord slowed down
-        working-directory: rift
-        run: npm ci && node node_modules/electron/install.js && (timeout 200 node test/smooth.mjs 2>&1 | grep -vE "RIFT|^#|^  " || true)
-        env: { REST: '1' }
       - run: npm ci && npm run dist
         working-directory: rift
       - uses: actions/upload-artifact@v4

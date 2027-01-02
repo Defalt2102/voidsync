@@ -6,7 +6,7 @@
 import { execFile, spawn } from 'node:child_process'
 import { constants as system, setPriority } from 'node:os'
 import { app, BaseWindow, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, powerMonitor, screen, session, shell, systemPreferences, Tray, WebContentsView, BrowserWindow } from 'electron'
-import { accessSync, constants, rmSync } from 'node:fs'
+import { accessSync, appendFileSync, constants, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { dress, openSites } from '../built/desktop/src/sites.js'
 import { background } from '../built/desktop/src/background.js'
@@ -862,7 +862,7 @@ async function lookForPill() {
 /* ---------- The rift ---------- */
 
 /** Tests look at how it went. */
-const trace = (...a) => { if (trial || given('trace')) console.error('RIFT', Date.now() % 1e6, ...a) }
+const trace = (...a) => { if (trial || app.commandLine.hasSwitch('trace')) console.error('RIFT', Date.now() % 1e6, ...a); /* The installed program has nowhere to say it. */ if (app.isPackaged && app.commandLine.hasSwitch('trace')) appendFileSync(join(app.getPath('userData'), 'trace.txt'), `RIFT ${Date.now() % 1e6} ${a.join(' ')}\n`) }
 
 let answer = null
 const says = (what, ms) => new Promise(done => { const t = setTimeout(() => done('late'), ms); answer = (now, took) => { if (now === what || now === 'failed') { clearTimeout(t); if (took) times.push(took); done(now) } } })
