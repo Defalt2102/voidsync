@@ -4,7 +4,7 @@ const said = m => m.body.replace(/<a?:(\w{2,32}):\d{5,25}>/g, ':$1:').slice(0, 2
 /** `social` is what /api/social says. `ping` is for being named in a message, `private` for one in a chat of two. */
 export function tell(e, me, social) {
   const who = e.t === 'message' ? e.from : e.notice?.user
-  if (!who || who.id === me.id || me.mode === 'dnd' || social.blocked?.some(b => b.id === who.id)) return null
+  if (!who || who.id === me.id || me.mode === 'dnd' || me.focus?.until > Date.now() || social.blocked?.some(b => b.id === who.id)) return null
   const name = social.notes?.[who.id]?.nick || who.displayName
   if (e.t === 'notice') return TOLD[e.notice.kind] ? { title: TOLD[e.notice.kind](name, e.notice.what), body: e.notice.text, to: e.notice.go, who } : null
   const m = e.message, chat = [...social.conversations, ...(social.deskChats ?? [])].find(c => c.id === m.conversationId)

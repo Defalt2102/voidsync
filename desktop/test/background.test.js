@@ -13,6 +13,8 @@ test('tells what the server would send to a browser', () => {
   assert.equal(tell(message(6, 'hi', { mentions: [1] }), me, social()).title, 'K pinged you in Crew')
   assert.equal(tell(message(7, 'hi', { mentions: [1] }), me, social()), null)
   assert.equal(tell(message(5, 'hi'), { ...me, mode: 'dnd' }, social()), null)
+  assert.equal(tell(message(5, 'hi'), { ...me, focus: { until: Date.now() + 60_000 } }, social()), null)
+  assert.equal(tell(message(5, 'hi'), { ...me, focus: { until: Date.now() - 1 } }, social())?.title, 'K')
   assert.equal(tell({ ...message(5, 'hi'), from: { id: 9 } }, me, social()), null)
   assert.equal(tell({ ...message(5, 'hi'), from: me }, me, social()), null)
   assert.equal(tell({ t: 'notice', notice: { kind: 'ping', user: kai } }, me, social()), null)

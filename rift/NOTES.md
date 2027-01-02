@@ -1,3 +1,8 @@
+- While you focus (new in VoidSync 1.100.0), Rift stays quiet too when VoidSync is closed
+- The resource report shows what changed while it measured, and how much drawing took second by second
+
+From before:
+
 - Rift takes far less work while you use it: the black hole and VoidSync's torn edge only move under the mouse and for a moment after opening
 - With only Discord open, Rift hardly does anything by itself anymore, and nothing at all to find its button while you're in a game
 - Minimised or next to the clock with VoidSync open, VoidSync is unloaded after a minute and comes back with the window. Music, watchrooms and uploads go on
@@ -5,9 +10,6 @@
 - While you're in another program, VoidSync lets it go first. Discord and your calls aren't touched
 - Decoration in VoidSync holds still while you stream with sound or a webcam, and videos in blocks rest after 15 minutes without you
 - "Copy a resource report" in the menu next to the clock measures for 10 seconds what Rift takes. It's numbers only
-
-From before:
-
 - Your favourite blocks are in a dock below the VoidSync button, such as Note Delivery, the watchlist and the radio. The plus chooses which ones, up to five, and a right click moves them or takes them out
 - A click on one pins it beside Discord. Only that block is loaded, its width can be dragged, and it's back the next time you start Rift. Another click puts it away, and what plays goes on
 - Starting Rift no longer shows a grey bar on the left first. The VoidSync button comes out of a tiny black hole, right where it stays

@@ -7,7 +7,7 @@ import { addresses, fromDiscord } from '../src/carry.js'
 import { COLOUR, findEnd, findIcon, findPlace, findSide, shape } from '../src/discord.js'
 import { docked, fits, high, known, MOST } from '../src/dock.js'
 import { landing, layout, paneWide, pill } from '../src/layout.js'
-import { table } from '../src/meter.js'
+import { course, measure, table } from '../src/meter.js'
 import { exposed, needsX11, replace } from '../src/linux.js'
 import { EFFECTS } from '../pages/effects.js'
 import { ways } from '../pages/genesis.js'
@@ -139,4 +139,14 @@ test('the resource report adds up what belongs together', () => {
   const m = (pid, type, secs, mb, more) => ({ pid, type, name: '', cpu: { cumulativeCPUUsage: secs }, memory: { workingSetSize: mb * 1024 }, ...more }), named = new Map([[1, 'Program'], [3, 'Discord']])
   assert.deepEqual(table([m(1, 'Browser', 5, 90), m(2, 'GPU', 10, 100), m(3, 'Tab', 20, 800)], [m(1, 'Browser', 5.1, 90), m(2, 'GPU', 12, 110), m(3, 'Tab', 21, 820), m(4, 'Tab', 1, 30), m(5, 'Utility', 0, 20, { serviceName: 'network.mojom.NetworkService' })], 10, named),
     ['Drawing: 20.0 % of a core, 110 MB', 'Discord: 10.0 % of a core, 820 MB', 'Other pages: 10.0 % of a core, 30 MB', 'Program: 1.0 % of a core, 90 MB', 'Network: 0.0 % of a core, 20 MB', 'Together (5): 41.0 % of a core, 1070 MB'])
+})
+
+test('the report says what changed while it measured', async () => {
+  assert.equal(course(['closed', 'closed', 'open', 'open']), 'closed\nfrom second 2 on: open')
+  let n = 0
+  const gpu = () => [{ pid: 2, type: 'GPU', cpu: { cumulativeCPUUsage: n++ }, memory: { privateBytes: 1024 } }, ...(n > 1 ? [{ pid: 3, type: 'Tab', cpu: { cumulativeCPUUsage: 1 }, memory: { privateBytes: 1024 } }] : [])]
+  const app = { getVersion: () => '1', getAppMetrics: gpu, getGPUFeatureStatus: () => ({}) }
+  const said = await measure({ app, screen: { getAllDisplays: () => [] }, named: () => new Map(n > 1 ? [[3, 'VoidSync']] : []), state: () => (n > 1 ? 'open' : 'closed'), seconds: 2 })
+  // What opened meanwhile has its name, and each second its own number.
+  assert.match(said, /closed\nfrom second 1 on: open/); assert.match(said, /VoidSync: [\d.]+ % of a core/); assert.match(said, /second by second: \d+ \d+$/)
 })
