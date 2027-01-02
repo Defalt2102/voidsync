@@ -72,8 +72,7 @@ test('sits beside Discord and follows it', { timeout: 150_000, skip: process.pla
   const shot = name => { if (shots) { mkdirSync(shots, { recursive: true }); ps('-Command', `Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $a = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($a).CopyFromScreen(0, 0, 0, 0, $a.Size); $a.Save('${join(shots, `${exe ? 'installed' : 'files'}-beside-${name}.png`)}')`) } }
   const tell = s => writeFileSync(`${fake}.txt`, s), discord = () => choose(os.list())
   /** What Windows says, not what the program thinks: its windows, and whether the big one belongs to Discord and lies above it. */
-  const name = exe ? 'voidsync.exe' : 'electron.exe'
-  const mine = () => { const d = discord(); return d && os.owned(d.h).filter(h => os.shown(h) && os.above(h, d.h)).map(h => os.frame(h))[0] }, alone = () => os.list().filter(w => w.exe.toLowerCase() === name && os.shown(w.h))
+  const mine = () => { const d = discord(); return d && os.owned(d.h).filter(h => os.shown(h) && os.above(h, d.h)).map(h => os.frame(h))[0] }, alone = () => os.list().filter(w => w.pid === app.kid.pid && os.shown(w.h))
   let old = spawn(fake), app
   try {
     await until('the server', () => fetch(HOME)); await until('Discord', discord)

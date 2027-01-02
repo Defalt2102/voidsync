@@ -54,6 +54,10 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: ./desktop/scripts/look.ps1 "$env:LOCALAPPDATA\Programs\voidsync-desktop\VoidSync.exe"
+      # Kept pictures can't be reached from everywhere, the log can.
+      - name: What it looks like beside Discord
+        if: always() && github.event_name == 'pull_request'
+        run: for f in shots/*-beside-*.png; do [ -e "$f" ] || continue; echo "PICTURE $(basename "$f")"; base64 -w 2000 "$f" | sed 's/^/PIC:/'; done
       - name: Uninstall it
         run: |
           dir=$(cygpath -u "$LOCALAPPDATA")/Programs/voidsync-desktop

@@ -43,9 +43,9 @@ export function above(h, other) {
 /** Puts `h` right in front of `other`, without taking the keyboard. An owner alone doesn't do that for a window that just opened. */
 export const putAbove = (h, other) => { SetPos(h, Number(GetWindow(other, PREVIOUS)), 0, 0, 0, 0, STAY) }
 
-function program(h) {
-  const b = Buffer.alloc(4); GetThread(h, b)
-  const p = OpenProcess(LIMITED, false, b.readUInt32LE())
+const owner = h => { const b = Buffer.alloc(4); GetThread(h, b); return b.readUInt32LE() }
+function program(pid) {
+  const p = OpenProcess(LIMITED, false, pid)
   if (!p) return ''
   const name = Buffer.alloc(2048), size = Buffer.alloc(4); size.writeUInt32LE(1024)
   const ok = ImageName(p, 0, name, size); CloseHandle(p)
@@ -56,8 +56,8 @@ export function list() {
   const all = []
   for (let h = 0, n = 0; n < 5000 && (h = Number(FindWindowEx(0, h, null, null))); n++) {
     if (!IsVisible(h) || ownerOf(h) || number(h, CLOAKED) || !words(GetWindowText, h)) continue
-    const f = IsIconic(h) ? null : frame(h)
-    all.push({ h, exe: program(h), kind: words(GetClassName, h), area: f ? f.width * f.height : 0 })
+    const f = IsIconic(h) ? null : frame(h), pid = owner(h)
+    all.push({ h, pid, exe: program(pid), kind: words(GetClassName, h), area: f ? f.width * f.height : 0 })
   }
   return all
 }
