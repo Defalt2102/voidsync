@@ -1,16 +1,32 @@
 # Patch notes
 
-## Next
+## 1.100.0 (January 2, 2027)
+<!-- tags: Focus block, Swipe to reply, Self-filling folders, Statuses that end, Friends’ animes -->
 
+### New blocks
+- **Focus**: pick how long, add a text if you like, and nothing makes a sound or pops up until then. Friends see a purple mark on your picture, and can focus along
+
+### Friends
+- **Your status can end by itself**: pick when under “Ends” below it
 - Friend activity has **Animes**: the episodes friends tick off, and shows they start or finish. Each person turns it on under what friends see. MyAnimeList imports stay out
-- The watchlist's Season page marks anime you've finished with a checkmark and a green border
-- **More room on phones**: the bar with the logo is gone. What you missed and your profile are at the bottom now, search is beside the names of your blocks, which make way while you scroll, and Following is in your profile
+
+### Collection
+- **Folders that fill themselves**: give a folder tags or artists, and matching stars go in
+- **One at a time** goes through your unsorted artworks full screen: tap a folder, or swipe to move on
+
+### Phones
+- **Swipe a message to the right** to answer it
+- **More room**: the bar with the logo is gone. What you missed and your profile are at the bottom now, search is beside the names of your blocks, which make way while you scroll, and Following is in your profile
+
+### Watchlist
+- The Season page **marks anime you've finished** with a checkmark and a green border
 
 ### Bugfixes
 - The new backgrounds, profile frames, picture decorations, name styles and Northern lights take far less work to draw, and look the same
 - The branches of the background Blossom no longer swing too far
 - The black hole and the backgrounds Nebula, Aurora and Retro take less work to draw
 - In VoidSync Rift the black hole only turns under the mouse and just after opening, and decoration rests sooner
+- Moving the mouse over a board takes less work: the frame of a block lights up in a few steps, and on fast screens the dots behind it don't follow with every single picture
 
 ## 1.99.0 (January 1, 2027)
 <!-- tags: Name styles, Profile frames, Profile effects, Picture decorations, New backgrounds -->

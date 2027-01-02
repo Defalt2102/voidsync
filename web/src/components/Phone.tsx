@@ -114,7 +114,7 @@ export function Phone() {
       <button type="button" aria-expanded={chats} aria-label={unread ? `Chats, ${unread} new` : 'Chats'} onClick={() => go({ chat: chats ? null : { open: last.current } })}><MessageCircle size={21} />{unread > 0 && <b className="badge">{unread > 99 ? '99+' : unread}</b>}<span>Chats</span></button>
       <i />
       <button type="button" aria-expanded={panel === 'bell'} data-new={missed || undefined} key={`bell-${missed > 0}`} aria-label={missed ? `What you missed, ${missed} new` : 'What you missed'} onClick={() => go({ panel: panel === 'bell' ? null : 'bell' })}><Bell size={21} />{missed > 0 && <b className="badge">{upTo99(missed)}</b>}<span>Missed</span></button>
-      <button type="button" aria-expanded={!!mine} aria-label="Your profile" onClick={() => go({ panel: mine ? null : 'profile' })} onContextMenu={e => offer(e, modeItems(me.mode))}><Avatar user={me} online={me.mode === 'on' ? undefined : true} size={23} /><span>You</span></button>
+      <button type="button" aria-expanded={!!mine} aria-label="Your profile" onClick={() => go({ panel: mine ? null : 'profile' })} onContextMenu={e => offer(e, modeItems(me.mode))}><Avatar user={me} online={me.mode === 'on' && !me.focus ? undefined : true} size={23} /><span>You</span></button>
     </nav>
   </>
 }

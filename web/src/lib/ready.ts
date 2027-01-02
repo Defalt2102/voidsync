@@ -22,7 +22,7 @@ export const READY: (Pick<Template, 'name' | 'blocks'> & { about: string })[] = 
     at('watchlist', 0, 0, 19, 38), at('watchlist', 20, 0, 26, 38, { first: 'season' }), at('tiers', 47, 0, 26, 27), at('countdown', 47, 28, 26, 10)] },
   { name: 'Daily planner', about: 'Dates, to-dos, notes and money', blocks: [
     at('group', 0, 0, 34, 38, {}, { title: 'Today' }), at('cal', 1, 2, 16, 24, {}, today), at('checklist', 18, 2, 15, 24, {}, today), at('countdown', 1, 27, 16, 10, {}, today), at('note', 18, 27, 15, 10, {}, today),
-    at('finance', 35, 0, 17, 38), at('delivery', 53, 0, 16, 19), at('birthdays', 53, 20, 16, 18)] },
+    at('finance', 35, 0, 17, 38), at('delivery', 53, 0, 16, 19), at('focus', 53, 20, 16, 18)] },
   { name: 'Gaming corner', about: 'Steam, free games, dailies and what to finish', blocks: [
     at('steam', 0, 0, 17, 40), at('free', 18, 0, 20, 23), at('gacha', 39, 0, 16, 23), at('chat', 18, 24, 20, 16), at('checklist', 39, 24, 16, 16, {}, { title: 'Games to finish' })] },
 ]

@@ -161,7 +161,7 @@ html[data-carrying] .app-mode .pane.is-behind.block-twitter { display: block; op
 .pane-foot [aria-expanded=true] { color: var(--accent) }
 .pane-foot > span { margin-left: auto; color: var(--dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 /* Lists and forms aren't easier to read when they're as wide as the window. */
-.app-mode .pane.is-open:is(.block-checklist, .block-countdown, .block-birthdays, .block-suggest, .block-activity, .block-delivery, .block-gacha, .block-streams, .block-watchlist, .block-radio, .block-pick) .block-body > :not(.block-settings) { max-width: 860px; margin-inline: auto }
+.app-mode .pane.is-open:is(.block-checklist, .block-countdown, .block-focus, .block-birthdays, .block-suggest, .block-activity, .block-delivery, .block-gacha, .block-streams, .block-watchlist, .block-radio, .block-pick) .block-body > :not(.block-settings) { max-width: 860px; margin-inline: auto }
 .app-mode .pane .block-settings { background: var(--surface) } .app-mode .pane .block-settings > * { width: 100%; max-width: 760px; margin-inline: auto }
 /* A frame has its name above it here, like every block, not over the picture. */
 .app-mode .pane.is-open.block-frame .block-head { position: static; width: auto !important; background: none; color: inherit; border-bottom: 1px solid var(--edge); opacity: 1; pointer-events: auto; flex: none }

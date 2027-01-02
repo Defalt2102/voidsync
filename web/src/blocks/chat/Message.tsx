@@ -16,6 +16,7 @@ import { several } from '../../lib/crowd.ts'
 import { hinting } from '../../components/Hint.tsx'
 import { Clock } from './When.tsx'
 import { Reacted } from './Reacted.tsx'
+import { swipeAside } from '../../lib/swipe.ts'
 import { splitPosts } from '../../lib/posts.ts'
 import { Attachment, isMedia, MediaActions } from './Attachment.tsx'
 import { Poll } from './Poll.tsx'
@@ -59,11 +60,13 @@ export const Message = memo(function Message({ m, owner, lead, group, flat, peop
     <button type="button" aria-label="More" title="More" onMouseDown={stay} onClick={e => openMenu(e.currentTarget, ...more(true))}><Ellipsis size={16} /></button></>
   const time = <Clock t={m.createdAt} />
   return (
-    <div className={`msg ${flat ? 'flat' : mine ? 'mine' : ''} ${lead ? 'lead' : ''} ${m.mentions.includes(me) ? 'to-me' : ''}`} data-id={m.id} tabIndex={-1}
+    <div className={`msg ${flat ? 'flat' : mine ? 'mine' : ''} ${lead ? 'lead' : ''} ${m.mentions.includes(me) ? 'to-me' : ''} ${readOnly ? '' : 'swipes'}`} data-id={m.id} tabIndex={-1}
+      onPointerDown={readOnly ? undefined : e => swipeAside(e, () => on.reply(m))}
       onContextMenu={e => {
         const at = { x: e.clientX, y: e.clientY }
         offer(e, [!readOnly && { label: 'Reply', icon: Reply, run: () => on.reply(m) }, !readOnly && { label: 'Add a reaction', icon: SmilePlus, run: () => on.pick(m, at) }, radioItem(m.body), ...more()[0]])
       }}>
+      {!readOnly && <Reply className="pull" size={18} aria-hidden />}
       {(flat || (!mine && group)) && (lead ? <button type="button" className="face-btn" aria-label={`Profile of ${who.displayName}`} disabled={!('id' in who)} onClick={e => 'id' in who && showCard(who, e.currentTarget)}><Avatar user={who} online={people.has(m.userId) ? online : undefined} size={flat ? 40 : 26} /></button> : <i className="pad-avatar" />)}
       <div className="bubble">{lead ? <small className="by" style={{ '--h': who.hue } as any}>{(flat || m.outside || (!mine && group)) && <b><Named user={who} name={m.outside && onDiscord(m.outside)} /></b>}{time}</small> : <span className="later">{time}</span>}
         {m.reply && <button type="button" className="quote" title="Go to this message" onClick={() => on.jump(m.reply!.id)}><b>{nameOf(m.reply.userId, m.reply.outside)}</b><span>{gist(m.reply)}</span></button>}
