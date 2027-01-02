@@ -3,7 +3,7 @@ param($out)
 Add-Type -OutputType WindowsApplication -OutputAssembly $out -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @'
 using System; using System.Drawing; using System.Drawing.Drawing2D; using System.Windows.Forms;
 class Fake : Form {
-  int scroll = 0; string clicked = "";
+  int scroll = 0; string clicked = ""; System.Diagnostics.Stopwatch since = System.Diagnostics.Stopwatch.StartNew(); long worst = 0;
   [STAThread] static void Main() { Application.Run(new Fake()); }
   static Color C(int n) { return Color.FromArgb(255, n >> 16 & 255, n >> 8 & 255, n & 255); }
   void Box(Graphics g, int c, float x, float y, float w, float h, float r) { using (var b = new SolidBrush(C(c))) using (var p = new GraphicsPath()) { p.AddArc(x, y, r * 2, r * 2, 180, 90); p.AddArc(x + w - r * 2, y, r * 2, r * 2, 270, 90); p.AddArc(x + w - r * 2, y + h - r * 2, r * 2, r * 2, 0, 90); p.AddArc(x, y + h - r * 2, r * 2, r * 2, 90, 90); g.FillPath(b, p); } }
@@ -25,10 +25,12 @@ class Fake : Form {
     MouseDown += delegate (object o, MouseEventArgs e) { clicked = "clicked " + e.X + " " + e.Y; System.IO.File.WriteAllText(Application.ExecutablePath + ".clicked", e.X + " " + e.Y); Invalidate(); };
     // The test moves it by writing what to do into a file beside it.
     string file = Application.ExecutablePath + ".txt"; Timer t = new Timer(); t.Interval = 60; t.Start();
+    // How long the window is kept from answering at most: this comes every 15 thousandths of a second, or later if something holds it up.
+    Timer beat = new Timer(); beat.Interval = 10; beat.Tick += delegate { long n = since.ElapsedMilliseconds; if (n > worst) worst = n; since.Restart(); }; beat.Start();
     t.Tick += delegate {
       if (!System.IO.File.Exists(file)) return;
       string s; try { s = System.IO.File.ReadAllText(file).Trim(); System.IO.File.Delete(file); } catch { return; }
-      if (s == "small") WindowState = FormWindowState.Minimized; else if (s == "normal") WindowState = FormWindowState.Normal; else if (s == "big") WindowState = FormWindowState.Maximized; else if (s == "close") Close();
+      if (s == "small") WindowState = FormWindowState.Minimized; else if (s == "normal") WindowState = FormWindowState.Normal; else if (s == "big") WindowState = FormWindowState.Maximized; else if (s == "close") Close(); else if (s == "fresh") worst = 0; else if (s == "worst") System.IO.File.WriteAllText(Application.ExecutablePath + ".worst", worst.ToString());
       else if (s.StartsWith("scroll")) { scroll = int.Parse(s.Substring(7)); Invalidate(); }
       else { string[] n = s.Split(' '); Bounds = new Rectangle(int.Parse(n[0]), int.Parse(n[1]), int.Parse(n[2]), int.Parse(n[3])); }
     };

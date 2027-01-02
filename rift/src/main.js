@@ -123,7 +123,8 @@ function switchTo(on) { change({ phoenix: on }); app.relaunch({ args: process.ar
 /** The plugin's own button in Phoenix, which is below ours once that's there. */
 let switching = false
 async function fromPlugin() {
-  if (PHOENIX) return w ? void toggle() : void show()
+  // That it could be pressed may mean that ours isn't on top of it.
+  if (PHOENIX) { if (w && !icon) seek(); return w ? void toggle() : void show() }
   if (switching) return
   switching = true
   const { response } = await dialog.showMessageBox({ type: 'question', title: 'VoidSync Rift', icon: win.art('icon.png'), message: 'Put VoidSync into Discord Phoenix?', detail: 'Rift moves into Phoenix’s window, and its own Discord closes. That also ends a call in it. You can change back in the menu next to the clock.', buttons: ['Move into Phoenix', 'Not now'], defaultId: 0, cancelId: 1 }).finally(() => { switching = false })
@@ -302,17 +303,18 @@ async function waitForPhoenix() {
   if (phoenix) return
   phoenix = { front: false, bring: () => false, launch: () => false }
   phoenix = await follow({
-    window: () => w, rail: list, busy: () => playing,
+    window: () => w, rail: list, below: () => (button?.getVisible() ? button.getBounds().y + button.getBounds().height : TOP), busy: () => playing,
     found: at => {
-      w = new BaseWindow({ ...at, title: 'VoidSync Rift', icon: win.art('icon.png'), frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, thickFrame: false, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, show: false })
+      w = new BaseWindow({ ...at, title: 'VoidSync Rift', icon: win.art('icon.png'), frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, thickFrame: false, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, /* Not in the list for Alt + Tab either. */ type: 'toolbar', skipTaskbar: true, show: false })
       cut(w)
       top = { tall: TOP, light: false }; icon = null; side = 0; since = Date.now(); gone = true; seen = false; next = settled = 0
-      discord = asView({ bring: () => phoenix.bring(), picture: async b => { const p = await phoenix.look(b.x, b.y, b.width, b.height).catch(() => null); return p ? nativeImage.createFromBitmap(p[0], { width: p[1], height: p[2] }) : nativeImage.createEmpty() } })
+      discord = asView({ bring: () => phoenix.bring(), picture: async b => { const [p] = await phoenix.look(b).catch(() => [null]); return p ? nativeImage.createFromBitmap(p[0], { width: p[1], height: p[2] }) : nativeImage.createEmpty() } })
       furnish()
       if (later !== null) { const to = later; later = null; setTimeout(() => void (to ? go(to) : toggle(true)), 400) }
     },
-    glance: (now = false) => { if (!now) return glance(); next = 0 },
-    turned: () => { next = 0; stir(); giveWay() },
+    glance: x => { if (x === undefined || Math.abs(x - side) < 24) seek() },
+    scrolled: async () => { const before = JSON.stringify(icon); seek(1); await lookForIcon(); if (before === JSON.stringify(icon)) return false; glance(); return true },
+    turned: () => { stir(); giveWay() },
   })
   // It may already have messages for people before Phoenix is there.
   if (!w) void listen()
@@ -334,15 +336,15 @@ function furnish() {
   void learn()
   // VoidSync's page comes when someone wants it. Until then the program hears of messages by itself.
   if (REST === Infinity) void makeVoidSync(); else void listen()
-  for (const what of ['hide', 'minimize']) w.on(what, () => setTimeout(() => { if (w && (!w.isVisible() || w.isMinimized())) { slim(discord); slim(voidsync); for (const v of panes.values()) slim(v) } }, 10_000))
+  // What Discord piled up goes once nobody has seen it for a while. Never while it's on the screen: it would have to make all of that again.
+  for (const what of ['hide', 'minimize']) w.on(what, () => { clearTimeout(openWindow.tidy); if (!PHOENIX) openWindow.tidy = setTimeout(() => { if (unseen()) slim() }, 10 * 60_000) })
   for (const what of ['hide', 'minimize']) w.on(what, sleepy)
   for (const what of ['show', 'restore']) w.on(what, awake)
   for (const what of ['focus', 'blur']) w.on(what, giveWay)
   clearInterval(openWindow.timer); openWindow.timer = setInterval(() => { if (Date.now() >= next) void lookForIcon() }, PHOENIX ? 200 : 600)
-  for (const what of ['focus', 'resize', 'show', 'restore']) w.on(what, () => { next = 0; settled = 0 })
+  for (const what of ['resize', 'show', 'restore']) w.on(what, () => seek())
+  if (!PHOENIX) w.on('focus', () => seek(1))
   for (const what of ['focus', 'blur']) w.on(what, stir)
-  // What Discord piles up over hours goes while nobody is at it.
-  clearInterval(openWindow.tidy); openWindow.tidy = setInterval(() => { if (w && !w.isFocused() && !PHOENIX) slim(discord) }, 10 * 60_000)
 }
 function hint() {
   if (config().told) return
@@ -672,10 +674,10 @@ async function rest() {
 /** Discord loads what it lost again, so it's only asked to let go of things once it holds this much, in MB. */
 const LARGE = 700
 const holds = c => { const m = app.getAppMetrics().find(m => m.pid === c.getOSProcessId())?.memory; return m ? (m.privateBytes ?? m.workingSetSize) / 1024 : Infinity }
-/** As if the computer ran out of memory: a page nobody sees throws away what it can make again. Never one that's in a call. */
-function slim(v) {
-  if (!alive(v) || v.webContents.isCurrentlyAudible() || (v === discord && holds(v.webContents) < LARGE)) return
-  const d = v.webContents.debugger
+/** As if the computer ran out of memory: Discord throws away what it can make again. All other pages do so as well, whichever is asked. Never in a call. */
+function slim() {
+  if (!alive(discord) || discord.webContents.isCurrentlyAudible() || holds(discord.webContents) < LARGE) return
+  const d = discord.webContents.debugger
   if (d.isAttached()) return
   try { d.attach(); void d.sendCommand('Memory.simulatePressureNotification', { level: 'critical' }).catch(() => {}).finally(() => { try { d.detach() } catch { /* gone with the page */ } }) } catch { /* not now, then */ }
 }
@@ -707,7 +709,7 @@ function giveWay() {
   clearTimeout(giveWay.timer)
   giveWay.timer = setTimeout(() => {
     const away = !inFront() && !big?.window.isFocused() && !BrowserWindow.getFocusedWindow()
-    for (const { webContents: c } of win.homes()) if (!c.isDestroyed() && win.isHome(c.getURL())) for (const f of c.mainFrame.framesInSubtree) try { setPriority(f.osProcessId, away && !c.isCurrentlyAudible() ? system.priority.PRIORITY_BELOW_NORMAL : system.priority.PRIORITY_NORMAL) } catch { /* it just went */ }
+    for (const { webContents: c } of win.homes()) if (!c.isDestroyed() && win.isHome(c.getURL())) for (const f of c.mainFrame.framesInSubtree) try { /* 0 would be this program itself. */ if (f.osProcessId) setPriority(f.osProcessId, away && !c.isCurrentlyAudible() ? system.priority.PRIORITY_BELOW_NORMAL : system.priority.PRIORITY_NORMAL) } catch { /* it just went */ }
   }, 400)
 }
 /** What the page would do for a message: its sound, and a notification with the face. */
@@ -757,7 +759,7 @@ function makeDiscord() {
   c.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') setTimeout(() => { if (alive(discord)) c.reload() }, 800) })
   c.on('activate', front)
   // A click may open something over the list, and so may keys such as Ctrl+K and Escape. The button and its dock aren't left standing on it. What's typed is nobody's business here.
-  c.on('before-mouse-event', (_e, m) => { if (m.type === 'mouseUp') glance() })
+  c.on('before-mouse-event', (_e, m) => { if (m.type === 'mouseUp' || (m.type === 'mouseWheel' && m.x < list())) glance() })
   c.on('before-input-event', (_e, k) => { if (k.type === 'keyUp' && (k.key === 'Escape' || k.key === 'Control' || k.control || k.meta)) glance() })
   fills(c, 'discord')
   void c.loadURL(`${DISCORD}/app`).catch(() => {})
@@ -779,19 +781,22 @@ function hide() {
 async function unveil() { const k = veil; veil = ''; if (k && alive(discord)) await discord.webContents.removeInsertedCSS(k).catch(() => {}); next = 0 }
 /** Part of Discord's page, and how its pixels lie in memory. */
 async function look(x, y, width, height) {
-  if (PHOENIX) return phoenix.look(x, y, width, height)
+  if (PHOENIX) return (await phoenix.look({ x, y, width, height }))[0]
   const { width: w0, height: h0 } = discord.getBounds(), r = { x, y, width: Math.min(width, w0 - x), height: Math.min(height, h0 - y) }
   const bits = (await discord.webContents.capturePage(r)).toBitmap(), s = bits.length ? shape(bits.length / 4, r.width, r.height, screen.getDisplayMatching(w.getBounds()).scaleFactor) : null
   return s && [bits, s.width, s.height, s.scale]
 }
 /**
- * Every look costs a picture of the page, which the graphics card has to hand over. So it's often until all is found, and then only when something may have changed:
- * a click, some keys, another page, another size, the window in front again. Now and then all the same, but never while another program is in front.
+ * Every look costs a picture of Discord, which it has to draw for that. So the place is found once, and then nobody looks again until something may have moved it:
+ * a click, some keys, the wheel over the list, another page, another size, the window in front again. There's no timer that looks now and then, also if nothing was found.
  */
-let next = 0, settled = 0, soon = 0
-const SETTLED = 3, SELDOM = 30_000, /** Without the list, on the page for signing in for one, for how long it's looked for that often. */ EAGER = 60_000
+let next = 0, settled = 0, soon = 0, tries = 0
+const SETTLED = 3, /** How long it's looked for while Discord starts. */ EAGER = 60_000
+/** Looks until it's the same a few times, but `most` times at most. */
+function seek(most = 8) { next = 0; tries = most; if (most > 1) settled = 0 }
+const enough = () => settled >= SETTLED || (--tries <= 0 && Date.now() - (since || outside || 0) > EAGER)
 /** Twice, as things may still be moving the first time. */
-function glance() { clearTimeout(soon); soon = setTimeout(() => { next = 0; void lookForIcon(); soon = setTimeout(() => { next = 0; void lookForIcon() }, 700) }, 220) }
+function glance() { clearTimeout(soon); soon = setTimeout(() => { seek(1); void lookForIcon(); soon = setTimeout(() => { seek(1); void lookForIcon() }, 700) }, 220) }
 async function lookForIcon() {
   if (looking || moving || !w?.isVisible() || w.isMinimized() || !alive(discord)) return
   looking = true; trace('look')
@@ -821,7 +826,7 @@ async function lookForIcon() {
       }
     }
     settled = found && top && column === side ? settled + 1 : 0
-    next = settled >= SETTLED ? (inFront() ? Date.now() + SELDOM : Infinity) : Date.now() - (since || outside || Date.now()) > EAGER ? Date.now() + 3000 : 0
+    next = enough() ? Infinity : 0
     // It arrives where it stays, once.
     const arrives = (gone || veiled) && (found || beside)
     if (arrives) { gone = veiled = false; come++; trace('arrives', beside ? 'beside' : 'inside') }
@@ -833,17 +838,20 @@ async function lookForIcon() {
 }
 
 /** The same in Phoenix: where its plugin made room, and where the column with friends or channels ends. Without that room there's only the plugin's own button. */
+let misses = 0
 async function lookForPill() {
-  const shot = await look(0, 0, 110, Math.min(900, w.getContentBounds().height)), found = shot && findPill(...shot)
+  const { width, height } = w.getContentBounds(), [shot, all] = await phoenix.look({ x: 0, y: 0, width: 110, height: Math.min(900, height) }, { x: 0, y: Math.round(height * .15), width: Math.min(width, LIST + 500), height: Math.round(height * .7) }), found = shot && findPill(...shot)
   let column = side
   if (!w || moving) return
+  misses = found ? 0 : misses + 1
   if (found && (!side || JSON.stringify(found) !== JSON.stringify(icon) || looks++ % 3 === 0)) {
-    const { height } = w.getContentBounds(), base = Math.round(found.x * 2 + found.size), all = await look(0, Math.round(height * .15), base + 500, Math.round(height * .7))
+    const base = Math.round(found.x * 2 + found.size)
     column = (all && findSide(...all, base + 120, base + 480)) || side || base + SIDE
   }
-  if (!w || moving) return
-  settled = found && column === side ? settled + 1 : 0
-  next = settled >= SETTLED ? (inFront() ? Date.now() + SELDOM : Infinity) : Date.now() - since > EAGER ? Date.now() + 3000 : 0
+  // Something in Discord may look like the edge of the channels now and then. The button's place is what counts.
+  settled = found && JSON.stringify(found) === JSON.stringify(icon) ? settled + 1 : 0
+  // The longer it isn't there, the longer until the next picture: Discord stops for each.
+  next = enough() ? Infinity : found ? 0 : Date.now() + Math.min(5000, 200 * (1 + misses ** 2))
   const arrives = gone && found
   if (arrives) { gone = false; come++; trace('arrives', 'inside') }
   if (!arrives && column === side && JSON.stringify(found) === JSON.stringify(icon)) return

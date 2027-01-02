@@ -1,7 +1,7 @@
 /** Rift in Discord Phoenix: the plugin for Sunbird, finding its room, and on Windows the program over a window that stands in for Phoenix. */
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, cpSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -74,7 +74,9 @@ test('Rift in the window of Phoenix', { timeout: 240_000, skip: process.platform
   const exe = process.env.RIFT_EXE, args = [...(exe ? [] : [here]), `--user-data-dir=${prof}`, '--trace', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
   const tell = s => writeFileSync(`${fake}.txt`, s), discord = () => choose(os.list()), press = () => (exe ? ps('-Command', 'Start-Process voidsync-rift://toggle') : void spawn(createRequire(import.meta.url)('electron'), [...args, 'voidsync-rift://toggle'], { stdio: 'ignore' }))
   /** What Windows says, not what the program thinks: its window over Phoenix's, and whose a place inside Phoenix is. */
-  const rift = () => { const d = discord(); return d && os.owned(d.h).find(h => os.shown(h) && os.above(h, d.h)) }
+  const rift = () => { const d = discord(); return d && os.list().find(x => x.exe !== 'Discord.exe' && /^Chrome_/.test(x.kind) && x.pid === app.kid.pid && os.shown(x.h) && os.above(x.h, d.h))?.h }
+  const looks = () => app.said().split('\n').filter(l => /RIFT \d+ look/.test(l)).length, point = (x, y) => { const a = os.inner(discord().h); ps('-Command', `Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(${a.x + x}, ${a.y + y})`) }
+  const worst = async () => { rmSync(`${fake}.worst`, { force: true }); tell('worst'); return Number(await until('how long it took', () => readFileSync(`${fake}.worst`, 'utf8'))) }
   const over = () => { const r = rift(), d = discord(); return r && JSON.stringify(os.inner(r)) === JSON.stringify(os.inner(d.h)) }
   const whose = (x, y) => { const d = discord(), a = os.inner(d.h), h = os.under(a.x + x, a.y + y); return h === d.h ? 'discord' : h === rift() ? 'rift' : `other ${h}` }
   let old = spawn(fake), app
@@ -110,10 +112,23 @@ test('Rift in the window of Phoenix', { timeout: 240_000, skip: process.platform
     await button.run(() => { document.querySelector('nav button').click() }); await until('it’s gone', () => whose(950, 300) === 'discord')
 
     // Scrolled away, the button goes too. It comes back with its place.
-    const seen = state => until(`the button ${state}`, async () => (await button.run(() => document.visibilityState)) === state, 6000), at = os.inner(discord().h)
-    ps('-Command', `Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(${at.x + 36}, ${at.y + 500})`)
+    const seen = state => until(`the button ${state}`, async () => (await button.run(() => document.visibilityState)) === state, 6000)
+    // VoidSync is closed and its page gone. Discord has nothing to do for Rift then: not a single picture, and nothing holds it up.
+    await until('VoidSync’s page is gone', async () => !(await app.targets()).some(t => t.url.startsWith(HOME)), 30_000); await pause(1500)
+    assert.notEqual(os.ownerOf(rift()), discord().h, 'the mouse and keyboard of both would be tied together')
+    for (const [where, x, y] of [['chat', 700, 300], ['server list', 36, 500]]) {
+      point(x, y); await pause(1200); tell('fresh'); const before = looks(); await pause(6000)
+      const held = await worst(); console.log('AT REST', where, 'pictures', looks() - before, 'held up for at most', held, 'ms')
+      assert.equal(looks() - before, 0, `pictures with the mouse over the ${where}`); assert.ok(held < 120, `${held} ms`)
+    }
+    const until90 = looks()
     tell('scroll 90'); await seen('hidden'); assert.equal(whose(36, 113), 'discord')
     tell('scroll 0'); await seen('visible'); await until('the button takes clicks again', () => whose(36, 113) === 'rift')
+    await pause(2500); console.log('SCROLLED twice, pictures', looks() - until90); assert.ok(looks() - until90 <= 14, `${looks() - until90} pictures`)
+
+    // Another program in front lies over both.
+    const other = join(dir, 'Other.exe'); cpSync(fake, other); const front = spawn(other), its = await until('another program', () => os.list().find(x => x.exe === 'Other.exe'))
+    os.bring(its.h); await until('it covers Rift', () => { const a = os.inner(its.h); return os.under(a.x + 36, a.y + 113) === its.h }); front.kill(); await until('Rift again', () => whose(36, 113) === 'rift')
 
     // The plugin's own button opens it as well.
     press(); await until('open by the link', () => whose(600, 200) === 'rift', 30_000); press(); await until('closed by the link', () => whose(600, 200) === 'discord', 30_000)
