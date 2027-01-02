@@ -33,7 +33,7 @@ onLive(e => {
     const n = e.notice, chat = Number(n.key.match(/^chat:(\d+)$/)?.[1])
     // Said in a chat that's being read right now.
     change(l => [chat && reading(chat) ? { ...n, seen: true } : n, ...l.filter(x => x.key !== n.key)])
-    if (e.say && !canRemind(useCompanion.getState().version) && !document.hidden) { toast(`${says(n)}. ${n.text}`, { label: 'Open', run: () => go(n.go) }); if (usePings.getState().sound) chime() }
+    if (e.say && (n.kind !== 'remind' || !canRemind(useCompanion.getState().version)) && !document.hidden) { toast(`${says(n)}. ${n.text}`, { label: 'Open', run: () => go(n.go) }); if (usePings.getState().sound) chime() }
   }
   if (e.t === 'notices-seen') change(l => l.map(n => (e.key === undefined || n.key === e.key ? { ...n, seen: true } : n)))
   if (e.t === 'notice-gone') change(l => (e.key === null ? [] : l.filter(n => n.key !== e.key)))

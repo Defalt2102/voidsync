@@ -1,0 +1,17 @@
+.focus-time { padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 14px }
+.focus-time > * { flex: none }
+.focus-time .start { display: grid; gap: 12px }
+.focus-time .until { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px }
+.focus-time .until input { width: auto }
+.focus-time .ask { max-height: 240px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px }
+.focus-time .hush { display: flex; gap: 8px; font-size: 13px; line-height: 1.45 }
+.focus-time .hush svg { flex: none; margin-top: 2px }
+.focus-time .clock { display: grid; gap: 4px; justify-items: center; padding: 18px 12px 16px; border-radius: 16px; text-align: center; background: color-mix(in srgb, var(--focus) 16%, var(--raised)) }
+.focus-time .clock strong { font: 400 46px/1.1 var(--display); font-variant-numeric: tabular-nums }
+.focus-time .clock span { color: var(--dim); font-size: 13.5px }
+.focus-time h3 { font-size: 14.5px; padding-bottom: 4px }
+.focus-time section .person { display: flex; align-items: center; gap: 11px; padding: 6px 0 }
+.focus-time section .person > span:not(.avatar) { flex: 1; min-width: 0; display: grid; font-size: 14.5px }
+.focus-time section .person :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.focus-time section .person small { color: var(--dim); font-size: 13px }
+.focus-time .row { display: flex; flex-wrap: wrap; gap: 8px }

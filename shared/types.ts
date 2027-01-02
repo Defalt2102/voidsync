@@ -16,9 +16,12 @@ export interface User {
   /** Away and do not disturb are chosen, not measured. The second silences pings. */
   mode: Mode
   status: string
+  /** Until when they're focusing, if they are. Nothing notifies them meanwhile. Those with the same `group` do it together. */
+  focus?: Focus | null
   /** What they wear on their profile, see flair.ts. */
   flair: string
 }
+export interface Focus { until: number; text: string; group: number }
 export type Mode = 'on' | 'away' | 'dnd'
 /** The canvas with its blocks, or Application mode: a sidebar with chats and blocks, and one of them open. */
 export type Layout = 'canvas' | 'app'
@@ -36,7 +39,7 @@ export interface Circle { id: number; name: string; people: number[] }
 /** `discord` is the name on the linked Discord account. */
 /** The usual accent colour, as a hue. */
 export const ACCENT = 300
-export interface Me extends User { theme: Theme; /** The hue of the accent colour, from 0 to 359. */ accent: number; look: Look; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Was told once what linking Discord is good for. */ offered: boolean; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean; admin: boolean; /** Signed in with a temporary password. */ mustChange: boolean; bio: string; /** Lets friends see which watchroom you're in, and join it. */ watching: boolean; /** What friends see in their activity block. Empty unless chosen. */ shares: Share[]; /** Month and day, such as `04-21`. The year is nobody's business. */ birthday: string | null; /** Friends see how far you are in shows you both have on your watchlists. */ progress: boolean; view: Layout; pronouns: string; widgets: ProfileWidget[]; /** The circles that see their activity. `null` means all friends. */ sharesTo: number[] | null; /** An uploaded banner, instead of the one from Discord. */ cover: boolean }
+export interface Me extends User { /** When the status goes away by itself. */ statusUntil: number | null; theme: Theme; /** The hue of the accent colour, from 0 to 359. */ accent: number; look: Look; discord: string | null; /** The version whose release notes were last read. */ seen: string | null; /** Was told once what linking Discord is good for. */ offered: boolean; /** Shows explicit pictures in chats right away. Otherwise they're blurred. */ explicit: boolean; admin: boolean; /** Signed in with a temporary password. */ mustChange: boolean; bio: string; /** Lets friends see which watchroom you're in, and join it. */ watching: boolean; /** What friends see in their activity block. Empty unless chosen. */ shares: Share[]; /** Month and day, such as `04-21`. The year is nobody's business. */ birthday: string | null; /** Friends see how far you are in shows you both have on your watchlists. */ progress: boolean; view: Layout; pronouns: string; widgets: ProfileWidget[]; /** The circles that see their activity. `null` means all friends. */ sharesTo: number[] | null; /** An uploaded banner, instead of the one from Discord. */ cover: boolean }
 /** Artworks saved, videos watched, checklist entries ticked off. */
 export type Share = 'saved' | 'watched' | 'finished' | 'anime'
 /** Something a friend did. `art` for saved, `url` for watched, `title` and `place` (the checklist) for finished. */
@@ -109,7 +112,7 @@ export interface Follow { source: FollowSource; value: string; label: string }
 export type BlockType =
   | 'danbooru' | 'gelbooru' | 'pixiv' | 'pinterest' | 'twitter' | 'streams' | 'chat' | 'saved' | 'note' | 'checklist' | 'room'
   | 'activity' | 'draw' | 'radio' | 'countdown' | 'pick' | 'guess' | 'gallery' | 'frame'
-  | 'character' | 'tiers' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'suggest' | 'delivery' | 'finance' | 'gacha' | 'steam' | 'free' | 'cal'
+  | 'character' | 'tiers' | 'slides' | 'palette' | 'watchlist' | 'birthdays' | 'suggest' | 'delivery' | 'finance' | 'gacha' | 'focus' | 'steam' | 'free' | 'cal'
   /** Only for admins, and never on a shared board. */
   | 'bot' | 'diffusion'
   /** Only admins can place it and go live. On a shared board, everyone there can watch. */
@@ -375,7 +378,7 @@ export type Audience = { kind: 'everyone' } | { kind: 'friends' } | { kind: 'peo
 /** Someone streaming their screen. `peer` stands for the browser it comes from, `desk` for the shared board it's for, if any. */
 export interface Live { peer: string; desk?: number; user: User; title: string; height: number; fps: number; sound: boolean; mic: boolean; /** Their webcam: in a corner of the picture, or the picture itself. */ cam?: 'small' | 'large'; since: number; viewers: number; /** Who's watching. Only for the streamer, those who watch too, and on shared boards. */ who?: User[]; /** A small picture of what's on, now and then. */ preview: string | null }
 
-export type NoticeKind = 'live' | 'ping' | 'request' | 'friend' | 'group' | 'invite' | 'remind'
+export type NoticeKind = 'live' | 'ping' | 'request' | 'friend' | 'group' | 'invite' | 'focus' | 'remind'
 /** A line under the bell. What it says: shared/notices.ts. */
 export interface Notice { key: string; kind: NoticeKind; user?: User; what: string; text: string; /** Where a click leads: web/src/lib/go.ts. */ go: string; count: number; at: number; seen: boolean }
 
@@ -388,6 +391,8 @@ export type ServerEvent =
   /** One was connected or disconnected. */
   | { t: 'couriers' }
   | { t: 'birthdays' }
+  /** Your focus time ran out. `missed`: what's new under the bell since it began. */
+  | { t: 'focus-over'; missed: number }
   | { t: 'themes' }
   | { t: 'sticker-pack'; pack: StickerPack }
   | { t: 'sticker-pack-gone'; id: number }

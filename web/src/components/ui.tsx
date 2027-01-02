@@ -13,7 +13,7 @@ export function IconButton({ label, children, className = '', ...rest }: { label
 
 export const modes: Record<Mode, string> = { on: 'Online', away: 'Away', dnd: 'Do not disturb' }
 const Deco = lazy(() => part(() => import('./flair/Deco.tsx')))
-export function Avatar({ user, online, size = 34 }: { user: Pick<User, 'displayName' | 'hue' | 'avatar'> & { mode?: Mode; flair?: string }; online?: boolean; size?: number }) {
+export function Avatar({ user, online, size = 34 }: { user: Pick<User, 'displayName' | 'hue' | 'avatar'> & { mode?: Mode; flair?: string; focus?: User['focus'] }; online?: boolean; size?: number }) {
   // On tiny ones it would only be a smudge.
   const deco = user.flair && size >= 24 ? readFlair(user.flair).deco : undefined
   return (
@@ -21,7 +21,8 @@ export function Avatar({ user, online, size = 34 }: { user: Pick<User, 'displayN
       {[...user.displayName][0]?.toUpperCase()}
       {user.avatar && <img src={user.avatar} alt="" draggable={false} />}
       {deco && <Suspense fallback={null}><Deco {...deco} /></Suspense>}
-      {online !== undefined && <i className={online ? `on ${user.mode ?? ''}` : ''} />}
+      {/* Also while they're away from VoidSync, as that's what many do to focus. */}
+      {online !== undefined && <i className={user.focus ? 'focus' : online ? `on ${user.mode ?? ''}` : ''} />}
     </span>
   )
 }

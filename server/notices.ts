@@ -9,7 +9,7 @@ import { findUser, toUser } from './users.ts'
 import { headline } from '../shared/notices.ts'
 import type { Notice, NoticeKind } from '../shared/types.ts'
 
-export interface News { key: string; kind: NoticeKind; by?: number; what?: string; text?: string; go: string }
+export interface News { key: string; kind: NoticeKind; by?: number; what?: string; text?: string; go: string; /** Worth a few words on the page for those who are here. */ say?: boolean }
 const KEEP = 100, DAYS = 30 * 86_400_000
 
 export function notices(db: DB, hub: Hub, out: ReturnType<typeof push>) {
@@ -20,7 +20,9 @@ export function notices(db: DB, hub: Hub, out: ReturnType<typeof push>) {
     ON CONFLICT (user_id, key) DO UPDATE SET kind = excluded.kind, by_id = excluded.by_id, what = excluded.what, text = excluded.text, go = excluded.go, created = excluded.created, seen = 0, count = CASE WHEN seen THEN 1 ELSE count + 1 END RETURNING *`)
   const trim = db.prepare('DELETE FROM notices WHERE user_id = ?1 AND (created < ?2 OR key NOT IN (SELECT key FROM notices WHERE user_id = ?1 ORDER BY created DESC LIMIT ?3))')
 
-  hub.away = id => !hub.attending(id) && (db.prepare('SELECT mode FROM users WHERE id = ?').get(id) as any)?.mode !== 'dnd'
+  const focusing = (id: number) => (db.prepare('SELECT focus_until FROM users WHERE id = ?').get(id) as any)?.focus_until > Date.now()
+  const open = (id: number) => !focusing(id) && (db.prepare('SELECT mode FROM users WHERE id = ?').get(id) as any)?.mode !== 'dnd'
+  hub.away = id => !hub.attending(id) && open(id)
   hub.push = (ids, m) => { for (const id of ids) if (hub.away(id)) out.to(id, m) }
   function add(id: number, n: News, say = false) {
     const now = Date.now(), row = put.get(id, n.key, n.kind, n.by ?? null, n.what ?? '', n.text ?? '', n.go, now)
@@ -30,7 +32,7 @@ export function notices(db: DB, hub: Hub, out: ReturnType<typeof push>) {
     return notice
   }
   const asPush = (n: Notice) => ({ title: headline(n, n.user?.displayName ?? ''), body: n.text, tag: n.key, go: n.go, ...(n.user?.avatar && { icon: n.user.avatar }) })
-  hub.notify = (ids, n, tell = true) => { for (const id of new Set(ids)) { const notice = add(id, n); if (tell) hub.push([id], asPush(notice)) } }
+  hub.notify = (ids, n, tell = true) => { for (const id of new Set(ids)) { const notice = add(id, n, !!n.say && open(id)); if (tell) hub.push([id], asPush(notice)) } }
   hub.unnotify = (id, key) => { if (db.prepare('DELETE FROM notices WHERE user_id = ? AND key = ?').run(id, key).changes) hub.send([id], { t: 'notice-gone', key }) }
   hub.noticed = (id, key) => { if (db.prepare('UPDATE notices SET seen = 1 WHERE user_id = ? AND key = ? AND seen = 0').run(id, key).changes) hub.send([id], { t: 'notices-seen', key }) }
 
@@ -62,9 +64,9 @@ export function notices(db: DB, hub: Hub, out: ReturnType<typeof push>) {
     const now = Date.now()
     for (const x of db.prepare('DELETE FROM reminders WHERE at <= ? RETURNING *').all(now) as any[]) {
       const place = PLACE[x.id.match(/^(\w+)-/)?.[1] ?? '']
-      const n = add(x.user_id, { kind: 'remind', key: `remind:${x.id.replace(/^(episode-\d+)-\d+$/, '$1')}`, what: x.title, text: x.text, go: x.url ? `watch:${x.url}` : place ? `block:${place}` : 'bell' }, !x.quiet && hub.attending(x.user_id))
-      // Asked for, so "do not disturb" doesn't hold it back. An hour late, because the server was off, it's only worth a line.
-      if (!x.quiet && now - x.at < 3_600_000 && !hub.attending(x.user_id)) out.to(x.user_id, asPush(n), true)
+      const n = add(x.user_id, { kind: 'remind', key: `remind:${x.id.replace(/^(episode-\d+)-\d+$/, '$1')}`, what: x.title, text: x.text, go: x.url ? `watch:${x.url}` : place ? `block:${place}` : 'bell' }, !x.quiet && hub.attending(x.user_id) && !focusing(x.user_id))
+      // Asked for, so "do not disturb" doesn't hold it back, only focusing does. An hour late, because the server was off, it's only worth a line.
+      if (!x.quiet && now - x.at < 3_600_000 && !hub.attending(x.user_id) && !focusing(x.user_id)) out.to(x.user_id, asPush(n), true)
     }
   }
   const timer = setInterval(due, 5000)

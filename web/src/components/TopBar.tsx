@@ -39,7 +39,7 @@ export function TopBar() {
         <IconButton className="to-theme" label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'} onClick={e => toggleTheme(e.currentTarget.getBoundingClientRect())}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</IconButton>
         {me.admin && <IconButton label="Admin" onClick={() => toggle('admin')}><Shield size={18} /></IconButton>}
         <button className="me" aria-label="Your profile" title="Your profile" onClick={() => toggle('profile')}
-          onContextMenu={e => offer(e, modeItems(me.mode))}><Avatar user={me} online={me.mode === 'on' ? undefined : true} size={32} /></button>
+          onContextMenu={e => offer(e, modeItems(me.mode))}><Avatar user={me} online={me.mode === 'on' && !me.focus ? undefined : true} size={32} /></button>
       </nav>
       <div className="bar zoom" role="toolbar" aria-label="View">
         <button className="btn ghost" onClick={tidy} title="Pack all blocks neatly"><LayoutGrid size={16} />Tidy up</button>

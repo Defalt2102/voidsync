@@ -19,6 +19,8 @@ import { Picker } from '../flair/Picker.tsx'
 import { Worn } from '../flair/Worn.tsx'
 import { useTrying } from '../../state/flair.ts'
 import { Avatar, bannerStyle, IconButton, modes } from '../ui.tsx'
+import { lineOf } from '../../state/focus.ts'
+import { Ends } from '../You.tsx'
 import { AddWidget, WidgetBox } from './Widgets.tsx'
 import './profile.css'
 
@@ -45,7 +47,7 @@ export default function Window({ user }: { user: User }) {
             <Avatar user={u} online={here} size={112} />
             {editing ? <Edit me={me} onDone={() => edit(false)} /> : <>
               <h2><Named user={u} name={kept?.nick} /></h2><p className="at">{kept?.nick && `${u.displayName}, `}{u.username}{pronouns && ` • ${pronouns}`}</p>
-              <p className="now"><i className={here ? u.mode : 'off'} />{u.status || (here ? modes[u.mode] : 'Offline')}</p>
+              <p className="now"><i className={u.focus ? 'focus' : here ? u.mode : 'off'} />{lineOf(u) || (here ? modes[u.mode] : 'Offline')}</p>
               {gone && <p className="error">{gone}</p>}
               <div className="row">{mine ? <button type="button" className="btn primary" onClick={() => edit(true)}><Pencil size={15} />Edit profile</button>
                 : friend ? <button type="button" className="btn primary" onClick={() => { close(); openDm(user.id).then(showChat, e => toast(errorText(e))) }}><MessageCircle size={16} />Message</button>
@@ -79,13 +81,14 @@ function Banner({ me }: { me: Me }) {
     <input ref={input} type="file" hidden accept="image/*" onChange={e => { const f = e.target.files![0]; e.target.value = ''; if (f) void run(async () => upload('PUT', '/me/cover', f.type === 'image/gif' ? f : await shrunk(f, 1200))) }} /></div>
 }
 function Edit({ me, onDone }: { me: Me; onDone: () => void }) {
-  const [d, set] = useState({ displayName: me.displayName, pronouns: me.pronouns, status: me.status, bio: me.bio }), field = (k: keyof typeof d) => ({ value: d[k], onChange: (e: { target: { value: string } }) => set({ ...d, [k]: e.target.value }) })
+  const [d, set] = useState({ displayName: me.displayName, pronouns: me.pronouns, status: me.status, bio: me.bio }), [until, setUntil] = useState(me.statusUntil), field = (k: keyof typeof d) => ({ value: d[k], onChange: (e: { target: { value: string } }) => set({ ...d, [k]: e.target.value }) })
   return (
-    <form className="field" onSubmit={e => { e.preventDefault(); void updateMe({ displayName: d.displayName.trim(), pronouns: d.pronouns.trim(), status: d.status.trim(), bio: d.bio.trim() }); onDone() }}>
+    <form className="field" onSubmit={e => { e.preventDefault(); void updateMe({ displayName: d.displayName.trim(), pronouns: d.pronouns.trim(), status: d.status.trim(), statusUntil: until && until > Date.now() ? until : null, bio: d.bio.trim() }); onDone() }}>
       <ProfilePicture />
       <label className="field"><span className="label">Display name</span><input {...field('displayName')} maxLength={32} required /></label>
       <label className="field"><span className="label">Pronouns</span><input {...field('pronouns')} maxLength={24} placeholder="Only if you like" /></label>
       <label className="field"><span className="label">Status</span><input {...field('status')} maxLength={80} placeholder="What are you up to?" /></label>
+      {d.status.trim() && <Ends until={until} onChange={setUntil} />}
       <label className="field"><span className="label">About me</span><textarea {...field('bio')} maxLength={300} rows={4} /></label>
       <div className="row"><button className="btn primary" disabled={!d.displayName.trim()}><Check size={16} />Save</button><button type="button" className="btn" onClick={onDone}>Cancel</button></div>
     </form>

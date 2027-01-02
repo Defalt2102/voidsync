@@ -100,6 +100,17 @@ async function mySay(id: number | string, first: boolean) {
     }).catch(() => mine(true))
   })
 }
+/** Your focus time ran out. Without `loud`, only the page says so. */
+export async function focusOver(text: string, loud: boolean, open?: () => void) {
+  if (WIDGET || !(await mySay('focus-over', here() || canPlay()))) return
+  const s = usePings.getState(), heard = loud && s.sound && chime()
+  if (!document.hidden) return toast(text, open && { label: 'Open', run: open })
+  // With push on, the server says it, unless another tab is being looked at.
+  if (loud && s.popup && access() === 'granted' && !usePush.getState().on) try {
+    const n = new Notification(text, { icon: '/logo.svg', tag: 'focus-over', silent: heard || !s.sound })
+    n.onclick = () => { window.focus(); n.close(); open?.() }
+  } catch { /* phones only allow this in installed apps */ }
+}
 /** A message without a ping. Only tabs that may make sound take part, and only while nobody is in VoidSync. */
 export async function knock(m: Message) {
   if (WIDGET) return

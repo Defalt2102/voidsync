@@ -1,5 +1,6 @@
 /** Behind the member count: who's in a chat, and for groups, adding people, the code, and what only the owner can do. */
 import { useState } from 'react'
+import { lineOf } from '../../state/focus.ts'
 import { Copy, Crown, Ellipsis, LayoutDashboard, Link2, LogOut, Pencil, RefreshCw, Unlink2, UserPlus, UserMinus } from 'lucide-react'
 import type { Conversation, User } from '../../../../shared/types.ts'
 import { showCard } from '../../components/ProfileCard.tsx'
@@ -35,7 +36,7 @@ export function GroupInfo({ chat, onLeft }: { chat: Conversation; onLeft: () => 
   const person = (m: User) => (
     <div className="person" key={m.id}>
       <button type="button" className="open" title="Show profile" aria-label={`Profile of ${m.displayName}`} onClick={e => showCard(m, e.currentTarget.firstElementChild!)}><Avatar user={m} online={isHere(m)} size={28} />
-        <span className="grow"><b><Named user={m} />{m.id === me.id && ' (you)'}</b>{m.status && <small>{m.status}</small>}</span></button>
+        <span className="grow"><b><Named user={m} />{m.id === me.id && ' (you)'}</b>{lineOf(m) && <small>{lineOf(m)}</small>}</span></button>
       {m.id === chat.ownerId ? <small className="dim">Owner</small> : mine && <IconButton label={`More for ${m.displayName}`} onClick={e => openMenu(e.currentTarget, [{ label: 'Make them the owner', icon: Crown, run: () => setPart({ crown: m }) }, { label: 'Remove from group', icon: UserMinus, danger: true, run: () => setPart({ remove: m }) }])}><Ellipsis size={16} /></IconButton>}
     </div>
   )

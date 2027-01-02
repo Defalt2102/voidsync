@@ -28,6 +28,7 @@ import { FORGE, forge } from './forge.ts'
 import { captures } from './captures.ts'
 import { couriers } from './couriers.ts'
 import { finance } from './finance.ts'
+import { focus } from './focus.ts'
 import { guests } from './guests.ts'
 import { calendars } from './ical.ts'
 import { issues } from './issues.ts'
@@ -133,7 +134,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; /** Stands in for
   bridges.more.open = menu.open
   wires(db, hub, o.listened)
   const bots = discordBots(db, hub, { token: process.env.DISCORD_BOT_TOKEN, demo: o.demo, api: o.discordApi })
-  const pushes = push(db, { service: o.pushService }), bell = notices(db, hub, pushes)
+  const pushes = push(db, { service: o.pushService }), bell = notices(db, hub, pushes), focused = focus(db, hub, changed)
   const guides = tours(db, hub)
   const fresh = release(db, hub, o.release ?? join(import.meta.dirname, '../dist/release.json'))
   const watch = monitor(db, hub, { release: fresh.info, programs: program.newest, closed: boss.closed, changed: boss.changed, voidlink: o.voidlink })
@@ -146,7 +147,7 @@ export function createApp(o: { dbPath: string; demo?: boolean; /** Stands in for
   // Before the guard: what has a key of its own comes from an extension, not from a page.
   api.use(answers, express.json({ limit: '300kb' }), carriers.door, watch.door, csrfGuard, boss.gate, router, inside.door, visitors.open)
   seeing(db, hub)
-  api.use(requireUser, boss.router, anime.router, visitors.router, program.router, tracker.router, watch.router, fresh.router, pitch(db, hub, anime.on), bots.router, bridges.router, pushes.router, bell.router, board(db, hub, uploads), uploads.router, painter.router, social(db, hub, uploads, boss.discordFriends), gifs(db, hub), captures(db, hub), carriers.router, finance(db, hub), calendars(o.calendarFetch), outside(), pinterest(), lists(db, hub), rooms(db, hub, uploads), stations(db, !!o.stations || (!o.demo && process.env.RELAY !== '0'), o.stations), finder.router, roomChat(db, hub, uploads), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), themes(db, hub), stickers(db, hub, uploads), guides.router, streams(db, hub), tiers(db, hub), watchlist(db, hub), suggestions(db, hub, join(data, 'suggestions.jsonl'), tracker), activity(db, hub), circles(db, hub, entriesOf(db)), profiles(db, hub, entriesOf(db), changed), people(db, hub), emoji.router, linking.router, inside.router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify, () => !!boss.youtube(), boss.discordFriends, menu.app, anime.on), ...(relaying(feeds) ? [relay()] : []))
+  api.use(requireUser, boss.router, anime.router, visitors.router, program.router, tracker.router, watch.router, fresh.router, pitch(db, hub, anime.on), bots.router, bridges.router, pushes.router, bell.router, focused.router, board(db, hub, uploads), uploads.router, painter.router, social(db, hub, uploads, boss.discordFriends), gifs(db, hub), captures(db, hub), carriers.router, finance(db, hub), calendars(o.calendarFetch), outside(), pinterest(), lists(db, hub), rooms(db, hub, uploads), stations(db, !!o.stations || (!o.demo && process.env.RELAY !== '0'), o.stations), finder.router, roomChat(db, hub, uploads), albums(db, hub), drawings(db, hub), countdowns(db, hub), games(db, hub), galleries(db, hub, uploads), desks(db, hub), templates(db, hub), themes(db, hub), stickers(db, hub, uploads), guides.router, streams(db, hub), tiers(db, hub), watchlist(db, hub), suggestions(db, hub, join(data, 'suggestions.jsonl'), tracker), activity(db, hub), circles(db, hub, entriesOf(db)), profiles(db, hub, entriesOf(db), changed), people(db, hub), emoji.router, linking.router, inside.router, feedRoutes(feeds, !!o.demo, () => boss.closed() !== null, boss.spotify, () => !!boss.youtube(), boss.discordFriends, menu.app, anime.on), ...(relaying(feeds) ? [relay()] : []))
   // For what happens for everyone at once, such as slideshows on shared boards.
   api.get('/clock', (_req, res) => { res.json({ now: Date.now() }) })
   api.use(() => { throw new HttpError(404, 'There’s nothing at this address.') })
@@ -174,6 +175,6 @@ export function createApp(o: { dbPath: string; demo?: boolean; /** Stands in for
   // Browsers and proxies keep connections for about a minute. Opening one anew takes longer than most answers.
   server.keepAliveTimeout = 75_000
   hub.attach(server)
-  server.on('close', () => { line.stop(); menu.stop(); bots.stop(); boss.stop(); bell.stop(); painter.stop(); fresh.stop(); guides.stop(); program.stop(); tracker.stop(); watch.stop() })
-  return { server, db, bell, program }
+  server.on('close', () => { line.stop(); menu.stop(); bots.stop(); boss.stop(); bell.stop(); focused.stop(); painter.stop(); fresh.stop(); guides.stop(); program.stop(); tracker.stop(); watch.stop() })
+  return { server, db, bell, focused, program }
 }

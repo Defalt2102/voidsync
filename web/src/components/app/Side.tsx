@@ -1,5 +1,6 @@
 /** Beside a chat: who someone is, or who's in the group. */
 import { useEffect, useState } from 'react'
+import { lineOf } from '../../state/focus.ts'
 import { ArrowLeft, Crown, Settings2 } from 'lucide-react'
 import type { Card, Conversation, User } from '../../../../shared/types.ts'
 import { GroupInfo } from '../../blocks/chat/GroupInfo.tsx'
@@ -30,7 +31,7 @@ function Preview({ user }: { user: User }) {
     <div className="scroll profile-side">
       <div className="top" style={{ '--h': u.hue, ...bannerStyle(u) } as object} />
       <Avatar user={u} online={online} size={80} />
-      <div className="names"><b><Named user={u} name={kept?.nick} /></b><p>{u.username}{card?.pronouns && ` • ${card.pronouns}`}</p>{(u.status || online) && <p className="status">{u.status || modes[u.mode]}</p>}</div>
+      <div className="names"><b><Named user={u} name={kept?.nick} /></b><p>{u.username}{card?.pronouns && ` • ${card.pronouns}`}</p>{(lineOf(u) || online) && <p className="status">{lineOf(u) || modes[u.mode]}</p>}</div>
       <section>{card?.bio && <><h4>About me</h4><p className="bio">{card.bio}</p></>}
         {card && <><h4>Here since</h4><p>{new Date(card.since).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' })}</p></>}</section>
       {shared.length > 0 && <section><h4>Groups you share, {shared.length}</h4>{shared.map(g => <button key={g.id} type="button" className="row-btn" onClick={() => openGroup(g.id)}><GroupFace chat={g} size={26} /><span>{g.name}</span></button>)}</section>}
@@ -45,7 +46,7 @@ function Members({ chat }: { chat: Conversation }) {
   const isHere = (m: User) => m.id === me || online.includes(m.id), found = inOrder(chat.members.filter(m => fitsUser(q, m)), isHere), here = found.filter(isHere), away = found.filter(m => !isHere(m))
   useEffect(() => () => setInfo(false), [])
   if (info) return <div className="scroll chat app-info"><header><IconButton label="Back to the members" onClick={() => setInfo(false)}><ArrowLeft size={17} /></IconButton><b>Group settings</b></header><GroupInfo chat={chat} onLeft={() => open({ kind: 'friends' })} /></div>
-  const list = (name: string, all: User[]) => all.length > 0 && <section><h4>{name}, {all.length}</h4>{all.map(m => <button key={m.id} type="button" className={`row-btn dm ${isHere(m) ? '' : 'away'}`} onClick={e => showCard(m, e.currentTarget)}><Avatar user={m} online={isHere(m)} size={34} /><span><b><Named user={m} name={called(m)} />{m.id === chat.ownerId && <Crown size={13} aria-label="Owner" />}</b>{m.status && <small>{m.status}</small>}</span></button>)}</section>
+  const list = (name: string, all: User[]) => all.length > 0 && <section><h4>{name}, {all.length}</h4>{all.map(m => <button key={m.id} type="button" className={`row-btn dm ${isHere(m) ? '' : 'away'}`} onClick={e => showCard(m, e.currentTarget)}><Avatar user={m} online={isHere(m)} size={34} /><span><b><Named user={m} name={called(m)} />{m.id === chat.ownerId && <Crown size={13} aria-label="Owner" />}</b>{lineOf(m) && <small>{lineOf(m)}</small>}</span></button>)}</section>
   return <><div className="scroll">{chat.members.length > MANY && <Seek value={q} onChange={setQ} label="Search members" />}{list('Online', here)}{list('Offline', away)}</div>
     <footer><button type="button" className="btn ghost" onClick={() => setInfo(true)}><Settings2 size={15} />Group settings</button></footer></>
 }
