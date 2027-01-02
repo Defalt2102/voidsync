@@ -15,7 +15,7 @@ let seer: IntersectionObserver | undefined
 const watch = () => (seer ??= new IntersectionObserver(all => {
   for (const e of all) e.target.classList.toggle('unseen', !e.isIntersecting)
   for (const { target: e, isIntersecting, boundingClientRect: { width } } of all) {
-    if (isIntersecting && (e.matches('.slow, .nm') || (e.matches('.deco') && width < 90))) slow(e, !e.matches('.pframe') && !e.closest('.full-profile, .card, .debut'))
+    if (isIntersecting && (e.matches('.slow, .nm') || (e.matches('.deco') && width < 90))) slow(e, e.matches('.void-btn') ? 'data-rest-hole' : e.matches('.backdrop') ? 'data-rest-back' : e.matches('.pframe') || e.closest('.full-profile, .card, .debut') ? '' : 'data-rest')
     else letGo(e)
   }
 }, { rootMargin: '40px' }))

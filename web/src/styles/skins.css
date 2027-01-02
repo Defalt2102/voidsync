@@ -1,14 +1,14 @@
 /* What's behind the blocks: components/Backdrop.tsx. The layers move as they are, nothing is painted anew. */
 .backdrop { position: absolute; inset: 0; overflow: hidden; pointer-events: none; animation: fade 1s }
 .backdrop i { position: absolute; will-change: transform }
-.backdrop.is-nebula i { inset: -30%; --k: .34 }
+.backdrop.is-nebula i { --each: 3; inset: -30%; --k: .34 }
 [data-theme=light] .backdrop.is-nebula i { --k: .2 }
 .backdrop.is-nebula i:nth-child(1) { background: radial-gradient(38% 34% at 34% 38%, oklch(.6 .2 var(--hue) / var(--k)), transparent), radial-gradient(22% 26% at 46% 52%, oklch(.72 .15 calc(var(--hue) + 45) / calc(var(--k) * .8)), transparent); animation: drift 90s ease-in-out infinite alternate }
 .backdrop.is-nebula i:nth-child(2) { background: radial-gradient(34% 40% at 68% 62%, oklch(.52 .2 calc(var(--hue) - 65) / var(--k)), transparent), radial-gradient(18% 20% at 60% 44%, oklch(.68 .16 calc(var(--hue) - 25) / calc(var(--k) * .7)), transparent); animation: drift 120s ease-in-out infinite alternate-reverse }
 .backdrop.is-nebula i:nth-child(3) { background: radial-gradient(26% 14% at 52% 50%, oklch(.12 .04 var(--hue) / .5), transparent); rotate: -24deg }
 [data-theme=light] .backdrop.is-nebula i:nth-child(3) { opacity: .15 }
 @keyframes drift { from { transform: translate(-4%, 3%) rotate(-7deg) } to { transform: translate(5%, -4%) rotate(9deg) scale(1.12) } }
-.backdrop.is-aurora i { inset: -12% -30% 18%; filter: blur(26px); mask: linear-gradient(transparent 4%, #000 34%, #0008 62%, transparent) }
+.backdrop.is-aurora i { --each: 2; inset: -12% -30% 18%; filter: blur(26px); mask: linear-gradient(transparent 4%, #000 34%, #0008 62%, transparent) }
 .backdrop.is-aurora i:nth-child(1) { background: repeating-linear-gradient(98deg, transparent 0, oklch(.74 .17 var(--hue) / .34) 7%, transparent 13%, oklch(.7 .15 calc(var(--hue) + 45) / .22) 19%, transparent 27%); animation: sway 46s ease-in-out infinite alternate }
 .backdrop.is-aurora i:nth-child(2) { background: repeating-linear-gradient(83deg, transparent 0 6%, oklch(.64 .19 calc(var(--hue) + 130) / .24) 12%, transparent 19%, oklch(.78 .16 calc(var(--hue) - 15) / .22) 25%, transparent 33%); animation: sway 64s ease-in-out infinite alternate-reverse }
 .backdrop.is-aurora i:nth-child(3) { inset: 60% -10% -10%; filter: none; mask: none; background: radial-gradient(60% 90% at 50% 100%, oklch(.5 .12 var(--hue) / .22), transparent) }
@@ -16,7 +16,7 @@
 .backdrop.is-retro i:nth-child(1) { left: 50%; bottom: 33%; width: min(52vh, 460px); aspect-ratio: 1; translate: -50% 38%; border-radius: 50%; background: linear-gradient(oklch(.85 .16 80), oklch(.68 .24 var(--hue)) 70%); mask: linear-gradient(#000 44%, transparent 44% 46%, #000 46% 53%, transparent 53% 56%, #000 56% 62%, transparent 62% 66%, #000 66%); opacity: .75 }
 .backdrop.is-retro i:nth-child(2) { inset: 67% 0 0; background: linear-gradient(color-mix(in srgb, oklch(.55 .2 var(--hue)) 38%, var(--void)), var(--void) 60%); box-shadow: 0 -1px 0 oklch(.75 .2 var(--hue)), 0 -8px 50px oklch(.65 .24 var(--hue) / .55) }
 /* The floor: a far bigger sheet, tipped over. It moves by one square and starts again. */
-.backdrop.is-retro::after { content: ''; position: absolute; inset: 67% -60% -90%; background: linear-gradient(oklch(.7 .2 var(--hue) / .6) 1.5px, transparent 0) 0 0 / 100% 64px, linear-gradient(90deg, oklch(.7 .2 var(--hue) / .6) 1.5px, transparent 0) 50% 0 / 64px 100%; transform-origin: 50% 0; transform: perspective(300px) rotateX(58deg); mask: linear-gradient(transparent, #000 12%); animation: ride 7s linear infinite }
+.backdrop.is-retro::after { content: ''; position: absolute; inset: 67% -60% -90%; will-change: transform; background: linear-gradient(oklch(.7 .2 var(--hue) / .6) 1.5px, transparent 0) 0 0 / 100% 64px, linear-gradient(90deg, oklch(.7 .2 var(--hue) / .6) 1.5px, transparent 0) 50% 0 / 64px 100%; transform-origin: 50% 0; transform: perspective(300px) rotateX(58deg); mask: linear-gradient(transparent, #000 12%); animation: ride 7s linear infinite }
 @keyframes ride { to { transform: perspective(300px) rotateX(58deg) translateY(64px) } }
 .backdrop.is-retro i:nth-child(3) { display: none }
 [data-theme=light] .backdrop.is-retro i:nth-child(1) { opacity: .4 }

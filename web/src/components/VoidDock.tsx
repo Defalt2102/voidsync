@@ -6,9 +6,12 @@ import { Seek } from '../blocks/chat/Seek.tsx'
 import { registry } from '../blocks/registry.ts'
 import { fits } from '../lib/crowd.ts'
 import type { BlockType } from '../../../shared/types.ts'
+import { useSeen } from '../lib/flair.ts'
+import { holeNear } from '../lib/rest.ts'
 import { ghost } from '../lib/ghost.ts'
 import { offer } from '../lib/menu.ts'
 import { addBlock, awayGroups, dropAway, isStacked, offered, spotAt, takeBack, toWorld, useBoard } from '../state/board.ts'
+import { useSession, worn } from '../state/session.ts'
 import { useUI } from '../state/ui.ts'
 import { Void } from './Void.tsx'
 import './void-menu.css'
@@ -74,6 +77,8 @@ function Menu({ carrying, carry, pick }: { carrying: boolean; carry: (e: Pointer
 
 /** Blocks come out of the void, and go back into it. */
 export function VoidDock() {
+  const hole = useRef<HTMLButtonElement>(null), { calm } = worn(useSession())
+  useSeen(hole, calm)
   const open = useUI(s => s.voidOpen), drag = useUI(s => s.drag)
   const set = (voidOpen: boolean) => useUI.setState({ voidOpen, spot: null })
   const [carrying, setCarrying] = useState<BlockType | null>(null)
@@ -99,6 +104,7 @@ export function VoidDock() {
     }
     addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end)
   }
+  useEffect(() => { holeNear('drag', !!drag); return () => holeNear('drag', false) }, [drag])
   useEffect(() => {
     if (!open) return
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { set(false); document.getElementById('void')?.focus() } }
@@ -112,7 +118,7 @@ export function VoidDock() {
           <Menu carrying={!!carrying} carry={carry} pick={(type, other) => { if (carried.current) return; const { spot } = useUI.getState(), or = other ? meta[type].or : undefined; set(false); addBlock(type, or?.config, spot, or) }} />
         )}
       </AnimatePresence>
-      <button id="void" className="void-btn" aria-expanded={open} aria-label={open ? 'Close the block menu' : 'Add a block'} onClick={() => { useUI.setState({ places: false, chat: null }); set(!open) }}><Void /></button>
+      <button ref={hole} id="void" className="void-btn slow" onPointerEnter={() => holeNear('mouse', true)} onPointerLeave={() => holeNear('mouse', false)} aria-expanded={open} aria-label={open ? 'Close the block menu' : 'Add a block'} onClick={() => { useUI.setState({ places: false, chat: null }); set(!open) }}><Void /></button>
       <span className="dock-label" aria-hidden>{drag ? (drag.over ? 'Let go to remove' : 'Drop here to remove') : carrying ? 'Let go to place' : open ? 'Close' : 'Add a block'}</span>
     </div>
   )
