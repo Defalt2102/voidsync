@@ -1,7 +1,7 @@
 {
   "name": "voidsync-desktop",
   "productName": "VoidSync",
-  "version": "1.5.2",
+  "version": "1.6.0",
   "description": "VoidSync as a Windows program",
   "author": "VoidSync",
   "private": true,
@@ -60,5 +60,8 @@
       "enableEmbeddedAsarIntegrityValidation": true,
       "onlyLoadAppFromAsar": true
     }
+  },
+  "dependencies": {
+    "koffi": "3.5.1"
   }
 }

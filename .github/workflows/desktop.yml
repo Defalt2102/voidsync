@@ -4,11 +4,14 @@ name: Windows program
 on:
   push:
     branches: [desktop]
+  # Builds and tests only. The installer is kept with the run.
+  pull_request:
+    branches: [desktop]
 permissions:
   contents: write
   # GitHub's word that it built the installer, see desktop/src/proof.js.
   id-token: write
-concurrency: desktop
+concurrency: desktop-${{ github.ref }}
 jobs:
   build:
     runs-on: windows-latest
@@ -37,8 +40,9 @@ jobs:
           powershell -Command "Start-Process -Wait -FilePath '$(cygpath -w "$setup")' -ArgumentList '/S'"
           exe=$(cygpath -u "$LOCALAPPDATA")/Programs/voidsync-desktop/VoidSync.exe
           ls -la "$exe" "$(cygpath -u "$APPDATA")/Microsoft/Windows/Start Menu/Programs/" 
-          cd desktop && VOIDSYNC_EXE=$(cygpath -w "$exe") node --test test/smoke.test.js && VOIDSYNC_EXE=$(cygpath -w "$exe") node --test test/extras.test.js && VOIDSYNC_EXE=$(cygpath -w "$exe") node --test test/explorer.test.js
+          cd desktop && VOIDSYNC_EXE=$(cygpath -w "$exe") node --test test/smoke.test.js && VOIDSYNC_EXE=$(cygpath -w "$exe") node --test test/extras.test.js && VOIDSYNC_EXE=$(cygpath -w "$exe") node --test test/explorer.test.js && VOIDSYNC_EXE=$(cygpath -w "$exe") node --test test/beside.test.js
       - name: The next version comes by itself
+        if: github.event_name == 'push'
         run: |
           cd desktop
           next=$(node -p "require('./package.json').version.replace(/\d+\$/, n => +n + 1)")
@@ -56,13 +60,14 @@ jobs:
           powershell -Command "Start-Process -Wait -FilePath '$(cygpath -w "$dir/Uninstall VoidSync.exe")' -ArgumentList '/S'"
           for i in $(seq 20); do [ -e "$dir/VoidSync.exe" ] || break; sleep 1; done
           [ ! -e "$dir/VoidSync.exe" ] || { echo "Still there"; exit 1; }
-          for k in 'VoidSync.SendTo' 'SystemFileAssociations\.jpg\shell\VoidSync'; do ! MSYS_NO_PATHCONV=1 reg query "HKCU\Software\Classes\$k" || { echo "Its menu is still there"; exit 1; }; done
+          for k in voidsync 'VoidSync.SendTo' 'SystemFileAssociations\.jpg\shell\VoidSync'; do ! MSYS_NO_PATHCONV=1 reg query "HKCU\Software\Classes\$k" || { echo "Its menu is still there"; exit 1; }; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pictures, path: shots, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
         with: { name: installer, path: desktop/out/VoidSync-Setup-*.exe }
       - name: Publish if the version is new
+        if: github.event_name == 'push'
         run: |
           version=$(node -p "require('./desktop/package.json').version")
           if [ -n "$(git ls-remote --tags origin "refs/tags/desktop-v$version")" ]; then echo "desktop-v$version is already released."; exit 0; fi

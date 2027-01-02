@@ -22,6 +22,8 @@ const DEFAULTS = {
   shelf: false,
   /** Blocks in windows of their own, by id. They come back with the program. */
   widgets: [],
+  /** Where VoidSync was put beside Discord, see src/spot.js. Until then it finds a place by itself. */
+  beside: null,
   /** Loads and installs new versions by itself. */
   update: true,
   /** How often a version was tried, and how the program was used before the last update. */

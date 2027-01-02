@@ -1,4 +1,4 @@
-**VoidSync for Windows 1.5.2:** tells your VoidSync server which version it is, so the admin can see it in VoidMonitor. The program updates itself.
+**VoidSync for Windows 1.6.0:** opens beside Discord. With a small plugin for Sunbird, Discord Phoenix gets a button that puts VoidSync next to it. It follows Discord's window and hides with it. How to set it up is in the [readme](https://github.com/Defalt2102/voidsync/tree/desktop/desktop#beside-discord-phoenix). The program updates itself.
 
 From before:
 

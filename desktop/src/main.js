@@ -6,6 +6,7 @@ import { basename, dirname, extname, join } from 'node:path'
 import tls from 'node:tls'
 import { fileURLToPath } from 'node:url'
 import { background } from './background.js'
+import * as beside from './beside.js'
 import { clips } from './clips.js'
 import { change, config } from './config.js'
 import { companion } from './companion.js'
@@ -14,6 +15,7 @@ import { findServer } from './find.js'
 import { fetchWith } from './net.js'
 import { dress, openSites } from './sites.js'
 import { KEYS } from './proof.js'
+import { called } from './spot.js'
 import { updater } from './update.js'
 import * as win from './windows.js'
 
@@ -42,6 +44,7 @@ else void app.whenReady().then(start)
 app.on('second-instance', (_e, args) => {
   if (args.includes('--shelf')) return win.toggleShelf()
   if (!config().home) return win.openSetup()
+  if (called(args)) return void beside.toggle()
   const parcel = asked(args)
   if (parcel) return carry(parcel)
   if (args.includes('--note')) win.openNote(config().notes); else win.front()
@@ -91,7 +94,11 @@ function start() {
   shelf.turn(!!config().shelf)
   // A right-click on the icon in the taskbar offers these. They reach the program as if it was opened a second time.
   if (process.platform === 'win32' && app.isPackaged) app.setUserTasks([['Write a note', '--note'], ['Clipboard shelf', '--shelf']].map(([title, args]) => ({ program: process.execPath, arguments: args, iconPath: process.execPath, iconIndex: 0, title, description: title })))
+  // What the button in Discord opens, see src/beside.js. The uninstaller takes it away again, see art/installer.nsh.
+  if (process.platform === 'win32' && app.isPackaged) app.setAsDefaultProtocolClient('voidsync', process.execPath, apart ? [`--user-data-dir=${apart}`] : [])
   shortcuts()
+  win.on.held = beside.held
+  win.on.loose = beside.loose
   win.on.opened = opened
   win.on.gone = () => { if (config().slim) void listen(); setTimeout(quiet, 4000) }
   powerMonitor.on('resume', () => { ear?.fresh(); setTimeout(() => void updates?.check(), 20_000) })
@@ -300,8 +307,8 @@ let splash = null
 async function begin() {
   const { home, after } = config(), fresh = after && Date.now() - after.at < 5 * 60_000
   if (after) change({ after: null })
-  const parcel = asked(process.argv), hidden = fresh ? after.hidden : !!parcel || process.argv.includes('--hidden')
-  const open = () => { if (hidden && config().slim) void listen(); else if (!win.pages().length) win.openMain({ hidden }); win.openWidgets() }
+  const parcel = asked(process.argv), link = called(process.argv), hidden = fresh ? after.hidden : !!parcel || link || process.argv.includes('--hidden')
+  const open = () => { if (hidden && config().slim) void listen(); else if (!win.pages().length) win.openMain({ hidden }); win.openWidgets(); if (link) void beside.toggle() }
   watchUpdates()
   if (!home) return win.openSetup()
   if (parcel) { open(); return carry(parcel) }

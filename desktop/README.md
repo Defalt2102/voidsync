@@ -31,7 +31,14 @@ It updates itself, once an admin entered a token for GitHub in VoidSync's admin 
 | Choosing a window or screen to stream (radios still ask for a sound, told apart by `sharing`) | `pages/pick.*`, `pickScreen` in `src/windows.js`, `sources`, `permissions` in `src/main.js`, `src/page.js` |
 | Clipboard shelf: watching, what's left out / its window | `src/clips.js` / `pages/shelf.*`, `toggleShelf` in `src/windows.js` |
 | “Send to VoidSync” for picture files in the Explorer: the registry, what a start was asked to send / waiting for all files, sending / uninstalling | `src/explorer.js` (tested in `test/explorer.test.js`) / `inExplorer`, `carry` in `src/main.js` / `art/installer.nsh` |
+| Beside Discord Phoenix: the button, a plugin for Sunbird / the link `voidsync://beside`, following Discord / where it goes / asking Windows | `sunbird/voidsync.js` / `src/beside.js` / `src/spot.js` / `src/discord.js` (tested in `test/beside.test.js`) |
 | Address, settings, "can't be reached" | `pages/`, `src/own.cjs`, `src/find.js`, `src/config.js` |
+
+## Beside Discord Phoenix
+
+[Sunbird](https://sunbird.tools) adds plugins to Discord Phoenix. With `sunbird/voidsync.js` in it (Settings → Sunbird → Plugins → “+ File”),
+Discord gets a button that opens VoidSync beside it, and puts it away again. Move or resize the window and it stays there, also when Discord moves.
+The plugin may only open links, and this program only looks where Discord's window is. Mods are against Discord's terms, Sunbird too.
 
 ## Memory
 

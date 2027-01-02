@@ -14,7 +14,7 @@ const originOf = url => { try { return new URL(url).origin } catch { return '' }
 export const isHome = url => !!config().home && originOf(url) === config().home
 
 /** Set by main.js, for every new main window. */
-export const on = { opened: () => {}, /** It ended without being asked, as a page can do that to itself. */ gone: () => {} }
+export const on = { opened: () => {}, /** It ended without being asked, as a page can do that to itself. */ gone: () => {}, /** While it sits beside Discord, its place isn't its own, see beside.js. */ held: () => false, loose: () => {} }
 const widgets = new Map()
 let main = null, mini = null, settings = null, leaving = false, dark = '#0c0716'
 export const quitting = () => { leaving = true }
@@ -41,7 +41,7 @@ function place(name, w, h) {
 }
 function remember(name, win) {
   let t
-  const keep = () => { clearTimeout(t); t = setTimeout(() => { if (!win.isDestroyed()) change({ windows: { ...config().windows, [name]: { ...win.getNormalBounds(), max: win.isMaximized() } } }) }, 400) }
+  const keep = () => { clearTimeout(t); t = setTimeout(() => { if (!win.isDestroyed() && !(win === main && (on.held() || !win.isVisible()))) change({ windows: { ...config().windows, [name]: { ...win.getNormalBounds(), max: win.isMaximized() } } }) }, 400) }
   for (const e of ['resize', 'move', 'maximize', 'unmaximize']) win.on(e, keep)
 }
 
@@ -122,8 +122,11 @@ export function unload() {
   main = mini = null
   for (const w of old) { w.removeAllListeners('close'); w.removeAllListeners('closed'); w.destroy() }
 }
+/** Hidden, back to where it was on its own. */
+export const settle = () => { const b = config().windows.main; main?.setBounds(place('main', b?.width ?? 1440, b?.height ?? 900)) }
 /** Brings VoidSync to the front, wherever it is. */
 export function front() {
+  if (!main || main.isDestroyed() || !main.isVisible()) on.loose()
   if (!main || main.isDestroyed()) return openMain()
   if (main.isMinimized()) main.restore()
   // Started next to the clock, it has never been shown.
@@ -133,7 +136,7 @@ export function front() {
 }
 export const toggleMain = () => { if (main?.isVisible() && main.isFocused()) { main.hide(); main.emit('tucked', false) } else front() }
 export function goTo(to) {
-  if (!main || main.isDestroyed()) return openMain({ path: `/?go=${encodeURIComponent(to)}` })
+  if (!main || main.isDestroyed()) { on.loose(); return openMain({ path: `/?go=${encodeURIComponent(to)}` }) }
   front().webContents.send('go', to)
 }
 
