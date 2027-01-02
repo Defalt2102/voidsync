@@ -22,6 +22,6 @@ run(async ({ mk, shot }) => {
   // They go by the clock of lib/slow.ts, so what counts is whether their time passes.
   const times = () => a.evaluate(() => document.querySelector('.scenery').getAnimations({ subtree: true }).filter(x => x.effect.getTiming().iterations === Infinity).map(x => x.currentTime)), later = async () => { const from = await times(); await a.waitForTimeout(500); return (await times()).map((t, i) => t - from[i]) }
   const moved = await later(); ok('everything moves, as fast as written', moved.length > 40 && moved.every(t => t > 250 && t < 900), moved)
-  await a.evaluate(() => document.documentElement.toggleAttribute('data-rest', true)); await a.waitForTimeout(150); const still = await later(); ok('rests', still.every(t => !t), still)
+  await a.evaluate(() => document.documentElement.toggleAttribute('data-rest-back', true)); await a.waitForTimeout(150); const still = await later(); ok('rests', still.every(t => !t), still)
   await shot(a, 'blossom')
 })
