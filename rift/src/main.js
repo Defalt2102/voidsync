@@ -385,7 +385,7 @@ function arrange() {
     live.setVisible(!full); live.setBounds(at.bounds); live.webContents.send('live', { parts, small: at.small, light: !own && !!top?.light })
   }
   const room = roomy()
-  button.setBounds(strip ? { x: 0, y: b.bar, width: LIST, height: Math.max(height - b.bar, 1) } : { x: 0, y: Math.round(p.discord.y + (icon?.y ?? 4) - 5), width: list(), height: room + dockNow().high })
+  button.setBounds(strip ? { x: 0, y: b.bar, width: LIST, height: Math.max(height - b.bar, 1) } : { x: 0, y: Math.round(p.discord.y + (icon?.y ?? 4) - 5), width: list(), height: room + (PHOENIX && icon ? icon.room : dockNow().high) })
   makeRoom()
 }
 /** How high the button's own part is, in Discord's list. */
@@ -432,7 +432,7 @@ function tell() {
   if (!alive(button)) return
   button.setVisible(strip || !!icon)
   const dock = dockNow()
-  button.webContents.send('button', { open, waiting, unread, size: strip ? 40 : icon?.size ?? 40, room: roomy(), around: icon?.list, face: ICON, veiled, come, still: still(), dock: dock.high ? { blocks: dock.blocks.map(b => ({ ...b, on: b.id === pane, plays: alive(panes.get(b.id)) && panes.get(b.id).webContents.isCurrentlyAudible() })) } : null, ...(strip && { icon: ICON, list: '#1e1f22' }) })
+  button.webContents.send('button', { open, waiting, unread, size: strip ? 40 : icon?.size ?? 40, room: roomy(), around: icon?.list, face: ICON, veiled, come, still: still(), dock: dock.high ? { blocks: dock.blocks.map(b => ({ ...b, on: b.id === pane, plays: alive(panes.get(b.id)) && panes.get(b.id).webContents.isCurrentlyAudible() })) } : null, ...(strip && { icon: ICON, list: '#1e1f22' }), /* In Phoenix there's no picture below it, only the plugin's bars, which it covers. */ ...(PHOENIX && { icon: ICON, cover: icon?.list }) })
 }
 
 /* ---------- VoidSync's page, which only stays while it's of use ---------- */

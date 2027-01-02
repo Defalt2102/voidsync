@@ -86,6 +86,7 @@ test('Rift in the window of Phoenix', { timeout: 240_000, skip: process.platform
     await until('the button in the list', () => button.run(() => document.body.dataset.come > 0 && innerHeight > 40))
     await until('the button takes clicks', () => whose(36, 113) === 'rift')
     assert.deepEqual([whose(36, 60), whose(200, 200), whose(600, 300), whose(36, 400)], ['discord', 'discord', 'discord', 'discord'], 'the rest is Discord’s')
+    assert.deepEqual(await button.run(() => [getComputedStyle(document.querySelector('button')).backgroundImage.slice(0, 4), getComputedStyle(document.body).backgroundColor]), ['url(', 'rgb(18, 18, 20)'], 'the hole, and nothing of the plugin’s bars')
     await pause(2500); shot('1-button')
 
     await button.click('button')
@@ -107,8 +108,10 @@ test('Rift in the window of Phoenix', { timeout: 240_000, skip: process.platform
     await button.run(() => { document.querySelector('nav button').click() }); await until('it’s gone', () => whose(950, 300) === 'discord')
 
     // Scrolled away, the button goes too. It comes back with its place.
-    tell('scroll 90'); await until('no button', () => whose(36, 40) === 'discord' && !button.run(() => 0).then && true); await until('no button', async () => (await button.run(() => document.visibilityState)) === 'hidden', 40_000)
-    tell('scroll 0'); await until('the button again', async () => (await button.run(() => document.visibilityState)) === 'visible' && whose(36, 113) === 'rift', 40_000)
+    const seen = state => until(`the button ${state}`, async () => (await button.run(() => document.visibilityState)) === state, 6000), at = os.inner(discord().h)
+    ps('-Command', `Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(${at.x + 36}, ${at.y + 500})`)
+    tell('scroll 90'); await seen('hidden'); assert.equal(whose(36, 113), 'discord')
+    tell('scroll 0'); await seen('visible'); await until('the button takes clicks again', () => whose(36, 113) === 'rift')
 
     // The plugin's own button opens it as well.
     press(); await until('open by the link', () => whose(600, 200) === 'rift', 30_000); press(); await until('closed by the link', () => whose(600, 200) === 'discord', 30_000)
