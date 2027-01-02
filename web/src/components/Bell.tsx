@@ -1,18 +1,19 @@
 /** What you missed, in the panel on the right: pings, friend requests, invitations, reminders. */
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { AtSign, BellRing, CakeSlice, Clapperboard, Hourglass, Mail, Radio, UserRoundCheck, UserRoundPlus, UsersRound, X, type LucideIcon, ScreenShare } from 'lucide-react'
+import { AtSign, BellRing, CakeSlice, Clapperboard, Hourglass, Mail, Radio, UserRoundCheck, UserRoundPlus, UsersRound, X, type LucideIcon, ScreenShare, Target } from 'lucide-react'
 import type { Notice } from '../../../shared/types.ts'
 import { api, errorText } from '../lib/api.ts'
 import { go } from '../lib/go.ts'
 import { relative } from '../lib/time.ts'
+import { focusWith } from '../state/focus.ts'
 import { clearNotice, says, seeAll, useNotices } from '../state/notices.ts'
 import { canPush, pushOn, usePush } from '../state/push.ts'
 import { toast } from '../state/ui.ts'
 import { Avatar, IconButton, spring } from './ui.tsx'
 import './bell.css'
 
-const icons: Record<Exclude<Notice['kind'], 'remind'>, LucideIcon> = { ping: AtSign, request: UserRoundPlus, friend: UserRoundCheck, group: UsersRound, invite: Mail, live: ScreenShare }
+const icons: Record<Exclude<Notice['kind'], 'remind'>, LucideIcon> = { ping: AtSign, request: UserRoundPlus, friend: UserRoundCheck, group: UsersRound, invite: Mail, live: ScreenShare, focus: Target }
 const iconOf = (n: Notice) => (n.kind !== 'remind' ? icons[n.kind] : n.go.startsWith('watch:') ? Radio : n.go === 'block:watchlist' ? Clapperboard : n.go === 'block:birthdays' ? CakeSlice : Hourglass)
 
 function Answer({ n }: { n: Notice }) {
@@ -20,6 +21,8 @@ function Answer({ n }: { n: Notice }) {
   const say = (yes: boolean) => { setBusy(true); (yes ? api('POST', `/friends/${n.user!.id}/accept`) : api('DELETE', `/friends/${n.user!.id}`)).catch(e => { toast(errorText(e)); setBusy(false) }) }
   return <div className="row"><button type="button" className="btn primary" disabled={busy} onClick={() => say(true)}>Accept</button><button type="button" className="btn" disabled={busy} onClick={() => say(false)}>Decline</button></div>
 }
+/** Whoever asked may have stopped, then it's gone by itself. */
+const Along = ({ n }: { n: Notice }) => <div className="row"><button type="button" className="btn primary" onClick={() => void focusWith(n.user!.id).then(on => { if (on) go('focus') })}>Focus along</button></div>
 function PushOffer() {
   const on = usePush(s => s.on), [gone, setGone] = useState(false)
   if (on || gone || !canPush() || Notification.permission === 'denied') return null
@@ -39,6 +42,7 @@ export function Bell() {
           <span className="face">{n.user ? <Avatar user={n.user} size={38} /> : <i className="thing"><Icon size={19} /></i>}{n.user && <i className="kind"><Icon size={12} /></i>}</span>
           <span><b>{says(n)}</b>{n.text && <span className="said">{n.text}</span>}<time dateTime={new Date(n.at).toISOString()}>{relative(n.at)}</time></span></button>
         <IconButton label="Remove" onClick={() => clearNotice(n.key)}><X size={15} /></IconButton>
+        {n.kind === 'focus' && n.user && <Along n={n} />}
         {n.kind === 'request' && <Answer n={n} />}
       </motion.li>) })}</AnimatePresence></ul>
     {list.length > 1 && <button type="button" className="btn ghost bell-clear" onClick={() => clearNotice(null)}>Clear all</button>}

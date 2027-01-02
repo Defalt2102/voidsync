@@ -10,7 +10,7 @@ import type { Hub } from './hub.ts'
 const coord = z.number().finite().min(-1e6).max(1e6)
 export const block = z.object({
   id: z.string().min(1).max(40),
-  type: z.enum(['danbooru', 'gelbooru', 'pixiv', 'pinterest', 'twitter', 'streams', 'chat', 'saved', 'note', 'cal', 'checklist', 'room', 'group', 'activity', 'draw', 'radio', 'countdown', 'pick', 'guess', 'gallery', 'frame', 'bot', 'diffusion', 'tiers', 'slides', 'palette', 'watchlist', 'birthdays', 'suggest', 'character', 'stream', 'delivery', 'finance', 'gacha', 'steam', 'free']),
+  type: z.enum(['danbooru', 'gelbooru', 'pixiv', 'pinterest', 'twitter', 'streams', 'chat', 'saved', 'note', 'cal', 'checklist', 'room', 'group', 'activity', 'draw', 'radio', 'countdown', 'focus', 'pick', 'guess', 'gallery', 'frame', 'bot', 'diffusion', 'tiers', 'slides', 'palette', 'watchlist', 'birthdays', 'suggest', 'character', 'stream', 'delivery', 'finance', 'gacha', 'steam', 'free']),
   x: coord, y: coord, w: z.number().min(100).max(20000), h: z.number().min(80).max(20000), z: z.number().int(),
   title: z.string().max(60).optional(),
   accent: z.string().max(20).optional(),

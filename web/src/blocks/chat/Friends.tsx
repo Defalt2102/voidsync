@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { lineOf } from '../../state/focus.ts'
 import { Check, ChevronDown, ChevronRight, MessageCircle, UserMinus, UserPlus, X } from 'lucide-react'
 import type { Friend, User } from '../../../../shared/types.ts'
 import { showCard } from '../../components/ProfileCard.tsx'
@@ -48,7 +49,7 @@ export function Friends({ onOpen }: { onOpen: (id: number) => void }) {
   useEffect(needStreams, [])
   const busy = q ? [] : friends.filter(f => watching[f.id])
   // Removing someone is in the menu and on their profile, so nobody does it by accident.
-  const friend = (u: Friend) => row(u, u.online, leaving === u.id ? 'Remove this friend?' : u.status || (u.online ? modes[u.mode] : `@${u.username}`), leaving === u.id
+  const friend = (u: Friend) => row(u, u.online, leaving === u.id ? 'Remove this friend?' : lineOf(u) || (u.online ? modes[u.mode] : `@${u.username}`), leaving === u.id
     ? <><button className="btn danger" onClick={() => { setLeaving(null); void remove(u) }}>Remove</button><button className="btn" onClick={() => setLeaving(null)}>Keep</button></>
     : <IconButton label={`Message ${u.displayName}`} onClick={() => void message(u)}><MessageCircle size={17} /></IconButton>,
     [{ label: 'Message', icon: MessageCircle, run: () => void message(u) }, circleItem(u), { label: 'Remove friend', icon: UserMinus, danger: true, run: () => setLeaving(u.id) }])

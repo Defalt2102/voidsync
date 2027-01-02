@@ -106,9 +106,9 @@ function soon() {
     if (cals.some(c => { const k = useCalendars.getState()[c.url]; return !k?.cal && !k?.gone })) return
     const shows = awaited(blocks).map(w => w.id)
     if (shows.some(id => !useShows.getState().shows[id])) return needShows(shows)
-    const list = collect(blocks), key = JSON.stringify(list), episodes = quietly(list), all = JSON.stringify([list, episodes])
+    const list = collect(blocks), until = useSession.getState().me!.focus?.until ?? 0, /* The companion doesn't know about focusing, so it isn't told what comes up until then. */ loud = list.filter(r => r.at >= until), key = JSON.stringify(loud), episodes = quietly(list), all = JSON.stringify([list, episodes])
     if (all !== left) { left = all; api('PUT', '/reminders', { list, episodes }).catch(() => { left = '' }) }
-    if (key !== told && canRemind(version)) setReminders(list).then(() => { told = key }, () => {})
+    if (key !== told && canRemind(version)) setReminders(loud).then(() => { told = key }, () => {})
   }, 600)
 }
 useBoard.subscribe((s, p) => { if (s.blocks !== p.blocks || s.elsewhere !== p.elsewhere || s.loaded !== p.loaded) soon() })
@@ -121,4 +121,4 @@ useFinance.subscribe(soon)
 useWatchlist.subscribe((s, p) => { if (s.items !== p.items) soon() })
 useShows.subscribe((s, p) => { if (s.shows !== p.shows) soon() })
 useCompanion.subscribe((s, p) => { if (s.version !== p.version || s.starts !== p.starts) { told = ''; soon() } if (s.open && s.open !== p.open) playVideo(s.open.url) })
-useSession.subscribe((s, p) => { if (!s.me && p.me) { told = left = ''; if (canRemind(useCompanion.getState().version)) void setReminders([]).catch(() => {}) } })
+useSession.subscribe((s, p) => { if (s.me && s.me.focus?.until !== p.me?.focus?.until) soon(); if (!s.me && p.me) { told = left = ''; if (canRemind(useCompanion.getState().version)) void setReminders([]).catch(() => {}) } })

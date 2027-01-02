@@ -1,4 +1,4 @@
-/** Where a notification, a line under the bell or a shortcut of the app leads: `chat:5`, `desk:2` (a shared board), `streams:7` (what someone streams), `room:ABCD-EFGH` (into a watchroom, by its code), `friends`, `chats`, `bell`, `block:watchlist`, `watch:<url>`. */
+/** Where a notification, a line under the bell or a shortcut of the app leads: `chat:5`, `desk:2` (a shared board), `streams:7` (what someone streams), `room:ABCD-EFGH` (into a watchroom, by its code), `focus`, `friends`, `chats`, `bell`, `block:watchlist`, `watch:<url>`. */
 import { addBlock, allBoards, flyTo, playVideo, seek, showChat, switchBoard, useBoard } from '../state/board.ts'
 import { deskId } from '../state/desks.ts'
 import { blockOf, joinRoom, openRoom } from '../state/rooms.ts'
@@ -22,6 +22,12 @@ export function go(to: string) {
     if (b) setTimeout(() => flyTo(b), 60)
     // On a shared board it would be everyone's.
     else { if (deskId(useBoard.getState().board)) switchBoard(allBoards()[0].id); if (addBlock('stream')) toast('User Streams is on your board now, to watch it there.') }
+  }
+  if (kind === 'focus') {
+    const b = seek(x => x.type === 'focus')
+    if (b) setTimeout(() => flyTo(b), 60)
+    // On a shared board it would be everyone's.
+    else { if (deskId(useBoard.getState().board)) switchBoard(allBoards()[0].id); if (addBlock('focus')) toast('Focus is on your board now.') }
   }
   if (kind === 'room') void joinRoom(what).then(id => {
     // On a shared board a new block would be everyone's.

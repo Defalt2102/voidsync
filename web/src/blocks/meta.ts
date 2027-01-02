@@ -28,6 +28,7 @@ export const meta: Record<BlockType, Meta> = {
   gallery: { name: 'Gallery', blurb: 'Your own pictures, from anywhere', w: 480, h: 480, minW: 240, minH: 240, config: { id: null, size: 'm' } },
   frame: { name: 'Frame', blurb: 'One picture or video, nothing else', w: 288, h: 240, minW: 120, minH: 96, config: { id: null } },
   countdown: { name: 'Countdown', blurb: 'Streams, birthdays, releases', w: 408, h: 240, minW: 264, minH: 192, config: { id: null } },
+  focus: { name: 'Focus', blurb: 'Quiet for a while, alone or with friends', also: 'pomodoro timer concentrate study work silence do not disturb', w: 360, h: 456, minW: 288, minH: 264, config: {} },
   pick: { name: 'Random pick', blurb: 'A surprise picture, now and then', w: 408, h: 504, minW: 240, minH: 240, config: { from: 'tags', tags: ['scenery'], hide: [], timer: false, every: 5, unit: 'm' } },
   activity: { name: 'Friend activity', blurb: 'What friends saved and watched', w: 384, h: 528, minW: 264, minH: 240, config: {} },
   stream: { name: 'User Streams', blurb: 'Show your screen, or watch who’s live', w: 624, h: 432, minW: 288, minH: 240, config: {} },
@@ -48,7 +49,7 @@ export const shelves: { name: string; types: BlockType[] }[] = [
   { name: 'Make and show', types: ['gallery', 'frame', 'draw', 'character', 'palette', 'tiers', 'diffusion'] },
   { name: 'Watch and listen', types: ['streams', 'room', 'radio', 'watchlist', 'stream'] },
   { name: 'With friends', types: ['chat', 'activity', 'birthdays', 'guess'] },
-  { name: 'Every day', types: ['twitter', 'note', 'delivery', 'checklist', 'cal', 'finance', 'countdown'] },
+  { name: 'Every day', types: ['twitter', 'note', 'delivery', 'checklist', 'cal', 'finance', 'countdown', 'focus'] },
   { name: 'Games', types: ['steam', 'free', 'gacha'] },
   { name: 'VoidSync', types: ['group', 'suggest', 'bot'] },
 ]

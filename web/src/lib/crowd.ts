@@ -14,6 +14,6 @@ export const upTo99 = (n: number) => (n > 99 ? '99+' : n)
 const RANK = { on: 0, dnd: 1, away: 2 }
 /** Online, then busy, then away, then everyone who isn't there. */
 export function inOrder<T extends User>(people: T[], here: (u: T) => boolean) {
-  const rank = (u: T) => (here(u) ? RANK[u.mode] ?? 0 : 3)
+  const rank = (u: T) => (here(u) ? (u.focus ? 1 : RANK[u.mode] ?? 0) : 3)
   return [...people].sort((a, b) => rank(a) - rank(b) || a.displayName.localeCompare(b.displayName))
 }

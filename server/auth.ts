@@ -65,6 +65,7 @@ const profile = z.object({
   offered: z.boolean().optional(),
   mode: z.enum(['on', 'away', 'dnd']).optional(),
   status: z.string().trim().max(80, 'Keep your status under 80 characters.').optional(),
+  statusUntil: z.number().int().max(8.64e15).nullable().optional(),
   birthday: dayOfYear.nullable().optional(),
   progress: z.boolean().optional(),
   bio: z.string().trim().max(300, 'Keep it under 300 characters.').optional(),
@@ -173,8 +174,10 @@ export function auth(db: DB, on: { signOut: (hash: string) => void; change: (me:
 
   router.patch('/me', requireUser, (req: Request, res: Response) => {
     const p = parse(profile, req.body)
+    if (p.statusUntil && p.statusUntil <= Date.now()) throw new HttpError(400, 'That time is already over.')
     const m = { ...req.user, ...p }
-    db.prepare('UPDATE users SET display_name = ?, hue = ?, theme = ?, accent = ?, look = ?, seen_version = ?, explicit = ?, mode = ?, status = ?, bio = ?, watching = ?, discord_offered = ?, birthday = ?, progress = ?, view = ?, pronouns = ?, flair = ? WHERE id = ?').run(m.displayName, m.hue, m.theme, m.accent, JSON.stringify(m.look), m.seen, m.explicit ? 1 : 0, m.mode, m.status, m.bio, m.watching ? 1 : 0, m.offered ? 1 : 0, m.birthday, m.progress ? 1 : 0, m.view, m.pronouns, m.flair, m.id)
+    if (!m.status) m.statusUntil = null
+    db.prepare('UPDATE users SET display_name = ?, hue = ?, theme = ?, accent = ?, look = ?, seen_version = ?, explicit = ?, mode = ?, status = ?, status_until = ?, bio = ?, watching = ?, discord_offered = ?, birthday = ?, progress = ?, view = ?, pronouns = ?, flair = ? WHERE id = ?').run(m.displayName, m.hue, m.theme, m.accent, JSON.stringify(m.look), m.seen, m.explicit ? 1 : 0, m.mode, m.status, m.statusUntil, m.bio, m.watching ? 1 : 0, m.offered ? 1 : 0, m.birthday, m.progress ? 1 : 0, m.view, m.pronouns, m.flair, m.id)
     const seen = Object.keys(p).filter(k => !['theme', 'accent', 'look', 'explicit', 'seen', 'offered', 'view'].includes(k))
     on.change(m, !seen.length ? null : seen.some(k => ['watching', 'birthday', 'progress'].includes(k)) ? 'all' : 'look')
     res.json(m)

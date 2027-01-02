@@ -1,7 +1,8 @@
 /** Parts of your profile: status, what friends see, your password, and who you blocked. */
 import { useEffect, useState, type FormEvent } from 'react'
-import type { Mode } from '../../../shared/types.ts'
+import type { Me, Mode } from '../../../shared/types.ts'
 import { api, errorText } from '../lib/api.ts'
+import { stopFocus, timeOf } from '../state/focus.ts'
 import { choosePassword, updateMe, useSession } from '../state/session.ts'
 import { useSocial } from '../state/social.ts'
 import { toast } from '../state/ui.ts'
@@ -14,11 +15,32 @@ export function Status() {
   const save = () => { if (text.trim() !== me.status) void updateMe({ status: text.trim() }) }
   return (
     <div className="field">
+      {me.focus && <div className="row own-focus"><span>You’re focusing until {timeOf(me.focus.until)}. Nothing notifies you.</span><button type="button" className="btn" onClick={() => void stopFocus()}>Stop</button></div>}
       <Segmented<Mode> label="Your status" value={me.mode} options={[['on', 'Online'], ['away', 'Away'], ['dnd', 'Busy']]} onChange={mode => void updateMe({ mode })} />
       {me.mode === 'dnd' && <small>{modes.dnd}: messages and pings make no sound and show no notification.</small>}
       <input value={text} maxLength={80} placeholder="What are you up to?" aria-label="Status text" onChange={e => setText(e.target.value)} onBlur={save} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur() }} />
+      {text.trim() && <Ends until={me.statusUntil} onChange={statusUntil => void updateMe({ status: text.trim(), statusUntil })} />}
     </div>
   )
+}
+
+const local = (t: number) => new Date(t - new Date(t).getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+const dated = (t: number) => `${new Date(t).toDateString() === new Date().toDateString() ? 'Today' : new Date(t).toLocaleDateString('en', { weekday: 'short', month: 'short', day: 'numeric' })} at ${timeOf(t)}`
+const midnight = () => new Date().setHours(24, 0, 0, 0)
+/** When a status goes away by itself. Only what's chosen here counts, never what the text says. */
+export function Ends({ until, onChange }: { until: Me['statusUntil']; onChange: (until: number | null) => void }) {
+  const [own, setOwn] = useState<string | null>(null), at = own ? new Date(own).getTime() : NaN
+  const pick = (v: string) => {
+    setOwn(v === 'own' ? local(until ?? Math.ceil((Date.now() + 600_000) / 3600_000) * 3600_000) : null)
+    if (v === 'never') onChange(null)
+    else if (v === 'midnight') onChange(midnight())
+    else if (Number(v)) onChange(Date.now() + Number(v) * 60_000)
+  }
+  return <>
+    <label className="row status-ends"><span>Ends</span><select value={own !== null ? 'own' : until ? 'set' : 'never'} onChange={e => pick(e.target.value)}>
+      <option value="never">Never</option>{until && <option value="set">{dated(until)}</option>}<option value="30">In 30 minutes</option><option value="60">In 1 hour</option><option value="240">In 4 hours</option><option value="midnight">At midnight</option><option value="own">At a time you pick</option></select></label>
+    {own !== null && <div className="row"><input type="datetime-local" aria-label="When your status ends" max="9999-12-31T23:59" value={own} onChange={e => setOwn(e.target.value)} /><button type="button" className="btn primary" disabled={!(at > Date.now())} onClick={() => { onChange(at); setOwn(null) }}>Set</button></div>}
+  </>
 }
 
 export function Sharing() {

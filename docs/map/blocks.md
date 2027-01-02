@@ -11,6 +11,7 @@
 | How it's played: turns, teams (server / client) | `pass`, `/rules`, `/team`, `/skip` in `server/games.ts` / `web/src/blocks/guess/Rules.tsx` |
 | Its looks: words and questions answered by themselves / counting Danbooru's tags / filter / answers beside the block, on phones as tabs | `shared/looks.ts` / `sources/looks.ts` / `web/src/lib/looks.ts` / `web/src/blocks/guess/Overview.tsx` |
 | Countdowns (server / client) | `server/countdowns.ts` / `web/src/blocks/countdown.tsx`, `web/src/lib/countdown.ts` |
+| Focus (`focus`): sessions, asking and joining, the end, statuses with an end / what stays quiet meanwhile / state, words for it / the block (tested in `test/focus.test.ts`, `test/browser/focus.mjs`) | `server/focus.ts` / `open` and `focusing` in `server/notices.ts`, `received` in `web/src/state/social.ts`, `loud` in `web/src/lib/reminders.ts` / `web/src/state/focus.ts` / `web/src/blocks/focus.tsx` |
 | Client state of drawing boards, countdowns, games | `web/src/state/joints.ts` |
 | Notes: text and Markdown, editing as arithmetic / the page people write on / sending and merging on shared boards / the block, its pictures (a gallery of its own) | `web/src/lib/note.ts` (tested in `test/note.test.ts`) / `web/src/blocks/note/Editor.ts` / `blocks/note/sync.ts`, `shared/merge.ts`, `/notes` in `server/desks.ts` / `web/src/blocks/note.tsx` (root class `.notepad`) |
 | Tier lists (server / client) | `server/tiers.ts` / `web/src/state/tiers.ts`, `web/src/blocks/tiers.tsx` |
