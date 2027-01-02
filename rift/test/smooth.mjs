@@ -1,3 +1,4 @@
+/** How smoothly Discord runs, in numbers: before VoidSync, with it, closed, and after its page is gone. With REST=1, as node test/smooth.mjs. */
 import { pause, until } from '../../desktop/test/drive.js'
 import { HOME, seen, setUp } from './rift.test.js'
 const { app, discord, button, end } = await setUp({ more: ['--rest=6000', '--doze=12000', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--inspect=9666', ...(process.env.MORE ?? '').split(' ').filter(Boolean)] })
@@ -39,4 +40,5 @@ try {
   marks.forEach(([n, t], i) => { const to = marks[i + 1]?.[1] ?? 1e15, from = n === 'gone' ? t - 800 : t, x = g.filter(a => a[0] >= from && a[0] < to).map(a => a[1]).sort((a, b) => a - b); if (x.length) console.log(n.padEnd(8), 'frames', x.length, 'fps', (x.length / x.reduce((a, b) => a + b) * 1000).toFixed(1), 'median', x[x.length >> 1].toFixed(0), 'p95', x[Math.floor(x.length * .95)].toFixed(0), 'worst', x.at(-1).toFixed(0), 'long', l.filter(a => a[0] >= from && a[0] < to).map(a => `${a[0] - t}:${a[1]}`).slice(0, 8).join(' '), 'main', lags.filter(a => a[0] >= from && a[0] < to).map(a => `${a[0] - t}:${a[1]}`).slice(0, 12).join(' ')) })
   console.log(app.said().split('\n').filter(x => /RIFT/.test(x)).slice(-20).join('\n'))
 } catch (e) { console.error(e, app.said().slice(-2000)) } finally { await end() }
-process.exit()
+// On Windows, what's printed needs a moment to get out.
+setTimeout(() => process.exit(), 1500)
