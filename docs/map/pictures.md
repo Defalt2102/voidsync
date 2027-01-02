@@ -12,6 +12,7 @@
 | The star on artworks, holding it to pick a folder | `web/src/components/SaveButton.tsx`, `folderItem` in `web/src/lib/menu.ts` |
 | The star on pictures of galleries and frames. People's own ones have the source `own`: only their owner can load them, so keep them out of everything shared (`fromSite`) / their files, copied for the collection (tested in `test/star.test.ts`) | `web/src/lib/star.ts`, `PicStar` in `gallery/Tile.tsx`, `starsIn` in `web/src/lib/drag.ts` / `adopt` in `server/board.ts`, `collect` in `server/files.ts` |
 | Collection and its folders (server / client) | `server/board.ts` / `web/src/state/library.ts`, `web/src/blocks/saved.tsx` |
+| Folders that fill themselves by tag or artist (rules, filed by the server on save; tested in `test/browser/sorting.mjs`) / sorting the unsorted one at a time, full screen | `shared/rules.ts`, `server/board.ts`, `saved/Rules.tsx` / `web/src/blocks/saved/Sort.tsx` |
 | SFW-only folders: keeping others out (`explicit` has to be false) / finding out a missing rating | `admit` in `server/board.ts`, `putInFolder`, `setSfw` in `library.ts` / `isExplicit` in `web/src/lib/details.ts`. Shared ones: `/sfw` in `server/albums.ts`, `setAlbumSfw` in `albums.ts` |
 | Choosing several artworks / carrying several in one drag | `Picking` in `web/src/blocks/ArtWall.tsx`, `saved.tsx` / `dragArt`, `artsIn` in `web/src/lib/drag.ts` |
 | The collection's search and counting / comparing pictures to find duplicates / how all that looks | `web/src/lib/sift.ts` / `web/src/lib/alike.ts` / `web/src/blocks/saved/` |

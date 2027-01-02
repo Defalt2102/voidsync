@@ -1,12 +1,11 @@
 /** Searching a collection, and counting what's in it. */
-import type { Art } from '../../../shared/types.ts'
+import type { Art, FolderRule } from '../../../shared/types.ts'
+import { flat, has } from '../../../shared/rules.ts'
 
 /** An artist or tag someone picked, exactly. Anything else is searched for as words. */
-export interface Pick { kind: 'artist' | 'tag'; value: string }
-const flat = (s: string) => s.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replace(/_/g, ' ')
+export type Pick = FolderRule
 export const pretty = (s: string) => s.replace(/_/g, ' ')
 export const same = (a: Pick, b: Pick) => a.kind === b.kind && a.value === b.value
-const has = (a: Art, p: Pick) => (p.kind === 'artist' ? flat(a.artist) === flat(p.value) : a.tags.some(t => flat(t) === flat(p.value)))
 
 const texts = new WeakMap<Art, string>()
 const text = (a: Art) => texts.get(a) ?? texts.set(a, flat([a.title, a.artist, a.artistKey, a.source, ...a.tags].join('\n'))).get(a)!

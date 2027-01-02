@@ -3,7 +3,7 @@ import type { Art } from '../../../../shared/types.ts'
 import { IconButton } from '../../components/ui.tsx'
 import { pretty, same, suggest, type Pick } from '../../lib/sift.ts'
 
-export type Panel = 'stats' | 'twins' | null
+export type Panel = 'stats' | 'twins' | 'auto' | null
 /** Above the folders: what to look for, and what to look at. */
 export function Search({ items, q, picks, onLook, panel, onPanel }: { items: Art[]; q: string; picks: Pick[]; onLook: (picks: Pick[], q: string) => void; panel: Panel; onPanel: (p: Panel) => void }) {
   const hints = panel ? [] : suggest(items, picks, q), any = q || picks.length > 0
