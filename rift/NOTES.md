@@ -26,3 +26,4 @@ From before:
 - Hold the VoidSync button for three seconds to choose it
 - Tells your VoidSync server which version it is, so the admin can see it in VoidMonitor
 - Three more ways VoidSync can open: a constellation that turns the page over piece by piece, a sunrise seen from orbit, and a meteor shower
+- Discord isn't slowed down by Rift anymore: the place for the VoidSync button is found once instead of every few seconds, and Discord is never asked to free memory while you can see it
